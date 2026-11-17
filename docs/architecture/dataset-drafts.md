@@ -116,6 +116,8 @@ Draft:     {prefix}_draft-{datasetId}
 
 On validation, the draft index is promoted to main via alias swap.
 
+These are alias names: the physical indices behind both are named `{prefix}-{datasetId}-{sha1 hash}-{timestamp}`, one prefix for the dataset whatever the alias. Each alias swap deletes the dataset's indices referenced by no alias, but such a delete can fail (e.g. while an ES snapshot holds the index) and an indexing that dies before its swap leaves its new index behind. The hourly sweep `api/src/datasets/es/orphan-indices-worker.ts` (`orphanIndicesCron`) deletes the indices referenced by no alias or belonging to a deleted dataset, once they are 24h old and the dataset is not locked; the delay must stay above the longest indexing, whose new index has no alias until its swap.
+
 ## UI Behavior
 
 ### Section Visibility

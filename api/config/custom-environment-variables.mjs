@@ -2,6 +2,7 @@ export default {
   port: 'PORT',
   mode: 'MODE',
   apiKeysExpirationCron: 'API_KEYS_EXPIRATION_CRON',
+  orphanIndicesCron: 'ORPHAN_INDICES_CRON',
   publicUrl: 'PUBLIC_URL',
   oldPublicUrl: 'OLD_PUBLIC_URL',
   wsPublicUrl: 'WS_PUBLIC_URL',
