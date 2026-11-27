@@ -136,7 +136,7 @@ export const operations = {
   listDatasets: {
     name: 'list_account_datasets',
     title: { fr: 'Lister les jeux de données du compte', en: 'List the account\'s datasets' },
-    description: 'List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, and last update.',
+    description: 'List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, last update, and for an editable dataset its editPage: the page where its rows are added and corrected, to give to the person.',
     params: {
       q: { description: 'French keywords for full-text search (simple terms, not sentences). Examples: "élus", "DPE", "entreprises"' },
       publicationSites: publicationSitesFilter('datasets'),
@@ -157,8 +157,9 @@ export const operations = {
       queryable: { exclude: true },
       visibility: { exclude: true }
     },
-    fixed: { mine: 'true', select: 'id,slug,title,summary,topics,count,status,updatedAt,page' },
-    response: { rows: '/results', concise: ['id', 'slug', 'title', 'summary', 'count', 'status', 'updatedAt', 'page'], detailed: true }
+    // isRest: the API sets editPage from it
+    fixed: { mine: 'true', select: 'id,slug,title,summary,topics,count,status,updatedAt,page,isRest' },
+    response: { rows: '/results', concise: ['id', 'slug', 'title', 'summary', 'count', 'status', 'updatedAt', 'page', 'editPage'], detailed: true }
   },
   listCatalogDatasets: {
     name: 'list_datasets',
@@ -185,7 +186,7 @@ export const operations = {
     // table); the projected body stays the structuredContent of scripts
     fixed: { agent_text: 'true' },
     response: {
-      concise: ['id', 'slug', 'title', 'summary', 'description', 'page', 'count', 'status', 'keywords', 'origin', 'license', 'topics', 'spatial', 'temporal', 'frequency', 'bbox', 'timePeriod', 'publicationSites', 'schema'],
+      concise: ['id', 'slug', 'title', 'summary', 'description', 'page', 'editPage', 'count', 'status', 'keywords', 'origin', 'license', 'topics', 'spatial', 'temporal', 'frequency', 'bbox', 'timePeriod', 'publicationSites', 'schema'],
       detailed: true,
       text: '/agentText'
     }

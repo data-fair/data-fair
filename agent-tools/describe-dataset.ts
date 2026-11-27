@@ -182,7 +182,8 @@ export function buildStructuredContent (fetchedData: any, sampleLines?: any[], l
  * back-office is served on a secondary domain. See list-datasets.formatResult.
  * @param options.editable the wording of an editable dataset's line (with datasetLink only):
  * 'page-tools' (default) sends the page assistant to the data-entry page for its line tools;
- * 'link' gives that page as a link for the person, for a reader without navigation or page tools.
+ * 'link' gives the dataset's `editPage` (set by the API) as a link for the person, for a reader without
+ * navigation or page tools.
  */
 export function formatResult (fetchedData: any, options?: { includeOwner?: boolean, sampleLines?: any[], datasetLink?: (d: any) => string, editable?: 'page-tools' | 'link' }): { text: string, structuredContent: Record<string, any> } {
   const link = options?.datasetLink ? options.datasetLink(fetchedData) : fetchedData.page
@@ -230,11 +231,12 @@ export function formatResult (fetchedData: any, options?: { includeOwner?: boole
   // behind `edit` and only the data-entry page passes it — and sent the person to
   // support. It reasoned correctly from what it was told; this is what it was not told.
   // `editable: 'link'` (the API's agent text, read by MCP clients that have no navigation nor
-  // page tools): the same page, given as a link for the person, with no promise of tools.
-  if (fetchedData.isRest && options?.datasetLink) {
-    meta.push(options.editable === 'link'
-      ? `- **Editable:** yes. Its rows are added and corrected on its data-entry page: ${link}/edit-data (give this link to the person).`
-      : `- **Editable:** yes. Navigate to the data-entry page, ${link}/edit-data, to get your tools that add and correct its rows; they exist only on that page.`)
+  // page tools): the page as the API gave it in `editPage` (only to a caller who may write the
+  // rows, on the back-office host), as a link for the person, with no promise of tools.
+  if (options?.editable === 'link') {
+    if (fetchedData.isRest && fetchedData.editPage) meta.push(`- **Editable:** yes. Its rows are added and corrected on its data-entry page: ${fetchedData.editPage} (give this link to the person).`)
+  } else if (fetchedData.isRest && options?.datasetLink) {
+    meta.push(`- **Editable:** yes. Navigate to the data-entry page, ${link}/edit-data, to get your tools that add and correct its rows; they exist only on that page.`)
   }
 
   const sections = [...meta]

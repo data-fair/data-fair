@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "datafair_list_account_datasets",
-      "description": "List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, and last update.",
+      "description": "List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, last update, and for an editable dataset its editPage: the page where its rows are added and corrected, to give to the person.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -37,7 +37,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, slug, title, summary, count, status, updatedAt, page. detailed: every field."
+            "description": "concise: id, slug, title, summary, count, status, updatedAt, page, editPage. detailed: every field."
           }
         },
         "additionalProperties": false
@@ -253,7 +253,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, slug, title, summary, description, page, count, status, keywords, origin, license, topics, spatial, temporal, frequency, bbox, timePeriod, publicationSites, schema. detailed: every field."
+            "description": "concise: id, slug, title, summary, description, page, editPage, count, status, keywords, origin, license, topics, spatial, temporal, frequency, bbox, timePeriod, publicationSites, schema. detailed: every field."
           }
         },
         "additionalProperties": false,

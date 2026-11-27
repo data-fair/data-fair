@@ -8,7 +8,7 @@
  */
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { axiosAuth, clean, checkPendingTasks, config } from '../../support/axios.ts'
+import { axiosAuth, anonymousAx, clean, checkPendingTasks, config } from '../../support/axios.ts'
 import { sendDataset, clearPublicationSitesCache, doAndWaitForFinalize, waitForFinalize } from '../../support/workers.ts'
 
 const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
@@ -172,5 +172,50 @@ test.describe('agent text of the data queries', () => {
     assert.ok(!res.data.agentText.includes('count='), res.data.agentText)
     const agg = await ax.get(`/api/v1/datasets/${dataset.id}/values_agg`, { params: { field: 'bool,id', hint: 'true', agent_text: 'true' } })
     assert.ok(!agg.data.agentText.includes('agg_size'), agg.data.agentText)
+  })
+
+  // the MCP tools project editPage (the back-office data-entry page): an assistant without the page
+  // tools gives that link to the person instead of concluding the rows cannot be edited
+  test('editable dataset: editPage on the read and the account list, for a caller who can write', async () => {
+    const ax = testUser1Org
+    const created = (await ax.post('/api/v1/datasets', { isRest: true, title: 'saisie', schema: [{ key: 'nom', type: 'string' }] })).data
+    await waitForFinalize(ax, created.id)
+    const file = await sendDataset('datasets/dataset1.csv', ax)
+    const editPage = `${config.publicUrl}/dataset/${created.id}/edit-data`
+
+    const read = await ax.get(`/api/v1/datasets/${created.id}`, { params: { agent_text: 'true' } })
+    assert.equal(read.data.editPage, editPage)
+    assert.ok(read.data.agentText.includes(`- **Editable:** yes. Its rows are added and corrected on its data-entry page: ${editPage}`), read.data.agentText)
+
+    // the select the MCP list tool fixes
+    const list = await ax.get('/api/v1/datasets', { params: { mine: 'true', select: 'id,slug,title,summary,topics,count,status,updatedAt,page,isRest' } })
+    const byId = Object.fromEntries(list.data.results.map((d: any) => [d.id, d]))
+    assert.equal(byId[created.id].editPage, editPage)
+    assert.ok(!('editPage' in byId[file.id]), 'a file dataset has no data-entry page')
+    assert.ok(!('editPage' in (await ax.get(`/api/v1/datasets/${file.id}`)).data))
+  })
+
+  test('editPage: not for a reader who cannot write, nor on a portal host', async () => {
+    const ax = testUser1Org
+    const created = (await ax.post('/api/v1/datasets', { isRest: true, title: 'publique', schema: [{ key: 'nom', type: 'string' }] })).data
+    const dataset = await waitForFinalize(ax, created.id)
+    await ax.put(`/api/v1/datasets/${dataset.id}/permissions`, [{ classes: ['list', 'read'] }])
+
+    const anonymous = await anonymousAx.get(`/api/v1/datasets/${dataset.id}`, { params: { agent_text: 'true' } })
+    assert.ok(!('editPage' in anonymous.data))
+    assert.ok(!anonymous.data.agentText.includes('edit-data'), anonymous.data.agentText)
+    assert.ok(!anonymous.data.agentText.includes('Editable'), anonymous.data.agentText)
+    const anonymousList = await anonymousAx.get('/api/v1/datasets', { params: { select: 'id,page,isRest' } })
+    const listed = anonymousList.data.results.find((d: any) => d.id === dataset.id)
+    assert.ok(listed && !('editPage' in listed))
+
+    const portal = { type: 'data-fair-portals', id: 'portal1', url: portalUrl, datasetUrlTemplate: portalUrl + '/datasets/{slug}' }
+    await ax.post('/api/v1/settings/organization/test_datafair_org1/publication-sites', portal)
+    await clearPublicationSitesCache()
+    await ax.patch(`/api/v1/datasets/${dataset.id}`, { publicationSites: ['data-fair-portals:portal1'] })
+    const onPortal = await ax.get(`${portalUrl}/data-fair/api/v1/datasets/${dataset.id}`, { params: { agent_text: 'true' } })
+    assert.equal(onPortal.data.page, `${portalUrl}/datasets/${dataset.slug}`)
+    assert.ok(!('editPage' in onPortal.data))
+    assert.ok(!onPortal.data.agentText.includes('edit-data'), onPortal.data.agentText)
   })
 })
