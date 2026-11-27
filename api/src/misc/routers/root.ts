@@ -2,7 +2,7 @@ import express from 'express'
 import * as status from './status.js'
 import apiDocs from '../../../contract/api-docs.ts'
 import { readAgentSkill } from '../../../contract/agent-skills.ts'
-import { getProjection, searchProjections, defaultProjectionCodes } from '../../projections/registry.ts'
+import { getProjection, searchProjections } from '../../projections/registry.ts'
 import * as settingsUtils from '../utils/settings.ts'
 import * as ajv from '../utils/ajv.ts'
 import config from '#config'
@@ -59,7 +59,7 @@ router.get('/projections', allowAnyScope, (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : ''
   const size = Math.min(Math.max(Math.floor(Number(req.query.size)) || 20, 1), 100)
   if (q) return res.json(searchProjections(q, size))
-  res.json(defaultProjectionCodes.map(code => getProjection(code)).filter(p => !!p).map(p => ({ code: p.code, title: p.title })))
+  res.json(config.defaultProjections.map(code => getProjection(code)).filter(p => !!p).map(p => ({ code: p.code, title: p.title })).slice(0, size))
 })
 
 // Check an Api documentation format

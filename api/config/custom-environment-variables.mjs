@@ -404,6 +404,10 @@ export default {
     __format: 'json'
   },
   defaultTimeZone: 'DEFAULT_TIME_ZONE',
+  defaultProjections: {
+    __name: 'DEFAULT_PROJECTIONS',
+    __format: 'json'
+  },
   i18n: {
     locales: 'I18N_LOCALES',
     defaultLocale: 'I18N_DEFAULT_LOCALE'

@@ -61,12 +61,12 @@ export const searchProjections = (q: string, size: number): { code: string, titl
   return [...exact, ...titleStart, ...rest].slice(0, size).map(({ code, title }) => ({ code, title }))
 }
 
-// the projections offered by default in the editor, until an organization chooses its own list
-export const defaultProjectionCodes: string[] = [
-  'EPSG:27572', 'EPSG:2154', 'EPSG:5490', 'EPSG:3857', 'EPSG:4326', 'EPSG:32620',
-  'EPSG:3942', 'EPSG:3943', 'EPSG:3944', 'EPSG:3945', 'EPSG:3946', 'EPSG:3947', 'EPSG:3948', 'EPSG:3949', 'EPSG:3950',
-  'EPSG:2972', 'EPSG:2975', 'EPSG:4471'
-]
+// the deployment default list is configuration: a code the registry does not know fails the startup
+export const assertDefaultProjections = (codes: string[]): void => {
+  for (const code of codes) {
+    if (!getProjection(code)) throw new Error(`Unknown projection in DEFAULT_PROJECTIONS: ${code}`)
+  }
+}
 
 export const assertKnownProjection = (projection: { code?: string } | null | undefined): void => {
   if (!projection) return

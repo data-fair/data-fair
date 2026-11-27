@@ -352,6 +352,12 @@ export default {
     'YYYY-MM-DD HH:mm:ss' // shorter iso not accepted by json schema date-time format
   ],
   defaultTimeZone: 'Europe/Paris',
+  // map projections offered by the editor until an organization chooses its own list
+  defaultProjections: [
+    'EPSG:27572', 'EPSG:2154', 'EPSG:5490', 'EPSG:3857', 'EPSG:4326', 'EPSG:32620',
+    'EPSG:3942', 'EPSG:3943', 'EPSG:3944', 'EPSG:3945', 'EPSG:3946', 'EPSG:3947', 'EPSG:3948', 'EPSG:3949', 'EPSG:3950',
+    'EPSG:2972', 'EPSG:2975', 'EPSG:4471'
+  ],
   i18n: {
     locales: 'fr,en',
     defaultLocale: 'fr'

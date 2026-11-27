@@ -426,6 +426,26 @@ export default {
         }
       }
     },
+    projections: {
+      type: 'array',
+      title: 'Map projections',
+      'x-i18n-title': {
+        fr: 'Projections cartographiques'
+      },
+      description: 'The projections offered when choosing the projection of a dataset. Empty means the default list of the platform. Imports and conversions accept any EPSG code.',
+      'x-i18n-description': {
+        fr: "Les projections proposées pour choisir la projection d'un jeu de données. Vide pour la liste par défaut de la plateforme. Les imports et conversions acceptent tout code EPSG."
+      },
+      items: { type: 'string' },
+      layout: {
+        getItems: {
+          url: '/data-fair/api/v1/projections?q={q}',
+          itemKey: 'item.code',
+          itemTitle: 'item.code + " " + item.title'
+        },
+        props: { clearable: true }
+      }
+    },
     topics: {
       type: 'array',
       title: 'Topics',

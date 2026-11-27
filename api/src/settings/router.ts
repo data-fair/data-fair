@@ -45,6 +45,11 @@ router.get('/:type/:id/datasets-metadata', allowAnyScope, isOwnerMember, async (
   res.status(200).send(await service.getDatasetsMetadata(reqSettingsParams(req)))
 })
 
+// Get the map projections offered by the editor as member
+router.get('/:type/:id/projections', allowAnyScope, isOwnerMember, cacheHeaders.noCache, async (req, res) => {
+  res.status(200).send(await service.getProjections(reqSettingsParams(req)))
+})
+
 // Get agent chat setting as member
 router.get('/:type/:id/agent-chat', allowAnyScope, isOwnerMember, cacheHeaders.noCache, async (req, res) => {
   res.status(200).send(await service.getAgentChat(reqSettingsParams(req), reqSessionAuthenticated(req)))

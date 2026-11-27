@@ -1,7 +1,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import proj4 from 'proj4'
-import { getProjection, findProjection, searchProjections, registryVersion } from '../../../api/src/projections/registry.ts'
+import { getProjection, findProjection, searchProjections, registryVersion, assertDefaultProjections } from '../../../api/src/projections/registry.ts'
 
 // the six definitions data-fair shipped before the generated registry, copied verbatim
 const oldDefinitions = [
@@ -87,5 +87,10 @@ test.describe('projections registry', () => {
 
   test('registry version', () => {
     assert.match(registryVersion, /^v?\d+\.\d+/)
+  })
+
+  test('assertDefaultProjections', () => {
+    assert.doesNotThrow(() => assertDefaultProjections(['EPSG:2154']))
+    assert.throws(() => assertDefaultProjections(['EPSG:2154', 'EPSG:999999']), /EPSG:999999/)
   })
 })
