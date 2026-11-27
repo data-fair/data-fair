@@ -71,7 +71,7 @@
     v-if="showProjection"
     :model-value="projection"
     :label="t('projection')"
-    :items="projectionsFetch.data.value ?? []"
+    :items="projectionItems"
     item-title="title"
     item-value="code"
     return-object
@@ -181,7 +181,13 @@ const showProjection = computed(() => {
   ))
 })
 
-const projectionsFetch = useFetch<{ title?: string, code?: string }[]>(() => showProjection.value ? `${$apiPath}/projections` : null)
+// the organization's list shapes the choices only: the current projection stays shown even when it is not in the list
+const projectionsFetch = useFetch<{ title?: string, code?: string }[]>(() => showProjection.value && dataset.value?.owner ? `${$apiPath}/settings/${dataset.value.owner.type}/${dataset.value.owner.id}/projections` : null)
+const projectionItems = computed(() => {
+  const items = projectionsFetch.data.value ?? []
+  if (props.projection?.code && !items.some(p => p.code === props.projection?.code)) return [props.projection, ...items]
+  return items
+})
 
 const searchQuery = ref('')
 const activeColumnKey = ref<string | null>(null)

@@ -132,6 +132,15 @@
             </div>
           </v-tabs-window-item>
 
+          <v-tabs-window-item value="projections">
+            <div class="pa-4 narrow-section">
+              <settings-projections
+                v-model="settings.projections"
+                v-model:valid="projectionsValid"
+              />
+            </div>
+          </v-tabs-window-item>
+
           <v-tabs-window-item value="privateVocabulary">
             <div class="pa-4 narrow-section">
               <v-alert
@@ -377,6 +386,7 @@ fr:
         topics: Thématiques
         datasetsMetadata: Métadonnées
         licenses: Licences
+        projections: Projections cartographiques
         privateVocabulary: Vocabulaire privé
     integrations:
       title: Accès & intégrations
@@ -422,6 +432,7 @@ en:
         topics: Topics
         datasetsMetadata: Metadata
         licenses: Licenses
+        projections: Map projections
         privateVocabulary: Private vocabulary
     integrations:
       title: Access & integrations
@@ -439,7 +450,7 @@ en:
 
 <script setup lang="ts">
 import { type Settings } from '#api/types'
-import { mdiBookOpenVariant, mdiCancel, mdiCertificate, mdiFileDocumentEdit, mdiBookAlphabet, mdiTagMultiple, mdiKey, mdiWebhook } from '@mdi/js'
+import { mdiBookOpenVariant, mdiCancel, mdiCertificate, mdiEarth, mdiFileDocumentEdit, mdiBookAlphabet, mdiTagMultiple, mdiKey, mdiWebhook } from '@mdi/js'
 import { useLeaveGuard } from '@data-fair/lib-vue/leave-guard'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
@@ -504,7 +515,7 @@ watch(settingsEditFetch.serverData, (s) => {
 // Sub-edits, each section has its own save/cancel
 const infoEdit = settingsEditFetch.createSubEdit(['info'], { success: t('saved') })
 const catalogEdit = settingsEditFetch.createSubEdit(
-  ['topics', 'licenses', 'datasetsMetadata', 'privateVocabulary'],
+  ['topics', 'licenses', 'projections', 'datasetsMetadata', 'privateVocabulary'],
   { success: t('saved') }
 )
 const portalsEdit = settingsEditFetch.createSubEdit(['publicationSites'], { success: t('saved') })
@@ -529,11 +540,12 @@ const infoValid = ref(true)
 const webhooksValid = ref(true)
 const topicsValid = ref(true)
 const licensesValid = ref(true)
+const projectionsValid = ref(true)
 const datasetsMetadataValid = ref(true)
 const privateVocabularyValid = ref(true)
 const portalsValid = ref(true)
 // only a modified tab counts: an unmounted form keeps reporting its last state
-const catalogTabs = { topics: topicsValid, datasetsMetadata: datasetsMetadataValid, licenses: licensesValid, privateVocabulary: privateVocabularyValid }
+const catalogTabs = { topics: topicsValid, datasetsMetadata: datasetsMetadataValid, licenses: licensesValid, projections: projectionsValid, privateVocabulary: privateVocabularyValid }
 const catalogValid = computed(() => Object.entries(catalogTabs).every(([key, valid]) => valid.value || !catalogEdit.keyHasDiff(key as keyof Settings).value))
 
 // Tab color helper: for a modified tab, red if invalid and accent otherwise
@@ -556,6 +568,7 @@ const sections = computed(() => {
         { key: 'topics', title: t('sections.catalog.tabs.topics'), icon: mdiTagMultiple, color: tabColor(catalogEdit.keyHasDiff('topics').value, topicsValid.value) },
         { key: 'datasetsMetadata', title: t('sections.catalog.tabs.datasetsMetadata'), icon: mdiFileDocumentEdit, color: tabColor(catalogEdit.keyHasDiff('datasetsMetadata').value, datasetsMetadataValid.value) },
         { key: 'licenses', title: t('sections.catalog.tabs.licenses'), icon: mdiCertificate, color: tabColor(catalogEdit.keyHasDiff('licenses').value, licensesValid.value) },
+        { key: 'projections', title: t('sections.catalog.tabs.projections'), icon: mdiEarth, color: tabColor(catalogEdit.keyHasDiff('projections').value, projectionsValid.value) },
         { key: 'privateVocabulary', title: t('sections.catalog.tabs.privateVocabulary'), icon: mdiBookAlphabet, color: tabColor(catalogEdit.keyHasDiff('privateVocabulary').value, privateVocabularyValid.value) }
       ]
     }

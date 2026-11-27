@@ -439,7 +439,9 @@ export default {
       items: { type: 'string' },
       layout: {
         getItems: {
-          url: '/data-fair/api/v1/projections?q={q}',
+          // context.apiPath is given by the settings component, it includes the site path prefix
+          // eslint-disable-next-line no-template-curly-in-string
+          url: { type: 'js-tpl', expr: '${context.apiPath}/projections?q={q}', pure: true },
           itemKey: 'item.code',
           itemTitle: 'item.code + " " + item.title'
         },
