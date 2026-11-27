@@ -17,7 +17,7 @@ import debugLib from 'debug'
 import { geometrySelfIntersects } from './geo-self-intersection.ts'
 import { simplifyToVertexBudget } from './geo-simplify.ts'
 import { tmpDir } from './files.ts'
-import projections from '../../../contract/projections.js'
+import { getProjection } from '../../projections/registry.ts'
 import config from '#config'
 import type { Dataset, SchemaProperty } from '#types'
 
@@ -73,7 +73,7 @@ export const latlon2fields = (dataset: Dataset, doc: Record<string, any>): Recor
   const coordXProp = schema.find(p => p['x-refersTo'] === coordXUri)
   const coordYProp = schema.find(p => p['x-refersTo'] === coordYUri)
   if (coordXProp && coordYProp && doc[coordXProp.key] !== undefined && doc[coordYProp.key] !== undefined) {
-    const projection = dataset.projection && dataset.projection.code && projections.find((p: any) => p.code === dataset.projection!.code)
+    const projection = dataset.projection && dataset.projection.code && getProjection(dataset.projection.code)
     if (dataset.projection && !projection) throw new Error(`La projection ${dataset.projection.code} n'est pas supportée.`)
     if (!projection) {
       lon = doc[coordXProp.key]
@@ -146,7 +146,7 @@ export const geometry2fields = async (dataset: Dataset, doc: Record<string, any>
   if (projectGeomProp) {
     geometry = readGeometry(doc[projectGeomProp.key])
     if (geometry) {
-      const projection = dataset.projection && dataset.projection.code && projections.find((p: any) => p.code === dataset.projection!.code)
+      const projection = dataset.projection && dataset.projection.code && getProjection(dataset.projection.code)
       if (dataset.projection && !projection) throw new Error(`La projection ${dataset.projection.code} n'est pas supportée.`)
       if (projection) {
         if (geometry.type === 'GeometryCollection') {

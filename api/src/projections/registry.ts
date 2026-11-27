@@ -3,6 +3,7 @@
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { httpError } from '@data-fair/lib-utils/http-errors.js'
 
 export type Projection = { code: string, title: string, proj4: string, aliases?: string[] }
 
@@ -58,4 +59,18 @@ export const searchProjections = (q: string, size: number): { code: string, titl
     else if (code.includes(query) || title.includes(query)) rest.push(projection)
   }
   return [...exact, ...titleStart, ...rest].slice(0, size).map(({ code, title }) => ({ code, title }))
+}
+
+// the projections offered by default in the editor, until an organization chooses its own list
+export const defaultProjectionCodes: string[] = [
+  'EPSG:27572', 'EPSG:2154', 'EPSG:5490', 'EPSG:3857', 'EPSG:4326', 'EPSG:32620',
+  'EPSG:3942', 'EPSG:3943', 'EPSG:3944', 'EPSG:3945', 'EPSG:3946', 'EPSG:3947', 'EPSG:3948', 'EPSG:3949', 'EPSG:3950',
+  'EPSG:2972', 'EPSG:2975', 'EPSG:4471'
+]
+
+export const assertKnownProjection = (projection: { code?: string } | null | undefined): void => {
+  if (!projection) return
+  if (!projection.code || !getProjection(projection.code)) {
+    throw httpError(400, `The projection ${projection.code} is not in the EPSG registry.`)
+  }
 }
