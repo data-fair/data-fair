@@ -13116,14 +13116,6 @@
    "title": "NAD83(CSRS)v8 / UTM zone 20N",
    "proj4": "+proj=utm +zone=20 +ellps=GRS80 +units=m +no_defs +type=crs"
   },
-  "EPSG:22992": {
-   "title": "Egypt 1907 / Red Belt",
-   "proj4": "+proj=tmerc +lat_0=30 +lon_0=31 +k=1 +x_0=615000 +y_0=810000 +ellps=helmert +towgs84=-130,110,-13,0,0,0,0 +units=m +no_defs +type=crs"
-  },
-  "EPSG:22993": {
-   "title": "Egypt 1907 / Purple Belt",
-   "proj4": "+proj=tmerc +lat_0=30 +lon_0=27 +k=1 +x_0=700000 +y_0=200000 +ellps=helmert +towgs84=-130,110,-13,0,0,0,0 +units=m +no_defs +type=crs"
-  },
   "EPSG:23028": {
    "title": "ED50 / UTM zone 28N",
    "proj4": "+proj=utm +zone=28 +ellps=intl +towgs84=-89.5,-93.8,-123.1,0,0,-0.156,1.2 +units=m +no_defs +type=crs"

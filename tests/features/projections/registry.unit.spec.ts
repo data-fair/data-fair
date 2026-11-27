@@ -57,6 +57,10 @@ test.describe('projections registry', () => {
   test('excluded', () => {
     assert.equal(getProjection('EPSG:27700'), undefined)
     assert.ok(getProjection('EPSG:3857'))
+    // its +towgs84 is PROJ's 11 m Helmert, not the 1.2 m default operation
+    assert.equal(getProjection('EPSG:22992'), undefined)
+    // its +towgs84 is PROJ's 3 m Helmert, the default operation needs a grid
+    assert.ok(getProjection('EPSG:31467'))
   })
 
   test('every default code exists', () => {

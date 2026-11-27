@@ -7,8 +7,8 @@
 // convert to WGS 84 within 5 m of what PROJ does:
 // - no grid (+nadgrids other than @null, +geoidgrids): proj4js would need the grid files,
 // - an explicit +towgs84, or a datum compatible with WGS 84,
-// - a default transformation to WGS 84 accurate to 5 m or better (unknown accuracy is refused,
-//   except on WGS 84 itself),
+// - a transformation to WGS 84 accurate to 5 m or better (unknown accuracy is refused, except on
+//   WGS 84 itself): with +towgs84, the PROJ operation doing the same Helmert, else PROJ's default,
 // - a round trip over 5 points of the area of use: PROJ projects them, proj4js projects them back,
 //   the difference stays under 5 m.
 
@@ -80,11 +80,66 @@ const isWgs84Compatible = (proj: string) =>
 const isNullShift = (proj: string) =>
   /\+datum=WGS84(\s|$)/.test(proj) || (/\+a=6378137 \+b=6378137(\s|$)/.test(proj) && /\+nadgrids=@null/.test(proj))
 
-const defaultAccuracy = async (code: string): Promise<number | undefined> => {
-  const out = await run('projinfo', ['-s', code, '-t', 'EPSG:4326', '--spatial-test', 'intersects', '--summary'])
-  const first = out.split('\n').find(line => line && !line.startsWith('Candidate operations found'))
-  const match = first?.match(/, (\d+(?:\.\d+)?) m, /)
+type Operation = { accuracy?: number, steps: Record<string, string>[] }
+
+const parseAccuracy = (line: string | undefined) => {
+  const match = line?.match(/, (\d+(?:\.\d+)?) m, /)
   return match ? Number(match[1]) : undefined
+}
+
+// the candidate operations from the CRS to WGS 84, in PROJ's order, with their pipeline steps
+const listOperations = async (code: string): Promise<Operation[]> => {
+  const out = await run('projinfo', ['-s', code, '-t', 'EPSG:4326', '--spatial-test', 'intersects', '-o', 'PROJ'])
+  return out.split(/^Operation No\. \d+:$/m).slice(1).map(block => {
+    const [header, pipeline = ''] = block.split(/^PROJ string:$/m)
+    const accuracy = parseAccuracy(header.split('\n').find(line => line.trim()))
+    const steps = pipeline.replace(/\s+/g, ' ').split('+step').slice(1).map(step => {
+      const params: Record<string, string> = {}
+      for (const token of step.trim().split(' ')) {
+        const [key, ...value] = token.replace(/^\+/, '').split('=')
+        if (key) params[key] = value.join('=')
+      }
+      return params
+    })
+    return { accuracy, steps }
+  })
+}
+
+const towgs84Of = (proj: string): number[] | undefined => {
+  const match = proj.match(/\+towgs84=([^\s]+)/)
+  if (!match) return undefined
+  const values = match[1].split(',').map(Number)
+  while (values.length < 7) values.push(0)
+  return values
+}
+
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-4
+
+// the operation that does what proj4js does with +towgs84: a single Helmert (position vector
+// convention, as +towgs84) with the same parameters and no grid, or no shift at all for a zero +towgs84
+const matchesTowgs84 = (operation: Operation, towgs84: number[]) => {
+  if (operation.steps.some(step => 'grids' in step || step.proj === 'molobadekas')) return false
+  const helmerts = operation.steps.filter(step => step.proj === 'helmert')
+  if (towgs84.every(v => v === 0)) return helmerts.length === 0
+  if (helmerts.length !== 1) return false
+  const helmert = helmerts[0]
+  const sign = helmert.convention === 'coordinate_frame' ? -1 : 1
+  const params = ['x', 'y', 'z', 'rx', 'ry', 'rz', 's'].map((key, i) => {
+    const value = Number(helmert[key] ?? 0)
+    return i >= 3 && i <= 5 ? value * sign : value
+  })
+  return params.every((value, i) => close(value, towgs84[i]))
+}
+
+// accuracy of the operation proj4js reproduces: the one matching +towgs84 when there is one,
+// otherwise PROJ's default (first) operation, the round trip then checks proj4js agrees with it
+const operationAccuracy = async (code: string, proj: string): Promise<{ accuracy?: number, noMatch?: boolean }> => {
+  const operations = await listOperations(code)
+  const towgs84 = towgs84Of(proj)
+  if (!towgs84) return { accuracy: operations[0]?.accuracy }
+  const operation = operations.find(operation => matchesTowgs84(operation, towgs84))
+  if (!operation) return { noMatch: true }
+  return { accuracy: operation.accuracy }
 }
 
 const samplePoints = (bbox: Bbox): [number, number][] => {
@@ -140,7 +195,8 @@ const processCrs = async ({ code, title }: { code: string, title: string }): Pro
   if (hasGrid(proj)) return { code, dropped: 'grid' }
   if (!isWgs84Compatible(proj)) return { code, dropped: 'datum' }
   if (!isNullShift(proj)) {
-    const accuracy = await defaultAccuracy(code)
+    const { accuracy, noMatch } = await operationAccuracy(code, proj)
+    if (noMatch) return { code, dropped: 'no-matching-helmert' }
     if (accuracy === undefined) return { code, dropped: 'accuracy-unknown' }
     if (accuracy > maxErrorMeters) return { code, dropped: 'accuracy' }
   }
