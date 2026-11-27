@@ -22,6 +22,13 @@ test.describe('projections settings', () => {
     assert.equal(res.data[0].code, 'EPSG:27572')
   })
 
+  test('any authenticated user reads the list, anonymous refused', async () => {
+    const other = await axiosAuth('test_datafair_user1@test.com')
+    const res = await other.get(`${org}/projections`)
+    assert.equal(res.data.length, 18)
+    await assert.rejects(anonymousAx.get(`${apiUrl}${org}/projections`), { status: 401 })
+  })
+
   test('selection replaces', async () => {
     await admin.patch(org, { projections: ['EPSG:3943', 'EPSG:2154'] })
     const res = await member.get(`${org}/projections`)

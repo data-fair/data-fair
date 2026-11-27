@@ -5,10 +5,13 @@
 A dataset can declare the coordinate reference system (CRS) of its data in `dataset.projection`
 (`{ code, title }`). It is used in two places, both converting to WGS 84 with proj4js:
 
-- coordinate columns (latitude/longitude fields read as X/Y) in `api/src/datasets/utils/geo.ts`,
+- X/Y columns (`coordX`/`coordY` concepts) and projected-geometry columns of any dataset, REST
+  included, in `api/src/datasets/utils/geo.ts`,
 - GeoJSON files, whose `crs` member is looked up with `findProjection` in
   `api/src/workers/files-processor/analyze-geojson.ts` (it accepts `EPSG:n`, the `urn:ogc:def:crs`
   and `opengis.net/def/crs` forms, and `OGC:1.3:CRS84` as an alias of `EPSG:4326`).
+
+X/Y and GeoJSON coordinates are read easting first, whatever axis order the EPSG definition declares.
 
 Shapefile, MapInfo and GPX files are reprojected by ogr2ogr (`-t_srs EPSG:4326`, full PROJ) in
 `normalize.ts`: they do not use the registry.

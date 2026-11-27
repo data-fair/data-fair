@@ -47,6 +47,8 @@ test.describe('projections registry', () => {
     await assert.rejects(ax.patch(`/api/v1/datasets/${id}`, { projection: { code: 'EPSG:999999' } }), { status: 400 })
     let res = await ax.patch(`/api/v1/datasets/${id}`, { projection: { code: 'EPSG:3943' } })
     assert.equal(res.status, 200)
+    assert.equal(res.data.projection.title, (await ax.get('/api/v1/projections', { params: { q: 'EPSG:3943' } })).data[0].title)
+    await assert.rejects(ax.patch(`/api/v1/datasets/${id}`, { projection: {} }), { status: 400 })
     res = await ax.patch(`/api/v1/datasets/${id}`, { projection: null })
     assert.equal(res.status, 200)
   })

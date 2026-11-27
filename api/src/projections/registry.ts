@@ -70,9 +70,11 @@ export const assertDefaultProjections = (codes: string[]): void => {
   }
 }
 
-export const assertKnownProjection = (projection: { code?: string } | null | undefined): void => {
+// validates a projection written on a dataset and fills its title from the registry
+export const assertKnownProjection = (projection: { code?: string, title?: string } | null | undefined): void => {
   if (!projection) return
-  if (!projection.code || !getProjection(projection.code)) {
-    throw httpError(400, `The projection ${projection.code} is not in the EPSG registry.`)
-  }
+  if (!projection.code) throw httpError(400, 'A projection must have a code.')
+  const known = getProjection(projection.code)
+  if (!known) throw httpError(400, `The projection ${projection.code} is not in the EPSG registry.`)
+  projection.title = known.title
 }
