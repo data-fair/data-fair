@@ -14,13 +14,16 @@
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { availableParallelism } from 'node:os'
 import proj4 from 'proj4'
 
 const exec = promisify(execFile)
+
+// remote grids must never change the results of a run
+const env = { ...process.env, PROJ_NETWORK: 'OFF' }
 
 const maxErrorMeters = 5
 const outputPath = path.resolve(import.meta.dirname, '../contract/projections-registry.json')
@@ -31,14 +34,42 @@ type Entry = { title: string, proj4: string, aliases?: string[] }
 type Result = { code: string, entry?: Entry, dropped?: string }
 
 const run = async (cmd: string, args: string[], input?: string): Promise<string> => {
-  if (input === undefined) return (await exec(cmd, args, { maxBuffer: 64 * 1024 * 1024 })).stdout
+  if (input === undefined) return (await exec(cmd, args, { maxBuffer: 64 * 1024 * 1024, env })).stdout
   return await new Promise((resolve, reject) => {
-    const child = execFile(cmd, args, { maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
+    const child = execFile(cmd, args, { maxBuffer: 64 * 1024 * 1024, env }, (err, stdout) => {
       if (err) reject(err)
       else resolve(stdout)
     })
     child.stdin?.end(input)
   })
+}
+
+// "Rel. 9.4.0, March 1st, 2024" on the first line of cs2cs without arguments
+const projVersion = async (): Promise<string> => {
+  const out = await new Promise<string>((resolve) => {
+    execFile('cs2cs', [], { env }, (_err, stdout, stderr) => resolve(stdout + stderr))
+  })
+  const match = out.match(/Rel\.\s+([0-9][^\s,]*)/)
+  if (!match) throw new Error('PROJ version not found in the output of cs2cs')
+  return match[1]
+}
+
+const gridExtensions = new Set(['.gsb', '.gtx', '.tif', '.tiff', '.gsa', '.byn', '.ct2', '.los', '.las', '.bin', '.isg', '.gtb'])
+
+// names of the grid files found in the PROJ search paths, to compare two runs
+const listGrids = async (): Promise<string[]> => {
+  const searchPaths = (await run('projinfo', ['--searchpaths'])).split('\n').filter(Boolean)
+  const grids = new Set<string>()
+  const walk = (dir: string) => {
+    let entries
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      if (entry.isDirectory()) walk(path.join(dir, entry.name))
+      else if (gridExtensions.has(path.extname(entry.name).toLowerCase())) grids.add(entry.name)
+    }
+  }
+  for (const dir of searchPaths) walk(dir)
+  return [...grids].sort()
 }
 
 const epsgVersion = async (): Promise<string> => {
@@ -223,7 +254,10 @@ const pool = async <T, R>(items: T[], size: number, fn: (item: T) => Promise<R>)
 
 const main = async () => {
   const version = await epsgVersion()
+  const proj = await projVersion()
+  const grids = await listGrids()
   const list = await listCrs()
+  console.log(`PROJ ${proj}, grids: ${grids.join(', ') || 'none'}`)
   console.log(`EPSG ${version}: ${list.length} CRSs listed`)
   let done = 0
   const results = await pool(list, availableParallelism(), async (crs) => {
@@ -244,7 +278,7 @@ const main = async () => {
     if (result.entry) projections[result.code] = result.entry
     else dropped[result.dropped!] = (dropped[result.dropped!] ?? 0) + 1
   }
-  writeFileSync(outputPath, JSON.stringify({ epsgVersion: version, projections }, null, 1) + '\n')
+  writeFileSync(outputPath, JSON.stringify({ epsgVersion: version, projVersion: proj, grids, projections }, null, 1) + '\n')
   console.log(`kept: ${Object.keys(projections).length}`)
   for (const [reason, count] of Object.entries(dropped).sort((a, b) => b[1] - a[1])) console.log(`dropped (${reason}): ${count}`)
   console.log(`written to ${outputPath}`)

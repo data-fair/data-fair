@@ -9,6 +9,8 @@ export type Projection = { code: string, title: string, proj4: string, aliases?:
 
 type RegistryFile = {
   epsgVersion: string
+  projVersion: string
+  grids: string[]
   projections: Record<string, { title: string, proj4: string, aliases?: string[] }>
 }
 

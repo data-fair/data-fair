@@ -22,8 +22,7 @@ EPSG version it comes from. `api/src/projections/registry.ts` loads it (`getProj
 `findProjection`, `searchProjections`). It is generated, never edited by hand.
 
 `api/scripts/generate-projections.ts` lists the non-deprecated EPSG projected and geographic 2D CRSs
-of PROJ and keeps those that proj4js converts to WGS 84 within 5 m of what PROJ does. A CRS is dropped
-when it:
+of PROJ and keeps those that proj4js converts to WGS 84 within 5 m of what PROJ does. A CRS is dropped, among others, when it:
 
 - needs a grid (`+nadgrids` other than `@null`, `+geoidgrids`): proj4js cannot read grid files,
 - has no `+towgs84` and no datum compatible with WGS 84 (no usable datum shift),
@@ -32,21 +31,27 @@ when it:
 - fails the round trip: 5 points of its area of use are projected by PROJ, back by proj4js, and the
   difference must stay under 5 m.
 
-The last run (EPSG 11.004) kept 3913 CRSs. The script prints the count of dropped CRSs by reason.
+The script prints the number of dropped CRSs by reason. The committed file (EPSG v11.004, PROJ 9.4.0)
+keeps 3913 CRSs.
 
 ## Regenerating
 
 The PROJ command line tools (`projinfo`, `cs2cs`) are required: `node api/scripts/generate-projections.ts`
 (about 70 s). Run it when the EPSG database moves (a new PROJ release).
 
-The output depends on the local PROJ version and on the grids installed: `cs2cs` uses them, so a
-machine with other grids (here BETA2007, CHENYX06 and ntf_r93 are under `/usr/share/proj`) can keep a
-slightly different set. To regenerate reproducibly:
+The output depends on the PROJ version and on the grids installed, because `cs2cs` uses them to rate
+operations. The file records what produced it: `epsgVersion`, `projVersion` and `grids` (sorted names
+of the grid files in the PROJ search paths; for example `BETA2007.gsb`, `CHENYX06.gsb` and
+`ntf_r93.gsb` on the machine that generated the committed file). The script forces `PROJ_NETWORK=OFF`
+so that remote grids never change a result.
 
-1. note the PROJ version and EPSG version (the latter is written in the JSON),
-2. review the diff of kept and dropped codes, and explain every removal of a code a deployment may
-   use,
-3. run `tests/features/projections/registry.unit.spec.ts`: it checks reference codes, exclusions and
+To reproduce a file exactly, run with that PROJ version and that grid set; a container image of that
+PROJ version is the simplest way. On another machine the kept set may differ slightly. After
+regenerating:
+
+1. compare `projVersion` and `grids` with the previous file, and review the diff of the kept codes:
+   explain every removal of a code a deployment may use,
+2. run `tests/features/projections/registry.unit.spec.ts`: it checks reference codes, exclusions and
    a known conversion.
 
 ## Two levels of selection

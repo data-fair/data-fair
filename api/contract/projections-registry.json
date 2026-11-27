@@ -1,5 +1,15 @@
 {
  "epsgVersion": "v11.004",
+ "projVersion": "9.4.0",
+ "grids": [
+  "BETA2007.gsb",
+  "CHENYX06.gsb",
+  "CHENYX06_etrs.gsb",
+  "CHENYX06a.gsb",
+  "egm96_15.gtx",
+  "ntf_r93.gsb",
+  "nzgd2kgrid0005.gsb"
+ ],
  "projections": {
   "EPSG:2007": {
    "title": "St. Vincent 45 / British West Indies Grid",
