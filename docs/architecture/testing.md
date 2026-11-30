@@ -136,6 +136,7 @@ runs what is worth its cost there:
 | push | `.husky/pre-push` → `dev/pre-push.sh` | type ratchet, all unit tests, the `@smoke` api/e2e set, and the api/e2e spec files changed since `origin/master` |
 | push | `commits.yml` | docker build + staging deploy only, no quality checks |
 | pull request | `pull-requests.yml` → `reuse-quality.yml` | the full gate: lint, type ratchet, builds, UI types, audit, and the whole unit/api/e2e suite (unit in the static job, api and two e2e shards in three parallel jobs) |
+| draft or `staging` pull request | `pull-requests.yml` → `reuse-quality.yml` (`smoke: true`) | builds + the `@smoke` api/e2e set in one job, no static job; the full gate runs once the pull request is ready for review and no longer labeled `staging` |
 | release tag | `releases.yml` → `reuse-quality.yml` | the full gate, before building the image |
 | nightly | `nightly.yml` → `reuse-quality.yml` | the full gate on master without retries, its e2e tests on one browser engine per night (chromium, firefox, webkit in turn; pull requests stay on chromium), skipped when this master commit already passed a night on that engine |
 
@@ -154,7 +155,8 @@ in three parallel jobs, each a fresh runner with every docker service, a dev API
 only the Playwright browser binaries are cached between runs. The jobs split by project first:
 `--shard` over the whole suite follows the file order, and its 3 shards came out at 16 s /
 2.6 min / 23.9 min. e2e alone (~15-20 min against ~12 for api) is then halved. On a failure a job uploads `test-results/` and `dev/logs/` as
-an artifact. A new push on a pull request cancels its running checks.
+an artifact. A new push on a pull request cancels its running checks, as does a switch between
+the smoke set and the full gate (marked ready for review, `staging` label added or removed).
 
 **Map tests expected to fail on Firefox in CI.** The embed map tests that need the map to
 render (`dataset-map.e2e.spec.ts` legend test, `dataset-map-popup.e2e.spec.ts`) are marked
