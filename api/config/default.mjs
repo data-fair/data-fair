@@ -65,6 +65,8 @@ export default {
   privateCatalogsUrl: null,
   privateEventsUrl: null,
   privatePortalsManagerUrl: null,
+  // the portal server (renders the client portals): checked by the platform ping
+  privatePortalUrl: null,
   privateProcessingsUrl: null,
   privateMetricsUrl: null,
   privateAgentsUrl: null,

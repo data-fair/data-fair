@@ -73,16 +73,23 @@ test.describe('root', () => {
     await assert.rejects(testSuperadminPersonal.get('/api/v1/admin/status'), (err: any) => err.status === 403)
     const res = await testSuperadmin.get('/api/v1/admin/status')
     assert.equal(res.status, 200)
-    assert.equal(res.data.details.length, 5)
-    // in dev mode, nuxt check fails (no nuxt-dist), so status may be 'error'
-    const nonNuxtDetails = res.data.details.filter((d: any) => d.name !== 'nuxt')
-    assert.ok(nonNuxtDetails.every((d: any) => d.status === 'ok'))
+    // data-fair's own dependencies only: no check of simple-directory
+    assert.deepEqual(res.data.details.map((d: any) => d.name), ['mongodb', 'elasticsearch', 'data-dir', 'clamav'])
+    assert.ok(res.data.details.every((d: any) => d.status === 'ok'))
   })
 
   test('Ping service', async () => {
-    // in dev mode, ping may return 'error' due to missing nuxt-dist
-    const res = await anonymous.get('/api/v1/ping', { validateStatus: () => true })
-    assert.ok(res.status === 200 || res.status === 500)
+    const res = await anonymous.get('/api/v1/ping')
+    assert.equal(res.status, 200)
+    assert.equal(res.data, 'ok')
+    assert.match(String(res.headers['cache-control']), /no-store/)
+  })
+
+  test('Platform ping', async () => {
+    const res = await anonymous.get('/api/v1/platform/ping')
+    assert.equal(res.status, 200)
+    assert.equal(res.data, 'ok')
+    assert.match(String(res.headers['cache-control']), /no-store/)
   })
 
   test('Check identities secret key', async () => {

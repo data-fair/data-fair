@@ -1,5 +1,7 @@
 import express from 'express'
-import * as status from './status.js'
+import { createPingHandler, sendPing } from '@data-fair/lib-express'
+import { ownChecks } from '../../admin/health.ts'
+import { getPlatformStatus } from '../utils/platform-status.ts'
 import apiDocs from '../../../contract/api-docs.ts'
 import { readAgentSkill } from '../../../contract/agent-skills.ts'
 import projections from '../../../contract/projections.js'
@@ -18,7 +20,11 @@ const remoteServices = config.remoteServices.map((s: any) => ({ ...s }))
 
 // allowAnyScope: these routes only read the session for identity or serve public data, a scoped
 // session reaches them whatever its scopes (POST /_check-api stays unmarked)
-router.get('/ping', allowAnyScope, status.ping)
+router.get('/ping', createPingHandler(ownChecks))
+
+// the diffusion status of the platform (data-fair's reads, simple-directory, portals): the main
+// monitor of the platform's availability, memoized so that anonymous calls do not multiply checks
+router.get('/platform/ping', (req, res, next) => sendPing(getPlatformStatus())(req, res, next))
 
 router.get('/api-docs.json', allowAnyScope, (req, res) => {
   const session = reqSession(req)

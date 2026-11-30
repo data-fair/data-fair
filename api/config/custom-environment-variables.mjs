@@ -105,6 +105,7 @@ export default {
   privateCatalogsUrl: 'PRIVATE_CATALOGS_URL',
   privateEventsUrl: 'PRIVATE_EVENTS_URL',
   privatePortalsManagerUrl: 'PRIVATE_PORTALS_MANAGER_URL',
+  privatePortalUrl: 'PRIVATE_PORTAL_URL',
   privateProcessingsUrl: 'PRIVATE_PROCESSINGS_URL',
   privateMetricsUrl: 'PRIVATE_METRICS_URL',
   privateAgentsUrl: 'PRIVATE_AGENTS_URL',

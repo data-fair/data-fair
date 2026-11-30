@@ -183,6 +183,9 @@
     "privatePortalsManagerUrl": {
       "type": ["string", "null"]
     },
+    "privatePortalUrl": {
+      "type": ["string", "null"]
+    },
     "privateProcessingsUrl": {
       "type": ["string", "null"]
     },
