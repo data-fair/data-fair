@@ -114,7 +114,13 @@ test.describe('bin admin API', () => {
     const dashboard = (await testUser1Org.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'bin dashboard' })).data
     const utility = await sendDataset('datasets/dataset1.csv', testUser1Org, {}, { partOf: { type: 'application', id: dashboard.id } })
     await testUser1Org.delete(`/api/v1/datasets/${utility.id}`)
+    // a fragment shelved on its own names its parent, live for now
+    const alone = (await testUser1Org.get('/api/v1/bin')).data.results.find((r: any) => r.id === utility.id)
+    assert.deepEqual(alone.parent, { type: 'application', id: dashboard.id, title: 'bin dashboard', shelved: false })
     await testUser1Org.delete(`/api/v1/applications/${dashboard.id}`)
+    const withParent = (await testUser1Org.get('/api/v1/bin')).data.results
+    assert.equal(withParent.find((r: any) => r.id === utility.id).parent.shelved, true)
+    assert.equal(withParent.find((r: any) => r.id === dashboard.id).parent, undefined)
     const raw = await getRawDataset(utility.id)
     assert.equal(raw.shelved.cascade, undefined, 'keeps its own marker')
 

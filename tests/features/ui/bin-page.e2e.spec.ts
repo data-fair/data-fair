@@ -1,5 +1,5 @@
 import { test, expect } from '../../fixtures/login.ts'
-import { axiosAuth, clean } from '../../support/axios.ts'
+import { axiosAuth, clean, mockAppUrl } from '../../support/axios.ts'
 import { waitForFinalize } from '../../support/workers.ts'
 
 const baseUrl = `http://${process.env.DEV_HOST}:${process.env.NGINX_PORT}`
@@ -49,6 +49,16 @@ test.describe('bin page', () => {
     await expect(page.getByText('« Bin UI » a été restauré')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Ouvrir' })).toBeVisible()
     await expect(page.locator('tr').filter({ hasText: 'Bin UI' })).toHaveCount(0)
+
+    // a fragment deleted alone names its parent
+    const dashboard = (await ax.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'Bin UI dashboard' })).data
+    await ax.post('/api/v1/datasets/bin-ui-fragment', { isRest: true, title: 'Bin UI fragment', schema: [{ key: 'str', type: 'string' }], partOf: { type: 'application', id: dashboard.id } })
+    await waitForFinalize(ax, 'bin-ui-fragment')
+    await ax.delete('/api/v1/datasets/bin-ui-fragment')
+    await page.reload()
+    const fragmentRow = page.locator('tr').filter({ hasText: 'Bin UI fragment' })
+    await expect(fragmentRow.getByText('Fragment de l\'application « Bin UI dashboard »')).toBeVisible({ timeout: 15000 })
+    await ax.delete('/api/v1/bin/datasets/bin-ui-fragment')
 
     // the dataset is back
     await page.goto(`${baseUrl}/data-fair/dataset/bin-ui`)

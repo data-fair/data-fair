@@ -56,6 +56,15 @@
                 >
                   {{ t('fragments', { n: item.fragments }, item.fragments) }}
                 </div>
+                <div
+                  v-if="item.parent"
+                  class="text-body-small text-medium-emphasis"
+                >
+                  {{ t(item.parent.type === 'dataset' ? 'fragmentOfDataset' : 'fragmentOfApplication', { title: item.parent.title || item.parent.id }) }}
+                  <template v-if="item.parent.shelved">
+                    {{ t('parentShelved') }}
+                  </template>
+                </div>
               </td>
               <td>{{ item.owner.department ? (item.owner.departmentName || item.owner.department) : '—' }}</td>
               <td>{{ item.shelved.by.name }}</td>
@@ -137,6 +146,9 @@ fr:
   purgeAt: Suppression définitive
   size: Taille
   fragments: "+ {n} fragment | + {n} fragment | + {n} fragments"
+  fragmentOfDataset: "Fragment du jeu de données « {title} »"
+  fragmentOfApplication: "Fragment de l'application « {title} »"
+  parentShelved: (dans la corbeille, à restaurer en premier)
   remaining: "dans {n} jour | dans {n} jour | dans {n} jours"
   imminent: imminente
   restore: Restaurer
@@ -162,6 +174,9 @@ en:
   purgeAt: Permanent deletion
   size: Size
   fragments: "+ {n} fragment | + {n} fragment | + {n} fragments"
+  fragmentOfDataset: "Fragment of the dataset \"{title}\""
+  fragmentOfApplication: "Fragment of the application \"{title}\""
+  parentShelved: (in the bin, restore it first)
   remaining: "in {n} day | in {n} day | in {n} days"
   imminent: imminent
   restore: Restore
@@ -190,6 +205,7 @@ type BinItem = {
   storage?: { size: number }
   fragments: number
   purgeAt: string
+  parent?: { type: 'dataset' | 'application', id: string, title?: string, shelved: boolean }
 }
 
 const { t, locale } = useI18n()

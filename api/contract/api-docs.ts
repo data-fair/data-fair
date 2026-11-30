@@ -670,6 +670,11 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
                             shelved: { type: 'object', description: 'Date (`at`) et auteur (`by`) du placement dans la corbeille.' },
                             storage: { type: 'object', description: 'Espace libéré par la suppression définitive : la ressource et ses fragments.', properties: { size: { type: 'integer' } } },
                             fragments: { type: 'integer', description: 'Nombre de fragments placés dans la corbeille avec cette ressource.' },
+                            parent: {
+                              type: 'object',
+                              description: 'Pour un fragment placé seul dans la corbeille : sa ressource parente, active ou elle-même dans la corbeille.',
+                              properties: { type: { type: 'string', enum: ['dataset', 'application'] }, id: { type: 'string' }, title: { type: 'string' }, shelved: { type: 'boolean' } }
+                            },
                             purgeAt: { type: 'string', format: 'date-time', description: 'Date de suppression définitive.' }
                           }
                         }

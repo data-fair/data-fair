@@ -11,6 +11,7 @@ import * as notifications from '../misc/utils/notifications.ts'
 import catalogsPublicationQueue from '../misc/utils/catalogs-publication-queue.ts'
 import { clearApplicationKeysCaches } from '../misc/utils/application-key.ts'
 import { findFragments, deleteFragments, getParent } from '../fragments/service.ts'
+import type { PartOf } from '../fragments/operations.ts'
 import { syncDataset as syncRemoteService } from '../remote-services/service.ts'
 import { memoizedGetDataset, mergeDraft, deleteDatasetAndFragments } from '../datasets/service.ts'
 import { updateTotalStorage } from '../datasets/utils/storage.ts'
@@ -212,6 +213,8 @@ export type BinItem = {
   storage?: { size: number }
   fragments: number
   purgeAt: string
+  /** a fragment shelved on its own: its parent, live or itself in the bin */
+  parent?: { type: PartOf['type'], id: string, title?: string, shelved: boolean }
 }
 
 /**
@@ -251,6 +254,7 @@ export const listBin = async (account: OwnerLike, q?: string): Promise<{ count: 
         fragments: 0,
         purgeAt: new Date(new Date(doc.shelved.at).getTime() + retentionDays * 86400000).toISOString()
       }
+      if (doc.partOf) item.parent = { type: doc.partOf.type, id: doc.partOf.id, shelved: false }
       if (type === 'datasets' && doc.storage?.size !== undefined) item.storage = { size: doc.storage.size }
       results.push(item)
     }
@@ -259,6 +263,18 @@ export const listBin = async (account: OwnerLike, q?: string): Promise<{ count: 
     const key = `${item.type === 'datasets' ? 'dataset' : 'application'}:${item.id}`
     item.fragments = cascaded[key] ?? 0
     if (cascadedSize[key]) item.storage = { size: (item.storage?.size ?? 0) + cascadedSize[key] }
+  }
+  // the parents of the fragments shelved on their own, read raw: a parent may be in the bin too
+  for (const parentType of ['dataset', 'application'] as const) {
+    const ids = [...new Set(results.filter(item => item.parent?.type === parentType).map(item => item.parent!.id))]
+    if (!ids.length) continue
+    const parents = await collection(parentType === 'dataset' ? 'datasets' : 'applications')
+      .find({ id: { $in: ids } }).project({ _id: 0, id: 1, title: 1, shelved: 1 }).toArray()
+    const byId = new Map(parents.map(p => [p.id, p]))
+    for (const item of results) {
+      const parent = item.parent?.type === parentType ? byId.get(item.parent.id) : undefined
+      if (parent) Object.assign(item.parent!, { title: parent.title, shelved: !!parent.shelved })
+    }
   }
   results.sort((a, b) => b.shelved.at.localeCompare(a.shelved.at))
   return { count: results.length, results }

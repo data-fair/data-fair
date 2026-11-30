@@ -392,6 +392,21 @@ test.describe('shelve and restore', () => {
     assert.equal((await testUser1Org.get(`/api/v1/datasets/${virtual.id}/lines`)).data.total, 4)
   })
 
+  test('a fragment child deleted alone leaves the lines of its virtual parent', async () => {
+    await enableBin()
+    const virtual = (await testUser1Org.post('/api/v1/datasets', { isVirtual: true, virtual: { children: [] }, title: 'bin virtual with fragments' })).data
+    const childA = await sendDataset('datasets/dataset1.csv', testUser1Org, {}, { partOf: { type: 'dataset', id: virtual.id } })
+    const childB = await sendDataset('datasets/dataset1.csv', testUser1Org, {}, { partOf: { type: 'dataset', id: virtual.id } })
+    await testUser1Org.patch(`/api/v1/datasets/${virtual.id}`, { virtual: { children: [childA.id, childB.id] } })
+    await waitForFinalize(testUser1Org, virtual.id)
+    assert.equal((await testUser1Org.get(`/api/v1/datasets/${virtual.id}/lines`)).data.total, 4)
+
+    await testUser1Org.delete(`/api/v1/datasets/${childA.id}`)
+    assert.equal((await getRawDataset(childA.id)).shelved.cascade, undefined)
+    await waitForFinalize(testUser1Org, virtual.id)
+    assert.equal((await testUser1Org.get(`/api/v1/datasets/${virtual.id}/lines`)).data.total, 2)
+  })
+
   test('an explicit create on a shelved id answers 409, a derived slug gets another one', async () => {
     await enableBin()
     await testUser1Org.put('/api/v1/datasets/my-ds', { isRest: true, title: 'my ds', schema: [] })
