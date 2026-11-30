@@ -11,7 +11,8 @@
     <v-btn
       :text="t('refreshStatuses')"
       :loading="statusesLoading"
-      variant="tonal"
+      color="primary"
+      variant="text"
       class="mb-2"
       @click="fetchStatuses"
     />
@@ -35,7 +36,7 @@
           v-for="check of statuses[service.name]?.status?.details ?? []"
           :key="check.name"
           :color="check.status === 'ok' ? 'success' : 'error'"
-          variant="tonal"
+          variant="outlined"
           size="small"
         >
           {{ check.name }} · {{ check.timeInMs }} ms
@@ -46,7 +47,7 @@
         :key="check.name"
         type="error"
         density="compact"
-        variant="tonal"
+        variant="outlined"
         class="mb-2"
       >
         {{ check.name }} : {{ check.message }}
