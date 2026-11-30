@@ -20,11 +20,11 @@ const remoteServices = config.remoteServices.map((s: any) => ({ ...s }))
 
 // allowAnyScope: these routes only read the session for identity or serve public data, a scoped
 // session reaches them whatever its scopes (POST /_check-api stays unmarked)
-router.get('/ping', createPingHandler(ownChecks))
+router.get('/ping', allowAnyScope, createPingHandler(ownChecks))
 
 // the diffusion status of the platform (data-fair's reads, simple-directory, portals): the main
 // monitor of the platform's availability, memoized so that anonymous calls do not multiply checks
-router.get('/platform/ping', (req, res, next) => sendPing(getPlatformStatus())(req, res, next))
+router.get('/platform/ping', allowAnyScope, (req, res, next) => sendPing(getPlatformStatus())(req, res, next))
 
 router.get('/api-docs.json', allowAnyScope, (req, res) => {
   const session = reqSession(req)
