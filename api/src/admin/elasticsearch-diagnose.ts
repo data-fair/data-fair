@@ -43,7 +43,18 @@ export type NodeSummary = {
   maxShardsPerNode: number | null
   breakers: Record<string, { tripped: number }>
   threadPoolsOfInterest: Array<{ name: string, active: number, queue: number, rejected: number }>
-  indexingPressure: { currentCombinedBytes: number, currentPrimaryBytes: number, currentCoordinatingBytes: number } | null
+  // current bytes, and the writes refused since the node started (a 429 to the bulk client)
+  indexingPressure: {
+    currentCombinedBytes: number
+    currentPrimaryBytes: number
+    currentCoordinatingBytes: number
+    coordinatingRejections: number
+    primaryRejections: number
+  } | null
+  // the real memory estimate against the limit of the parent breaker, the one that trips on a full heap
+  parentBreaker: { estimatedBytes: number, limitBytes: number } | null
+  // old generation collections since the node started: frequent ones mean a heap too small for its load
+  oldGc: { count: number, timeMs: number } | null
 }
 
 export type LongTaskCategory = 'search' | 'write' | 'admin' | 'other'
@@ -180,13 +191,24 @@ export const mapNodes = (
     const threadPoolsOfInterest = tpList.slice(0, 10)
 
     const pressure = raw.indexing_pressure?.memory?.current
+    const pressureTotal = raw.indexing_pressure?.memory?.total
     const indexingPressure = pressure
       ? {
           currentCombinedBytes: Number(pressure.combined_coordinating_and_primary_in_bytes ?? 0),
           currentPrimaryBytes: Number(pressure.primary_in_bytes ?? 0),
-          currentCoordinatingBytes: Number(pressure.coordinating_in_bytes ?? 0)
+          currentCoordinatingBytes: Number(pressure.coordinating_in_bytes ?? 0),
+          coordinatingRejections: Number(pressureTotal?.coordinating_rejections ?? 0),
+          primaryRejections: Number(pressureTotal?.primary_rejections ?? 0)
         }
       : null
+
+    const parent = raw.breakers?.parent
+    const parentBreaker = parent?.limit_size_in_bytes != null
+      ? { estimatedBytes: Number(parent.estimated_size_in_bytes ?? 0), limitBytes: Number(parent.limit_size_in_bytes) }
+      : null
+
+    const old = raw.jvm?.gc?.collectors?.old
+    const oldGc = old ? { count: Number(old.collection_count ?? 0), timeMs: Number(old.collection_time_in_millis ?? 0) } : null
 
     result.push({
       id,
@@ -206,7 +228,9 @@ export const mapNodes = (
       maxShardsPerNode: allocSettings.maxShardsPerNode,
       breakers,
       threadPoolsOfInterest,
-      indexingPressure
+      indexingPressure,
+      parentBreaker,
+      oldGc
     })
   }
   return result
