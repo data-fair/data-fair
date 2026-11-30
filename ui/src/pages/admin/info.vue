@@ -41,7 +41,12 @@
           class="align-top"
         >
           <td class="py-2">
-            {{ t('services.' + service.name) }}
+            <div>{{ t('services.' + service.name) }}</div>
+            <a
+              :href="`https://github.com/${service.name}`"
+              target="_blank"
+              class="text-body-small text-medium-emphasis"
+            ><code>{{ service.name }}</code></a>
           </td>
           <td
             v-if="service.error"
