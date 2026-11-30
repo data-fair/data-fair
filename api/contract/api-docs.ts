@@ -668,7 +668,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
                             title: { type: 'string' },
                             owner: { type: 'object' },
                             shelved: { type: 'object', description: 'Date (`at`) et auteur (`by`) du placement dans la corbeille.' },
-                            storage: { type: 'object', properties: { size: { type: 'integer' } } },
+                            storage: { type: 'object', description: 'Espace libéré par la suppression définitive : la ressource et ses fragments.', properties: { size: { type: 'integer' } } },
                             fragments: { type: 'integer', description: 'Nombre de fragments placés dans la corbeille avec cette ressource.' },
                             purgeAt: { type: 'string', format: 'date-time', description: 'Date de suppression définitive.' }
                           }

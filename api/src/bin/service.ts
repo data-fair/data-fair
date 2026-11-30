@@ -224,6 +224,8 @@ export const listBin = async (account: OwnerLike, q?: string): Promise<{ count: 
   // an item claimed by a running purge is already gone for the user (a stale claim shows again, to be purged)
   const filter: Record<string, any> = { ...binAudienceFilter(account), ...onlyShelved, ...purgeClaimableFilter(new Date()) }
   const cascaded: Record<string, number> = {}
+  // the size of an item is what its permanent deletion frees: its own storage and its dataset fragments'
+  const cascadedSize: Record<string, number> = {}
   const results: BinItem[] = []
   for (const type of ['datasets', 'applications'] as const) {
     const docs: any[] = await collection(type).find(filter).project({ _id: 0, id: 1, slug: 1, title: 1, owner: 1, shelved: 1, partOf: 1, 'storage.size': 1 }).toArray()
@@ -231,7 +233,11 @@ export const listBin = async (account: OwnerLike, q?: string): Promise<{ count: 
     for (const doc of docs) {
       if (doc.shelved.cascade) {
         // counted whatever the filter, a search on the parent does not hide its fragments
-        if (doc.partOf) cascaded[`${doc.partOf.type}:${doc.partOf.id}`] = (cascaded[`${doc.partOf.type}:${doc.partOf.id}`] ?? 0) + 1
+        if (doc.partOf) {
+          const parentKey = `${doc.partOf.type}:${doc.partOf.id}`
+          cascaded[parentKey] = (cascaded[parentKey] ?? 0) + 1
+          if (doc.storage?.size) cascadedSize[parentKey] = (cascadedSize[parentKey] ?? 0) + doc.storage.size
+        }
         continue
       }
       if (regexp && !regexp.test(doc.title ?? '') && !regexp.test(doc.slug ?? '')) continue
@@ -249,7 +255,11 @@ export const listBin = async (account: OwnerLike, q?: string): Promise<{ count: 
       results.push(item)
     }
   }
-  for (const item of results) item.fragments = cascaded[`${item.type === 'datasets' ? 'dataset' : 'application'}:${item.id}`] ?? 0
+  for (const item of results) {
+    const key = `${item.type === 'datasets' ? 'dataset' : 'application'}:${item.id}`
+    item.fragments = cascaded[key] ?? 0
+    if (cascadedSize[key]) item.storage = { size: (item.storage?.size ?? 0) + cascadedSize[key] }
+  }
   results.sort((a, b) => b.shelved.at.localeCompare(a.shelved.at))
   return { count: results.length, results }
 }

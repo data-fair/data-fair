@@ -117,7 +117,7 @@ yet expired, and one failing item is logged (`bin-purge-item`) without blocking 
 
 - `GET /api/v1/bin`: the bin of the active account (organization root, or one department),
   newest first, `?q=` an escaped regex on title and slug. 404 if the bin is not active, 403 unless
-  org or department admin (`canSeeBin`). Items carry `purgeAt` and `fragments`.
+  org or department admin (`canSeeBin`). Items carry `purgeAt`, `fragments` and `storage.size`, what the permanent deletion frees: the item's own storage plus its cascaded dataset fragments' (an application or a virtual dataset has none of its own).
 - `POST /api/v1/bin/:type/:id/_restore` and `DELETE /api/v1/bin/:type/:id` (`type` is `datasets`
   or `applications`): admin of the item's owner or department. 204.
 - `GET /api/v1/settings/:type/:id/bin`: `{ active, retentionDays }`, readable by any member of the

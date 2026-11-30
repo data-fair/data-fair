@@ -97,6 +97,10 @@ test.describe('bin admin API', () => {
 
     const list = (await testUser1Org.get('/api/v1/bin')).data
     assert.deepEqual(list.results.map((r: any) => [r.type, r.id, r.fragments]), [['applications', dashboard.id, 1]])
+    // the size of an item is what its permanent deletion frees: its own storage and its fragments'
+    const utilitySize = (await getRawDataset(utility.id)).storage.size
+    assert.ok(utilitySize > 0)
+    assert.equal(list.results[0].storage?.size, utilitySize)
     await assert.rejects(testUser1Org.post(`/api/v1/bin/datasets/${utility.id}/_restore`), { status: 404 })
     await assert.rejects(testUser1Org.delete(`/api/v1/bin/datasets/${utility.id}`), { status: 404 })
 
