@@ -602,6 +602,30 @@ router.post('/api-keys-expiration/run', async (req, res, next) => {
   }
 })
 
+// Create an index named after a dataset and referenced by no alias, as left by a failed delete
+router.post('/es-leak-index/:datasetId', async (req, res, next) => {
+  try {
+    const { indexPrefix } = await import('../../datasets/es/manage-indices.ts')
+    const dataset = await mongo.datasets.findOne({ id: req.params.datasetId })
+    if (!dataset) return res.status(404).json({ error: 'dataset not found' })
+    const index = `${indexPrefix(dataset)}-${Date.now()}`
+    await es.client.indices.create({ index })
+    res.json({ index })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Run the orphan indices sweep on the indices of one dataset, with a configurable grace period
+router.post('/orphan-indices/run', async (req, res, next) => {
+  try {
+    const { runOnce } = await import('../../datasets/es/orphan-indices-worker.ts')
+    res.json(await runOnce({ graceMs: req.body.graceMs, datasetId: req.body.datasetId }))
+  } catch (err) {
+    next(err)
+  }
+})
+
 // Count ES indices matching a dataset prefix
 router.get('/dataset-es-indices-count/:datasetId', async (req, res, next) => {
   try {

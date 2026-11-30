@@ -36,6 +36,8 @@ Deliberate exceptions, which must see shelved resources:
   `updateTotalStorage` until purged;
 - fragments `getParent` and `findFragments` (the cascade needs them);
 - admin Elasticsearch diagnostics.
+- the orphan indices sweep (`datasets/es/orphan-indices-worker.ts`): a shelved dataset's index is
+  not an orphan, it is kept for the restore until the purge.
 
 **Workers.** `taskFilter` (`api/src/workers/index.ts`) adds `notShelved` to every task except
 `binAllowedTasks` (`datasets: ['historize', 'historizeLines']`): the integrity outbox must drain,
