@@ -2,7 +2,7 @@ import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import FormData from 'form-data'
 import { axiosAuth, clean, waitForWorkerIdle } from '../../../support/axios.ts'
-import { waitForFinalize, waitForDatasetError, doAndWaitForFinalize, waitForJournalEvent } from '../../../support/workers.ts'
+import { waitForFinalize, waitForDatasetError, doAndWaitForFinalize, waitForJournalEvent, datasetEsIndicesCount } from '../../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
 
@@ -122,6 +122,10 @@ test.describe('file dataset unique constraint', () => {
 
     const diag = await fetchDiagnostic(ds.id)
     assert.equal(diag.status, 200)
+
+    // the failed reindex deleted its temporary index, the production one still serves the lines
+    assert.equal(await datasetEsIndicesCount(ds.id), 1)
+    assert.equal((await testUser1.get(`/api/v1/datasets/${ds.id}/lines`)).data.total, 4)
   })
 
   test('dropping the constraint of an error-state dataset lets it re-finalize', async () => {

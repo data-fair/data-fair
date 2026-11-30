@@ -104,6 +104,14 @@
         <template #item.heapUsedPct="{ item }">
           {{ pctOrDash(item.heapUsedPct) }}
         </template>
+        <template #item.parentBreaker="{ item }">
+          <span
+            v-if="item.parentBreaker"
+            :class="(parentBreakerPct(item) ?? 0) >= 85 ? 'text-warning font-weight-bold' : ''"
+            :title="`${formatBytes(item.parentBreaker.estimatedBytes, locale)} / ${formatBytes(item.parentBreaker.limitBytes, locale)}`"
+          >{{ pctOrDash(parentBreakerPct(item)) }}</span>
+          <span v-else>—</span>
+        </template>
         <template #item.cpuPct="{ item }">
           {{ pctOrDash(item.cpuPct) }}
         </template>
@@ -176,6 +184,17 @@
                   combined={{ formatBytes(item.indexingPressure.currentCombinedBytes, locale) }},
                   primary={{ formatBytes(item.indexingPressure.currentPrimaryBytes, locale) }},
                   coord={{ formatBytes(item.indexingPressure.currentCoordinatingBytes, locale) }}
+                  <br>
+                  <strong>{{ t('nodes.indexingRejections') }}:</strong>
+                  coord={{ item.indexingPressure.coordinatingRejections }},
+                  primary={{ item.indexingPressure.primaryRejections }}
+                </div>
+                <div
+                  v-if="item.oldGc"
+                  class="mt-2"
+                >
+                  <strong>{{ t('nodes.oldGc') }}:</strong>
+                  {{ item.oldGc.count }} ({{ Math.round(item.oldGc.timeMs / 1000) }} s)
                 </div>
               </div>
             </td>
@@ -613,6 +632,8 @@ fr:
     breakers: Disjoncteurs déclenchés
     threadPools: Pools de threads (queue / rejected)
     indexingPressure: Pression d'indexation
+    indexingRejections: Écritures refusées depuis le démarrage
+    oldGc: Collectes old GC depuis le démarrage
     shardCap: Proche de la limite de shards par nœud
   longTasks:
     title: Tâches longues
@@ -670,6 +691,8 @@ en:
     breakers: Tripped breakers
     threadPools: Thread pools (queue / rejected)
     indexingPressure: Indexing pressure
+    indexingRejections: Writes refused since the node started
+    oldGc: Old GC collections since the node started
     shardCap: Near per-node shard cap
   longTasks:
     title: Long-running tasks
@@ -785,10 +808,16 @@ const clusterKpis = computed(() => {
   ]
 })
 
+// the parent breaker trips when the real heap usage reaches its limit (95% of the heap by default)
+const parentBreakerPct = (node: any): number | null => node.parentBreaker?.limitBytes
+  ? (node.parentBreaker.estimatedBytes / node.parentBreaker.limitBytes) * 100
+  : null
+
 const nodeHeaders = [
   { title: 'name', key: 'name' },
   { title: 'roles', key: 'roles' },
   { title: 'heap', key: 'heapUsedPct' },
+  { title: 'parent breaker', key: 'parentBreaker' },
   { title: 'cpu', key: 'cpuPct' },
   { title: 'load 1m', key: 'load1m' },
   { title: 'disk', key: 'disk' },

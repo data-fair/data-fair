@@ -245,14 +245,17 @@ const realtimeChecks = (dataset: any, esInfos: any, config: DiagnoseConfig): War
     }
   }
 
-  const allIndices: any[] = esInfos.indices ?? []
-  if (allIndices.length > 1) {
-    const aliasedName = esInfos.index?.index
-    const orphans = allIndices.map(i => i.index).filter(name => name !== aliasedName)
+  // the production and draft indices share the dataset's prefix: an index referenced by any alias
+  // (e.g. the draft one while this is the production view) is not an orphan
+  const aliasedName = esInfos.index?.index
+  const orphans = (esInfos.indices ?? [])
+    .filter((i: any) => i.index !== aliasedName && !Object.keys(i.definition?.aliases ?? {}).length)
+    .map((i: any) => i.index)
+  if (orphans.length) {
     warnings.push({
       code: 'OrphanIndices',
       severity: 'info',
-      message: `${orphans.length} orphan index(es) for this dataset; leftover from failed reindex`,
+      message: `${orphans.length} orphan index(es) for this dataset, referenced by no alias; deleted automatically after 24h`,
       details: { orphans }
     })
   }

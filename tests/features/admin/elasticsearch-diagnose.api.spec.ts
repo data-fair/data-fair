@@ -37,6 +37,11 @@ test.describe('admin/elasticsearch/diagnose', () => {
     for (const n of body.nodes) {
       // null only if the cluster settings call failed entirely
       assert.ok(n.maxShardsPerNode == null || typeof n.maxShardsPerNode === 'number')
+      // the fields of the nodes stats the memory diagnosis relies on, as a real ES returns them
+      assert.ok(n.parentBreaker.limitBytes > 0)
+      assert.equal(typeof n.parentBreaker.estimatedBytes, 'number')
+      assert.equal(typeof n.oldGc.count, 'number')
+      assert.equal(typeof n.indexingPressure.coordinatingRejections, 'number')
     }
     assert.ok(body.longTasks)
     assert.ok(body.longTasks.search)
