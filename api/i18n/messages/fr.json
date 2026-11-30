@@ -264,6 +264,15 @@
 		},
 		"customMetadata": {
 			"unknown": "métadonnée personnalisée inconnue : {{{key}}}"
+		},
+		"bin": {
+			"notActive": "La corbeille n'est pas activée pour ce compte",
+			"adminOnlyList": "Seuls les administrateurs peuvent consulter la corbeille",
+			"adminOnlyRestore": "Seuls les administrateurs peuvent restaurer depuis la corbeille",
+			"adminOnlyPurge": "Seuls les administrateurs peuvent supprimer définitivement depuis la corbeille",
+			"unknownItem": "Ressource inconnue dans la corbeille",
+			"purging": "Cette ressource est en cours de suppression définitive, elle ne peut plus être restaurée",
+			"parentShelved": "Cette ressource est un fragment d'une ressource qui est elle-même dans la corbeille, restaurez d'abord la ressource parente"
 		}
 	},
 	"appRequire": {
@@ -449,6 +458,14 @@
 			"delete": {
 				"title": "Jeu de données {{{label}}} supprimé",
 				"body": "Le jeu de données {{{label}}} a été supprimé."
+			},
+			"shelve": {
+				"title": "Jeu de données {{{label}}} placé dans la corbeille",
+				"body": "Le jeu de données {{{label}}} a été placé dans la corbeille."
+			},
+			"restore": {
+				"title": "Jeu de données {{{label}}} restauré depuis la corbeille",
+				"body": "Le jeu de données {{{label}}} a été restauré depuis la corbeille."
 			}
 		},
 		"applications": {
@@ -491,6 +508,14 @@
 			"write-keys": {
 				"title": "Clé de protection de l'application {{{label}}} définie",
 				"body": "Une clé de protection a été définie sur l'application {{{label}}}."
+			},
+			"shelve": {
+				"title": "Application {{{label}}} placée dans la corbeille",
+				"body": "L'application {{{label}}} a été placée dans la corbeille."
+			},
+			"restore": {
+				"title": "Application {{{label}}} restaurée depuis la corbeille",
+				"body": "L'application {{{label}}} a été restaurée depuis la corbeille."
 			}
 		},
 		"settings": {

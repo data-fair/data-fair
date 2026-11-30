@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { axiosAuth, clean, checkPendingTasks, anonymousAx, apiUrl } from '../../support/axios.ts'
 import { sendDataset, patchRawDataset, waitForFinalize } from '../../support/workers.ts'
 
-const testUser1Org = await axiosAuth('test_user1@test.com', 'test_org1')
+const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
 
-const setBin = (bin: Record<string, any>) => testUser1Org.patch('/api/v1/settings/organization/test_org1', { bin })
+const setBin = (bin: Record<string, any>) => testUser1Org.patch('/api/v1/settings/organization/test_datafair_org1', { bin })
 const restDataset = async (id: string) => {
   await testUser1Org.post(`/api/v1/datasets/${id}`, { isRest: true, title: id, schema: [{ key: 'str', type: 'string' }] })
   await testUser1Org.post(`/api/v1/datasets/${id}/_bulk_lines`, [{ str: 'a' }])

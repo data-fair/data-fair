@@ -10,12 +10,12 @@ test.describe('bin page', () => {
   })
 
   test('enable the bin, shelve a dataset, restore it, then disable the bin', async ({ page, goToWithAuth }) => {
-    const ax = await axiosAuth('test_user1@test.com', 'test_org1')
+    const ax = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
     await ax.post('/api/v1/datasets/bin-ui', { isRest: true, title: 'Bin UI', schema: [{ key: 'str', type: 'string' }] })
     await waitForFinalize(ax, 'bin-ui')
 
     // enable the bin in the org settings
-    await goToWithAuth('/data-fair/settings', 'test_user1', { org: 'test_org1' })
+    await goToWithAuth('/data-fair/settings', 'test_datafair_user1', { org: 'test_datafair_org1' })
     const features = page.locator('#features')
     await expect(features).toBeVisible({ timeout: 15000 })
     const nav = page.locator('.v-navigation-drawer')

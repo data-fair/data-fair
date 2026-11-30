@@ -4,9 +4,9 @@ import { axios, axiosAuth, clean, checkPendingTasks, config, mockAppUrl } from '
 import { sendDataset, patchRawApplication, clearDatasetCache, getRawApplication, getRawDataset, collectNotifications } from '../../support/workers.ts'
 
 const anonymous = axios()
-const testUser1Org = await axiosAuth('test_user1@test.com', 'test_org1') // admin of test_org1
+const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1') // admin of test_datafair_org1
 
-const shelved = () => ({ at: new Date().toISOString(), by: { id: 'test_user1', name: 'x' } })
+const shelved = () => ({ at: new Date().toISOString(), by: { id: 'test_datafair_user1', name: 'x' } })
 
 test.describe('shelved reads as missing', () => {
   test.beforeEach(async () => {
@@ -63,7 +63,7 @@ test.describe('shelved absent from listings', () => {
     const gone = (await testUser1Org.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'bin gone quokkashelved' })).data
     await patchRawApplication(gone.id, { shelved: shelved() })
 
-    const list = (await testUser1Org.get('/api/v1/applications?owner=organization:test_org1&facets=owner')).data
+    const list = (await testUser1Org.get('/api/v1/applications?owner=organization:test_datafair_org1&facets=owner')).data
     assert.equal(list.count, 1)
     assert.deepEqual(list.results.map((r: any) => r.id), [live.id])
     const facetTotal = Object.values(list.facets.owner).reduce((a: number, f: any) => a + f.count, 0)
@@ -90,7 +90,7 @@ test.describe('shelve and restore', () => {
   })
 
   const enableBin = async () => {
-    await testUser1Org.patch('/api/v1/settings/organization/test_org1', { bin: { active: true } })
+    await testUser1Org.patch('/api/v1/settings/organization/test_datafair_org1', { bin: { active: true } })
   }
   const restore = async (type: 'datasets' | 'applications', id: string) => {
     await testUser1Org.post(`/api/v1/bin/${type}/${id}/_restore`)
@@ -117,7 +117,7 @@ test.describe('shelve and restore', () => {
 
     assert.equal((await testUser1Org.delete(`/api/v1/applications/${dashboard.id}`)).status, 204)
     const raw = await getRawApplication(dashboard.id)
-    assert.equal(raw.shelved.by.id, 'test_user1')
+    assert.equal(raw.shelved.by.id, 'test_datafair_user1')
     assert.equal(raw.shelved.cascade, undefined)
     assert.equal((await getRawDataset(utility.id)).shelved.cascade, true)
     assert.equal((await getRawApplication(subApp.id)).shelved.cascade, true)
@@ -127,7 +127,7 @@ test.describe('shelve and restore', () => {
     await assert.rejects(anonymous.get(`/app/${dashboard.id}/?key=${key}`, { maxRedirects: 0 }), { status: 404 })
     assert.ok(!((await testUser1Org.get(`/api/v1/datasets/${used.id}`)).data.extras?.applications ?? []).find((a: any) => a.id === dashboard.id))
     const shelveNotif = (await notifications.waitForCount(1)).find((n: any) => n.topic.key === `data-fair:application-delete:${dashboard.id}`)
-    assert.equal(shelveNotif?.title, 'Application placée dans la corbeille')
+    assert.equal(shelveNotif?.title.fr, `Application ${dashboard.title} placée dans la corbeille`)
 
     await restore('applications', dashboard.id)
     assert.equal((await testUser1Org.get(`/api/v1/applications/${dashboard.id}`)).status, 200)
@@ -136,7 +136,7 @@ test.describe('shelve and restore', () => {
     assert.equal((await anonymous.get(`/app/${dashboard.id}/?key=${key}`)).status, 200)
     assert.ok((await testUser1Org.get(`/api/v1/datasets/${used.id}`)).data.extras.applications.find((a: any) => a.id === dashboard.id))
     const restoreNotif = (await notifications.getAll()).find((n: any) => n.topic.key === `data-fair:application-restore:${dashboard.id}`)
-    assert.equal(restoreNotif?.title, 'Application restaurée depuis la corbeille')
+    assert.equal(restoreNotif?.title.fr, `Application ${dashboard.title} restaurée depuis la corbeille`)
   })
 
   test('DELETE removes the application when the bin is off', async () => {
@@ -154,7 +154,7 @@ test.describe('shelve and restore', () => {
       assert.ok(err.data.includes('corbeille'), err.data)
       return true
     })
-    const testUser3 = await axiosAuth('test_user3@test.com')
+    const testUser3 = await axiosAuth('test_datafair_user3@test.com')
     await assert.rejects(testUser3.put('/api/v1/applications/my-app', { url: mockAppUrl('monapp1'), title: 'my app' }), { status: 409 })
     const res = await testUser1Org.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'my app' })
     assert.notEqual(res.data.id, 'my-app')

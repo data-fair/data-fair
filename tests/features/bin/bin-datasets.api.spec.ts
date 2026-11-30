@@ -9,10 +9,10 @@ import {
 } from '../../support/workers.ts'
 import { ensureIntegrityBucket, waitForFlagCleared } from '../../support/integrity.ts'
 
-const testUser1Org = await axiosAuth('test_user1@test.com', 'test_org1') // admin of test_org1
-const testSuperadmin = await axiosAuth('test_superadmin@test.com', undefined, true)
+const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1') // admin of test_datafair_org1
+const testSuperadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
 
-const shelved = () => ({ at: new Date().toISOString(), by: { id: 'test_user1', name: 'x' } })
+const shelved = () => ({ at: new Date().toISOString(), by: { id: 'test_datafair_user1', name: 'x' } })
 
 test.describe('shelved reads as missing', () => {
   test.beforeEach(async () => {
@@ -78,13 +78,13 @@ test.describe('shelved absent from listings', () => {
   const publicUrl2 = `http://${process.env.DEV_HOST}:${process.env.NGINX_PORT2}/data-fair`
 
   test('a shelved dataset is absent from the listing, counts, facets, search, id pinning, catalog and activity', async () => {
-    await testUser1Org.post('/api/v1/settings/organization/test_org1/publication-sites', { type: 'data-fair-portals', id: 'portal1', url: 'http://' + process.env.DEV_HOST + ':' + process.env.NGINX_PORT2 })
+    await testUser1Org.post('/api/v1/settings/organization/test_datafair_org1/publication-sites', { type: 'data-fair-portals', id: 'portal1', url: 'http://' + process.env.DEV_HOST + ':' + process.env.NGINX_PORT2 })
     await clearPublicationSitesCache()
     const live = (await testUser1Org.post('/api/v1/datasets/bin-live', { isRest: true, title: 'bin live quokkalive', schema: [], publicationSites: ['data-fair-portals:portal1'] })).data
     const gone = (await testUser1Org.post('/api/v1/datasets/bin-gone', { isRest: true, title: 'bin gone quokkashelved', schema: [], publicationSites: ['data-fair-portals:portal1'] })).data
     await patchRawDataset(gone.id, { shelved: shelved() })
 
-    const list = (await testUser1Org.get('/api/v1/datasets?owner=organization:test_org1&facets=owner')).data
+    const list = (await testUser1Org.get('/api/v1/datasets?owner=organization:test_datafair_org1&facets=owner')).data
     assert.equal(list.count, 1)
     assert.deepEqual(list.results.map((r: any) => r.id), [live.id])
     const facetTotal = Object.values(list.facets.owner).reduce((a: number, f: any) => a + f.count, 0)
@@ -235,7 +235,7 @@ test.describe('shelved is inert', () => {
     assert.equal(errored.status, 'error')
     const journal = (await ax.get('/api/v1/datasets/bin-slave/journal')).data
     const errorEvent = journal.find((e: any) => e.type === 'error')
-    assert.ok(errorEvent?.data?.includes('jeu de données de référence inconnu bin-master'), JSON.stringify(errorEvent))
+    assert.ok(errorEvent?.data?.includes('unknown master dataset bin-master'), JSON.stringify(errorEvent))
   })
 
   test('a shelved integrity dataset frozen mid-pipeline raises no integrity-check-stale alert', async () => {
@@ -266,7 +266,7 @@ test.describe('shelved is inert', () => {
     assert.equal(frozen._needsHistorizingLines, true)
     assert.equal(frozen._partialRestStatus, 'updated')
 
-    const run = (await anonymousAx.post(`${apiUrl}/api/v1/test-env/integrity-stale/run`)).data
+    const run = (await anonymousAx.post(`${apiUrl}/api/v1/test-env/integrity-stale/run?prefix=test_datafair_`)).data
     assert.ok(run.alerted.includes('bin-integrity-live'))
     assert.ok(!run.alerted.includes('bin-integrity-shelved'))
     assert.equal((await getRawDataset('bin-integrity-shelved')).integrity.alerts?.['integrity-check-stale'], undefined)
@@ -297,7 +297,7 @@ test.describe('shelve and restore', () => {
   })
 
   const enableBin = async () => {
-    await testUser1Org.patch('/api/v1/settings/organization/test_org1', { bin: { active: true } })
+    await testUser1Org.patch('/api/v1/settings/organization/test_datafair_org1', { bin: { active: true } })
   }
   const restore = async (type: 'datasets' | 'applications', id: string) => {
     await testUser1Org.post(`/api/v1/bin/${type}/${id}/_restore`)
@@ -312,20 +312,20 @@ test.describe('shelve and restore', () => {
     const before = (await testUser1Org.get('/api/v1/datasets/bin-shelve')).data
     const linesBefore = (await testUser1Org.get('/api/v1/datasets/bin-shelve/lines')).data.total
     assert.equal(linesBefore, 2)
-    const limitsBefore = (await testUser1Org.get('/api/v1/limits/organization/test_org1')).data
+    const limitsBefore = (await testUser1Org.get('/api/v1/limits/organization/test_datafair_org1')).data
     const notifications = await collectNotifications()
 
     assert.equal((await testUser1Org.delete('/api/v1/datasets/bin-shelve')).status, 204)
     const raw = await getRawDataset('bin-shelve')
-    assert.equal(raw.shelved.by.id, 'test_user1')
+    assert.equal(raw.shelved.by.id, 'test_datafair_user1')
     assert.ok(raw.shelved.at)
     assert.equal(raw.shelved.cascade, undefined)
     await assert.rejects(testUser1Org.get('/api/v1/datasets/bin-shelve'), { status: 404 })
     await assert.rejects(testUser1Org.get('/api/v1/datasets/bin-shelve/lines'), { status: 404 })
-    const limitsAfter = (await testUser1Org.get('/api/v1/limits/organization/test_org1')).data
+    const limitsAfter = (await testUser1Org.get('/api/v1/limits/organization/test_datafair_org1')).data
     assert.deepEqual(limitsAfter.nb_datasets, limitsBefore.nb_datasets)
     const shelveNotif = (await notifications.waitForCount(1)).find((n: any) => n.topic.key === 'data-fair:dataset-delete:bin-shelve')
-    assert.equal(shelveNotif?.title, 'Jeu de données placé dans la corbeille')
+    assert.match(shelveNotif?.title.fr, /^Jeu de données .* placé dans la corbeille$/)
 
     await restore('datasets', 'bin-shelve')
     assert.equal((await getRawDataset('bin-shelve')).shelved, undefined)
@@ -333,7 +333,7 @@ test.describe('shelve and restore', () => {
     assert.deepEqual(withoutUpdatedAt(after), withoutUpdatedAt(before))
     assert.equal((await testUser1Org.get('/api/v1/datasets/bin-shelve/lines')).data.total, linesBefore)
     const restoreNotif = (await notifications.getAll()).find((n: any) => n.topic.key === 'data-fair:dataset-restore:bin-shelve')
-    assert.equal(restoreNotif?.title, 'Jeu de données restauré depuis la corbeille')
+    assert.match(restoreNotif?.title.fr, /^Jeu de données .* restauré depuis la corbeille$/)
   })
 
   test('DELETE removes the dataset when the bin is off', async () => {
@@ -344,7 +344,7 @@ test.describe('shelve and restore', () => {
 
   test('DELETE removes a user-owned dataset even when the org bin is active', async () => {
     await enableBin()
-    const testUser1 = await axiosAuth('test_user1@test.com')
+    const testUser1 = await axiosAuth('test_datafair_user1@test.com')
     const dataset = await sendDataset('datasets/dataset1.csv', testUser1)
     assert.equal(dataset.owner.type, 'user')
     assert.equal((await testUser1.delete(`/api/v1/datasets/${dataset.id}`)).status, 204)
@@ -404,7 +404,7 @@ test.describe('shelve and restore', () => {
     })
     await assert.rejects(testUser1Org.post('/api/v1/datasets/my-ds', { isRest: true, title: 'my ds', schema: [] }), { status: 409 })
     // ids are globally unique: another owner targeting the shelved id gets the same 409, not a duplicate key crash
-    const testUser3 = await axiosAuth('test_user3@test.com')
+    const testUser3 = await axiosAuth('test_datafair_user3@test.com')
     for (const method of ['put', 'post'] as const) {
       await assert.rejects(testUser3[method]('/api/v1/datasets/my-ds', { isRest: true, title: 'my ds', schema: [] }), (err: any) => {
         assert.equal(err.status, 409)
@@ -443,19 +443,19 @@ test.describe('shelve and restore', () => {
     await enableBin()
     const id = 'bin-master-rs'
     await testUser1Org.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'code', type: 'string' }], masterData: { virtualDatasets: { active: true } } })
-    await testUser1Org.patch('/api/v1/datasets/' + id, { masterData: { virtualDatasets: { active: true }, shareOrgs: [{ id: 'test_org2', name: 'Test Org 2' }, { id: 'test_org3', name: 'Test Org 3' }] } })
+    await testUser1Org.patch('/api/v1/datasets/' + id, { masterData: { virtualDatasets: { active: true }, shareOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }] } })
     const remoteService = () => testSuperadmin.get('/api/v1/remote-services/dataset:' + id, { params: { showAll: true } })
-    assert.deepEqual((await remoteService()).data.privateAccess.map((p: any) => p.id), ['test_org1', 'test_org2', 'test_org3'])
+    assert.deepEqual((await remoteService()).data.privateAccess.map((p: any) => p.id), ['test_datafair_org1', 'test_datafair_org2', 'test_datafair_org3'])
 
     await testUser1Org.delete('/api/v1/datasets/' + id)
     await assert.rejects(remoteService(), { status: 404 })
-    // test_org3 is no longer a partner: the withdrawal re-syncs the remote service of the shelved dataset
-    await anonymousAx.post(`${apiUrl}/api/v1/identities/organization/test_org1`, { name: 'Test Org 1', partners: [{ id: 'test_org2', name: 'Test Org 2' }] }, { headers: { 'x-secret-key': config.secretKeys.identities } })
-    assert.deepEqual((await getRawDataset(id)).masterData.shareOrgs.map((p: any) => p.id), ['test_org2'])
+    // test_datafair_org3 is no longer a partner: the withdrawal re-syncs the remote service of the shelved dataset
+    await anonymousAx.post(`${apiUrl}/api/v1/identities/organization/test_datafair_org1`, { name: 'Test Org 1', partners: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] }, { headers: { 'x-secret-key': config.secretKeys.identities } })
+    assert.deepEqual((await getRawDataset(id)).masterData.shareOrgs.map((p: any) => p.id), ['test_datafair_org2'])
     await assert.rejects(remoteService(), { status: 404 })
 
     await restore('datasets', id)
-    assert.deepEqual((await remoteService()).data.privateAccess.map((p: any) => p.id), ['test_org1', 'test_org2'])
+    assert.deepEqual((await remoteService()).data.privateAccess.map((p: any) => p.id), ['test_datafair_org1', 'test_datafair_org2'])
   })
 
   test('a file dataset with a pending draft is shelved and restored with its draft', async () => {

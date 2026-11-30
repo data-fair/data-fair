@@ -1,7 +1,7 @@
 import mongo from '#mongo'
 import type { Collection } from 'mongodb'
 import log from '@data-fair/lib-node/log.js'
-import { httpError } from '@data-fair/lib-utils/http-errors.js'
+import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
 import type { SessionStateAuthenticated } from '@data-fair/lib-express'
 import { rootSettingsFilter, isMainSettings } from '../settings/operations.ts'
 import escapeStringRegexp from 'escape-string-regexp'
@@ -106,8 +106,7 @@ export const shelveDataset = async (sessionState: SessionStateAuthenticated, dat
 
   log.info(`dataset shelved ${dataset.slug} (${dataset.id})`, { code: 'df.datasets.shelve', ...resourceLogFields('datasets', dataset) })
   await notifications.send({
-    title: 'Jeu de données placé dans la corbeille',
-    body: `${dataset.title} (${dataset.slug})`,
+    ...notifications.eventTexts('datasets.shelve', { title: dataset.title, full: `${dataset.title} (${dataset.slug})` }),
     topic: { key: `data-fair:dataset-delete:${dataset.id}` },
     sender: dataset.owner
   }, sessionState)
@@ -128,14 +127,11 @@ export const shelveApplication = async (sessionState: SessionStateAuthenticated,
 
   log.info(`application shelved ${application.slug} (${application.id})`, { code: 'df.applications.shelve', ...resourceLogFields('applications', application) })
   await notifications.send({
-    title: 'Application placée dans la corbeille',
-    body: `${application.title} (${application.slug})`,
+    ...notifications.eventTexts('applications.shelve', { title: application.title, full: `${application.title} (${application.slug})` }),
     topic: { key: `data-fair:application-delete:${application.id}` },
     sender: application.owner
   }, sessionState)
 }
-
-const purgingMessage = 'Cette ressource est en cours de suppression définitive, elle ne peut plus être restaurée'
 
 /**
  * Take a resource out of the bin, with the fragments shelved along with it. Permissions are the
@@ -144,11 +140,11 @@ const purgingMessage = 'Cette ressource est en cours de suppression définitive,
  */
 export const restore = async (sessionState: SessionStateAuthenticated, type: BinResourceType, id: string): Promise<void> => {
   const doc: any = await collection(type).findOne({ id, ...onlyShelved })
-  if (!doc) throw httpError(404, 'Ressource inconnue dans la corbeille')
-  if (doc.shelved.purging) throw httpError(409, purgingMessage)
+  if (!doc) throw i18nHttpError(404, 'errors.bin.unknownItem')
+  if (doc.shelved.purging) throw i18nHttpError(409, 'errors.bin.purging')
   // a fragment shelved on its own before its parent: the parent must come back first
   if (doc.partOf && !doc.shelved.cascade && (await getParent(doc.partOf))?.shelved) {
-    throw httpError(409, 'Cette ressource est un fragment d\'une ressource qui est elle-même dans la corbeille, restaurez d\'abord la ressource parente')
+    throw i18nHttpError(409, 'errors.bin.parentShelved')
   }
   const parentType = type === 'datasets' ? 'dataset' : 'application'
   const fragments = await findFragments(parentType, id, doc.owner)
@@ -157,7 +153,7 @@ export const restore = async (sessionState: SessionStateAuthenticated, type: Bin
 
   // conditioned on the absence of a purge claim: of a restore and a purge racing, exactly one wins
   const unset = await collection(type).updateOne({ id, ...onlyShelved, 'shelved.purging': { $exists: false } }, { $unset: { shelved: '' } })
-  if (!unset.modifiedCount) throw httpError(409, purgingMessage)
+  if (!unset.modifiedCount) throw i18nHttpError(409, 'errors.bin.purging')
   if (datasets.length) await mongo.datasets.updateMany({ id: { $in: datasets.map(d => d.id) } }, { $unset: { shelved: '' } })
   if (applications.length) await mongo.applications.updateMany({ id: { $in: applications.map(a => a.id) } }, { $unset: { shelved: '' } })
 
@@ -172,8 +168,7 @@ export const restore = async (sessionState: SessionStateAuthenticated, type: Bin
 
   log.info(`${parentType} restored from the bin ${doc.slug} (${doc.id})`, { code: `df.${type}.restore`, ...resourceLogFields(type, doc) })
   await notifications.send({
-    title: type === 'datasets' ? 'Jeu de données restauré depuis la corbeille' : 'Application restaurée depuis la corbeille',
-    body: `${doc.title} (${doc.slug})`,
+    ...notifications.eventTexts(`${type}.restore`, { title: doc.title, full: `${doc.title} (${doc.slug})` }),
     topic: { key: `data-fair:${parentType}-restore:${id}` },
     sender: doc.owner
   }, sessionState)
@@ -265,8 +260,8 @@ export const listBin = async (account: OwnerLike, q?: string): Promise<{ count: 
  */
 export const getBinItem = async (type: BinResourceType, id: string): Promise<any> => {
   const doc = await collection(type).findOne({ id, ...onlyShelved }, { projection: { _id: 0, id: 1, owner: 1, shelved: 1 } })
-  if (!doc || doc.shelved?.cascade) throw httpError(404, 'Ressource inconnue dans la corbeille')
-  if (isPurgeClaimFresh(doc.shelved?.purging, new Date())) throw httpError(409, purgingMessage)
+  if (!doc || doc.shelved?.cascade) throw i18nHttpError(404, 'errors.bin.unknownItem')
+  if (isPurgeClaimFresh(doc.shelved?.purging, new Date())) throw i18nHttpError(409, 'errors.bin.purging')
   return doc
 }
 

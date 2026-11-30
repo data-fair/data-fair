@@ -5,17 +5,17 @@ import { sendDataset, getRawDataset, getRawApplication, waitForFinalize } from '
 import { ensureIntegrityBucket, waitForFlagCleared, revisionsPrefix, listIntegrityKeys, integrityTestStore } from '../../support/integrity.ts'
 import { nhiSession } from '../../support/nhi.ts'
 
-const testUser1Org = await axiosAuth('test_user1@test.com', 'test_org1') // root admin of test_org1
-const testUser4Dep1 = await axiosAuth('test_user4@test.com', 'test_org1') // admin of dep1
-testUser4Dep1.setOrg('test_org1', 'dep1')
-const testUser5Org = await axiosAuth('test_user5@test.com', 'test_org1') // contrib
-const testSuperadmin = await axiosAuth('test_superadmin@test.com', undefined, true)
+const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1') // root admin of test_datafair_org1
+const testUser4Dep1 = await axiosAuth('test_datafair_user4@test.com', 'test_datafair_org1') // admin of dep1
+testUser4Dep1.setOrg('test_datafair_org1', 'dep1')
+const testUser5Org = await axiosAuth('test_datafair_user5@test.com', 'test_datafair_org1') // contrib
+const testSuperadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
 
 const esHost = `localhost:${process.env.ES_PORT}`
-const indicesPrefix = 'dataset-development'
+const indicesPrefix = process.env.INDICES_PREFIX || 'dataset-development'
 
 const enableBin = async (retentionDays?: number) => {
-  await testUser1Org.patch('/api/v1/settings/organization/test_org1', { bin: { active: true, ...(retentionDays ? { retentionDays } : {}) } })
+  await testUser1Org.patch('/api/v1/settings/organization/test_datafair_org1', { bin: { active: true, ...(retentionDays ? { retentionDays } : {}) } })
 }
 const restDataset = async (ax: any, id: string, title = id) => {
   await ax.post(`/api/v1/datasets/${id}`, { isRest: true, title, schema: [{ key: 'str', type: 'string' }] })
@@ -135,13 +135,13 @@ test.describe('bin admin API', () => {
 
     const alias = `${indicesPrefix}-${dataset.id}`
     assert.equal((await testUser1Org.get(`http://${esHost}/${alias}`)).status, 200)
-    const limitsBefore = (await testUser1Org.get('/api/v1/limits/organization/test_org1')).data
+    const limitsBefore = (await testUser1Org.get('/api/v1/limits/organization/test_datafair_org1')).data
 
     await testUser1Org.delete(`/api/v1/datasets/${dataset.id}`)
     await testUser1Org.delete(`/api/v1/applications/${dashboard.id}`)
     assert.equal((await testUser1Org.get('/api/v1/bin')).data.count, 2)
     // shelving alone does not touch the stored data
-    assert.equal((await testUser1Org.get('/api/v1/limits/organization/test_org1')).data.nb_datasets.consumption, limitsBefore.nb_datasets.consumption)
+    assert.equal((await testUser1Org.get('/api/v1/limits/organization/test_datafair_org1')).data.nb_datasets.consumption, limitsBefore.nb_datasets.consumption)
 
     assert.equal((await testUser1Org.delete(`/api/v1/bin/datasets/${dataset.id}`)).status, 204)
     await assert.rejects(getRawDataset(dataset.id), { status: 404 })
@@ -155,7 +155,7 @@ test.describe('bin admin API', () => {
     await assert.rejects(getRawDataset(fragment.id), { status: 404 }, 'the cascaded fragment is purged too')
     assert.equal((await testUser1Org.get('/api/v1/bin')).data.count, 0)
 
-    const limitsAfter = (await testUser1Org.get('/api/v1/limits/organization/test_org1')).data
+    const limitsAfter = (await testUser1Org.get('/api/v1/limits/organization/test_datafair_org1')).data
     assert.equal(limitsAfter.nb_datasets.consumption, limitsBefore.nb_datasets.consumption - 2)
     assert.ok(limitsAfter.store_bytes.consumption < limitsBefore.store_bytes.consumption)
     await assert.rejects(testUser1Org.delete(`/api/v1/bin/datasets/${dataset.id}`), { status: 404 })
