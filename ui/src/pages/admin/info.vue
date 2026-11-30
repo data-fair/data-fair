@@ -20,98 +20,130 @@
       </v-expansion-panel>
     </v-expansion-panels>
 
-    <div
-      v-for="service of services"
-      :key="service.name"
+    <v-table
+      density="compact"
+      class="mt-4"
     >
-      <h2 class="text-title-large mt-4">
-        {{ t('services.' + service.name) }}
-      </h2>
-      <v-alert
-        v-if="service.error"
-        type="error"
-      >
-        {{ service.error }}
-      </v-alert>
-      <v-progress-circular
-        v-else-if="!service.loaded"
-        indeterminate
-        size="16"
-      />
-      <p v-else>
-        <img
-          v-if="service.version"
-          :alt="`Version installée : ${service.version}`"
-          :src="`https://img.shields.io/badge/${encodeURIComponent(t('installed') + '-' + service.version.replace(/-/g, '--') + '-green')}`"
-          :href="`https://github.com/${service.name}/releases`"
-          :title="serviceTitle(service)"
-          class="mr-2"
-          target="_blank"
+      <thead>
+        <tr>
+          <th>{{ t('service') }}</th>
+          <th>{{ t('installedVersion') }}</th>
+          <th>{{ t('availableVersion') }}</th>
+          <th v-if="hasStaging">
+            {{ t('staging') }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="service of services"
+          :key="service.name"
+          class="align-top"
         >
-        <a
-          :href="`https://github.com/${service.name}/releases`"
-          target="_blank"
-        >
-          <img
-            alt="Dernière version disponible"
-            :src="`https://img.shields.io/github/v/tag/${service.name}?sort=semver&label=${encodeURIComponent(t('available'))}`"
+          <td class="py-2">
+            {{ t('services.' + service.name) }}
+          </td>
+          <td
+            v-if="service.error"
+            class="py-2 text-error"
+            :colspan="hasStaging ? 3 : 2"
           >
-        </a>
-      </p>
-      <div
-        v-if="service.loaded && service.pullRequests"
-        class="text-body-medium mt-2"
-      >
-        <p>
-          {{ t('stagingBase') }}
-          <a
-            :href="`https://github.com/${service.name}/commit/${service.baseCommit}`"
-            target="_blank"
-          ><code>{{ service.baseCommit?.slice(0, 7) }}</code></a>
-        </p>
-        <p v-if="!service.pullRequests.length && !service.excludedPullRequests?.length">
-          {{ t('stagingDefaultOnly') }}
-        </p>
-        <ul
-          v-if="service.pullRequests.length"
-          class="ml-6"
-        >
-          <li
-            v-for="pr of service.pullRequests"
-            :key="pr.number"
-          >
-            <a
-              :href="pr.url"
-              target="_blank"
-            >#{{ pr.number }}</a> {{ pr.title }}
-          </li>
-        </ul>
-        <v-alert
-          v-for="pr of service.excludedPullRequests ?? []"
-          :key="pr.number"
-          type="warning"
-          density="compact"
-          variant="tonal"
-          class="mt-2"
-        >
-          {{ t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut') }}
-          <a
-            :href="pr.url"
-            target="_blank"
-          >#{{ pr.number }}</a> {{ pr.title }}
-        </v-alert>
-      </div>
-    </div>
+            {{ service.error }}
+          </td>
+          <template v-else>
+            <td class="py-2 text-no-wrap">
+              <v-progress-circular
+                v-if="!service.loaded"
+                indeterminate
+                size="16"
+              />
+              <span
+                v-else
+                :title="service.date"
+              >
+                {{ service.version }}
+                <template v-if="service.commit">
+                  ·
+                  <a
+                    :href="`https://github.com/${service.name}/commit/${service.commit}`"
+                    target="_blank"
+                  ><code>{{ service.commit.slice(0, 7) }}</code></a>
+                </template>
+              </span>
+            </td>
+            <td class="py-2">
+              <a
+                :href="`https://github.com/${service.name}/releases`"
+                target="_blank"
+              >
+                <img
+                  :alt="t('availableVersion')"
+                  :src="`https://img.shields.io/github/v/tag/${service.name}?sort=semver&label=${encodeURIComponent(t('available'))}`"
+                  class="d-block"
+                >
+              </a>
+            </td>
+            <td
+              v-if="hasStaging"
+              class="py-2"
+            >
+              <template v-if="service.loaded && service.pullRequests">
+                <div>
+                  {{ t('stagingBase') }}
+                  <a
+                    :href="`https://github.com/${service.name}/commit/${service.baseCommit}`"
+                    target="_blank"
+                  ><code>{{ service.baseCommit?.slice(0, 7) }}</code></a>
+                  <span
+                    v-if="!service.pullRequests.length && !service.excludedPullRequests?.length"
+                    class="text-medium-emphasis"
+                  > · {{ t('stagingDefaultOnly') }}</span>
+                </div>
+                <div
+                  v-for="pr of service.pullRequests"
+                  :key="pr.number"
+                >
+                  <a
+                    :href="pr.url"
+                    target="_blank"
+                  >#{{ pr.number }}</a> {{ pr.title }}
+                </div>
+                <div
+                  v-for="pr of service.excludedPullRequests ?? []"
+                  :key="pr.number"
+                  class="text-warning"
+                  :title="t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut')"
+                >
+                  <v-icon
+                    :icon="mdiAlert"
+                    size="small"
+                  />
+                  <a
+                    :href="pr.url"
+                    target="_blank"
+                  >#{{ pr.number }}</a> {{ pr.title }} ({{ t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflowShort' : 'stagingLeftOutShort') }})
+                </div>
+              </template>
+            </td>
+          </template>
+        </tr>
+      </tbody>
+    </v-table>
   </v-container>
 </template>
 
 <i18n lang="yaml">
   fr:
     info: Informations sur les services
-    installed: installé
+    service: Service
+    installedVersion: Version installée
+    availableVersion: Dernière version
+    staging: Recette
     available: disponible
-    stagingBase: "Branche par défaut au commit :"
-    stagingDefaultOnly: Branche par défaut seule, aucune pull request en recette.
+    stagingBase: "Base :"
+    stagingDefaultOnly: branche par défaut seule
+    stagingLeftOutShort: exclue, conflit à rebaser
+    stagingLeftOutWorkflowShort: exclue, modifie les workflows
     stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
     stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
     summarizeReleasesBtn: Résumer les mises à jour
@@ -127,12 +159,18 @@
       data-fair/metrics: Suivi d'audience
       data-fair/openapi-viewer: Visualisateur de documentation d'API
       data-fair/registry: Registre d'applications et services
+      data-fair/mcp: Serveur MCP
   en:
     info: Services information
-    installed: installed
+    service: Service
+    installedVersion: Installed version
+    availableVersion: Latest version
+    staging: Staging
     available: available
-    stagingBase: "Default branch at commit:"
-    stagingDefaultOnly: Default branch only, no pull request on staging.
+    stagingBase: "Base:"
+    stagingDefaultOnly: default branch only
+    stagingLeftOutShort: left out, conflict to rebase
+    stagingLeftOutWorkflowShort: left out, changes workflows
     stagingLeftOut: "Left out of staging (conflict, needs a rebase):"
     stagingLeftOutWorkflow: "Left out of staging (changes GitHub workflows, to validate once merged):"
     summarizeReleasesBtn: Summarize updates
@@ -148,6 +186,7 @@
       data-fair/metrics: Audience tracking
       data-fair/openapi-viewer: API documentation viewer
       data-fair/registry: Applications and services registry
+      data-fair/mcp: MCP server
   </i18n>
 
 <script setup lang="ts">
@@ -155,7 +194,8 @@ import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 import { useAgentServicesInfoTool, useAgentGithubTool } from '~/composables/agent/releases-tools'
-import type { ServiceInfo } from '~/composables/agent/releases-tools-logic'
+import { mdiAlert } from '@mdi/js'
+import { isAbsentService, type ServiceInfo } from '~/composables/agent/releases-tools-logic'
 
 const { t, locale } = useI18n()
 const breadcrumbs = useBreadcrumbs()
@@ -193,6 +233,8 @@ if ($uiConfig.openapiViewerIntegration) {
 if ($uiConfig.registryIntegration) {
   services.value.push({ name: 'data-fair/registry', infoUrl: '/registry/api/admin/info' })
 }
+// no deployment setting: left out when its info route is missing
+services.value.push({ name: 'data-fair/mcp', infoUrl: '/mcp-server/api/admin/info', optional: true })
 
 const showAgentChat = useShowAgentChat()
 
@@ -206,24 +248,20 @@ useAgentServicesInfoTool(locale, services)
 useAgentGithubTool(locale)
 
 onMounted(async () => {
-  for (const service of services.value) {
+  for (const service of [...services.value]) {
     try {
       Object.assign(service, await $fetch(window.location.origin + service.infoUrl))
       service.loaded = true
     } catch (err: any) {
-      service.error = err.message ?? err.response?.data ?? err
+      if (isAbsentService(service, err)) services.value = services.value.filter(s => s.name !== service.name)
+      else service.error = err.message ?? err.response?.data ?? err
     }
   }
 })
 
-const statusFetch = useFetch<any>($apiPath + '/admin/status')
+const hasStaging = computed(() => services.value.some(s => s.pullRequests))
 
-const serviceTitle = (service: Service) => {
-  const parts = []
-  if (service.commit) parts.push('commit: ' + service.commit)
-  if (service.date) parts.push('date: ' + service.date)
-  return parts.join('\n')
-}
+const statusFetch = useFetch<any>($apiPath + '/admin/status')
 </script>
 
 <style lang="css">
