@@ -40,11 +40,19 @@ const primaryStoreSize = async (dataset: any): Promise<number> => {
 
 // a fresh index always carries the new shape; the caller MUST persist `_indexShape:
 // NEW_INDEX_SHAPE` once the index is in use (switchAlias) or the stamp and the mapping disagree
-export const initDatasetIndex = async (dataset: any) => {
+// `bulkLoad`: the index is about to receive a full reindex, before any alias points to it. It is
+// created without replicas nor periodic refresh, which roughly halves the write load of the cluster
+// and avoids small segments, as elasticsearch advises for bulk loads. The caller MUST call
+// endBulkLoad before switchAlias.
+export const initDatasetIndex = async (dataset: any, { bulkLoad = false } = {}) => {
   const tempId = `${indexPrefix(dataset)}-${Date.now()}`
   const body = await indexDefinition(dataset, NEW_INDEX_SHAPE)
   // a rebuild also weighs the production index, often heavier than the CSV-equivalent indexed size
   body.settings.index.number_of_shards = recommendedNbShards(dataset, await primaryStoreSize(dataset), config.elasticsearch.maxShardSize)
+  if (bulkLoad) {
+    body.settings.index.number_of_replicas = 0
+    body.settings.index.refresh_interval = '-1'
+  }
   const res = await es.client.indices.create({
     index: tempId,
     body,
@@ -114,9 +122,24 @@ const getAliases = async (dataset: any) => {
   return { prodAlias, draftAlias }
 }
 
+// back to the settings of a searched index after a bulk load (see initDatasetIndex): the replicas
+// are rebuilt in the background, the primaries serve the searches meanwhile
+export const endBulkLoad = async (index: string) => {
+  const res = await es.client.indices.putSettings({
+    index,
+    // null resets to the default, which keeps the search-idle optimization an explicit '1s' would
+    // disable; the client types do not allow it
+    settings: { index: { number_of_replicas: config.elasticsearch.nbReplicas, refresh_interval: null as unknown as string } },
+    timeout: '60s'
+  })
+  if (!res.acknowledged) throw new Error('failed to get cluster acknowledgement after restoring the settings of index ' + index)
+  await es.client.indices.refresh({ index })
+}
+
 // deletion failures can happen during ES snapshots
 // it is acceptable to tolerate these errors, log them and do some cleanup later
-const safeDeleteIndex = async (index: any) => {
+// (the hourly sweep of orphan indices deletes what is left)
+export const safeDeleteIndex = async (index: any) => {
   try {
     await es.client.indices.delete({ index })
   } catch (err) {

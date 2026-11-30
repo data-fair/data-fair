@@ -87,6 +87,14 @@ The system uses 4 [Piscina](https://github.com/piscinajs/piscina) thread pools, 
 | 7 | `indexLines` | batchProcessor | `validated`/`extended` | `indexed` | Streams all data lines into Elasticsearch, builds search indices |
 | 8 | `finalize` | shortProcessor | `indexed` | `finalized` | Calculates field cardinality and enums, bounding box, temporal coverage, sets `finalizedAt` |
 
+### Full reindex and its temporary index
+
+Except for a partial REST update, `indexLines` builds a new index next to the one in use, then switches the dataset's alias to it (`api/src/datasets/es/manage-indices.ts`):
+
+- The temporary index is created for a bulk load (`initDatasetIndex(dataset, { bulkLoad: true })`): no replica and no periodic refresh, which roughly halves the write load of the cluster. `endBulkLoad` gives it back the configured replicas and the default refresh before `switchAlias`; the replicas are then rebuilt in the background while the primaries serve the searches.
+- A failure before `switchAlias` deletes the temporary index at once; one whose deletion fails (during an ES snapshot) is left to the hourly sweep of orphan indices.
+- A bulk request that elasticsearch refuses for overload (429: a circuit breaker on a node whose heap is full, a full write queue) is sent again after a pause, about 3 minutes in all, whole or only its refused lines (`api/src/datasets/es/bulk-retry.ts`). The read-only block of the disk flood stage, also a 429, is not retried. Without this, one refused batch threw away a reindex that may have run for hours.
+
 ## Task Scheduling and Execution
 
 ### Polling and ping

@@ -96,6 +96,9 @@ tests/
   raising a timeout, so slowness stays visible
 - `clean()` fails, listing the tasks still running, when the worker is not idle after 20 s: the
   test before it leaked work. `checkPendingTasks()` in `afterEach` has a 10 s budget
+- `setConfig()` changes the config of the API process only: the worker tasks run in piscina threads
+  (`api/src/workers/tasks.ts`) with their own copy, so it cannot change how a task like `indexLines`
+  behaves. To make a worker task fail, give it data it refuses (a unique constraint, a broken file)
 - `goToWithAuth(url, user, { org, dep, adminMode })` logs in through simple-directory's API, once per
   user and account per worker (again after 10 min, the id_token lasts 15). Pages never send the
   session keepalive (a future `sd-keepalive` in localStorage), so the single-use exchange token is
