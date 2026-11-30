@@ -128,6 +128,19 @@ test.describe('master data - Define/use master-data as remote-service, extend ge
 ,,,,0,La donnée de référence ne contient pas de ligne correspondante.
 82898347800011,Extra information,filterOk,"multi1, multi2",1,
 `)
+    // an invalid input line gets its own _error instead of breaking the whole response
+    res = await ax.post('/api/v1/datasets/master/master-data/bulk-searchs/siret', 'wrong_header\n82898347800011', { headers: { 'content-type': 'text/csv' } })
+    assert.ok(res.data.includes('_error'))
+    assert.ok(res.data.includes('siret'))
+    res = await ax.post('/api/v1/datasets/master/master-data/bulk-searchs/siret', [{ other: 'x' }, { siret: '82898347800011' }, { siret: { a: 1 } }])
+    assert.equal(res.data.length, 3)
+    assert.equal(res.data[0]._key, 0)
+    assert.ok(res.data[0]._error)
+    assert.equal(res.data[1]._key, 1)
+    assert.equal(res.data[1].extra, 'Extra information')
+    assert.ok(!res.data[1]._error)
+    assert.equal(res.data[2]._key, 2)
+    assert.ok(res.data[2]._error)
 
     // create REST slave dataset
     await ax.put('/api/v1/datasets/slave', {
