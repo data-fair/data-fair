@@ -76,4 +76,31 @@ test.describe('bin page', () => {
     await expect(page.getByText('Les paramètres ont été mis à jour')).toBeVisible()
     await expect(nav.getByText('Corbeille')).toHaveCount(0)
   })
+
+  test('select several items and delete them permanently in one action', async ({ page, goToWithAuth }) => {
+    const ax = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
+    await ax.patch('/api/v1/settings/organization/test_datafair_org1', { bin: { active: true } })
+    for (const id of ['bin-bulk-1', 'bin-bulk-2', 'bin-bulk-3']) {
+      await ax.post(`/api/v1/datasets/${id}`, { isRest: true, title: `Bin bulk ${id.slice(-1)}`, schema: [{ key: 'str', type: 'string' }] })
+      await waitForFinalize(ax, id)
+      await ax.delete(`/api/v1/datasets/${id}`)
+    }
+
+    await goToWithAuth('/data-fair/bin', 'test_datafair_user1', { org: 'test_datafair_org1' })
+    for (const title of ['Bin bulk 1', 'Bin bulk 2']) {
+      await page.locator('tr').filter({ hasText: title }).getByRole('checkbox').check({ timeout: 15000 })
+    }
+    await expect(page.getByText('2 éléments sélectionnés')).toBeVisible()
+    await page.getByRole('button', { name: 'Supprimer définitivement (2)' }).click()
+    await expect(page.getByText('2 éléments seront définitivement supprimés')).toBeVisible()
+    await page.getByRole('button', { name: 'Confirmer' }).click()
+
+    await expect(page.locator('tr').filter({ hasText: /Bin bulk [12]/ })).toHaveCount(0)
+    await expect(page.locator('tr').filter({ hasText: 'Bin bulk 3' })).toBeVisible()
+    await expect(page.getByText(/sélectionné/)).toHaveCount(0)
+    const ids = (await ax.get('/api/v1/bin')).data.results.map((r: any) => r.id)
+    if (ids.length !== 1 || ids[0] !== 'bin-bulk-3') throw new Error('unexpected bin content ' + JSON.stringify(ids))
+
+    await ax.patch('/api/v1/settings/organization/test_datafair_org1', { bin: { active: false } })
+  })
 })

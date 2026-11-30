@@ -24,8 +24,27 @@
         class="mb-4"
       />
 
+      <div
+        v-if="selectedItems.length"
+        class="d-flex align-center mb-2"
+      >
+        <span class="text-body-medium mr-2">{{ t('selected', { n: selectedItems.length }, selectedItems.length) }}</span>
+        <confirm-menu
+          :title="t('purgeTitle')"
+          :text="t('bulkPurgeText', { n: selectedItems.length }, selectedItems.length)"
+          :label="t('bulkPurge', { n: selectedItems.length }, selectedItems.length)"
+          :btn-props="{ color: 'error', variant: 'tonal', size: 'small', loading: bulkPurge.loading.value, disabled: restore.loading.value || purge.loading.value }"
+          yes-color="error"
+          alert="warning"
+          @confirm="bulkPurge.execute()"
+        />
+      </div>
+
       <v-card>
         <v-data-table
+          v-model="selected"
+          show-select
+          :item-value="itemKey"
           :loading="binFetch.loading.value"
           :loading-text="t('loading')"
           :no-data-text="t('empty')"
@@ -34,8 +53,15 @@
           :items-per-page="-1"
           hide-default-footer
         >
-          <template #item="{ item }">
+          <template #item="{ item, internalItem, isSelected, toggleSelect }">
             <tr>
+              <td>
+                <v-checkbox-btn
+                  :model-value="isSelected(internalItem)"
+                  :aria-label="item.title"
+                  @update:model-value="toggleSelect(internalItem)"
+                />
+              </td>
               <td>
                 <v-icon
                   :icon="item.type === 'datasets' ? mdiDatabase : mdiImageMultiple"
@@ -79,7 +105,7 @@
                   variant="tonal"
                   size="small"
                   :loading="restore.loading.value && restoring === item.id"
-                  :disabled="restore.loading.value || purge.loading.value"
+                  :disabled="restore.loading.value || purge.loading.value || bulkPurge.loading.value"
                   @click="restore.execute(item)"
                 >
                   {{ t('restore') }}
@@ -89,7 +115,7 @@
                   :text="t('purgeText', { title: item.title })"
                   :tooltip="t('purgeTitle')"
                   :icon="mdiDeleteForever"
-                  :btn-props="{ color: 'error', icon: true, variant: 'text', size: 'small', class: 'ml-1', disabled: restore.loading.value || purge.loading.value }"
+                  :btn-props="{ color: 'error', icon: true, variant: 'text', size: 'small', class: 'ml-1', disabled: restore.loading.value || purge.loading.value || bulkPurge.loading.value }"
                   yes-color="error"
                   alert="warning"
                   @confirm="purge.execute(item)"
@@ -125,6 +151,13 @@
         </v-btn>
       </template>
     </v-snackbar>
+    <v-snackbar
+      v-model="showBulkErrors"
+      :timeout="10000"
+      color="error"
+    >
+      {{ t('bulkPurgeErrors', { n: bulkErrors }, bulkErrors) }}
+    </v-snackbar>
   </v-container>
 </template>
 
@@ -157,6 +190,10 @@ fr:
   restored: "« {title} » a été restauré"
   restoredCatalogs: Ses publications sur les catalogues distants ne sont pas restaurées.
   open: Ouvrir
+  selected: "{n} élément sélectionné | {n} élément sélectionné | {n} éléments sélectionnés"
+  bulkPurge: "Supprimer définitivement ({n})"
+  bulkPurgeText: "{n} élément sera définitivement supprimé. Cette action est irréversible. | {n} élément sera définitivement supprimé. Cette action est irréversible. | {n} éléments seront définitivement supprimés. Cette action est irréversible."
+  bulkPurgeErrors: "{n} élément n'a pas pu être supprimé | {n} élément n'a pas pu être supprimé | {n} éléments n'ont pas pu être supprimés"
 en:
   bin: Bin
   intro: Deleted items are kept {n} days before being permanently deleted. Meanwhile they are invisible and inaccessible, but still counted in the consumptions.
@@ -185,6 +222,10 @@ en:
   restored: "\"{title}\" was restored"
   restoredCatalogs: Its publications on remote catalogs are not restored.
   open: Open
+  selected: "{n} item selected | {n} item selected | {n} items selected"
+  bulkPurge: "Delete permanently ({n})"
+  bulkPurgeText: "{n} item will be permanently deleted. This cannot be undone. | {n} item will be permanently deleted. This cannot be undone. | {n} items will be permanently deleted. This cannot be undone."
+  bulkPurgeErrors: "{n} item could not be deleted | {n} item could not be deleted | {n} items could not be deleted"
 </i18n>
 
 <script setup lang="ts">
@@ -221,6 +262,11 @@ const binFetch = useFetch<{ count: number, results: BinItem[] }>($apiPath + '/bi
   notifError: false
 })
 
+const itemKey = (item: BinItem) => `${item.type}/${item.id}`
+const selected = ref<string[]>([])
+// the selection follows the listing: an item gone (search, restore, purge elsewhere) leaves it
+const selectedItems = computed(() => (binFetch.data.value?.results ?? []).filter(item => selected.value.includes(itemKey(item))))
+
 const headers = computed<DataTableHeader[]>(() => ([
   { title: t('type'), key: 'type', sortable: false },
   { title: t('title'), key: 'title', sortable: false },
@@ -251,6 +297,24 @@ const restore = useAsyncAction(async (item: BinItem) => {
 
 const purge = useAsyncAction(async (item: BinItem) => {
   await $fetch(`/bin/${item.type}/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+  await binFetch.refresh()
+})
+
+// one request per item, in sequence: a failure is counted and does not stop the others
+const bulkErrors = ref(0)
+const showBulkErrors = ref(false)
+const bulkPurge = useAsyncAction(async () => {
+  let errors = 0
+  for (const item of selectedItems.value) {
+    try {
+      await $fetch(`/bin/${item.type}/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+    } catch {
+      errors++
+    }
+  }
+  selected.value = []
+  bulkErrors.value = errors
+  showBulkErrors.value = errors > 0
   await binFetch.refresh()
 })
 </script>
