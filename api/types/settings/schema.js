@@ -432,9 +432,9 @@ export default {
       'x-i18n-title': {
         fr: 'Projections cartographiques'
       },
-      description: 'The projections offered when choosing the projection of a dataset. Empty means the default list of the platform. Imports and conversions accept any EPSG code.',
+      description: 'The projections offered when choosing the projection of a dataset. Without a list of its own, an organization uses the default list of the platform. Imports and conversions accept any EPSG code.',
       'x-i18n-description': {
-        fr: "Les projections proposées pour choisir la projection d'un jeu de données. Vide pour la liste par défaut de la plateforme. Les imports et conversions acceptent tout code EPSG."
+        fr: "Les projections proposées pour choisir la projection d'un jeu de données. Sans liste propre, une organisation utilise la liste par défaut de la plateforme. Les imports et conversions acceptent tout code EPSG."
       },
       items: { type: 'string' },
       layout: {
@@ -442,8 +442,9 @@ export default {
           // context.apiPath is given by the settings component, it includes the site path prefix
           // eslint-disable-next-line no-template-curly-in-string
           url: { type: 'js-tpl', expr: '${context.apiPath}/projections?q={q}', pure: true },
-          itemKey: 'item.code',
-          itemTitle: 'item.code + " " + item.title'
+          // a selected code missing from the fetched items comes as the bare code string
+          itemKey: 'typeof item === "string" ? item : item.code',
+          itemTitle: 'typeof item === "string" ? item : item.code + " " + item.title'
         },
         props: { clearable: true }
       }
