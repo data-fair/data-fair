@@ -1,5 +1,5 @@
 <template>
-  <v-container v-if="services && statusFetch.data.value">
+  <v-container v-if="services">
     <df-agent-chat-action
       v-if="showAgentChat"
       action-id="summarize-releases"
@@ -8,17 +8,13 @@
       :btn-props="{ text: t('summarizeReleasesBtn'), class: 'mb-4' }"
       :title="t('summarizeReleasesPrompt')"
     />
-    <v-expansion-panels>
-      <v-expansion-panel
-        expand
-        focusable
-      >
-        <v-expansion-panel-title>Statut : {{ statusFetch.data.value.status }}</v-expansion-panel-title>
-        <v-expansion-panel-text>
-          <pre>{{ JSON.stringify(statusFetch.data.value, null, 2) }}</pre>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
+    <v-btn
+      :text="t('refreshStatuses')"
+      :loading="statusesLoading"
+      variant="tonal"
+      class="mb-2"
+      @click="fetchStatuses"
+    />
 
     <div
       v-for="service of services"
@@ -27,6 +23,34 @@
       <h2 class="text-title-large mt-4">
         {{ t('services.' + service.name) }}
       </h2>
+      <div class="d-flex flex-wrap align-center ga-2 my-2">
+        <v-chip
+          :color="statusColor(service)"
+          variant="flat"
+          size="small"
+        >
+          {{ t('status.' + statusKey(service)) }}
+        </v-chip>
+        <v-chip
+          v-for="check of statuses[service.name]?.status?.details ?? []"
+          :key="check.name"
+          :color="check.status === 'ok' ? 'success' : 'error'"
+          variant="tonal"
+          size="small"
+        >
+          {{ check.name }} · {{ check.timeInMs }} ms
+        </v-chip>
+      </div>
+      <v-alert
+        v-for="check of (statuses[service.name]?.status?.details ?? []).filter(c => c.status === 'error')"
+        :key="check.name"
+        type="error"
+        density="compact"
+        variant="tonal"
+        class="mb-2"
+      >
+        {{ check.name }} : {{ check.message }}
+      </v-alert>
       <v-alert
         v-if="service.error"
         type="error"
@@ -115,6 +139,12 @@
     stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
     stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
     summarizeReleasesBtn: Résumer les mises à jour
+    refreshStatuses: Rafraîchir les statuts
+    status:
+      loading: Statut en cours de lecture
+      ok: Opérationnel
+      error: En erreur
+      unreachable: Statut injoignable
     summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
     services:
       data-fair/data-fair: Data Fair - Back Office
@@ -136,6 +166,12 @@
     stagingLeftOut: "Left out of staging (conflict, needs a rebase):"
     stagingLeftOutWorkflow: "Left out of staging (changes GitHub workflows, to validate once merged):"
     summarizeReleasesBtn: Summarize updates
+    refreshStatuses: Refresh statuses
+    status:
+      loading: Reading status
+      ok: Operational
+      error: Error
+      unreachable: Status unreachable
     summarizeReleasesPrompt: Summarize the latest service updates with a focus on versions that are available but not yet deployed.
     services:
       data-fair/data-fair: Data Fair - Back Office
@@ -216,7 +252,31 @@ onMounted(async () => {
   }
 })
 
-const statusFetch = useFetch<any>($apiPath + '/admin/status')
+// the admin status of each service (its own dependencies), next to its admin info route
+type HealthStatus = { status: 'ok' | 'error', message: string, details: { name: string, status: 'ok' | 'error', timeInMs: number, message?: string }[] }
+const statuses = ref<Record<string, { status?: HealthStatus, unreachable?: boolean }>>({})
+const statusesLoading = ref(false)
+const fetchStatuses = async () => {
+  statusesLoading.value = true
+  await Promise.all(services.value.map(async (service) => {
+    try {
+      const status = await $fetch<HealthStatus>(window.location.origin + service.infoUrl.replace(/\/info$/, '/status'))
+      statuses.value[service.name] = { status }
+    } catch {
+      statuses.value[service.name] = { unreachable: true }
+    }
+  }))
+  statusesLoading.value = false
+}
+onMounted(fetchStatuses)
+
+const statusKey = (service: Service) => {
+  const s = statuses.value[service.name]
+  if (!s) return 'loading'
+  if (s.unreachable) return 'unreachable'
+  return s.status?.status === 'ok' ? 'ok' : 'error'
+}
+const statusColor = (service: Service) => ({ loading: 'default', unreachable: 'warning', ok: 'success', error: 'error' })[statusKey(service)]
 
 const serviceTitle = (service: Service) => {
   const parts = []
