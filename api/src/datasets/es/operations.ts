@@ -1490,3 +1490,18 @@ export const selectOrphanIndices = (
   }
   return orphans
 }
+
+// above this share of the dataset indices (and this count), deletions for deleted datasets are refused
+export const MAX_DELETED_DATASETS_RATIO = 0.1
+export const MAX_DELETED_DATASETS_FREE = 10
+
+/**
+ * The `dataset-deleted` reason trusts the datasets collection: data-fair connected to the wrong or
+ * an empty database (a misconfiguration, a restore in progress) would see every index as orphan.
+ * When that reason covers too many indices, it is refused for the whole run, for an operator to look.
+ */
+export const deletedDatasetsGuard = (orphans: OrphanIndex[], nbDatasetIndices: number) => {
+  const nbDeleted = orphans.filter(o => o.reason === 'dataset-deleted').length
+  const refused = nbDeleted > MAX_DELETED_DATASETS_FREE && nbDeleted > nbDatasetIndices * MAX_DELETED_DATASETS_RATIO
+  return { refused, nbDeleted, orphans: refused ? orphans.filter(o => o.reason !== 'dataset-deleted') : orphans }
+}

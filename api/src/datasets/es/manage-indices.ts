@@ -164,7 +164,8 @@ export const deleteIndex = async (dataset: any) => {
 }
 
 // replace the index referenced by a dataset's alias
-export const switchAlias = async (dataset: any, tempId: any) => {
+// (`alsoRemove`: alias removals made in the same atomic update)
+export const switchAlias = async (dataset: any, tempId: any, alsoRemove: { alias: string, index: string }[] = []) => {
   const name = aliasName(dataset)
 
   let existingAlias
@@ -174,7 +175,7 @@ export const switchAlias = async (dataset: any, tempId: any) => {
     if (err.statusCode !== 404) throw err
   }
 
-  const actions: any[] = []
+  const actions: any[] = alsoRemove.map(remove => ({ remove }))
   // removing with index=* seems to create strange behaviors when other indices have some operations
   if (existingAlias) {
     for (const index of Object.keys(existingAlias)) {
@@ -236,16 +237,10 @@ export const validateDraftAlias = async (dataset: any) => {
   }
   debug('existing draft alias', aliases.draftAlias)
 
-  const name = aliasName({ ...dataset, draftReason: true })
-  debug('delete previous alias', name)
-  const res = await es.client.indices.deleteAlias({
-    name,
-    // removing with index=* seems to create strange behaviors when other indices have some operations
-    index: Object.keys(aliases.draftAlias)[0],
-    timeout: '60s'
-  })
-  if (!res.acknowledged) throw new Error('[noretry] failed to get cluster acknowledgement after deleting previous aliases ' + name)
-  await switchAlias({ ...dataset, draftReason: null }, Object.keys(aliases.draftAlias)[0])
+  // the draft alias is removed in the same update that adds the production one: removed alone first,
+  // a crash in between would leave the validated index referenced by no alias, swept as an orphan
+  const draftIndex = Object.keys(aliases.draftAlias)[0]
+  await switchAlias({ ...dataset, draftReason: null }, draftIndex, [{ alias: aliasName({ ...dataset, draftReason: true }), index: draftIndex }])
 }
 
 // exported so raw-ES test fixtures (e.g. the mixed-shape fleet harness) can derive real index

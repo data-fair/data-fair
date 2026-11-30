@@ -1,7 +1,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { selectOrphanIndices } from '../../../api/src/datasets/es/operations.ts'
+import { selectOrphanIndices, deletedDatasetsGuard, type OrphanIndex } from '../../../api/src/datasets/es/operations.ts'
 
 const prefix = 'dataset-test'
 const indexName = (datasetId: string, ts: number) =>
@@ -57,5 +57,29 @@ test.describe('selectOrphanIndices', () => {
     const index = indexName('a-b-c', old)
     const out = selectOrphanIndices([{ index, createdAt: old, aliases: [] }], prefix, new Set(['a-b-c']), new Set(), now, grace)
     assert.deepEqual(out, [{ index, datasetId: 'a-b-c', reason: 'no-alias' }])
+  })
+})
+
+test.describe('deletedDatasetsGuard', () => {
+  const orphans = (n: number, reason: OrphanIndex['reason']) =>
+    Array.from({ length: n }, (_, i) => ({ index: `i${reason}${i}`, datasetId: `d${i}`, reason }))
+
+  test('lets a few deletions for deleted datasets through', () => {
+    const selected = [...orphans(10, 'dataset-deleted'), ...orphans(3, 'no-alias')]
+    const out = deletedDatasetsGuard(selected, 20)
+    assert.equal(out.refused, false)
+    assert.equal(out.orphans.length, 13)
+  })
+
+  test('lets a small share of a large fleet through', () => {
+    assert.equal(deletedDatasetsGuard(orphans(50, 'dataset-deleted'), 1000).refused, false)
+  })
+
+  test('refuses the deleted datasets reason when the database looks wrong, keeps the no-alias ones', () => {
+    const selected = [...orphans(900, 'dataset-deleted'), ...orphans(3, 'no-alias')]
+    const out = deletedDatasetsGuard(selected, 1000)
+    assert.equal(out.refused, true)
+    assert.equal(out.nbDeleted, 900)
+    assert.deepEqual(out.orphans.map(o => o.reason), ['no-alias', 'no-alias', 'no-alias'])
   })
 })

@@ -9,7 +9,7 @@ import config from '#config'
 import mongo from '#mongo'
 import es from '#es'
 import { parseIndexName } from './index-name.ts'
-import { selectOrphanIndices, ORPHAN_INDEX_GRACE_MS, type OrphanIndexCandidate, type OrphanIndex } from './operations.ts'
+import { selectOrphanIndices, deletedDatasetsGuard, ORPHAN_INDEX_GRACE_MS, type OrphanIndexCandidate, type OrphanIndex } from './operations.ts'
 
 const debug = Debug('orphan-indices')
 
@@ -28,7 +28,8 @@ export const runOnce = async (opts: { graceMs?: number, datasetId?: string } = {
   // every index matching the pattern, with its aliases (empty object when none)
   const aliasesByIndex = await es.client.indices.getAlias({ index: pattern })
   const candidates: OrphanIndexCandidate[] = catRows
-    .filter(row => row.index)
+    // an index missing from the aliases response (closed, created or deleted in between) is left alone
+    .filter(row => row.index && aliasesByIndex[row.index])
     .map(row => ({
       index: row.index as string,
       createdAt: Number(row['creation.date']),
@@ -46,7 +47,12 @@ export const runOnce = async (opts: { graceMs?: number, datasetId?: string } = {
     lockedDatasetIds.add(l._id.slice('datasets:'.length))
   }
 
-  const orphans = selectOrphanIndices(candidates, config.indicesPrefix, existingDatasetIds, lockedDatasetIds, Date.now(), opts.graceMs ?? ORPHAN_INDEX_GRACE_MS)
+  const selected = selectOrphanIndices(candidates, config.indicesPrefix, existingDatasetIds, lockedDatasetIds, Date.now(), opts.graceMs ?? ORPHAN_INDEX_GRACE_MS)
+  const nbDatasetIndices = candidates.filter(c => parseIndexName(c.index, config.indicesPrefix)).length
+  const { refused, nbDeleted, orphans } = deletedDatasetsGuard(selected, nbDatasetIndices)
+  if (refused) {
+    log.error(`refused to delete ${nbDeleted} of ${nbDatasetIndices} elasticsearch indices whose dataset is missing from the database, check the database connection`, { code: 'es-orphan-indices-refused', nbDeleted, nbDatasetIndices })
+  }
   const deleted: OrphanIndex[] = []
   for (const orphan of orphans) {
     try {
