@@ -87,6 +87,7 @@ test.describe('bin page', () => {
     }
 
     await goToWithAuth('/data-fair/bin', 'test_datafair_user1', { org: 'test_datafair_org1' })
+    await expect(page.getByRole('heading', { name: '3 éléments dans la corbeille' })).toBeVisible({ timeout: 15000 })
     for (const title of ['Bin bulk 1', 'Bin bulk 2']) {
       await page.locator('tr').filter({ hasText: title }).getByRole('checkbox').check({ timeout: 15000 })
     }
@@ -98,6 +99,7 @@ test.describe('bin page', () => {
     await expect(page.locator('tr').filter({ hasText: /Bin bulk [12]/ })).toHaveCount(0)
     await expect(page.locator('tr').filter({ hasText: 'Bin bulk 3' })).toBeVisible()
     await expect(page.getByText(/sélectionné/)).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '1 élément dans la corbeille' })).toBeVisible()
     const ids = (await ax.get('/api/v1/bin')).data.results.map((r: any) => r.id)
     if (ids.length !== 1 || ids[0] !== 'bin-bulk-3') throw new Error('unexpected bin content ' + JSON.stringify(ids))
 

@@ -8,6 +8,12 @@
       {{ t('unavailable') }}
     </v-alert>
     <template v-else>
+      <h2
+        v-if="binFetch.data.value"
+        class="text-title-large mb-2"
+      >
+        {{ q ? t('results', { n: binFetch.data.value.count }, binFetch.data.value.count) : t('count', { n: binFetch.data.value.count }, binFetch.data.value.count) }}
+      </h2>
       <p class="text-body-medium mb-4">
         {{ t('intro', { n: binSettings.retentionDays.value }) }}
       </p>
@@ -190,6 +196,8 @@ fr:
   restored: "« {title} » a été restauré"
   restoredCatalogs: Ses publications sur les catalogues distants ne sont pas restaurées.
   open: Ouvrir
+  count: "La corbeille est vide | {n} élément dans la corbeille | {n} éléments dans la corbeille"
+  results: "Aucun résultat | {n} résultat | {n} résultats"
   selected: "{n} élément sélectionné | {n} élément sélectionné | {n} éléments sélectionnés"
   bulkPurge: "Supprimer définitivement ({n})"
   bulkPurgeText: "{n} élément sera définitivement supprimé. Cette action est irréversible. | {n} élément sera définitivement supprimé. Cette action est irréversible. | {n} éléments seront définitivement supprimés. Cette action est irréversible."
@@ -222,6 +230,8 @@ en:
   restored: "\"{title}\" was restored"
   restoredCatalogs: Its publications on remote catalogs are not restored.
   open: Open
+  count: "The bin is empty | {n} item in the bin | {n} items in the bin"
+  results: "No result | {n} result | {n} results"
   selected: "{n} item selected | {n} item selected | {n} items selected"
   bulkPurge: "Delete permanently ({n})"
   bulkPurgeText: "{n} item will be permanently deleted. This cannot be undone. | {n} item will be permanently deleted. This cannot be undone. | {n} items will be permanently deleted. This cannot be undone."
