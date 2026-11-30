@@ -11,7 +11,7 @@ const restDataset = async (id: string) => {
   await testUser1Org.post(`/api/v1/datasets/${id}/_bulk_lines`, [{ str: 'a' }])
   await waitForFinalize(testUser1Org, id)
 }
-const runPurge = () => anonymousAx.post(`${apiUrl}/api/v1/test-env/bin-purge/run`)
+const runPurge = () => anonymousAx.post(`${apiUrl}/api/v1/test-env/bin-purge/run?prefix=test_datafair_`)
 const binIds = async () => (await testUser1Org.get('/api/v1/bin')).data.results.map((r: any) => r.id).sort()
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 const waitFor = async (check: () => Promise<boolean>) => {
