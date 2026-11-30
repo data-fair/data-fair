@@ -22,6 +22,7 @@ import { cleanTmp } from './datasets/utils/files.ts'
 import eventsQueue from '@data-fair/lib-node/events-queue.js'
 import { reqSiteUrl } from '@data-fair/lib-express/site.js'
 import { memoizedGetPublicationSiteSettings } from './misc/utils/settings.ts'
+import { assertDefaultProjections } from './projections/registry.ts'
 
 const debugDomain = debug('domain')
 
@@ -29,6 +30,8 @@ let app, server, httpTerminator
 
 // Run app and return it in a promise
 export const run = async () => {
+  // not in config.ts: the ui build bundles it and does not ship the registry
+  assertDefaultProjections(config.defaultProjections)
   app = express()
 
   // a middleware for performance analysis

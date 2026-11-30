@@ -61,10 +61,11 @@ regenerating:
 
 - `DEFAULT_PROJECTIONS` (config `defaultProjections`): the codes offered by the dataset editor when an
   organization has not chosen. A code unknown to the registry fails the startup
-  (`assertDefaultProjections` in `api/src/config.ts`).
+  (`assertDefaultProjections` at the start of `run()` in `api/src/app.js`: not in `api/src/config.ts`, which
+  the ui build bundles without the registry).
 - The `projections` setting of an organization (`api/src/settings/`): its own list of codes, checked
   against the registry when written. `GET /settings/:type/:id/projections` returns it, or the default
-  when empty (members only). It is edited in `ui/src/components/settings/settings-projections.vue`.
+  when empty, to any authenticated session. It is edited in `ui/src/components/settings/settings-projections.vue`.
 
 `GET /api/v1/projections` serves the default list, or a search over the whole registry with `q`.
 
