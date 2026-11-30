@@ -68,7 +68,9 @@ jobs:
       uses: docker/build-push-action@v5
       with:
         context: .
-        push: ${{ github.event_name != 'pull_request' }}
+        # a pull request's own build is not pushed; a staging build is, though staging.yml runs on pull
+        # request events (label changes), which a called workflow inherits
+        push: ${{ github.event_name != 'pull_request' || inputs.tag != '' }}
         tags: ${{ steps.docker_meta.outputs.tags }}
         platforms: linux/amd64
         labels: ${{ steps.docker_meta.outputs.labels }}
