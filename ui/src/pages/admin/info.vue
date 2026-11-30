@@ -41,12 +41,10 @@
           class="align-top"
         >
           <td class="py-2">
-            <div>{{ t('services.' + service.name) }}</div>
             <a
               :href="`https://github.com/${service.name}`"
               target="_blank"
-              class="text-body-small text-medium-emphasis"
-            ><code>{{ service.name }}</code></a>
+            >{{ service.name.split('/')[1] }}</a> - {{ t('services.' + service.name) }}
           </td>
           <td
             v-if="service.error"
@@ -154,7 +152,7 @@
     summarizeReleasesBtn: Résumer les mises à jour
     summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
     services:
-      data-fair/data-fair: Data Fair - Back Office
+      data-fair/data-fair: Back Office
       data-fair/simple-directory: Gestion des comptes
       data-fair/events: Gestion des événements & notifications
       data-fair/catalogs: Gestion des catalogues
@@ -181,7 +179,7 @@
     summarizeReleasesBtn: Summarize updates
     summarizeReleasesPrompt: Summarize the latest service updates with a focus on versions that are available but not yet deployed.
     services:
-      data-fair/data-fair: Data Fair - Back Office
+      data-fair/data-fair: Back Office
       data-fair/simple-directory: Accounts management
       data-fair/events: Events & notifications management
       data-fair/catalogs: Catalogs management

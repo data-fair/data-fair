@@ -19,7 +19,7 @@ test.describe('admin pages', () => {
     await goToAsAdmin('/data-fair/admin/info')
     await expect(page.getByText('Statut :')).toBeVisible({ timeout: 10000 })
     await expect(page.getByRole('columnheader', { name: 'Version installée' })).toBeVisible({ timeout: 10000 })
-    const row = page.getByRole('row', { name: /Data Fair - Back Office/ })
+    const row = page.getByRole('row', { name: /data-fair - Back Office/ })
     await expect(row).toBeVisible({ timeout: 10000 })
     await expect(row.getByRole('progressbar')).toHaveCount(0, { timeout: 10000 })
   })
