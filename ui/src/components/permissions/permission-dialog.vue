@@ -208,8 +208,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import MemberSelect from './member-select.vue'
 import type { Permission } from '#api/types'
+import MemberSelect from './member-select.vue'
 import { operations as allOperations } from '@data-fair/data-fair-shared/permissions/operations.ts'
 
 // Mutable working copy — allows null for fields being cleared in the UI before save

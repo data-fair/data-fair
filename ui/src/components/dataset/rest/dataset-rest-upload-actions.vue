@@ -161,8 +161,9 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { type RestActionsSummary } from '#api/types'
-import axios, { AxiosRequestConfig, type CancelTokenSource } from 'axios'
+import type { RestActionsSummary } from '#api/types'
+import type { AxiosRequestConfig } from 'axios'
+import axios, { type CancelTokenSource } from 'axios'
 import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
 import useDatasetEdition from '../table/use-dataset-edition'
 

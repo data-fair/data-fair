@@ -1,4 +1,4 @@
-import { Resource, type Permission } from '#api/types'
+import type { Resource, Permission } from '#api/types'
 
 export default {
   isInDepartmentPermission (p: Permission, resource: Resource) {

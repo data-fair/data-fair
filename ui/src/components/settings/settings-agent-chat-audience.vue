@@ -88,7 +88,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { type Settings } from '#api/types'
+import type { Settings } from '#api/types'
 import { mdiDelete, mdiPlus } from '@mdi/js'
 
 type Rule = NonNullable<Settings['agentChatAudience']>[number]

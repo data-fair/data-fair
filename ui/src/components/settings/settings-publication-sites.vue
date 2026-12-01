@@ -41,8 +41,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Settings } from '#api/types'
 import publicationSitesContract from '~/../../api/contract/publication-sites'
-import { type Settings } from '#api/types'
 import Vjsf, { type Options as VjsfOptions } from '@koumoul/vjsf'
 import { localizedMetadata } from '~/utils/settings-metadata-form'
 

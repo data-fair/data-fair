@@ -1154,8 +1154,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { mdiShieldRefresh, mdiRefresh, mdiWrench, mdiFileCompare, mdiDownload, mdiBackupRestore, mdiHistory, mdiCheckDecagram, mdiDatabaseRefresh } from '@mdi/js'
 import type { Dataset, WhoHint } from '#api/types'
+import { mdiShieldRefresh, mdiRefresh, mdiWrench, mdiFileCompare, mdiDownload, mdiBackupRestore, mdiHistory, mdiCheckDecagram, mdiDatabaseRefresh } from '@mdi/js'
 
 const { t, locale } = useI18n()
 const datasetStore = useDatasetStore()

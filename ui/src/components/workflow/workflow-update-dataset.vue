@@ -393,12 +393,13 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { AxiosRequestConfig, CancelTokenSource } from 'axios'
+import type { ListedDataset } from '../dataset/select/utils'
+import type { DatasetStore } from '~/composables/dataset/dataset-store'
+import type DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
 import truncateMiddle from 'truncate-middle'
 import { accepted } from '~/utils/dataset'
-import axios, { AxiosRequestConfig, CancelTokenSource } from 'axios'
-import { type ListedDataset } from '../dataset/select/utils'
-import { type DatasetStore } from '~/composables/dataset/dataset-store'
-import DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
+import axios from 'axios'
 import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
 import Debug from 'debug'
 import { mdiCancel, mdiCheckAll, mdiCog, mdiDatabase, mdiPaperclip, mdiTable, mdiZipBox } from '@mdi/js'

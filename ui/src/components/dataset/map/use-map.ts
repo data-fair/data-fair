@@ -1,6 +1,7 @@
 // maplibre 6 has no default export
 import * as maplibregl from 'maplibre-gl'
-import { Map, ControlPosition, LegacyFilterSpecification, LngLatBoundsLike, type AddLayerObject, type DataDrivenPropertyValueSpecification, type ExpressionSpecification } from 'maplibre-gl'
+import type { Map, ControlPosition, LegacyFilterSpecification, LngLatBoundsLike } from 'maplibre-gl'
+import { type AddLayerObject, type DataDrivenPropertyValueSpecification, type ExpressionSpecification } from 'maplibre-gl'
 import { useMapStyle } from './use-map-style'
 import debounce from 'debounce'
 import { formatValue } from '../../../composables/dataset/lines'

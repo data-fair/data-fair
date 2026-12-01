@@ -83,7 +83,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { type AccountKeys } from '@data-fair/lib-vue/session'
+import type { AccountKeys } from '@data-fair/lib-vue/session'
 import { withQuery } from 'ufo'
 import { type ListedDataset, datasetListSelect } from './utils'
 import { mdiMagnify } from '@mdi/js'

@@ -488,7 +488,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { type Settings } from '#api/types'
+import type { Settings } from '#api/types'
 import { mdiBookOpenVariant, mdiCancel, mdiCertificate, mdiEarth, mdiFileDocumentEdit, mdiBookAlphabet, mdiTagMultiple, mdiKey, mdiWebhook } from '@mdi/js'
 import { useLeaveGuard } from '@data-fair/lib-vue/leave-guard'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'

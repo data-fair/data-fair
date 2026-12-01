@@ -361,10 +361,10 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Permission } from '#api/types'
 import { mdiPencil, mdiPlus } from '@mdi/js'
 import PermissionDialog from './permission-dialog.vue'
 import { permissionClassesPicker, datasetContext } from '@data-fair/data-fair-shared/permissions/operations.ts'
-import type { Permission } from '#api/types'
 
 type PermissibleResource = {
   id: string

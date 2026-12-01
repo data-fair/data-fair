@@ -137,16 +137,16 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Options as VjsfOptions } from '@koumoul/vjsf'
+import type { AppConfig } from '#api/types'
 import { useWindowSize } from '@vueuse/core'
 import { useTheme } from 'vuetify'
 import '@data-fair/frame/lib/d-frame.js'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import { useAgentState } from '@data-fair/lib-vue-agents'
-import type { Options as VjsfOptions } from '@koumoul/vjsf'
 import Vjsf from '@koumoul/vjsf/webmcp'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
 import { clone } from '@json-layout/core'
-import type { AppConfig } from '#api/types'
 import { setProperty } from 'dot-prop'
 import equal from 'fast-deep-equal'
 import Debug from 'debug'

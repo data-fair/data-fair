@@ -905,6 +905,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Permission } from '#api/types'
 import type { ViewMode } from '~/composables/use-view-mode'
 import informationsSvg from '~/assets/svg/data-process-two-color.svg?raw'
 import buildingSvg from '~/assets/svg/team-building-two-color.svg?raw'
@@ -982,7 +983,7 @@ const ownerTopicsFetch = useFetch<any[]>(() => {
   return o && fieldGroup(datasetsMetadata.value, 'topics') !== 'informations' ? `${$apiPath}/settings/${o.type}/${o.id}/topics` : null
 })
 
-const onSavePermissions = async (newPermissions: import('#api/types').Permission[]) => {
+const onSavePermissions = async (newPermissions: Permission[]) => {
   await savePermissions(newPermissions)
   sendUiNotif({ type: 'success', msg: t('permissionsUpdated') })
 }

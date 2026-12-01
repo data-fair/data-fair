@@ -543,6 +543,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { AccountKeys } from '@data-fair/lib-vue/session'
+import type { ListedDataset } from '~/components/dataset/select/utils'
 import { isTextFileName } from '~/utils/dataset'
 import { mdiAllInclusive, mdiCancel, mdiCheckAll, mdiChevronDown, mdiChevronUp, mdiCog, mdiContentCopy, mdiFileUpload, mdiInformationVariant, mdiPaperclip, mdiPictureInPictureBottomRightOutline, mdiShape, mdiZipBox } from '@mdi/js'
 import axios, { type CancelTokenSource } from 'axios'
@@ -554,8 +556,6 @@ import { useAgentState, emitAgentEvent } from '@data-fair/lib-vue-agents'
 import { buildDatasetWizardState } from '~/composables/agent/host-state'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
-import { type AccountKeys } from '@data-fair/lib-vue/session'
-import { type ListedDataset } from '~/components/dataset/select/utils'
 
 const { t, locale } = useI18n()
 const router = useRouter()

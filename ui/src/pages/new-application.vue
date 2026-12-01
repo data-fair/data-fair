@@ -332,6 +332,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { BaseApp } from '#api/types'
 import { mdiApps, mdiContentCopy, mdiSecurity, mdiShape, mdiTextBox } from '@mdi/js'
 import { withQuery } from 'ufo'
 import { watchDebounced } from '@vueuse/core'
@@ -343,7 +344,6 @@ import { useAgentState, emitAgentEvent } from '@data-fair/lib-vue-agents'
 import { APPLICATION_WIZARD_GUIDANCE, APPLICATION_WIZARD_GUIDANCE_KEY } from '~/composables/application/agent-application-wizard-logic'
 import { buildApplicationWizardState } from '~/composables/agent/host-state'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
-import type { BaseApp } from '#api/types'
 
 const { t, locale } = useI18n()
 const router = useRouter()

@@ -155,7 +155,7 @@ fr:
 
 <script setup lang="ts">
 import type { AccountKeys } from '@data-fair/lib-vue/session'
-import { type CustomMetadataDefinition } from '#api/types'
+import type { CustomMetadataDefinition } from '#api/types'
 
 interface InitFrom {
   dataset: string
