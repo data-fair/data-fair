@@ -17,7 +17,7 @@ import debugLib from 'debug'
 import { geometrySelfIntersects } from './geo-self-intersection.ts'
 import { simplifyToVertexBudget } from './geo-simplify.ts'
 import { tmpDir } from './files.ts'
-import { getProjection } from '../../projections/registry.ts'
+import { getProj4 } from '../../projections/registry.ts'
 import config from '#config'
 import type { Dataset, SchemaProperty } from '#types'
 
@@ -73,13 +73,13 @@ export const latlon2fields = (dataset: Dataset, doc: Record<string, any>): Recor
   const coordXProp = schema.find(p => p['x-refersTo'] === coordXUri)
   const coordYProp = schema.find(p => p['x-refersTo'] === coordYUri)
   if (coordXProp && coordYProp && doc[coordXProp.key] !== undefined && doc[coordYProp.key] !== undefined) {
-    const projection = dataset.projection && dataset.projection.code && getProjection(dataset.projection.code)
-    if (dataset.projection && !projection) throw new Error(`La projection ${dataset.projection.code} n'est pas supportée.`)
-    if (!projection) {
+    const definition = dataset.projection && dataset.projection.code && getProj4(dataset.projection.code)
+    if (dataset.projection && !definition) throw new Error(`La projection ${dataset.projection.code} n'est pas supportée.`)
+    if (!definition) {
       lon = doc[coordXProp.key]
       lat = doc[coordYProp.key]
     } else {
-      [lon, lat] = proj4(projection.proj4, 'WGS84', [doc[coordXProp.key], doc[coordYProp.key]])
+      [lon, lat] = proj4(definition, 'WGS84', [doc[coordXProp.key], doc[coordYProp.key]])
     }
   }
 
@@ -119,13 +119,13 @@ export const readGeometry = (value: any): any => {
   }
 }
 
-const projCoordinates = (projection: { proj4: string }, coordinates: any[]): void => {
+const projCoordinates = (definition: string, coordinates: any[]): void => {
   if (Array.isArray(coordinates[0])) {
     for (const coords of coordinates) {
-      projCoordinates(projection, coords)
+      projCoordinates(definition, coords)
     }
   } else if (coordinates.length === 2) {
-    const projCoords = proj4(projection.proj4, 'WGS84', coordinates)
+    const projCoords = proj4(definition, 'WGS84', coordinates)
     coordinates[0] = projCoords[0]
     coordinates[1] = projCoords[1]
   }
@@ -146,15 +146,15 @@ export const geometry2fields = async (dataset: Dataset, doc: Record<string, any>
   if (projectGeomProp) {
     geometry = readGeometry(doc[projectGeomProp.key])
     if (geometry) {
-      const projection = dataset.projection && dataset.projection.code && getProjection(dataset.projection.code)
-      if (dataset.projection && !projection) throw new Error(`La projection ${dataset.projection.code} n'est pas supportée.`)
-      if (projection) {
+      const definition = dataset.projection && dataset.projection.code && getProj4(dataset.projection.code)
+      if (dataset.projection && !definition) throw new Error(`La projection ${dataset.projection.code} n'est pas supportée.`)
+      if (definition) {
         if (geometry.type === 'GeometryCollection') {
           for (const geom of geometry.geometries) {
-            projCoordinates(projection, geom.coordinates)
+            projCoordinates(definition, geom.coordinates)
           }
         } else {
-          projCoordinates(projection, geometry.coordinates)
+          projCoordinates(definition, geometry.coordinates)
         }
       }
     }

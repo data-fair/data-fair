@@ -5,27 +5,46 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 
-export type Projection = { code: string, title: string, proj4: string, aliases?: string[] }
+export type Projection = { code: string, title: string }
 
-type RegistryFile = {
+type IndexFile = {
   epsgVersion: string
   projVersion: string
   grids: string[]
-  projections: Record<string, { title: string, proj4: string, aliases?: string[] }>
+  projections: Record<string, { title: string, aliases?: string[] }>
 }
 
-const registryFile: RegistryFile = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../contract/projections-registry.json'), 'utf8'))
+const readContract = (name: string) => JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../contract', name), 'utf8'))
 
-export const registryVersion: string = registryFile.epsgVersion
-
-const projections: Projection[] = Object.entries(registryFile.projections).map(([code, entry]) => ({ code, ...entry }))
-const byCode = new Map<string, Projection>(projections.map(p => [p.code, p]))
-const byAlias = new Map<string, Projection>()
-for (const projection of projections) {
-  for (const alias of projection.aliases ?? []) byAlias.set(alias, projection)
+// Both files are read on first use: most processes (a worker indexing a dataset without projection)
+// never need them. The index serves lookups and search, the proj4 definitions only conversions.
+let index: { epsgVersion: string, byCode: Map<string, Projection>, byAlias: Map<string, Projection> } | undefined
+const getIndex = () => {
+  if (!index) {
+    const file: IndexFile = readContract('projections-index.json')
+    const byCode = new Map<string, Projection>()
+    const byAlias = new Map<string, Projection>()
+    for (const [code, entry] of Object.entries(file.projections)) {
+      const projection = { code, title: entry.title }
+      byCode.set(code, projection)
+      for (const alias of entry.aliases ?? []) byAlias.set(alias, projection)
+    }
+    index = { epsgVersion: file.epsgVersion, byCode, byAlias }
+  }
+  return index
 }
 
-export const getProjection = (code: string): Projection | undefined => byCode.get(code)
+let definitions: Record<string, string> | undefined
+
+export const getRegistryVersion = (): string => getIndex().epsgVersion
+
+export const getProjection = (code: string): Projection | undefined => getIndex().byCode.get(code)
+
+// the proj4 definition of a registry code, to convert its coordinates to WGS 84
+export const getProj4 = (code: string): string | undefined => {
+  definitions ??= readContract('projections-proj4.json') as Record<string, string>
+  return Object.hasOwn(definitions, code) ? definitions[code] : undefined
+}
 
 // URN and URI forms found in GeoJSON "crs" members and OGC services
 const normalizeRef = (ref: string): string => {
@@ -45,6 +64,7 @@ const normalizeRef = (ref: string): string => {
 
 export const findProjection = (ref: string): Projection | undefined => {
   const normalized = normalizeRef(ref)
+  const { byCode, byAlias } = getIndex()
   return byCode.get(normalized) ?? byAlias.get(normalized)
 }
 
@@ -53,7 +73,7 @@ export const searchProjections = (q: string, size: number): { code: string, titl
   const exact: Projection[] = []
   const titleStart: Projection[] = []
   const rest: Projection[] = []
-  for (const projection of projections) {
+  for (const projection of getIndex().byCode.values()) {
     const code = projection.code.toLowerCase()
     const title = projection.title.toLowerCase()
     if (code === query || code === `epsg:${query}`) exact.push(projection)

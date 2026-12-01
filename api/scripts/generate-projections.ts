@@ -1,4 +1,6 @@
-// Generates api/contract/projections-registry.json from the EPSG database shipped with PROJ.
+// Generates the projections registry from the EPSG database shipped with PROJ, in two files read lazily
+// by api/src/projections/registry.ts: api/contract/projections-index.json (codes, titles, aliases, what
+// produced them) and api/contract/projections-proj4.json (the proj4 definitions, needed only to convert).
 //
 // Usage: node api/scripts/generate-projections.ts
 // Requires the PROJ command line tools (projinfo, cs2cs) on the PATH.
@@ -26,7 +28,8 @@ const exec = promisify(execFile)
 const env = { ...process.env, PROJ_NETWORK: 'OFF' }
 
 const maxErrorMeters = 5
-const outputPath = path.resolve(import.meta.dirname, '../contract/projections-registry.json')
+const indexPath = path.resolve(import.meta.dirname, '../contract/projections-index.json')
+const proj4Path = path.resolve(import.meta.dirname, '../contract/projections-proj4.json')
 const aliases: Record<string, string[]> = { 'EPSG:4326': ['OGC:1.3:CRS84'] }
 
 type Bbox = { south_latitude: number, west_longitude: number, north_latitude: number, east_longitude: number }
@@ -271,17 +274,22 @@ const main = async () => {
     return result
   })
 
-  const projections: Record<string, Entry> = {}
+  const projections: Record<string, Omit<Entry, 'proj4'>> = {}
+  const definitions: Record<string, string> = {}
   const dropped: Record<string, number> = {}
   const sorted = results.sort((a, b) => Number(a.code.split(':')[1]) - Number(b.code.split(':')[1]))
   for (const result of sorted) {
-    if (result.entry) projections[result.code] = result.entry
-    else dropped[result.dropped!] = (dropped[result.dropped!] ?? 0) + 1
+    if (result.entry) {
+      const { proj4: definition, ...indexEntry } = result.entry
+      projections[result.code] = indexEntry
+      definitions[result.code] = definition
+    } else dropped[result.dropped!] = (dropped[result.dropped!] ?? 0) + 1
   }
-  writeFileSync(outputPath, JSON.stringify({ epsgVersion: version, projVersion: proj, grids, projections }, null, 1) + '\n')
+  writeFileSync(indexPath, JSON.stringify({ epsgVersion: version, projVersion: proj, grids, projections }, null, 1) + '\n')
+  writeFileSync(proj4Path, JSON.stringify(definitions, null, 1) + '\n')
   console.log(`kept: ${Object.keys(projections).length}`)
   for (const [reason, count] of Object.entries(dropped).sort((a, b) => b[1] - a[1])) console.log(`dropped (${reason}): ${count}`)
-  console.log(`written to ${outputPath}`)
+  console.log(`written to ${indexPath} and ${proj4Path}`)
 }
 
 await main()

@@ -1,7 +1,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import proj4 from 'proj4'
-import { getProjection, findProjection, searchProjections, registryVersion, assertDefaultProjections } from '../../../api/src/projections/registry.ts'
+import { getProjection, getProj4, findProjection, searchProjections, getRegistryVersion, assertDefaultProjections } from '../../../api/src/projections/registry.ts'
 
 // the six definitions data-fair shipped before the generated registry, copied verbatim
 const oldDefinitions = [
@@ -39,23 +39,26 @@ test.describe('projections registry', () => {
     for (const old of oldDefinitions) {
       const projection = getProjection(old.code)
       assert.ok(projection, `${old.code} missing`)
+      const definition = getProj4(old.code)
+      assert.ok(definition, `${old.code} has no proj4 definition`)
       for (const point of samplePoints[old.code]) {
         const expected = proj4(old.proj4, 'WGS84', point)
-        const actual = proj4(projection.proj4, 'WGS84', point)
+        const actual = proj4(definition, 'WGS84', point)
         assertClose(actual, expected, 1e-7, `${old.code} ${point}`)
       }
     }
   })
 
   test('EPSG:3943 known point', () => {
-    const projection = getProjection('EPSG:3943')
-    assert.ok(projection)
-    const actual = proj4(projection.proj4, 'WGS84', [1771050.416, 2267026.799])
+    const definition = getProj4('EPSG:3943')
+    assert.ok(definition)
+    const actual = proj4(definition, 'WGS84', [1771050.416, 2267026.799])
     assertClose(actual, [3.88, 43.6], 1e-6, 'EPSG:3943')
   })
 
   test('excluded', () => {
     assert.equal(getProjection('EPSG:27700'), undefined)
+    assert.equal(getProj4('EPSG:27700'), undefined)
     assert.ok(getProjection('EPSG:3857'))
     // its +towgs84 is PROJ's 11 m Helmert, not the 1.2 m default operation
     assert.equal(getProjection('EPSG:22992'), undefined)
@@ -86,7 +89,12 @@ test.describe('projections registry', () => {
   })
 
   test('registry version', () => {
-    assert.match(registryVersion, /^v?\d+\.\d+/)
+    assert.match(getRegistryVersion(), /^v?\d+\.\d+/)
+  })
+
+  test('the index and the conversion parameters list the same codes', () => {
+    assert.deepEqual(searchProjections('', 100000).map(p => p.code).filter(code => !getProj4(code)), [])
+    assert.deepEqual(getProjection('EPSG:2154'), { code: 'EPSG:2154', title: getProjection('EPSG:2154')?.title })
   })
 
   test('assertDefaultProjections', () => {
