@@ -270,6 +270,37 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
           }
         }
       },
+      '/projections': {
+        get: {
+          summary: 'Rechercher des projections',
+          description: 'Rechercher une projection du registre EPSG par code ou titre. Sans recherche, la liste par défaut du déploiement est retournée.',
+          operationId: 'listProjections',
+          tags: ['Administration'],
+          parameters: [
+            { in: 'query', name: 'q', description: 'Recherche sur le code et le titre.', schema: { type: 'string' } },
+            { in: 'query', name: 'size', description: 'Nombre maximal de résultats.', schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 } }
+          ],
+          responses: {
+            200: {
+              description: 'La liste des projections.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        code: { type: 'string' },
+                        title: { type: 'string' }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       '/datasets': {
         get: {
           summary: 'Lister les jeux de données',

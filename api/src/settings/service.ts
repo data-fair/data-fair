@@ -20,6 +20,7 @@ import { clearApiKeysCache } from '../misc/utils/api-key.ts'
 import { markStale } from '../misc/utils/text-search/mark-stale.ts'
 import { scoreInputs } from '#types/metadata-completeness.ts'
 import * as notifications from '../misc/utils/notifications.ts'
+import { getProjection } from '../projections/registry.ts'
 import { validateSettings, cleanSettings, fillSettings, cleanDatasetsMetadata, trimSettings, isMainSettings, isDepartmentSettings, rootSettingsFilter, matchAgentChatAudience, type SettingsParams } from './operations.ts'
 import { stampHistorizeMany } from '../integrity/outbox.ts'
 
@@ -184,6 +185,13 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     }
   }
 
+  if (isMainSettings(settings) && settings.projections) {
+    // the selection only shapes the editor, but it must name codes of the registry when written
+    for (const code of settings.projections) {
+      if (!getProjection(code)) throw httpError(400, `The projection ${code} is not in the EPSG registry.`)
+    }
+  }
+
   if (isMainSettings(settings) && settings.licenses) {
     // the href identifies a license, on datasets as in the license picker
     const seenHrefs = new Map<string, string>(standardLicenses.map(l => [l.href, l.title]))
@@ -331,6 +339,13 @@ export const getDatasetsMetadata = async (params: SettingsParams) => {
   const settings = mongo.settings
   const result = await settings.findOne(ownerFilter)
   return result && isMainSettings(result) && result.datasetsMetadata ? result.datasetsMetadata : {}
+}
+
+export const getProjections = async (params: SettingsParams): Promise<{ code: string, title: string }[]> => {
+  const result = await mongo.settings.findOne(rootSettingsFilter(params.owner), { projection: { _id: 0, projections: 1 } }) as { projections?: string[] } | null
+  const codes = result?.projections?.length ? result.projections : config.defaultProjections
+  // a code a later regeneration dropped from the registry is skipped, it must not break the read
+  return codes.map(code => getProjection(code)).filter(p => !!p).map(p => ({ code: p.code, title: p.title }))
 }
 
 export const getAgentChat = async (params: SettingsParams, sessionState: SessionStateAuthenticated) => {

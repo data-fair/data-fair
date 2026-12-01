@@ -44,6 +44,7 @@
     "dateFormats",
     "dateTimeFormats",
     "defaultTimeZone",
+    "defaultProjections",
     "i18n",
     "observer",
     "agentkeepaliveOptions",
@@ -489,6 +490,10 @@
     },
     "defaultTimeZone": {
       "type": "string"
+    },
+    "defaultProjections": {
+      "type": "array",
+      "items": { "type": "string" }
     },
     "i18n": {
       "type": "object",

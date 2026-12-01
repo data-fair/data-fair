@@ -12,6 +12,7 @@ import * as permissions from '../misc/utils/permissions.ts'
 import * as datasetUtils from './utils/index.ts'
 import * as restDatasetsUtils from './utils/rest.ts'
 import { validateDraftAlias, deleteIndex, updateDatasetMapping } from './es/manage-indices.ts'
+import { assertKnownProjection } from '../projections/registry.ts'
 import * as webhooks from '../misc/utils/webhooks.ts'
 import { send as sendNotification, sendResourceEvent, propagateDataUpdatedToVirtualParents } from '../misc/utils/notifications.ts'
 import catalogsPublicationQueue from '../misc/utils/catalogs-publication-queue.ts'
@@ -317,6 +318,8 @@ export const createDataset = async (db: Db, es: Client, locale: string, sessionS
   if ([!!datasetFile, body.isVirtual, body.isRest, body.isMetaOnly].filter(b => b).length > 1) {
     throw i18nHttpError(400, 'errors.datasets.multipleTypes')
   }
+
+  if (body.projection) assertKnownProjection(body.projection)
 
   const dataset = { ...body }
   dataset.owner = owner

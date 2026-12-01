@@ -689,7 +689,7 @@ const datasetProperties = {
   },
   projection: {
     type: 'object',
-    description: 'The cartographic projection of this dataset. Refers to the list of supported projections in contract/projections.json',
+    description: 'The cartographic projection of this dataset. Refers to the EPSG registry, see GET /api/v1/projections',
     properties: {
       title: {
         type: 'string'

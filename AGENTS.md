@@ -105,6 +105,7 @@ In-depth documentation for complex subsystems lives in `docs/architecture/`:
 - [AI agent integration gaps](docs/architecture/agent-integration-gaps.md) — areas where AI assistance would help but is not implemented yet, complementing [AI Agent Integration](docs/architecture/agent-integration.md)
 - [Catalog exploitability and discoverability](docs/architecture/data-catalog-exploration.md) — (in French) what data-fair implements to make the catalog usable and discoverable, and the perspectives
 - [Text search evaluation](docs/architecture/text-search-evaluation.md) — design discussion and empirical evaluation for a future text-search redesign: the current shape, the options, the evidence, the open questions. Not a description of shipped behaviour
+- [Projections](docs/architecture/projections.md) — the generated EPSG registry, its exclusion rules and how to regenerate it, the deployment default and the per-organization selection.
 
 ## Common Development Tasks
 

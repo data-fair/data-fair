@@ -3,7 +3,7 @@ import * as datasetUtils from '../../datasets/utils/index.ts'
 import { updateStorage } from '../../datasets/utils/storage.ts'
 import * as datasetsService from '../../datasets/service.ts'
 import * as fieldsSniffer from '../../datasets/utils/fields-sniffer.ts'
-import projections from '../../../contract/projections.js'
+import { findProjection } from '../../projections/registry.ts'
 import { sampleValues as getSampleValues } from '../../datasets/utils/data-streams.ts'
 import { createFeatureVertexCounter, MAX_FEATURE_VERTICES } from '../../datasets/utils/geojson-feature-size.ts'
 import { createJsonStreamScanner } from '../../datasets/utils/json-streams.ts'
@@ -67,8 +67,8 @@ export default async function (dataset: FileDataset) {
   dataset.file.schema = schema
 
   if (crs && crs.properties && crs.properties.name) {
-    const code = crs.properties.name.replace('urn:ogc:def:crs:', '').replace('::', ':')
-    const projection = projections.find(p => p.code === code || p.aliases.includes(code))
+    const code = crs.properties.name
+    const projection = findProjection(code)
     if (!projection) throw httpError(400, `[noretry] The projection ${code} in the "crs" property of the geojson is not supported.`)
     dataset.projection = { code: projection.code, title: projection.title }
     dataset.file.schema[0]['x-refersTo'] = 'http://data.ign.fr/def/geometrie#Geometry'
