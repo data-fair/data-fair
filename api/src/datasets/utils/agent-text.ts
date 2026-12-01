@@ -1,18 +1,13 @@
 /**
  * The agent text of the data queries: with `agent_text=true`, the lines, values_agg and metric_agg
- * routes, and the dataset read, add `agentText` to their JSON answer, the text an assistant reads. It is rendered by the
- * formatters of the page tools (@data-fair/agent-tools-data-fair), so the MCP tools (which point
- * openapi-mcp's `response.text` at it, see api/contract/x-agent.ts) and the page tools give the
- * same text: one implementation per read. This module only maps the API query to the formatters'
+ * routes, and the dataset read, add `agentText` to their JSON answer, the text an assistant reads, which the MCP
+ * tools point openapi-mcp's `response.text` at (api/contract/x-agent.ts). It is rendered by ./agent-text-formatters.ts,
+ * a copy of the page tools' formatters. This module only maps the API query to the formatters'
  * params, and adds the absolute links to the filtered table (and map) of the dataset's page for
  * the calling host: the portal's page on a portal, else the back-office's.
  */
 import type { Request } from 'express'
-import * as searchData from '@data-fair/agent-tools-data-fair/search-data.ts'
-import * as aggregateData from '@data-fair/agent-tools-data-fair/aggregate-data.ts'
-import * as calculateMetric from '@data-fair/agent-tools-data-fair/calculate-metric.ts'
-import * as describeDataset from '@data-fair/agent-tools-data-fair/describe-dataset.ts'
-import { buildFilterQueryString } from '@data-fair/agent-tools-data-fair/_utils.ts'
+import { buildFilterQueryString, formatSearchData, formatAggregateData, formatCalculateMetric, formatDescribeDataset, type SearchDataParams, type AggregateDataParams, type CalculateMetricParams } from './agent-text-formatters.ts'
 import { filterSuffixes } from '../es/commons.ts'
 import { setResourceLinks } from '../../misc/utils/find.ts'
 import { reqPublicBaseUrl } from '../../misc/utils/public-base-url.ts'
@@ -47,21 +42,21 @@ const commonParams = (datasetId: string, query: Query) => {
   }
 }
 
-export const searchDataParams = (datasetId: string, query: Query): searchData.Params => ({
+export const searchDataParams = (datasetId: string, query: Query): SearchDataParams => ({
   ...commonParams(datasetId, query),
   select: str(query.select),
   sort: str(query.sort),
   page: query.page ? Number(query.page) : undefined
 })
 
-export const aggregateDataParams = (datasetId: string, query: Query): aggregateData.Params => ({
+export const aggregateDataParams = (datasetId: string, query: Query): AggregateDataParams => ({
   ...commonParams(datasetId, query),
   groupByColumns: (str(query.field) ?? '').split(',').map(s => s.trim()).filter(Boolean),
   metric: str(query.metric) ? { type: query.metric, column: str(query.metric_field) } : undefined,
   sort: str(query.sort)
 })
 
-export const calculateMetricParams = (datasetId: string, query: Query): calculateMetric.Params => ({
+export const calculateMetricParams = (datasetId: string, query: Query): CalculateMetricParams => ({
   ...commonParams(datasetId, query),
   fieldKey: str(query.field) ?? '',
   metric: str(query.metric) ?? '',
@@ -109,18 +104,18 @@ const withoutPerformanceAdvice = (body: any) => {
 
 export const searchDataText = (req: Request, dataset: any, body: any) => {
   const params = searchDataParams(dataset.id, req.query)
-  return withLinks(req, dataset, searchData.formatResult(withoutPerformanceAdvice(body), params, { nextPage: nextPageLine }).text, buildFilterQueryString(params))
+  return withLinks(req, dataset, formatSearchData(withoutPerformanceAdvice(body), params, { nextPage: nextPageLine }).text, buildFilterQueryString(params))
 }
 
 export const aggregateDataText = (req: Request, dataset: any, body: any) => {
   const params = aggregateDataParams(dataset.id, req.query)
   // the group sort is not a view's sort: the formatter leaves it out of its line too
-  return withLinks(req, dataset, aggregateData.formatResult(withoutPerformanceAdvice(body), params).text, buildFilterQueryString({ ...params, sort: undefined }))
+  return withLinks(req, dataset, formatAggregateData(withoutPerformanceAdvice(body), params).text, buildFilterQueryString({ ...params, sort: undefined }))
 }
 
 export const calculateMetricText = (req: Request, dataset: any, body: any) => {
   const params = calculateMetricParams(dataset.id, req.query)
-  return withLinks(req, dataset, calculateMetric.formatResult(withoutPerformanceAdvice(body), params).text, buildFilterQueryString(params))
+  return withLinks(req, dataset, formatCalculateMetric(withoutPerformanceAdvice(body), params).text, buildFilterQueryString(params))
 }
 
 /**
@@ -131,4 +126,4 @@ export const calculateMetricText = (req: Request, dataset: any, body: any) => {
  * page, so no such line there.
  */
 export const describeDatasetText = (req: Request, dataset: any): string =>
-  describeDataset.formatResult(dataset, reqPublicationSite(req) ? undefined : { datasetLink: () => datasetPage(req, dataset), editable: 'link' }).text
+  formatDescribeDataset(dataset, reqPublicationSite(req) ? undefined : { datasetLink: () => datasetPage(req, dataset) }).text

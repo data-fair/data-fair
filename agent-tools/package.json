@@ -18,8 +18,7 @@
     "./describe-dataset": "./describe-dataset.js",
     "./geocode-address": "./geocode-address.js",
     "./dataset-data-skill": "./dataset-data-skill.js",
-    ".": "./index.js",
-    "./*.ts": "./*.ts"
+    ".": "./index.js"
   },
   "files": [
     "**/*.js",

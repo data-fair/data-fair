@@ -10,11 +10,30 @@ process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/
 test.describe('agent text of the data queries (unit)', () => {
   test('a next URL without after gives no next page line, and no blank line in its place', async () => {
     const { nextPageLine } = await import('../../../api/src/datasets/utils/agent-text.ts')
-    const searchData = await import('../../../agent-tools/search-data.ts')
+    const { formatSearchData } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
     assert.equal(nextPageLine('https://example.test/api/v1/datasets/d/lines?page=2'), '')
-    const { text } = searchData.formatResult({ total: 3, results: [{ a: 1 }], next: 'https://example.test/api/v1/datasets/d/lines?page=2' }, { datasetId: 'd', filters: { a_eq: '1' } }, { nextPage: nextPageLine })
+    const { text } = formatSearchData({ total: 3, results: [{ a: 1 }], next: 'https://example.test/api/v1/datasets/d/lines?page=2' }, { datasetId: 'd', filters: { a_eq: '1' } }, { nextPage: nextPageLine })
     assert.ok(!text.includes('\n\n\n'), JSON.stringify(text))
     assert.ok(text.includes('Filter query: a_eq=1'), text)
+  })
+
+  test('describe_dataset gives an editable dataset\'s editPage as a link for the person, without navigation nor page tools', async () => {
+    // the API's agent text is read by MCP clients: they cannot navigate and never get the page's tools
+    const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const rest = { id: 'demandes', title: 'Demandes de subvention', isRest: true, status: 'finalized', count: 2 }
+    const editPage = 'https://other.example.org/data-fair/dataset/demandes/edit-data'
+    const { text } = formatDescribeDataset({ ...rest, editPage }, { datasetLink: () => 'https://example.org/data-fair/dataset/demandes' })
+    assert.ok(text.includes(`data-entry page: ${editPage} (give this link to the person)`), text)
+    assert.ok(!/navigate/i.test(text), text)
+    assert.ok(!/your tools/i.test(text), text)
+  })
+
+  test('describe_dataset says nothing of editing without an editPage (the caller cannot write)', async () => {
+    // the API sets editPage only for a caller who may write the rows, on the back-office host
+    const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const { text } = formatDescribeDataset({ id: 'demandes', title: 'Demandes', isRest: true, status: 'finalized' }, { datasetLink: () => 'https://example.org/data-fair/dataset/demandes' })
+    assert.ok(!/edit-data/.test(text), text)
+    assert.ok(!/editable/i.test(text), text)
   })
 
   test('x-agent: describe_dataset reads the agent text, no query tool fixes hint=true', async () => {
