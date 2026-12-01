@@ -146,6 +146,33 @@ test.describe('settings API', () => {
     assert.deepEqual((await ax.get(`/api/v1/datasets/${restDataset.id}`)).data.topics, [])
   })
 
+  test('renaming a license propagates to the datasets carrying it, removing it does not', async () => {
+    const ax = testUser1Org
+    const settingsUrl = '/api/v1/settings/organization/test_datafair_org1'
+    const licenseA = { title: 'License A', href: 'https://example.com/license-a' }
+    const licenseB = { title: 'License B', href: 'https://example.com/license-b' }
+    await ax.patch(settingsUrl, { licenses: [licenseA, licenseB] })
+    await ax.post('/api/v1/datasets/license-meta-only', { isMetaOnly: true, title: 'license meta only', license: licenseA })
+    await ax.post('/api/v1/datasets/license-removed', { isMetaOnly: true, title: 'license removed', license: licenseB })
+
+    // each dataset is read once, after the change it checks (30s read memo)
+    await ax.patch(settingsUrl, { licenses: [{ ...licenseA, title: 'License A renamed' }, licenseB] })
+    assert.deepEqual((await ax.get('/api/v1/datasets/license-meta-only')).data.license, { ...licenseA, title: 'License A renamed' })
+
+    // the API accepts any license on a dataset, a license removed from the settings stays
+    await ax.patch(settingsUrl, { licenses: [] })
+    assert.deepEqual((await ax.get('/api/v1/datasets/license-removed')).data.license, licenseB)
+  })
+
+  test('licenses reject a duplicate URL or the URL of a standard license', async () => {
+    const ax = testUser1Org
+    const settingsUrl = '/api/v1/settings/organization/test_datafair_org1'
+    const href = 'https://example.com/license'
+    await assert.rejects(ax.patch(settingsUrl, { licenses: [{ title: 'One', href }, { title: 'Two', href }] }), (err: any) => err.status === 400)
+    const standardHref = (await ax.get('/api/v1/settings/organization/test_datafair_org1/licenses')).data[0].href
+    await assert.rejects(ax.patch(settingsUrl, { licenses: [{ title: 'Mine', href: standardHref }] }), (err: any) => err.status === 400)
+  })
+
   test('metadata categories get a key and reject reserved or duplicate keys', async () => {
     const ax = testUser1Org
     const settings = (await ax.put('/api/v1/settings/organization/test_datafair_org1', {

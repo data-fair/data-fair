@@ -184,6 +184,16 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     }
   }
 
+  if (isMainSettings(settings) && settings.licenses) {
+    // the href identifies a license, on datasets as in the license picker
+    const seenHrefs = new Map<string, string>(standardLicenses.map(l => [l.href, l.title]))
+    for (const license of settings.licenses) {
+      const existing = seenHrefs.get(license.href)
+      if (existing) throw i18nHttpError(400, 'errors.settings.duplicateLicenseHref', { first: existing, second: license.title })
+      seenHrefs.set(license.href, license.title)
+    }
+  }
+
   if (isMainSettings(settings) && settings.datasetsMetadata) {
     cleanDatasetsMetadata(settings.datasetsMetadata)
     // category keys are tab values on the dataset page, next to the fixed tabs
@@ -205,6 +215,10 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     await topicsUtils.updateTopics(owner, oldSettings.topics || [], settings.topics)
   }
 
+  if (oldSettings && isMainSettings(oldSettings) && isMainSettings(settings) && settings.licenses) {
+    await updateLicenses(owner, oldSettings.licenses || [], settings.licenses)
+  }
+
   if (oldSettings && isMainSettings(oldSettings) && isMainSettings(settings) && settings.datasetsMetadata) {
     await updateDatasetsMetadata(owner, oldSettings.datasetsMetadata || {}, settings.datasetsMetadata)
   }
@@ -218,6 +232,19 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
   }
 
   return cleanSettings({ ...settings, apiKeys: returnedApiKeys })
+}
+
+// a removed license stays on datasets: the API accepts any license there
+const updateLicenses = async (owner: AccountKeys, oldLicenses: NonNullable<Settings['licenses']>, newLicenses: NonNullable<Settings['licenses']>) => {
+  for (const license of newLicenses) {
+    const oldLicense = oldLicenses.find(l => l.href === license.href)
+    if (!oldLicense || oldLicense.title === license.title) continue
+    for (const path of ['license', 'draft.license']) {
+      await mongo.datasets.updateMany(
+        { 'owner.type': owner.type, 'owner.id': owner.id, [`${path}.href`]: license.href },
+        { $set: { [`${path}.title`]: license.title } })
+    }
+  }
 }
 
 const updateDatasetsMetadata = async (owner: AccountKeys, oldDatasetsMetadata: DatasetsMetadataOptions, newDatasetsMetadata: DatasetsMetadataOptions) => {
