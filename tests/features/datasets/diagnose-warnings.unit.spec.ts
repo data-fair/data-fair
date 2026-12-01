@@ -388,6 +388,22 @@ test.describe('OrphanIndices', () => {
     assert.deepEqual(item!.details!.orphans, ['dataset-test-abc-123', 'dataset-test-abc-456'])
   })
 
+  test('does not count an index referenced by another alias, e.g. the draft one', () => {
+    const esInfos = {
+      indices: [
+        { index: 'dataset-test-abc-123', definition: { aliases: { 'dataset-test_draft-abc': {} } } },
+        { index: 'dataset-test-abc-789', definition: { aliases: { 'dataset-test-abc': {} } } }
+      ],
+      index: {
+        index: 'dataset-test-abc-789',
+        health: 'green',
+        definition: { settings: { index: { number_of_shards: '1', number_of_replicas: '1' } }, mappings: { properties: {} } }
+      }
+    }
+    const w = computeRealtimeWarnings(baseDataset, esInfos, baseEsConfig)
+    assert.equal(w.find(x => x.code === 'OrphanIndices'), undefined)
+  })
+
   test('does not fire when only the aliased index exists', () => {
     const esInfos = {
       indices: [{ index: 'dataset-test-abc-789' }],

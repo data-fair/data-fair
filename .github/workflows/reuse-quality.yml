@@ -19,6 +19,10 @@ on:
         description: browser engine of the e2e tests (chromium, firefox or webkit; the nightly run rotates them)
         type: string
         default: chromium
+      smoke:
+        description: only the smoke set (builds + the @smoke api/e2e tests in one job, no static job), for draft and staging pull requests
+        type: boolean
+        default: false
   workflow_dispatch:
 
 jobs:
@@ -69,6 +73,7 @@ jobs:
 
   static:
     needs: build
+    if: ${{ !inputs.smoke }}
     runs-on: ubuntu-latest
     steps:
     - name: Checkout git repository
@@ -114,11 +119,17 @@ jobs:
     strategy:
       fail-fast: false
       # e2e runs ~15-20 min against ~12 for api: two e2e shards keep the jobs close
+      # the smoke set runs api and e2e in one job (project e2e, so the browser is installed): ~1 min of
+      # tests, the setup of a second runner would cost more than it saves
       matrix:
-        include:
-          - { name: api, project: api, args: '' }
-          - { name: e2e 1/2, project: e2e, args: '--shard=1/2' }
-          - { name: e2e 2/2, project: e2e, args: '--shard=2/2' }
+        include: >-
+          ${{ fromJSON(inputs.smoke && '[
+            { "name": "smoke", "project": "e2e", "args": "--project=api --grep @smoke" }
+          ]' || '[
+            { "name": "api", "project": "api", "args": "" },
+            { "name": "e2e 1/2", "project": "e2e", "args": "--shard=1/2" },
+            { "name": "e2e 2/2", "project": "e2e", "args": "--shard=2/2" }
+          ]') }}
     env:
       OGR2OGR_SKIP: 'true'
       # empty on workflow_dispatch, where playwright.config.ts falls back to 1

@@ -5,7 +5,7 @@ import { Writable } from 'stream'
 import pump from '../../misc/utils/pipe.ts'
 import * as es from '../../datasets/es/index.ts'
 import esClient from '#es'
-import { initDatasetIndex, switchAlias } from '../../datasets/es/manage-indices.ts'
+import { endBulkLoad, initDatasetIndex, safeDeleteIndex, switchAlias } from '../../datasets/es/manage-indices.ts'
 import { NEW_INDEX_SHAPE, writeErrorReason } from '../../datasets/es/operations.ts'
 import getIndexStream from '../../datasets/es/index-stream.ts'
 import * as datasetUtils from '../../datasets/utils/index.ts'
@@ -34,6 +34,18 @@ import { sendResourceEvent } from '../../misc/utils/notifications.ts'
 const eventsPrefix = 'index'
 
 export default async function (dataset: DatasetInternal) {
+  // the temporary index of a full reindex, until an alias points to it: a failure deletes it at
+  // once, instead of leaving a partial copy of the dataset to the hourly sweep of orphan indices
+  const state: { tempIndex?: string } = {}
+  try {
+    await indexLines(dataset, state)
+  } catch (err) {
+    if (state.tempIndex) await safeDeleteIndex(state.tempIndex)
+    throw err
+  }
+}
+
+async function indexLines (dataset: DatasetInternal, state: { tempIndex?: string }) {
   const debug = debugModule(`worker:indexer:${dataset.id}`)
   const debugHeap = heapUtils.debug(`worker:indexer:${dataset.id}`)
 
@@ -80,7 +92,8 @@ export default async function (dataset: DatasetInternal) {
     debug(`Update index ${indexName}`)
   } else {
     try {
-      indexName = await initDatasetIndex(dataset)
+      indexName = await initDatasetIndex(dataset, { bulkLoad: true })
+      state.tempIndex = indexName
     } catch (err) {
       log.warn('failed to initialize an elasticsearch index', { code: 'es-init-index', err })
       throw new Error(writeErrorReason(err), { cause: err })
@@ -211,8 +224,7 @@ export default async function (dataset: DatasetInternal) {
             diagnosticUrl: `${config.publicUrl}/api/v1/datasets/${dataset.id}/validation-diagnostic.csv`
           }
         })
-        // do not promote the temp index; drop it so it does not leak
-        await esClient.client.indices.delete({ index: indexName }).catch(err => log.error('failed to delete the temporary unicity index', { code: 'es-delete-unicity-temp-index', err }))
+        // do not promote the temp index: the failure deletes it
         throw new Error(`[validation-error] ${summary}`)
       } else {
         await writer.discard()
@@ -223,8 +235,10 @@ export default async function (dataset: DatasetInternal) {
     result._esLineBytes = true
     // only in this branch: a partial REST update reuses the index, whose stamp must not change
     result._indexShape = NEW_INDEX_SHAPE
+    await endBulkLoad(indexName)
     debug('Switch alias to point to new datasets index')
     await switchAlias(dataset, indexName)
+    state.tempIndex = undefined
     result.count = indexStream.i
   }
 

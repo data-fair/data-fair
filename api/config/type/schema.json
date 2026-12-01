@@ -54,7 +54,8 @@
     "extensionUpdateDelay",
     "extensionsBatchSize",
     "apiKeysMaxDuration",
-    "apiKeysExpirationCron"
+    "apiKeysExpirationCron",
+    "orphanIndicesCron"
   ],
   "properties": {
     "mode": {
@@ -554,6 +555,9 @@
       "type": "number"
     },
     "apiKeysExpirationCron": {
+      "type": "string"
+    },
+    "orphanIndicesCron": {
       "type": "string"
     }
   },

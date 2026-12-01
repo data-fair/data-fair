@@ -388,4 +388,5 @@ export default {
   compatODS: false,
   apiKeysMaxDuration: 2 * 365, // in days
   apiKeysExpirationCron: '0 3 * * *', // daily at 3 AM, scan apiKeys expireAt and notify J-3 / J
+  orphanIndicesCron: '23 * * * *', // hourly, delete the elasticsearch indices left behind by datasets
 }

@@ -67,11 +67,11 @@ test.describe('mapNodes', () => {
         nodeA: {
           name: 'node-a',
           roles: ['data', 'master'],
-          jvm: { mem: { heap_used_percent: 60 } },
+          jvm: { mem: { heap_used_percent: 60 }, gc: { collectors: { old: { collection_count: 4, collection_time_in_millis: 900 } } } },
           os: { cpu: { percent: 12, load_average: { '1m': 0.5 } } },
           fs: { data: [{ total_in_bytes: 1000, available_in_bytes: 200 }] },
           breakers: {
-            parent: { tripped: 0 },
+            parent: { tripped: 0, estimated_size_in_bytes: 1900, limit_size_in_bytes: 2000 },
             fielddata: { tripped: 3 },
             request: { tripped: 0 }
           },
@@ -86,7 +86,8 @@ test.describe('mapNodes', () => {
                 combined_coordinating_and_primary_in_bytes: 100,
                 primary_in_bytes: 60,
                 coordinating_in_bytes: 40
-              }
+              },
+              total: { coordinating_rejections: 5, primary_rejections: 2 }
             }
           }
         }
@@ -114,6 +115,10 @@ test.describe('mapNodes', () => {
     assert.equal(n.threadPoolsOfInterest.length, 2)
     assert.equal(n.threadPoolsOfInterest[0].name, 'bulk') // rejected first
     assert.equal(n.indexingPressure?.currentCombinedBytes, 100)
+    assert.equal(n.indexingPressure?.coordinatingRejections, 5)
+    assert.equal(n.indexingPressure?.primaryRejections, 2)
+    assert.deepEqual(n.parentBreaker, { estimatedBytes: 1900, limitBytes: 2000 })
+    assert.deepEqual(n.oldGc, { count: 4, timeMs: 900 })
   })
 
   test('isDataNode true for data_hot / data_warm / data_cold roles', () => {
@@ -137,6 +142,8 @@ test.describe('mapNodes', () => {
     assert.equal(out[0].disk.totalBytes, null)
     assert.equal(out[0].disk.usedPct, null)
     assert.equal(out[0].indexingPressure, null)
+    assert.equal(out[0].parentBreaker, null)
+    assert.equal(out[0].oldGc, null)
   })
 
   test('propagates null maxShardsPerNode through to summary', () => {
