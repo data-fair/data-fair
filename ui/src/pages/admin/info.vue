@@ -1,24 +1,22 @@
 <template>
-  <v-container v-if="services && statusFetch.data.value">
-    <df-agent-chat-action
-      v-if="showAgentChat"
-      action-id="summarize-releases"
-      :visible-prompt="t('summarizeReleasesPrompt')"
-      :hidden-context="releasesContext"
-      :btn-props="{ text: t('summarizeReleasesBtn'), class: 'mb-4' }"
-      :title="t('summarizeReleasesPrompt')"
-    />
-    <v-expansion-panels>
-      <v-expansion-panel
-        expand
-        focusable
-      >
-        <v-expansion-panel-title>Statut : {{ statusFetch.data.value.status }}</v-expansion-panel-title>
-        <v-expansion-panel-text>
-          <pre>{{ JSON.stringify(statusFetch.data.value, null, 2) }}</pre>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
+  <v-container v-if="services">
+    <div class="d-flex flex-wrap align-center ga-2">
+      <df-agent-chat-action
+        v-if="showAgentChat"
+        action-id="summarize-releases"
+        :visible-prompt="t('summarizeReleasesPrompt')"
+        :hidden-context="releasesContext"
+        :btn-props="{ text: t('summarizeReleasesBtn') }"
+        :title="t('summarizeReleasesPrompt')"
+      />
+      <v-btn
+        :text="t('refreshStatuses')"
+        :loading="statusesLoading"
+        color="primary"
+        variant="text"
+        @click="fetchStatuses"
+      />
+    </div>
 
     <v-table
       density="compact"
@@ -27,6 +25,7 @@
       <thead>
         <tr>
           <th>{{ t('service') }}</th>
+          <th>{{ t('status') }}</th>
           <th>{{ t('installedVersion') }}</th>
           <th>{{ t('availableVersion') }}</th>
           <th v-if="hasStaging">
@@ -45,6 +44,34 @@
               :href="`https://github.com/${service.name}`"
               target="_blank"
             >{{ service.name.split('/')[1] }}</a> - {{ t('services.' + service.name) }}
+          </td>
+          <td class="py-2">
+            <v-progress-circular
+              v-if="statusKey(service) === 'loading'"
+              indeterminate
+              size="16"
+            />
+            <v-chip
+              v-else
+              :color="statusColors[statusKey(service)]"
+              :title="checksSummary(service)"
+              size="small"
+              variant="flat"
+            >
+              {{ t('statuses.' + statusKey(service)) }}
+            </v-chip>
+            <div
+              v-for="check of problems(service)"
+              :key="check.name"
+              :class="check.status === 'error' ? 'text-error' : 'text-warning'"
+              class="text-body-small mt-1"
+            >
+              <v-icon
+                :icon="mdiAlert"
+                size="small"
+              />
+              {{ check.name }} : {{ check.message }}
+            </div>
           </td>
           <td
             v-if="service.error"
@@ -139,6 +166,14 @@
   fr:
     info: Informations sur les services
     service: Service
+    status: Statut
+    refreshStatuses: Rafraîchir les statuts
+    statuses:
+      loading: Statut en cours de lecture
+      ok: Opérationnel
+      warning: Dégradé
+      error: En erreur
+      unreachable: Statut injoignable
     installedVersion: Version installée
     availableVersion: Dernière version
     staging: Recette
@@ -166,6 +201,14 @@
   en:
     info: Services information
     service: Service
+    status: Status
+    refreshStatuses: Refresh statuses
+    statuses:
+      loading: Reading status
+      ok: Operational
+      warning: Degraded
+      error: Error
+      unreachable: Status unreachable
     installedVersion: Installed version
     availableVersion: Latest version
     staging: Staging
@@ -264,7 +307,39 @@ onMounted(async () => {
 
 const hasStaging = computed(() => services.value.some(s => s.pullRequests))
 
-const statusFetch = useFetch<any>($apiPath + '/admin/status')
+// the admin status of each service (its own dependencies), next to its admin info route
+type HealthCheckStatus = 'ok' | 'warning' | 'error'
+type HealthCheckResult = { name: string, status: HealthCheckStatus, timeInMs: number, message?: string }
+type HealthStatus = { status: HealthCheckStatus, message: string, details: HealthCheckResult[] }
+type StatusKey = HealthCheckStatus | 'loading' | 'unreachable'
+const statusColors: Record<StatusKey, string> = { loading: 'default', ok: 'success', warning: 'warning', error: 'error', unreachable: 'error' }
+const statuses = ref<Record<string, { status?: HealthStatus, unreachable?: boolean }>>({})
+const statusesLoading = ref(false)
+const fetchStatuses = async () => {
+  statusesLoading.value = true
+  await Promise.all(services.value.map(async (service) => {
+    try {
+      const status = await $fetch<HealthStatus>(window.location.origin + service.infoUrl.replace(/\/info$/, '/status'))
+      statuses.value[service.name] = { status }
+    } catch {
+      statuses.value[service.name] = { unreachable: true }
+    }
+  }))
+  statusesLoading.value = false
+}
+onMounted(fetchStatuses)
+
+const statusKey = (service: Service): StatusKey => {
+  const s = statuses.value[service.name]
+  if (!s) return 'loading'
+  if (s.unreachable) return 'unreachable'
+  return s.status?.status ?? 'error'
+}
+// every check with its duration, on hover of the status
+const checksSummary = (service: Service) => (statuses.value[service.name]?.status?.details ?? [])
+  .map(c => `${c.name}: ${c.status} (${c.timeInMs} ms)`).join('\n')
+// the checks in warning or error, under the status
+const problems = (service: Service) => (statuses.value[service.name]?.status?.details ?? []).filter(c => c.status !== 'ok')
 </script>
 
 <style lang="css">
