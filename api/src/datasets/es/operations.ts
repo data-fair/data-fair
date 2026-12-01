@@ -4,6 +4,7 @@ import { getCsvSerializer } from '../utils/csv-jit.ts'
 import { getFlattenNoCache, isFlattenIdentity } from '../utils/flatten.ts'
 import { unknownFieldError, missingCapabilityError, fieldAction } from '../utils/field-errors.ts'
 import { i18nHttpError, i18nMessage, type I18nParams } from '../../misc/utils/i18n-errors.ts'
+import { parseIndexName } from './index-name.ts'
 
 export interface ExtractedError {
   message: string
@@ -1445,4 +1446,62 @@ export const hasUniqueValues = (cardinality: number, nbLines: number): boolean =
   if (!nbLines) return false
   if (nbLines <= UNIQUE_VALUES_PRECISION_THRESHOLD) return cardinality === nbLines
   return Math.abs(cardinality - nbLines) <= nbLines * UNIQUE_VALUES_TOLERANCE
+}
+
+// an index without alias is the temp index of a running indexing until its switchAlias: only
+// older indices are candidates, and this must stay above the longest indexing of a dataset
+export const ORPHAN_INDEX_GRACE_MS = 24 * 60 * 60 * 1000
+
+export interface OrphanIndexCandidate {
+  index: string
+  // epoch ms, the `creation.date` column of cat.indices
+  createdAt: number
+  // names of the aliases (production or draft) pointing to the index
+  aliases: string[]
+}
+
+export interface OrphanIndex {
+  index: string
+  datasetId: string
+  reason: 'no-alias' | 'dataset-deleted'
+}
+
+/**
+ * Select the indices to delete among those named after a dataset: older than the grace period,
+ * of a dataset not locked by a running task, and either referenced by no alias or belonging to a
+ * dataset that no longer exists. An index named otherwise is never selected.
+ */
+export const selectOrphanIndices = (
+  candidates: OrphanIndexCandidate[],
+  indicesPrefix: string,
+  existingDatasetIds: Set<string>,
+  lockedDatasetIds: Set<string>,
+  now: number,
+  graceMs: number
+): OrphanIndex[] => {
+  const orphans: OrphanIndex[] = []
+  for (const candidate of candidates) {
+    const datasetId = parseIndexName(candidate.index, indicesPrefix)
+    if (!datasetId) continue
+    if (!(now - candidate.createdAt >= graceMs)) continue
+    if (lockedDatasetIds.has(datasetId)) continue
+    if (!existingDatasetIds.has(datasetId)) orphans.push({ index: candidate.index, datasetId, reason: 'dataset-deleted' })
+    else if (!candidate.aliases.length) orphans.push({ index: candidate.index, datasetId, reason: 'no-alias' })
+  }
+  return orphans
+}
+
+// above this share of the dataset indices (and this count), deletions for deleted datasets are refused
+export const MAX_DELETED_DATASETS_RATIO = 0.1
+export const MAX_DELETED_DATASETS_FREE = 10
+
+/**
+ * The `dataset-deleted` reason trusts the datasets collection: data-fair connected to the wrong or
+ * an empty database (a misconfiguration, a restore in progress) would see every index as orphan.
+ * When that reason covers too many indices, it is refused for the whole run, for an operator to look.
+ */
+export const deletedDatasetsGuard = (orphans: OrphanIndex[], nbDatasetIndices: number) => {
+  const nbDeleted = orphans.filter(o => o.reason === 'dataset-deleted').length
+  const refused = nbDeleted > MAX_DELETED_DATASETS_FREE && nbDeleted > nbDatasetIndices * MAX_DELETED_DATASETS_RATIO
+  return { refused, nbDeleted, orphans: refused ? orphans.filter(o => o.reason !== 'dataset-deleted') : orphans }
 }

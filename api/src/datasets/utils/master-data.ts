@@ -106,36 +106,40 @@ export const bulkSearchStreams = async (dataset: Dataset, contentType: string, b
     new Transform({
       async transform (lines: Record<string, any>[], encoding, callback) {
         try {
-          const queries = lines.map(line => ({
-            select,
-            sort: bulkSearch.sort,
-            ...paramsBuilder(line),
-            size: 1
-          }))
-          let esResponse: any
-          try {
-            esResponse = await esUtils.multiSearch(es.client, dataset, queries)
-          } catch (err) {
-            log.warn('master data multi query failed', { code: 'masterdata-multi-query', err })
-            throw esUtils.extractedHttpError(esUtils.extractError(err))
-          }
-          for (const i in esResponse.responses) {
-            const line = lines[Number(i)]
-            const lineKey = line._key || lineIndex
-            lineIndex += 1
-            const response = esResponse.responses[i]
-
-            if (response.error) {
-              log.error('master data item query failed', { code: 'masterdata-item-query', err: esUtils.extractError(response.error) })
-              this.push(finalizeResponseLine({}, lineKey, esUtils.extractError(response.error).message))
-              continue
+          const results: Record<string, any>[] = new Array(lines.length)
+          const queries: Record<string, any>[] = []
+          const queriedIndexes: number[] = []
+          const lineKeys = lines.map((line, i) => line._key || lineIndex + i)
+          lineIndex += lines.length
+          for (let i = 0; i < lines.length; i++) {
+            try {
+              queries.push({ select, sort: bulkSearch.sort, ...paramsBuilder(lines[i]), size: 1 })
+              queriedIndexes.push(i)
+            } catch (err) {
+              results[i] = finalizeResponseLine({}, lineKeys[i], (err as Error).message)
             }
-            if (response.hits.hits.length === 0) {
-              this.push(finalizeResponseLine({}, lineKey, 'La donnée de référence ne contient pas de ligne correspondante.'))
-              continue
-            }
-            this.push(finalizeResponseLine(response.hits.hits[0]._source, lineKey))
           }
+          if (queries.length) {
+            let esResponse: any
+            try {
+              esResponse = await esUtils.multiSearch(es.client, dataset, queries)
+            } catch (err) {
+              log.warn('master data multi query failed', { code: 'masterdata-multi-query', err })
+              throw esUtils.extractedHttpError(esUtils.extractError(err))
+            }
+            esResponse.responses.forEach((response: any, q: number) => {
+              const i = queriedIndexes[q]
+              if (response.error) {
+                log.error('master data item query failed', { code: 'masterdata-item-query', err: esUtils.extractError(response.error) })
+                results[i] = finalizeResponseLine({}, lineKeys[i], esUtils.extractError(response.error).message)
+              } else if (response.hits.hits.length === 0) {
+                results[i] = finalizeResponseLine({}, lineKeys[i], 'La donnée de référence ne contient pas de ligne correspondante.')
+              } else {
+                results[i] = finalizeResponseLine(response.hits.hits[0]._source, lineKeys[i])
+              }
+            })
+          }
+          for (const result of results) this.push(result)
           callback()
         } catch (err) {
           callback(err as Error)

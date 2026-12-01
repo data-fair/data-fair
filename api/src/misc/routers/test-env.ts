@@ -317,6 +317,17 @@ router.get('/rest-collection-count/:datasetId', async (req, res, next) => {
   }
 })
 
+// Names of the temporary collections a drop bulk of a REST dataset is writing into
+router.get('/rest-tmp-collections/:datasetId', async (req, res, next) => {
+  try {
+    const prefix = 'dataset-data-' + req.params.datasetId + '-'
+    const collections = await mongo.db.listCollections({}, { nameOnly: true }).toArray()
+    res.json(collections.map(c => c.name).filter(name => name.startsWith(prefix) && name.endsWith('-tmp-bulk')))
+  } catch (err) {
+    next(err)
+  }
+})
+
 // Find one document in a REST dataset MongoDB collection
 router.get('/rest-collection-find-one/:datasetId', async (req, res, next) => {
   try {
@@ -574,6 +585,30 @@ router.post('/api-keys-expiration/run', async (req, res, next) => {
     const { task } = await import('../../settings/api-keys-expiration-worker.ts')
     await task()
     res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Create an index named after a dataset and referenced by no alias, as left by a failed delete
+router.post('/es-leak-index/:datasetId', async (req, res, next) => {
+  try {
+    const { indexPrefix } = await import('../../datasets/es/manage-indices.ts')
+    const dataset = await mongo.datasets.findOne({ id: req.params.datasetId })
+    if (!dataset) return res.status(404).json({ error: 'dataset not found' })
+    const index = `${indexPrefix(dataset)}-${Date.now()}`
+    await es.client.indices.create({ index })
+    res.json({ index })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Run the orphan indices sweep on the indices of one dataset, with a configurable grace period
+router.post('/orphan-indices/run', async (req, res, next) => {
+  try {
+    const { runOnce } = await import('../../datasets/es/orphan-indices-worker.ts')
+    res.json(await runOnce({ graceMs: req.body.graceMs, datasetId: req.body.datasetId }))
   } catch (err) {
     next(err)
   }
