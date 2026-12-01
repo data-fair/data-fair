@@ -43,6 +43,22 @@ test.describe('agent text of the data queries', () => {
     assert.ok(!text.includes('Hint:'), text)
   })
 
+  test('lines: without a select, the rows leave out the internal columns, a select still names them', async () => {
+    // the MCP tool returns the rows beside the text: both leave out what addresses nothing a reader can use
+    const ax = testUser1Org
+    const dataset = await sendDataset('datasets/dataset1.csv', ax)
+    const res = await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { agent_text: 'true' } })
+    assert.ok(res.data.results.length > 0)
+    for (const row of res.data.results) {
+      for (const key of ['_i', '_rand', '_id']) assert.ok(!(key in row), `${key} in ${JSON.stringify(row)}`)
+    }
+    const selected = await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { agent_text: 'true', select: 'id,_id,_i' } })
+    assert.ok('_id' in selected.data.results[0] && '_i' in selected.data.results[0], JSON.stringify(selected.data.results[0]))
+    assert.ok(selected.data.agentText.includes('_id'), 'a row addressed by its _id keeps it in the text')
+    const plain = await ax.get(`/api/v1/datasets/${dataset.id}/lines`)
+    assert.ok('_id' in plain.data.results[0] && '_i' in plain.data.results[0], 'other callers are unchanged')
+  })
+
   test('lines: the next page is given as the after value the tool takes', async () => {
     const ax = testUser1Org
     const dataset = await sendDataset('datasets/dataset1.csv', ax)

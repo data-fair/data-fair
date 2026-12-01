@@ -7,32 +7,6 @@
 
 // shared helpers
 
-function cleanRow (row: any): any {
-  const { _id, _i, _rand, ...clean } = row
-  return clean
-}
-
-/**
- * Like cleanRow, but keeps `_id` — the only internal field that addresses a row.
- *
- * `open_edit_line_dialog` takes a line `_id` and its description says to find one
- * with search_data; cleanRow meant that could never work, even when the caller
- * passed `select=_id`. A judged run spent four delegated query rounds on that
- * impossibility and ended up asking the person to find the row and click it.
- *
- * `_i` and `_rand` stay out whatever the select says: they address nothing, and a
- * model that sees them will eventually try to use them as identifiers.
- */
-function cleanRowKeepingId (row: any): any {
-  const { _i, _rand, ...clean } = row
-  return clean
-}
-
-/** Whether a `select` string names the row id, tolerating the spacing a model writes. */
-function selectsLineId (select?: string): boolean {
-  return !!select && select.split(',').map(s => s.trim()).includes('_id')
-}
-
 /**
  * Copy only the listed keys (that are defined) from an object. Used to keep
  * structuredContent in sync with output schemas declared with additionalProperties:false:
@@ -184,10 +158,9 @@ export interface SearchDataParams {
  * says so here; an empty line leaves the next page out.
  */
 export function formatSearchData (data: any, params: SearchDataParams, options?: { nextPage?: (next: string) => string }): { text: string, structuredContent: Record<string, any> } {
-  // Naming `_id` in the select is a caller addressing a row rather than browsing
-  // it — that is the only way to reach open_edit_line_dialog, which needs one.
-  const clean = selectsLineId(params.select) ? cleanRowKeepingId : cleanRow
-  const rows = (data.results ?? []).map(clean)
+  // the internal columns are left out by the query (es/commons.ts, an agent's read), not here: the rows the MCP
+  // tool returns beside this text are the same
+  const rows = data.results ?? []
   const filterQueryString = buildFilterQueryString(params)
   const totalLabel = data.meta?.totalMarginPct ? `**~${data.total}** rows found (±${data.meta.totalMarginPct}% sampled estimate)` : `**${data.total}** rows found`
   const lines = [
