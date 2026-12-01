@@ -109,7 +109,6 @@
               max-width="600"
               return-object
               no-filter
-              hide-details
               clearable
               @update:model-value="onCopyAppSelected"
             >

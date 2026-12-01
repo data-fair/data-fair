@@ -17,7 +17,6 @@
         :base-color="fieldColor('title')"
         :color="fieldColor('title')"
         :loading="fetchSuggestions.loading.value"
-        hide-details="auto"
         density="comfortable"
         variant="outlined"
         clearable
@@ -38,7 +37,6 @@
         :base-color="fieldColor('version')"
         :color="fieldColor('version')"
         :loading="fetchSuggestions.loading.value"
-        hide-details="auto"
         density="comfortable"
         variant="outlined"
         @update:focused="onAnyFocus"
@@ -57,7 +55,6 @@
         :base-color="fieldColor('url')"
         :color="fieldColor('url')"
         :loading="fetchSuggestions.loading.value"
-        hide-details="auto"
         density="comfortable"
         variant="outlined"
         type="url"

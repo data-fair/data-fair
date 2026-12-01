@@ -289,8 +289,8 @@
           </v-btn>
         </template>
         <template #content>
-          <v-container>
-            <template v-if="showAgentChat">
+          <v-container class="d-flex flex-column ga-6">
+            <div v-if="showAgentChat">
               <h3 class="text-title-medium">
                 {{ t('agentChatTitle') }}
               </h3>
@@ -304,8 +304,8 @@
                 :departments="departments.filter(d => d.id !== '__root')"
                 :roles="accountDetailsFetch.data.value?.roles ?? []"
               />
-            </template>
-            <template v-if="showBin">
+            </div>
+            <div v-if="showBin">
               <h3 class="text-title-medium">
                 {{ t('binTitle') }}
               </h3>
@@ -315,7 +315,6 @@
               <v-checkbox
                 :model-value="!!settings.bin?.active"
                 :label="t('binToggle')"
-                hide-details
                 @update:model-value="value => setBin({ active: !!value })"
               />
               <v-number-input
@@ -330,8 +329,8 @@
                 max-width="300"
                 @update:model-value="value => { if (value && value >= 1) setBin({ retentionDays: Math.round(value) }) }"
               />
-            </template>
-            <template v-if="showCompat">
+            </div>
+            <div v-if="showCompat">
               <h3 class="text-title-medium text-admin">
                 {{ t('compatTitle') }}
               </h3>
@@ -343,7 +342,7 @@
                 :label="t('compatODS')"
                 color="admin"
               />
-            </template>
+            </div>
           </v-container>
         </template>
       </df-section-tabs>

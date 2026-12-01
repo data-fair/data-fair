@@ -147,7 +147,6 @@
                   variant="outlined"
                   density="compact"
                   max-width="400"
-                  hide-details
                   @change="currentStep += 1"
                 />
               </div>
@@ -209,7 +208,6 @@
                   density="compact"
                   max-width="400"
                   accept=".zip"
-                  hide-details
                   clearable
                   @change="currentStep += 1"
                 />

@@ -30,8 +30,8 @@
     v-if="showAgentChat && session.account.value"
     :account-type="session.account.value.type"
     :account-id="session.account.value.id"
-    agents
     :drawer-props="agentChatDrawerProps"
+    agents
   />
 </template>
 

@@ -17,7 +17,6 @@
         multiple
         no-filter
         return-object
-        hide-details
         chips
         closable-chips
         @update:model-value="datasets => {value = datasets.map(d => ({ id: d.id, title: d.title }))}"

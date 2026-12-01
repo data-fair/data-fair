@@ -14,7 +14,7 @@
       v-if="permission && showDialog"
     >
       <v-card-title>{{ t('editPermission') }}</v-card-title>
-      <v-card-text>
+      <v-card-text class="d-flex flex-column ga-4">
         <v-select
           v-model="permission.type"
           :items="permissionTypes"

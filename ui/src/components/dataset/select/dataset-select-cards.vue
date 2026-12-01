@@ -16,7 +16,6 @@
           density="compact"
           max-width="600"
           return-object
-          hide-details
           clearable
           @keyup.enter="search = editSearch"
           @click:append-inner="search = editSearch"
@@ -34,7 +33,6 @@
           :items="sorts"
           variant="outlined"
           density="compact"
-          hide-details
         />
       </v-col>
     </v-row>

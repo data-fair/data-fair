@@ -25,7 +25,6 @@
           variant="outlined"
           density="comfortable"
           class="mb-2"
-          hide-details
           autofocus
         />
       </help-tooltip>
@@ -150,7 +149,6 @@
           class="mb-2"
           density="comfortable"
           clearable
-          hide-details
           @update:model-value="col => { if (col !== undefined && column) column['x-refersTo'] = col; else if (column) delete column['x-refersTo'] }"
         >
           <template #item="{ internalItem, props: itemProps }">
@@ -171,7 +169,6 @@
         :disabled="!editable || !dataset?.userPermissions?.includes('writeDescriptionBreaking')"
         density="compact"
         class="mb-2"
-        hide-details
         @update:model-value="v => emit('update:attachmentsAsImage', !!v)"
       />
 
@@ -187,7 +184,6 @@
           :items="[', ', '; ', ' - ', ' / ', ' | ']"
           density="comfortable"
           class="mb-2"
-          hide-details
           clearable
           @update:model-value="val => { if (column) (column as any).separator = val; }"
         />
@@ -205,7 +201,6 @@
           :items="displayFormatItems"
           class="mb-2"
           density="comfortable"
-          hide-details
         />
       </help-tooltip>
 
@@ -221,7 +216,6 @@
           :items="groups"
           class="mb-2"
           density="comfortable"
-          hide-details
           clearable
           @update:model-value="val => { if (column) { if (val) (column as any)['x-group'] = val; else delete (column as any)['x-group'] } }"
         />

@@ -26,7 +26,6 @@
         <v-checkbox
           v-model="editTtl.active"
           :label="t('activate')"
-          hide-details
         />
         <v-select
           v-if="!revisions"
@@ -38,7 +37,6 @@
           variant="outlined"
           density="compact"
           class="mb-4"
-          hide-details
         />
         <v-text-field
           v-model.number="editTtl.delay.value"
@@ -46,7 +44,6 @@
           variant="outlined"
           density="compact"
           type="number"
-          hide-details
         />
       </v-card-text>
       <v-card-actions>

@@ -1,13 +1,11 @@
 <template>
-  <v-defaults-provider :defaults="{ global: { hideDetails: 'auto' } }">
-    <v-form v-model="valid">
-      <vjsf
-        v-model="editInfo"
-        :schema="settingsSchema.properties.info"
-        :options="vjsfOptions"
-      />
-    </v-form>
-  </v-defaults-provider>
+  <v-form v-model="valid">
+    <vjsf
+      v-model="editInfo"
+      :schema="settingsSchema.properties.info"
+      :options="vjsfOptions"
+    />
+  </v-form>
 </template>
 
 <script setup lang="ts">

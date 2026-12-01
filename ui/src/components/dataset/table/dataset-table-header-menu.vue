@@ -138,7 +138,6 @@
                 density="compact"
                 variant="outlined"
                 autofocus
-                hide-details
                 @keydown.enter="canApply(search, 'search') && emitNewFilter(search)"
               >
                 <template #append>
@@ -171,7 +170,6 @@
                   density="compact"
                   variant="outlined"
                   autofocus
-                  hide-details
                   @update:model-value="v => equals = [v]"
                   @keydown.enter="canApply(equals[0], 'eq', 'in') && emitEqualsFilter()"
                 >
@@ -219,7 +217,6 @@
                   density="compact"
                   variant="outlined"
                   autofocus
-                  hide-details
                   @update:model-value="v => nEquals = [v]"
                   @keydown.enter="canApply(nEquals[0], 'neq', 'nin') && emitNEqualsFilter()"
                 >
@@ -270,7 +267,6 @@
                     density="compact"
                     variant="outlined"
                     clearable
-                    hide-details
                   >
                     <template #append>
                       <v-btn
@@ -352,7 +348,6 @@
                     density="compact"
                     variant="outlined"
                     clearable
-                    hide-details
                   >
                     <template #append>
                       <v-btn
@@ -430,7 +425,6 @@
                 density="compact"
                 variant="outlined"
                 autofocus
-                hide-details
                 @keydown.enter="canApply(startsWith, 'starts') && emitNewFilter(startsWith)"
               >
                 <template #append>
@@ -460,7 +454,6 @@
                 class="my-1"
                 density="compact"
                 variant="outlined"
-                hide-details
                 @keydown.enter="canApply(contains, 'contains') && emitNewFilter(contains)"
               >
                 <template #append>
@@ -534,7 +527,6 @@
                 density="compact"
                 type="number"
                 variant="outlined"
-                hide-details
                 @keydown.enter="canApply(gte, 'gte') && emitNewFilter(gte ?? '', gte && formatValue(gte, header.property, null, localeDayjs))"
               >
                 <template #append>
@@ -564,7 +556,6 @@
                 density="compact"
                 type="number"
                 variant="outlined"
-                hide-details
                 @keydown.enter="canApply(lte, 'lte') && emitNewFilter(lte ?? '', lte && formatValue(lte, header.property, null, localeDayjs))"
               >
                 <template #append>

@@ -126,7 +126,6 @@
         :label="t('showAll')"
         color="admin"
         class="mt-4 mx-4 text-admin"
-        hide-details
       />
 
       <!-- Facets -->

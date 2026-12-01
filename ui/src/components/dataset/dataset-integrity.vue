@@ -47,7 +47,6 @@
           color="primary"
           density="compact"
           class="mb-4"
-          hide-details
           @update:model-value="(v) => v ? toggle.execute(true) : disableDialog = true"
         />
       </template>

@@ -27,7 +27,6 @@
         color="primary"
         density="compact"
         variant="outlined"
-        hide-details="auto"
         class="flex-grow-1"
       />
       <df-agent-chat-action

@@ -44,7 +44,6 @@
       :color="visibilityModified ? 'accent' : undefined"
       variant="outlined"
       density="compact"
-      hide-details
     />
 
     <v-select
@@ -58,7 +57,6 @@
       variant="outlined"
       density="compact"
       class="mt-4"
-      hide-details
     />
 
     <v-switch
@@ -68,7 +66,6 @@
       :label="t('allUsersManageOwnLines')"
       color="primary"
       class="mt-4"
-      hide-details
     />
 
     <v-switch
@@ -78,7 +75,6 @@
       color="primary"
       density="comfortable"
       class="mt-4"
-      hide-details
     />
   </template>
 

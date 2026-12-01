@@ -32,7 +32,6 @@
       v-model="ignoreConflicts"
       :label="t('ignoreConflicts')"
       color="warning"
-      hide-details
     />
   </div>
 </template>

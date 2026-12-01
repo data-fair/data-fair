@@ -21,7 +21,6 @@
           density="compact"
           class="mb-4"
           prepend-icon=""
-          hide-details
           @update:model-value="onFileChange"
         />
 
@@ -38,7 +37,6 @@
             accept=".zip"
             class="mb-4"
             prepend-icon=""
-            hide-details
             clearable
           />
         </template>

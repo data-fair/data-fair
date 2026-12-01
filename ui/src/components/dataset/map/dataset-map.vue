@@ -11,7 +11,6 @@
       density="compact"
       width="250"
       class="ma-2"
-      hide-details
       single-line
       clearable
       @keyup.enter="q = editQ"

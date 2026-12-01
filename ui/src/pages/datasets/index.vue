@@ -126,7 +126,6 @@
         :label="t('showAll')"
         color="admin"
         class="mt-4 mx-4 text-admin"
-        hide-details
       />
       <v-switch
         v-if="session.state.user?.adminMode"
@@ -134,7 +133,6 @@
         :label="t('showFragments')"
         color="admin"
         class="mx-4 text-admin"
-        hide-details
       />
 
       <!-- Facets -->

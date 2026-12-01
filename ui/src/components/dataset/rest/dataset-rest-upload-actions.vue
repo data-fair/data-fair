@@ -38,18 +38,16 @@
               :label="t('drop')"
               color="warning"
               base-color="warning"
-              hide-details
             />
           </v-alert>
 
           <v-file-input
             v-model="file"
             :label="t('selectFile')"
-            :rules="[(file) => !!file || '']"
+            :rules="[(file) => !!file || t('required')]"
             variant="outlined"
             density="compact"
             accept=".csv,.tsv,.geojson,.json,.ndjson,.xlsx,.ods,.fods,.xls,.dbf,.zip,.csv.gz,.tsv.gz,.geojson.gz,.json.gz,.ndjson.gz"
-            hide-details
           >
             <template
               v-if="isCSV"
@@ -62,7 +60,6 @@
                 density="compact"
                 variant="outlined"
                 min-width="120"
-                hide-details
               />
             </template>
           </v-file-input>
@@ -134,6 +131,7 @@
 en:
   loadLines: Load multiple lines from a file
   selectFile: Select or drag and drop a file
+  required: Required field
   cancel: Cancel
   cancelled: Loading cancelled
   load: Load
@@ -148,6 +146,7 @@ en:
 fr:
   loadLines: Charger plusieurs lignes depuis un fichier
   selectFile: Sélectionnez ou glissez/déposez un fichier
+  required: Champ requis
   cancel: Annuler
   cancelled: Chargement annulé
   load: Charger

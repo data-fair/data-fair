@@ -18,7 +18,6 @@
           :items="departmentItems"
           :label="t('department')"
           density="compact"
-          hide-details
           @update:model-value="(department: string) => updateRule(i, { ...rule, department })"
         />
       </v-col>
@@ -36,7 +35,6 @@
           multiple
           chips
           closable-chips
-          hide-details
           @update:model-value="(roles: string[]) => updateRule(i, { ...rule, roles })"
         />
       </v-col>

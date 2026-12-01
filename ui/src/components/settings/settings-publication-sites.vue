@@ -17,18 +17,16 @@
       </template>
     </i18n-t>
   </p>
-  <v-defaults-provider
+  <v-form
     v-else
-    :defaults="{ global: { hideDetails: 'auto' } }"
+    v-model="valid"
   >
-    <v-form v-model="valid">
-      <vjsf
-        v-model="editPublicationSites"
-        :schema="schema"
-        :options="vjsfOptions"
-      />
-    </v-form>
-  </v-defaults-provider>
+    <vjsf
+      v-model="editPublicationSites"
+      :schema="schema"
+      :options="vjsfOptions"
+    />
+  </v-form>
 </template>
 
 <i18n lang="yaml">
