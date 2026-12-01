@@ -71,6 +71,10 @@ const datasetProperties = {
     type: 'string',
     description: 'Readonly field. The URL where this resource can be viewed in the UI'
   },
+  editPage: {
+    type: 'string',
+    description: 'Readonly field. For an editable (REST) dataset whose rows the caller may write: the URL of the back-office page where its rows are added and corrected'
+  },
   title: {
     type: 'string',
     title: 'Title',
