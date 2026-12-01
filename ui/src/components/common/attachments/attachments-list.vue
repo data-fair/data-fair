@@ -64,9 +64,9 @@
           <v-btn
             v-if="canThumbnail && canBeThumbnail(attachment)"
             :icon="mdiImage"
+            :title="type === 'dataset' ? t('thumbnailDataset') : t('thumbnailApplication')"
             variant="text"
             size="small"
-            :title="type === 'dataset' ? t('thumbnailDataset') : t('thumbnailApplication')"
             @click="setAsThumbnail(attachment)"
           />
           <attachments-dialog
@@ -83,9 +83,9 @@
             :title="t('deleteTitle')"
             :text="t('deleteText')"
             :tooltip="t('deleteTitle')"
-            yes-color="warning"
             :btn-props="{ color: 'warning', icon: true, variant: 'text', size: 'small' }"
             :confirm-label="t('confirmDelete')"
+            yes-color="warning"
             @confirm="doDelete(i)"
           />
         </v-card-actions>

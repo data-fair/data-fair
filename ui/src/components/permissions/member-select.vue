@@ -3,11 +3,11 @@
     :model-value="modelValue"
     :items="filledMembers"
     :loading="loading"
-    item-title="name"
-    item-value="id"
     :label="t('member', {org: organization.name})"
     :no-filter="true"
     :no-data-text="searchInput.length >= 3 ? t('noMember') : t('typeToSearch')"
+    item-title="name"
+    item-value="id"
     required
     return-object
     clearable

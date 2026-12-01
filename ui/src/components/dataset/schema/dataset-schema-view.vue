@@ -8,10 +8,10 @@
     :height="height"
     item-value="key"
     density="comfortable"
+    class="bg-background"
     hide-default-footer
     fixed-header
     show-expand
-    class="bg-background"
     @update:expanded="onExpandedUpdate"
   >
     <template #header.data-table-group>

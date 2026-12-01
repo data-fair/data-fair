@@ -2,16 +2,16 @@
 <template>
   <v-dialog
     v-model="show"
-    max-width="800"
     :scrim="false"
+    max-width="800"
   >
     <!-- the focus moves into the dialog, or Enter and the arrows go on acting on the table
          behind it. Enter closes it like Escape (it opens on Enter from the table cell), except
          on a link or a button of the value -->
     <v-card
       ref="card"
-      tabindex="-1"
       :loading="fetchFullValue.loading.value"
+      tabindex="-1"
       @keydown.enter="(e: KeyboardEvent) => !(e.target as HTMLElement).closest('a, button, input, textarea') && (show = false)"
     >
       <v-toolbar

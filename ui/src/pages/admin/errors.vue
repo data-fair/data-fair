@@ -38,10 +38,10 @@
             <template #append>
               <v-btn
                 :icon="mdiPlay"
-                color="primary"
                 :title="t('reindex')"
-                variant="text"
                 :loading="reindex.loading.value"
+                color="primary"
+                variant="text"
                 @click="reindex.execute(error.id)"
               />
             </template>

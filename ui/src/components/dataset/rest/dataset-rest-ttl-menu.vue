@@ -6,9 +6,9 @@
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
-        icon
-        variant="text"
         :color="color"
+        variant="text"
+        icon
         v-bind="activatorProps"
       >
         <v-icon :icon="mdiPencil" />
@@ -42,10 +42,10 @@
         />
         <v-text-field
           v-model.number="editTtl.delay.value"
+          :label="t('days')"
           variant="outlined"
           density="compact"
           type="number"
-          :label="t('days')"
           hide-details
         />
       </v-card-text>

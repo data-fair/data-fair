@@ -5,8 +5,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <v-card
@@ -56,10 +56,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="warning"
-          variant="flat"
           :disabled="!newOwner"
           :loading="changeOwner.loading.value"
+          color="warning"
+          variant="flat"
           @click="changeOwner.execute()"
         >
           {{ t('confirm') }}

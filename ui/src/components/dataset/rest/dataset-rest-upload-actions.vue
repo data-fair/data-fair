@@ -6,15 +6,15 @@
   >
     <template #activator="{props}">
       <slot
-        name="activator"
         :props="props"
         :title="t('loadLines')"
+        name="activator"
       />
     </template>
 
     <v-card
-      border
       :title="t('loadLines')"
+      border
     >
       <v-card-text :class="{ 'pb-2': !result }">
         <dataset-rest-actions-summary
@@ -36,20 +36,20 @@
             <v-checkbox
               v-model="drop"
               :label="t('drop')"
-              hide-details
               color="warning"
               base-color="warning"
+              hide-details
             />
           </v-alert>
 
           <v-file-input
             v-model="file"
             :label="t('selectFile')"
+            :rules="[(file) => !!file || '']"
             variant="outlined"
             density="compact"
-            hide-details
             accept=".csv,.tsv,.geojson,.json,.ndjson,.xlsx,.ods,.fods,.xls,.dbf,.zip,.csv.gz,.tsv.gz,.geojson.gz,.json.gz,.ndjson.gz"
-            :rules="[(file) => !!file || '']"
+            hide-details
           >
             <template
               v-if="isCSV"
@@ -58,11 +58,11 @@
               <v-select
                 v-model="csvSep"
                 :items="[',', ';']"
+                :label="t('separator')"
                 density="compact"
                 variant="outlined"
-                hide-details
-                :label="t('separator')"
                 min-width="120"
+                hide-details
               />
             </template>
           </v-file-input>
@@ -74,8 +74,8 @@
               variant="outlined"
               density="compact"
               class="my-4"
-              clearable
               accept=".zip"
+              clearable
             />
           </template>
           <template v-if="upload.loading.value">

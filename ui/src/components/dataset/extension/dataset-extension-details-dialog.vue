@@ -1,16 +1,16 @@
 <template>
   <v-dialog
     v-model="dialog"
-    fullscreen
     transition="dialog-bottom-transition"
+    fullscreen
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
         :icon="mdiTextBoxOutline"
-        color="primary"
         :disabled="disabled"
         :title="t('extensionReport')"
+        color="primary"
       />
     </template>
     <v-card>

@@ -6,8 +6,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <v-card
@@ -18,9 +18,9 @@
         <v-select
           v-model="permission.type"
           :items="permissionTypes"
+          :label="t('scope')"
           item-title="title"
           item-value="value"
-          :label="t('scope')"
           required
           @update:model-value="setPermissionType"
         />
@@ -53,11 +53,11 @@
             <v-select
               v-model="partners"
               :items="partnerItems"
+              :label="t('partner')"
               item-title="name"
               item-value="id"
               return-object
               multiple
-              :label="t('partner')"
             />
           </template>
         </template>
@@ -83,19 +83,19 @@
         <v-select
           v-model="permission.classes"
           :items="classItems"
+          :label="t('actions')"
           item-title="title"
           item-value="class"
-          :label="t('actions')"
           multiple
         />
 
         <v-select
           v-model="detailedModel"
           :items="detailedItems"
-          item-title="title"
-          item-value="id"
           :label="t('detailedActions')"
           :hint="t('detailedHint')"
+          item-title="title"
+          item-value="id"
           persistent-hint
           multiple
         >

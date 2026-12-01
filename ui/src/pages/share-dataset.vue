@@ -118,8 +118,8 @@
             :model-value="permissionsEdit"
             :server-data="permissionsServer"
             :resource="(datasetEdit as any)"
-            resource-type="datasets"
             :disabled="!datasetEdit.userPermissions?.includes('setPermissions')"
+            resource-type="datasets"
             simple
             @save="onUpdatePermissions"
           />
@@ -174,10 +174,10 @@
               @confirm="cancelCurrentTab"
             />
             <v-btn
-              color="primary"
-              variant="flat"
               :disabled="!isNextEnabled"
               :loading="doPublish.loading.value"
+              color="primary"
+              variant="flat"
               @click="goToNext"
             >
               {{ nextButtonText }}

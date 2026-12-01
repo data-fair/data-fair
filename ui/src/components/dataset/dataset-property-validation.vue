@@ -127,11 +127,11 @@
               v-model="property.pattern"
               :label="t('pattern')"
               :disabled="!editable"
+              :rules="[checkRegexp]"
               variant="outlined"
               density="compact"
-              clearable
-              :rules="[checkRegexp]"
               hide-details="auto"
+              clearable
               @click:clear="delete property.pattern"
             />
             <v-text-field
@@ -141,8 +141,8 @@
               :disabled="!editable"
               variant="outlined"
               density="compact"
-              clearable
               class="mt-2"
+              clearable
               @click:clear="delete property.patternErrorMessage"
             />
           </template>
@@ -158,10 +158,10 @@
               v-model="property.dateFormat"
               :label="t('dateFormat')"
               :disabled="!editable"
+              :items="dateFormats"
               variant="outlined"
               density="compact"
               clearable
-              :items="dateFormats"
               @click:clear="delete property.dateFormat"
             />
           </template>
@@ -177,10 +177,10 @@
               v-model="property.dateTimeFormat"
               :label="t('dateTimeFormat')"
               :disabled="!editable"
+              :items="dateTimeFormats"
               variant="outlined"
               density="compact"
               clearable
-              :items="dateTimeFormats"
               @click:clear="delete property.dateTimeFormat"
             />
           </template>
@@ -193,10 +193,10 @@
             :items="availableMasters[property['x-refersTo']]"
             item-title="title"
             item-value="id"
-            return-object
             variant="outlined"
             density="compact"
             class="mt-2"
+            return-object
             clearable
             hide-details
             @update:model-value="setMasterData"

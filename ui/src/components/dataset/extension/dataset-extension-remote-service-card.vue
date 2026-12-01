@@ -68,10 +68,10 @@
           v-model="extension.mandatory"
           :label="t('mandatory')"
           :hint="t('mandatoryHint')"
-          persistent-hint
           :disabled="!canWrite"
           density="comfortable"
           hide-details="auto"
+          persistent-hint
         />
       </v-card-text>
 
@@ -83,9 +83,9 @@
           :title="t('confirmRefreshTitle')"
           :text="t('confirmRefreshText')"
           :tooltip="t('confirmRefreshTooltip')"
-          yes-color="primary"
           :btn-props="{ color: 'primary', icon: true }"
           :icon="mdiRefresh"
+          yes-color="primary"
           @confirm="emit('refresh')"
         />
         <dataset-extension-details-dialog

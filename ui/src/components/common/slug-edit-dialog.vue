@@ -2,10 +2,10 @@
   <div>
     <v-btn
       v-if="canEdit"
+      :prepend-icon="mdiPencil"
       color="primary"
       variant="flat"
       class="mb-4"
-      :prepend-icon="mdiPencil"
       @click="open"
     >
       {{ t('editSlug') }}
@@ -27,11 +27,11 @@
           <v-text-field
             v-model="newSlug"
             :label="t('newSlug')"
-            autofocus
+            :rules="[val => !!val, val => !!val?.match(slugRegex)]"
             variant="outlined"
             density="compact"
+            autofocus
             hide-details
-            :rules="[val => !!val, val => !!val?.match(slugRegex)]"
           />
         </v-card-text>
         <v-card-actions>
@@ -42,9 +42,9 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
+            :disabled="newSlug === slug || !newSlug || !newSlug.match(slugRegex)"
             color="warning"
             variant="flat"
-            :disabled="newSlug === slug || !newSlug || !newSlug.match(slugRegex)"
             @click="confirmSlug"
           >
             {{ t('validate') }}

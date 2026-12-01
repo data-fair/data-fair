@@ -18,40 +18,40 @@
       <v-stepper-header class="bg-surface">
         <v-stepper-item
           v-if="!datasetId"
-          value="type"
           :complete="!!creationType"
           :editable="!!creationType"
           :color="step === 'type' ? 'primary' : ''"
           :icon="mdiShape"
           :title="t('selectCreationType')"
           :subtitle="creationType ? t('type_' + creationType) : undefined"
+          value="type"
         />
         <v-divider v-if="!datasetId" />
         <v-stepper-item
-          value="selection"
           :complete="!!(creationType === 'copy' ? copyApp : selectedBaseApp)"
           :editable="!!(creationType === 'copy' ? copyApp : selectedBaseApp)"
           :color="step === 'selection' ? 'primary' : ''"
           :icon="mdiApps"
           :title="creationType === 'copy' ? t('selectApp') : t('selectBaseApp')"
+          value="selection"
         />
         <v-divider />
         <v-stepper-item
-          value="info"
           :complete="!!appTitle"
           :editable="!!(creationType === 'copy' ? copyApp : selectedBaseApp)"
           :color="step === 'info' ? 'primary' : ''"
           :icon="mdiTextBox"
           :title="t('info')"
+          value="info"
         />
 
         <df-agent-chat-action
           v-if="showAgentChat"
-          action-id="help-create-application"
           :visible-prompt="t('helpCreatePrompt')"
           :hidden-context="createApplicationContext"
           :btn-props="{ text: t('helpCreatePrompt'), class: 'mr-4' }"
           :title="t('helpCreatePrompt')"
+          action-id="help-create-application"
         />
       </v-stepper-header>
 
@@ -69,15 +69,15 @@
               sm="6"
             >
               <v-card
-                class="h-100"
                 :color="creationType === type ? 'primary' : ''"
+                class="h-100"
                 @click="selectCreationType(type)"
               >
                 <v-card-title>
                   <span :class="creationType !== type ? 'text-primary' : ''">
                     <v-icon
-                      class="mr-2"
                       :icon="creationTypeIcons[type]"
+                      class="mr-2"
                     />
                     {{ t('type_' + type) }}
                   </span>
@@ -141,9 +141,9 @@
 
             <v-progress-linear
               v-if="baseAppsFetch.loading.value && !baseAppsFetch.data.value"
-              indeterminate
               color="primary"
               height="2"
+              indeterminate
             />
 
             <v-alert
@@ -180,9 +180,9 @@
                       >
                         <template #activator="{ props: tooltipProps }">
                           <v-card
-                            class="h-100"
                             :color="selectedBaseApp && selectedBaseApp.id === baseApp.id ? 'primary' : ''"
                             :style="baseApp.disabled?.length ? 'cursor:default' : 'cursor:pointer'"
+                            class="h-100"
                             v-bind="tooltipProps"
                             @click="!baseApp.disabled?.length && selectBaseApp(baseApp)"
                           >
@@ -237,18 +237,18 @@
           />
           <v-text-field
             v-model="appTitle"
+            :label="t('title')"
             max-width="500"
             name="title"
             class="mt-2"
             variant="outlined"
             density="compact"
-            :label="t('title')"
           />
 
           <df-ui-notif-alert
             :notif="createAction.notif.value"
-            class="mt-4"
             :alert-props="{ maxWidth: 500, variant: 'outlined' }"
+            class="mt-4"
           />
         </v-stepper-window-item>
       </v-stepper-window>
@@ -261,10 +261,10 @@
       >
         <template #next>
           <v-btn
-            color="primary"
-            variant="flat"
             :disabled="(step === 'selection' && !(creationType === 'copy' ? copyApp : selectedBaseApp)) || (step === 'info' && !appTitle)"
             :loading="createAction.loading.value"
+            color="primary"
+            variant="flat"
             @click="goToNext"
           >
             {{ step === 'info' ? t('save') : t('continue') }}
@@ -274,6 +274,63 @@
     </v-stepper>
   </v-container>
 </template>
+
+<i18n lang="yaml">
+fr:
+  newFragment: Nouveau fragment
+  apps: Applications
+  breadcrumb: Créer une application
+  helpCreatePrompt: Aidez-moi à créer une application
+  selectCreationType: Type d'initialisation
+  choseType: Choisissez la manière dont vous souhaitez initialiser une nouvelle application.
+  selectBaseApp: Sélection du modèle d'application
+  selectApp: Sélection de l'application à copier
+  info: Informations
+  customApp: "Koumoul réalise aussi des {highlight} sur demande. N'hésitez pas à {link} !"
+  customAppHighlight: applications personnalisées
+  customAppContact: nous contacter
+  title: Titre de la nouvelle application
+  save: Enregistrer
+  back: Retour
+  continue: Continuer
+  creationError: Erreur pendant la création de l'application
+  copy: copie
+  type_copy: Copie d'application
+  type_desc_copy: Copiez une configuration complète depuis une application existante.
+  type_baseApp: Nouvelle configuration
+  type_desc_baseApp: Créez une configuration vierge à partir d'un modèle d'application.
+  appType: "Application de type {category}"
+  searchApp: Choisissez une application
+  search: Rechercher
+  restrictedAccess: Application à accès restreint
+en:
+  newFragment: New fragment
+  apps: Applications
+  breadcrumb: Create an application
+  helpCreatePrompt: Help me create an application
+  selectCreationType: Initialization type
+  choseType: Choose how you would like to initialize a new application.
+  selectBaseApp: Application model selection
+  selectApp: Application to copy
+  info: Information
+  customApp: "Koumoul also creates {highlight} on demand. Do not hesitate {link}!"
+  customAppHighlight: custom applications
+  customAppContact: contacting us
+  title: Title of the new application
+  save: Save
+  back: Back
+  continue: Continue
+  creationError: Error while creating the application
+  copy: copy
+  type_copy: Application copy
+  type_desc_copy: Copy a complete configuration from an existing application.
+  type_baseApp: New configuration
+  type_desc_baseApp: Create a blank configuration from an application model.
+  appType: "Application of type {category}"
+  searchApp: Choose an application
+  search: Search
+  restrictedAccess: Application with restricted access
+</i18n>
 
 <script setup lang="ts">
 import { mdiApps, mdiContentCopy, mdiSecurity, mdiShape, mdiTextBox } from '@mdi/js'
@@ -526,60 +583,3 @@ const createAction = useAsyncAction(async () => {
   await router.push(`/application/${application.id}`)
 }, { catch: 'all', error: t('creationError') })
 </script>
-
-<i18n lang="yaml">
-fr:
-  newFragment: Nouveau fragment
-  apps: Applications
-  breadcrumb: Créer une application
-  helpCreatePrompt: Aidez-moi à créer une application
-  selectCreationType: Type d'initialisation
-  choseType: Choisissez la manière dont vous souhaitez initialiser une nouvelle application.
-  selectBaseApp: Sélection du modèle d'application
-  selectApp: Sélection de l'application à copier
-  info: Informations
-  customApp: "Koumoul réalise aussi des {highlight} sur demande. N'hésitez pas à {link} !"
-  customAppHighlight: applications personnalisées
-  customAppContact: nous contacter
-  title: Titre de la nouvelle application
-  save: Enregistrer
-  back: Retour
-  continue: Continuer
-  creationError: Erreur pendant la création de l'application
-  copy: copie
-  type_copy: Copie d'application
-  type_desc_copy: Copiez une configuration complète depuis une application existante.
-  type_baseApp: Nouvelle configuration
-  type_desc_baseApp: Créez une configuration vierge à partir d'un modèle d'application.
-  appType: "Application de type {category}"
-  searchApp: Choisissez une application
-  search: Rechercher
-  restrictedAccess: Application à accès restreint
-en:
-  newFragment: New fragment
-  apps: Applications
-  breadcrumb: Create an application
-  helpCreatePrompt: Help me create an application
-  selectCreationType: Initialization type
-  choseType: Choose how you would like to initialize a new application.
-  selectBaseApp: Application model selection
-  selectApp: Application to copy
-  info: Information
-  customApp: "Koumoul also creates {highlight} on demand. Do not hesitate {link}!"
-  customAppHighlight: custom applications
-  customAppContact: contacting us
-  title: Title of the new application
-  save: Save
-  back: Back
-  continue: Continue
-  creationError: Error while creating the application
-  copy: copy
-  type_copy: Application copy
-  type_desc_copy: Copy a complete configuration from an existing application.
-  type_baseApp: New configuration
-  type_desc_baseApp: Create a blank configuration from an application model.
-  appType: "Application of type {category}"
-  searchApp: Choose an application
-  search: Search
-  restrictedAccess: Application with restricted access
-</i18n>

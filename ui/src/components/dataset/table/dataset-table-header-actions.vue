@@ -6,60 +6,60 @@
     <template v-if="canBulkLines && results.length >= 2">
       <v-btn
         v-if="selectedResults.length"
-        tabindex="-1"
         :title="t('unselectAllLines')"
-        color="primary"
         :size="dense ? 'md' : 'large'"
-        variant="text"
         :icon="selectedResults.length === results.length ? mdiCheckboxMarked : mdiMinusBox"
         :disabled="saving"
+        tabindex="-1"
+        color="primary"
+        variant="text"
         @click="selectedResults = []"
       />
       <v-btn
         v-else
         :key="'header-actions-check2-' + h"
-        tabindex="-1"
         :size="dense ? 'md' : 'large'"
-        variant="text"
         :title="t('selectAllLines', {nbLines: results.length})"
         :icon="mdiCheckboxBlankOutline"
         :disabled="saving"
+        tabindex="-1"
+        variant="text"
         @click="selectedResults = [...results]"
       />
     </template>
     <template v-if="selectedResults.length >=2">
       <v-btn
         v-if="canBulkLines"
-        tabindex="-1"
         :size="dense ? 'md' : 'large'"
-        color="warning"
-        variant="text"
         :title="t('deleteAllLines', {nbLines: selectedResults.length})"
         :icon="mdiTrashCanOutline"
         :disabled="saving"
+        tabindex="-1"
+        color="warning"
+        variant="text"
         @click="deletingResults = [...selectedResults]; deleteSelectedResultsDialog = true;"
       />
       <v-btn
         v-if="canBulkLines"
-        tabindex="-1"
         :icon="mdiPencil"
         :size="dense ? 'md' : 'large'"
-        variant="text"
         :title="t('editAllLines', {nbLines: selectedResults.length})"
         :disabled="saving"
+        tabindex="-1"
+        variant="text"
         @click="showEditSelectedResultsDialog.execute()"
       />
     </template>
     <template v-else>
       <v-btn
         v-if="canCreateLine"
-        tabindex="-1"
         :icon="mdiPlusCircle"
         :size="dense ? 'md' : 'large'"
-        variant="text"
-        color="primary"
         :title="t('addLine')"
         :disabled="saving"
+        tabindex="-1"
+        variant="text"
+        color="primary"
         @click="addLineDialog = true"
       />
       <dataset-rest-upload-actions
@@ -67,13 +67,13 @@
       >
         <template #activator="{props: activatorProps, title}">
           <v-btn
-            tabindex="-1"
             :size="dense ? 'md' : 'large'"
-            variant="text"
-            color="primary"
             :title="title"
             v-bind="activatorProps"
             :icon="mdiUpload"
+            tabindex="-1"
+            variant="text"
+            color="primary"
           />
         </template>
       </dataset-rest-upload-actions>
@@ -123,10 +123,10 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="primary"
-            variant="flat"
             :loading="saveLinesPatch.loading.value"
             :disabled="!editSelectedLinesValid"
+            color="primary"
+            variant="flat"
             @click="saveLinesPatch.execute()"
           >
             {{ t('save') }}
@@ -174,9 +174,9 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
+            :loading="deleteLines.loading.value"
             color="warning"
             variant="flat"
-            :loading="deleteLines.loading.value"
             @click="deleteLines.execute()"
           >
             {{ t('delete') }}
@@ -203,8 +203,8 @@
             :loading="addLine.loading.value"
             :extension="true"
             :owner="!ownLines"
-            prefix-name="editLine_"
             :data-title="t('addLine')"
+            prefix-name="editLine_"
             @on-file-upload="(f: File) => {file = f}"
           />
         </v-card-text>
@@ -217,10 +217,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="primary"
-          variant="flat"
           :disabled="!addLineValid"
           :loading="addLine.loading.value"
+          color="primary"
+          variant="flat"
           @click="addLine.execute()"
         >
           {{ t('save') }}

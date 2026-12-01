@@ -14,6 +14,13 @@
   />
 </template>
 
+<i18n lang="yaml">
+fr:
+  events: Traçabilité
+en:
+  events: Traceability
+</i18n>
+
 <script setup lang="ts">
 import { useDFramePage } from '~/composables/layout/use-d-frame-page'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
@@ -25,10 +32,3 @@ const { stateChangeAdapter, onMessage } = useDFramePage()
 const breadcrumbs = useBreadcrumbs()
 breadcrumbs.receive({ breadcrumbs: [{ text: t('events') }] })
 </script>
-
-<i18n lang="yaml">
-fr:
-  events: Traçabilité
-en:
-  events: Traceability
-</i18n>

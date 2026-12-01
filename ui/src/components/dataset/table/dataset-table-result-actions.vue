@@ -3,45 +3,45 @@
     <template v-if="canBulkLines">
       <v-btn
         v-if="selectedResults.some(r => r._id === result._id)"
-        tabindex="-1"
         :title="t('unselectLine')"
-        color="primary"
         :size="dense ? 'md' : 'large'"
-        variant="text"
         :icon="mdiCheckboxMarked"
         :disabled="saving"
+        tabindex="-1"
+        color="primary"
+        variant="text"
         @click="selectedResults = selectedResults.filter(r => r !== result)"
       />
       <v-btn
         v-else
-        tabindex="-1"
         :size="dense ? 'md' : 'large'"
-        variant="text"
         :title="t('selectLine')"
         :icon="mdiCheckboxBlankOutline"
         :disabled="saving"
+        tabindex="-1"
+        variant="text"
         @click="selectedResults.push(result)"
       />
     </template>
     <v-btn
       v-if="canDeleteLine"
-      tabindex="-1"
       :size="dense ? 'md' : 'large'"
-      color="warning"
       :title="t('deleteLine')"
-      variant="text"
       :icon="mdiTrashCanOutline"
       :disabled="saving"
+      tabindex="-1"
+      color="warning"
+      variant="text"
       @click="emit('delete')"
     />
     <v-btn
       v-if="canUpdateLine"
-      tabindex="-1"
       :icon="mdiPencil"
       :size="dense ? 'md' : 'large'"
-      variant="text"
       :title="t('editLine')"
       :disabled="saving"
+      tabindex="-1"
+      variant="text"
       @click="emit('edit')"
     />
   </v-btn-group>

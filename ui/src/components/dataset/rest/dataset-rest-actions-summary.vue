@@ -2,8 +2,8 @@
   <div>
     <v-alert
       v-if="summary.cancelled"
-      type="error"
       :value="true"
+      type="error"
       variant="outlined"
     >
       {{ t('cancelled') }}
@@ -41,16 +41,16 @@
       </p>
       <v-alert
         v-if="summary.dropped"
-        type="warning"
         :value="true"
+        type="warning"
         variant="outlined"
       >
         {{ t('dropped') }}
       </v-alert>
       <v-alert
         v-if="!summary.indexedAt"
-        type="warning"
         :value="true"
+        type="warning"
         variant="outlined"
       >
         {{ t('waitForIndex') }}
@@ -58,8 +58,8 @@
     </template>
     <v-alert
       v-if="summary.nbErrors"
-      type="error"
       :value="true"
+      type="error"
       variant="outlined"
     >
       {{ t('resultErrors', {nb: summary.nbErrors.toLocaleString()}) }}
@@ -74,8 +74,8 @@
     </v-alert>
     <v-alert
       v-if="summary.nbWarnings"
-      type="error"
       :value="true"
+      type="error"
       variant="outlined"
     >
       {{ t('resultWarnings', {nb: summary.nbWarnings.toLocaleString()}) }}

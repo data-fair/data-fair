@@ -13,24 +13,24 @@
       <!-- Portal home link (when the current site has a configured title) -->
       <v-list-item
         v-if="siteTitle"
-        href="/"
         :prepend-icon="mdiHome"
         :title="t('homePortal')"
         :subtitle="siteTitle"
+        href="/"
       />
       <!-- Dashboard -->
       <v-list-item
-        to="/"
         :prepend-icon="mdiMonitorDashboard"
         :title="t('home')"
+        to="/"
       />
 
       <!-- Subscription link when missing -->
       <v-list-item
         v-if="missingSubscription && canAdmin && $uiConfig.subscriptionUrl"
-        to="/subscription"
         :prepend-icon="mdiCardAccountDetails"
         :title="t('subscription')"
+        to="/subscription"
       />
 
       <template v-if="!missingSubscription">
@@ -71,50 +71,6 @@
     </template>
   </v-navigation-drawer>
 </template>
-
-<script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
-import { usePermissions } from '~/composables/use-permissions'
-import { useNavigationItems } from '~/composables/layout/use-navigation-items'
-import {
-  mdiHome,
-  mdiMonitorDashboard,
-  mdiCardAccountDetails,
-} from '@mdi/js'
-
-const drawer = defineModel<boolean>({ required: true })
-const { t, locale } = useI18n()
-const route = useRoute()
-const { fullSite } = useSessionAuthenticated()
-const { canAdmin, missingSubscription } = usePermissions()
-const { navigationGroups } = useNavigationItems({ t, locale })
-
-// FullSiteInfo type in @data-fair/lib-vue/session.d.ts is incomplete — it omits
-// fields like `title` that are present at runtime on window.__PUBLIC_SITE_INFO.
-const siteTitle = computed(() => (fullSite.value as { title?: string } | null)?.title)
-
-// Auto-expand the group containing the current route
-const activeGroup = computed(() => {
-  for (const group of navigationGroups.value) {
-    for (const item of group.items) {
-      if (item.to && route.path.startsWith(item.to) && item.to !== '/') {
-        return group.key
-      }
-    }
-  }
-  return 'content'
-})
-
-const openedGroups = ref<string[]>([activeGroup.value])
-
-watch(activeGroup, (newGroup) => {
-  if (!openedGroups.value.includes(newGroup)) {
-    openedGroups.value = [...openedGroups.value, newGroup]
-  }
-})
-</script>
 
 <i18n lang="yaml">
 fr:
@@ -196,6 +152,50 @@ en:
     help: Help
     admin: Administration
 </i18n>
+
+<script lang="ts" setup>
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { usePermissions } from '~/composables/use-permissions'
+import { useNavigationItems } from '~/composables/layout/use-navigation-items'
+import {
+  mdiHome,
+  mdiMonitorDashboard,
+  mdiCardAccountDetails,
+} from '@mdi/js'
+
+const drawer = defineModel<boolean>({ required: true })
+const { t, locale } = useI18n()
+const route = useRoute()
+const { fullSite } = useSessionAuthenticated()
+const { canAdmin, missingSubscription } = usePermissions()
+const { navigationGroups } = useNavigationItems({ t, locale })
+
+// FullSiteInfo type in @data-fair/lib-vue/session.d.ts is incomplete — it omits
+// fields like `title` that are present at runtime on window.__PUBLIC_SITE_INFO.
+const siteTitle = computed(() => (fullSite.value as { title?: string } | null)?.title)
+
+// Auto-expand the group containing the current route
+const activeGroup = computed(() => {
+  for (const group of navigationGroups.value) {
+    for (const item of group.items) {
+      if (item.to && route.path.startsWith(item.to) && item.to !== '/') {
+        return group.key
+      }
+    }
+  }
+  return 'content'
+})
+
+const openedGroups = ref<string[]>([activeGroup.value])
+
+watch(activeGroup, (newGroup) => {
+  if (!openedGroups.value.includes(newGroup)) {
+    openedGroups.value = [...openedGroups.value, newGroup]
+  }
+})
+</script>
 
 <style scoped>
 :deep(.v-list-group__items .v-list-item) {

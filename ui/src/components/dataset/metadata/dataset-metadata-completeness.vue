@@ -7,9 +7,9 @@
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
+        :title="t('title')"
         variant="text"
         class="mr-2"
-        :title="t('title')"
       >
         <v-progress-circular
           :model-value="completeness.score"

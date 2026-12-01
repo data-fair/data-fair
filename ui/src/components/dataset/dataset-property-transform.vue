@@ -31,9 +31,9 @@
       <v-card-text class="px-3">
         <df-tutorial-alert
           id="transform-type"
-          persistent
           :initial="true"
           class="mb-2"
+          persistent
         >
           <p>{{ t('typeOverrideHelp1') }}</p>
           <p class="mb-0">
@@ -46,20 +46,20 @@
           :items="rawPropertyTypes"
           :item-title="propTypeTitle"
           :item-value="(item) => `${item.type}${item.format || ''}`"
-          return-object
           :label="t('overrideType')"
-          variant="outlined"
-          density="compact"
-          persistent-placeholder
-          clearable
           :placeholder="t('detectedType') + ': ' + (detectedTypeTitle?.toLowerCase() || '')"
           :disabled="!editable"
+          variant="outlined"
+          density="compact"
+          return-object
+          persistent-placeholder
+          clearable
         />
 
         <df-tutorial-alert
           id="expr-eval-transform"
-          persistent
           :initial="true"
+          persistent
         >
           <i18n-t
             keypath="exprEvalHelp"
@@ -77,11 +77,11 @@
 
         <v-text-field
           v-model="property['x-transform'].expr"
-          class="mt-2"
           :label="t('expr')"
+          :disabled="!editable"
+          class="mt-2"
           variant="outlined"
           density="compact"
-          :disabled="!editable"
         />
       </v-card-text>
     </v-card>

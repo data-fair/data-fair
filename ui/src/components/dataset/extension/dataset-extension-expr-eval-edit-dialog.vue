@@ -1,15 +1,15 @@
 <template>
   <v-dialog
     v-model="dialog"
-    fullscreen
     transition="dialog-bottom-transition"
+    fullscreen
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
         :icon="mdiPencil"
-        color="primary"
         :title="t('edit')"
+        color="primary"
       />
     </template>
     <v-card>

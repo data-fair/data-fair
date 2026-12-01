@@ -10,9 +10,9 @@
       :items="['iframe', 'd-frame']"
       variant="outlined"
       density="compact"
-      hide-details
       class="mb-4"
       style="max-width: 300px;"
+      hide-details
     />
 
     <template v-if="mode === 'd-frame'">
@@ -32,27 +32,27 @@
         v-model="syncParams"
         :label="t('syncParams')"
         density="compact"
-        hide-details
         class="mb-4"
+        hide-details
       />
     </template>
 
     <v-textarea
       :model-value="snippet"
-      readonly
       variant="outlined"
       rows="4"
-      auto-grow
-      hide-details
       class="mb-2"
       style="font-family: monospace;"
+      readonly
+      auto-grow
+      hide-details
     />
 
     <v-btn
+      :prepend-icon="copied ? mdiCheck : mdiContentCopy"
       color="primary"
       variant="tonal"
       size="small"
-      :prepend-icon="copied ? mdiCheck : mdiContentCopy"
       @click="copyToClipboard"
     >
       {{ copied ? t('copied') : t('copy') }}

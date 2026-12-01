@@ -4,8 +4,8 @@
     data-iframe-height
   >
     <v-alert
-      type="error"
       :text="t('notAuthorized')"
+      type="error"
     />
   </v-container>
   <v-container
@@ -19,11 +19,11 @@
     />
     <template v-if="auditReady">
       <v-alert
+        :text="t('hints.' + visitor!.kind, { org: account!.name })"
         type="info"
         density="compact"
         variant="tonal"
         class="mb-4"
-        :text="t('hints.' + visitor!.kind, { org: account!.name })"
       />
       <v-tabs
         v-model="resourceType"
@@ -39,9 +39,9 @@
       </v-tabs>
       <v-alert
         v-if="catalog.initialized.value && !catalog.loading.value && !catalog.displayedItems.value.length"
+        :text="t('noResource')"
         type="info"
         variant="text"
-        :text="t('noResource')"
       />
       <v-list
         v-if="viewMode === 'list' && catalog.displayedItems.value.length"
@@ -150,6 +150,35 @@
   </v-container>
 </template>
 
+<i18n lang="yaml">
+fr:
+  title: Audit des accès
+  notAuthorized: Cette page est réservée aux administrateurs de l'organisation.
+  hints:
+    member: Ressources de {org} accessibles à ce membre, comme si {org} était son compte actif. Ses accès personnels en dehors de l'organisation ne sont pas inclus.
+    role: Ressources de {org} accessibles à tout membre ayant ce rôle, sans compter les permissions accordées nominativement.
+    partner: Ressources de {org} accessibles aux membres de cette organisation partenaire lorsqu'elle est leur compte actif.
+    email: Ressources de {org} accessibles à cet utilisateur lorsqu'il n'est pas membre de {org}.
+    connected: Ressources de {org} accessibles à n'importe quel utilisateur connecté.
+    anonymous: Ressources de {org} accessibles sans être connecté.
+  datasets: Jeux de données
+  applications: Applications
+  noResource: Aucune ressource accessible à ce visiteur avec ces filtres.
+en:
+  title: Access audit
+  notAuthorized: This page is only available to the organization's administrators.
+  hints:
+    member: Resources of {org} accessible to this member, as if {org} were their active account. Their personal access outside the organization is not included.
+    role: Resources of {org} accessible to any member with this role, not counting permissions granted to named users.
+    partner: Resources of {org} accessible to the members of this partner organization when it is their active account.
+    email: Resources of {org} accessible to this user when they are not a member of {org}.
+    connected: Resources of {org} accessible to any authenticated user.
+    anonymous: Resources of {org} accessible without being logged in.
+  datasets: Datasets
+  applications: Applications
+  noResource: No resource accessible to this visitor with these filters.
+</i18n>
+
 <script setup lang="ts">
 import type { ViewMode } from '~/composables/use-view-mode'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
@@ -241,32 +270,3 @@ const catalog = useCatalogList<any>({
 // flash is a correctness bug, not just a cosmetic one: clear eagerly instead.
 watch([asVisitor, resourceType], () => { catalog.displayedItems.value = [] })
 </script>
-
-<i18n lang="yaml">
-fr:
-  title: Audit des accès
-  notAuthorized: Cette page est réservée aux administrateurs de l'organisation.
-  hints:
-    member: Ressources de {org} accessibles à ce membre, comme si {org} était son compte actif. Ses accès personnels en dehors de l'organisation ne sont pas inclus.
-    role: Ressources de {org} accessibles à tout membre ayant ce rôle, sans compter les permissions accordées nominativement.
-    partner: Ressources de {org} accessibles aux membres de cette organisation partenaire lorsqu'elle est leur compte actif.
-    email: Ressources de {org} accessibles à cet utilisateur lorsqu'il n'est pas membre de {org}.
-    connected: Ressources de {org} accessibles à n'importe quel utilisateur connecté.
-    anonymous: Ressources de {org} accessibles sans être connecté.
-  datasets: Jeux de données
-  applications: Applications
-  noResource: Aucune ressource accessible à ce visiteur avec ces filtres.
-en:
-  title: Access audit
-  notAuthorized: This page is only available to the organization's administrators.
-  hints:
-    member: Resources of {org} accessible to this member, as if {org} were their active account. Their personal access outside the organization is not included.
-    role: Resources of {org} accessible to any member with this role, not counting permissions granted to named users.
-    partner: Resources of {org} accessible to the members of this partner organization when it is their active account.
-    email: Resources of {org} accessible to this user when they are not a member of {org}.
-    connected: Resources of {org} accessible to any authenticated user.
-    anonymous: Resources of {org} accessible without being logged in.
-  datasets: Datasets
-  applications: Applications
-  noResource: No resource accessible to this visitor with these filters.
-</i18n>

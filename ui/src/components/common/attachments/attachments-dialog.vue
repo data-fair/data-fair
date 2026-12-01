@@ -7,20 +7,20 @@
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-if="index === -1"
+        :prepend-icon="mdiPlus"
         variant="flat"
         color="primary"
-        :prepend-icon="mdiPlus"
         v-bind="activatorProps"
       >
         {{ t('addAttachment') }}
       </v-btn>
       <v-btn
         v-else
-        color="primary"
         :icon="mdiPencil"
+        :title="t('editAttachment')"
+        color="primary"
         variant="text"
         size="small"
-        :title="t('editAttachment')"
         v-bind="activatorProps"
       />
     </template>
@@ -135,10 +135,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="primary"
-          variant="flat"
           :loading="saving"
           :disabled="!isValid"
+          color="primary"
+          variant="flat"
           @click="save"
         >
           {{ index === -1 ? t('add') : t('save') }}

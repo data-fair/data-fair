@@ -17,10 +17,10 @@
         :base-color="fieldColor('title')"
         :color="fieldColor('title')"
         :loading="fetchSuggestions.loading.value"
-        clearable
         hide-details="auto"
         density="comfortable"
         variant="outlined"
+        clearable
         @update:focused="onAnyFocus"
         @update:model-value="emitChange"
       />
@@ -57,11 +57,11 @@
         :base-color="fieldColor('url')"
         :color="fieldColor('url')"
         :loading="fetchSuggestions.loading.value"
-        clearable
         hide-details="auto"
         density="comfortable"
         variant="outlined"
         type="url"
+        clearable
         @update:focused="onAnyFocus"
         @update:model-value="emitChange"
       />

@@ -2,11 +2,11 @@
   <d-frame
     id="dataset-api-doc"
     :src="`${$sitePath}/openapi-viewer/?drawerLocation=right&urlType=${urlType}&id=${route.params.id}`"
+    :adapter.prop="stateChangeAdapter"
     class="fill-height"
     resize="no"
     sync-params
     emit-iframe-messages
-    :adapter.prop="stateChangeAdapter"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
   />
 </template>

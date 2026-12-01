@@ -12,11 +12,11 @@
       <template v-else>
         {{ t('customInfo') }}
         <v-btn
+          :text="t('resetDefault')"
           variant="text"
           size="small"
           color="primary"
           class="ml-2"
-          :text="t('resetDefault')"
           @click="projections = []"
         />
       </template>
@@ -50,14 +50,14 @@
       :model-value="null"
       :items="items"
       :item-title="(p: Item) => `${p.code} ${p.title}`"
-      item-value="code"
       :label="t('searchLabel')"
       :hint="t('hint')"
       :loading="searching"
+      item-value="code"
+      class="mt-4"
       persistent-hint
       no-filter
       autofocus
-      class="mt-4"
       @update:model-value="add"
     >
       <template #append>

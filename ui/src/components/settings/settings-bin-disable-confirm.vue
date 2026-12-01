@@ -25,9 +25,9 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
+          :loading="confirmation.edit.save.loading"
           color="warning"
           variant="flat"
-          :loading="confirmation.edit.save.loading"
           @click="confirmSave()"
         >
           {{ t('confirm') }}
@@ -36,6 +36,21 @@
     </v-card>
   </v-dialog>
 </template>
+
+<i18n lang="yaml">
+fr:
+  confirmTitle: Désactiver la corbeille
+  purgeCount: "{n} élément dans la corbeille sera définitivement supprimé | {n} élément dans la corbeille sera définitivement supprimé | {n} éléments dans la corbeille seront définitivement supprimés"
+  purgeUnknown: Les éléments de la corbeille seront définitivement supprimés.
+  cancel: Annuler
+  confirm: Confirmer
+en:
+  confirmTitle: Disable the bin
+  purgeCount: "{n} item in the bin will be permanently deleted | {n} item in the bin will be permanently deleted | {n} items in the bin will be permanently deleted"
+  purgeUnknown: The items in the bin will be permanently deleted.
+  cancel: Cancel
+  confirm: Confirm
+</i18n>
 
 <script setup lang="ts">
 import type { Ref } from 'vue'
@@ -72,18 +87,3 @@ async function confirmSave () {
 
 defineExpose({ save: save.execute, loading: save.loading })
 </script>
-
-<i18n lang="yaml">
-fr:
-  confirmTitle: Désactiver la corbeille
-  purgeCount: "{n} élément dans la corbeille sera définitivement supprimé | {n} élément dans la corbeille sera définitivement supprimé | {n} éléments dans la corbeille seront définitivement supprimés"
-  purgeUnknown: Les éléments de la corbeille seront définitivement supprimés.
-  cancel: Annuler
-  confirm: Confirmer
-en:
-  confirmTitle: Disable the bin
-  purgeCount: "{n} item in the bin will be permanently deleted | {n} item in the bin will be permanently deleted | {n} items in the bin will be permanently deleted"
-  purgeUnknown: The items in the bin will be permanently deleted.
-  cancel: Cancel
-  confirm: Confirm
-</i18n>

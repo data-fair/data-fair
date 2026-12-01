@@ -32,8 +32,8 @@
         <df-tutorial-alert
           v-if="!editable"
           id="capabilities-readonly"
-          class="mb-2"
           :text="t(derivedFrom === 'virtual' ? 'readonlyVirtual' : 'readonlyExtension')"
+          class="mb-2"
           persistent
         />
         <df-tutorial-alert

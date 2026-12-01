@@ -6,6 +6,10 @@
     :placeholder="t('search')"
     :loading="searchDatasets.loading.value"
     :items="datasets"
+    :multiple="multiple"
+    :chips="multiple"
+    :closable-chips="multiple"
+    :clear-on-select="multiple"
     item-title="title"
     item-value="id"
     variant="outlined"
@@ -15,10 +19,6 @@
     no-filter
     hide-details
     return-object
-    :multiple="multiple"
-    :chips="multiple"
-    :closable-chips="multiple"
-    :clear-on-select="multiple"
     @update:model-value="dataset => {value = dataset}"
   >
     <template

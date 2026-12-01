@@ -4,12 +4,12 @@
       v-if="iframeUrl"
       :id="`extra-${route.params.id}`"
       :src="iframeUrl"
+      :adapter.prop="stateChangeAdapter"
       class="fill-height"
       resize="no"
       sync-params
       sync-path
       emit-iframe-messages
-      :adapter.prop="stateChangeAdapter"
       @message="onMessage"
       @iframe-message="onMessage"
       @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
@@ -21,6 +21,13 @@
     </v-alert>
   </v-container>
 </template>
+
+<i18n lang="yaml">
+fr:
+  unknownPage: Page inconnue {id}
+en:
+  unknownPage: Unknown page {id}
+</i18n>
 
 <script setup lang="ts">
 import { useDFramePage } from '~/composables/layout/use-d-frame-page'
@@ -64,10 +71,3 @@ onMounted(() => {
   }
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  unknownPage: Page inconnue {id}
-en:
-  unknownPage: Unknown page {id}
-</i18n>

@@ -10,9 +10,9 @@
         :complete="!!currentDataset"
         :color="currentStep === 1 ? 'primary' : ''"
         :icon="mdiDatabase"
-        editable
         :title="t('stepDataset')"
         :subtitle="currentDataset ? truncateMiddle(currentDataset.title, 26, 4, '...') : undefined"
+        editable
       />
 
       <!-- FILE steps -->
@@ -23,9 +23,9 @@
           :complete="!!file"
           :color="currentStep === 2 ? 'primary' : ''"
           :icon="mdiPaperclip"
-          editable
           :title="t('stepFile')"
           :subtitle="file && truncateMiddle(file.name, 26, 4, '...')"
+          editable
         />
         <v-divider />
 
@@ -35,9 +35,9 @@
             :complete="!!attachments"
             :color="currentStep === 3 ? 'primary' : ''"
             :icon="mdiZipBox"
-            editable
             :title="t('stepAttachment')"
             :subtitle="attachments && t('loaded')"
+            editable
           />
           <v-divider />
         </template>
@@ -55,8 +55,8 @@
         <v-stepper-item
           :value="digitalDocumentField ? 5 : 4"
           :editable="!!imported"
-          color="primary"
           :title="t('stepReview')"
+          color="primary"
         />
       </template>
 
@@ -76,12 +76,12 @@
         v-if="currentDataset && $uiConfig.openapiViewerIntegration && currentDatasetStore?.can('readApiDoc').value"
         :icon="mdiCog"
         :href="apiDocHref"
+        :title="t('apiDocBtn')"
         target="_blank"
         variant="text"
         size="small"
         color="primary"
         class="mr-4"
-        :title="t('apiDocBtn')"
       />
     </v-stepper-header>
 
@@ -143,11 +143,11 @@
                 <v-file-input
                   v-model="file"
                   :label="t('selectFile')"
+                  :accept="accepted.join(', ')"
                   variant="outlined"
                   density="compact"
-                  hide-details
                   max-width="400"
-                  :accept="accepted.join(', ')"
+                  hide-details
                   @change="currentStep += 1"
                 />
               </div>
@@ -161,8 +161,8 @@
                 <p>{{ t('suggestArchive.part2', {name: file.name}) }}</p>
               </v-alert>
               <v-btn
-                class="mt-2"
                 :disabled="!file"
+                class="mt-2"
                 color="primary"
                 @click="currentStep += 1"
               >
@@ -244,16 +244,16 @@
                   />
                   <v-btn
                     :icon="mdiCancel"
+                    :title="t('cancel')"
                     color="warning"
                     density="compact"
                     class="ml-2"
-                    :title="t('cancel')"
                     @click="cancelUpdateDataset"
                   />
                 </div>
                 <v-btn
-                  color="primary"
                   :disabled="updateDataset.loading.value"
+                  color="primary"
                   @click="updateDataset.execute()"
                 >
                   {{ t('update') }}

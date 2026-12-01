@@ -11,29 +11,29 @@
       <!-- named slots: the agent chat buttons are components, a schema cannot express them -->
       <template #summary-action>
         <df-agent-chat-action
-          action-id="summarize-dataset"
           :visible-prompt="t('summarizePrompt')"
           :hidden-context="summarizeContext"
           :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
           :title="t('summarizePrompt')"
+          action-id="summarize-dataset"
         />
       </template>
       <template #describe-action>
         <df-agent-chat-action
-          action-id="describe-dataset"
           :visible-prompt="t('describePrompt')"
           :hidden-context="describeContext"
           :btn-props="{ class: 'ml-n2 mt-6', style: 'max-width: none' }"
           :title="t('describePrompt')"
+          action-id="describe-dataset"
         />
       </template>
       <template #search-terms-action>
         <df-agent-chat-action
-          action-id="suggest-search-terms"
           :visible-prompt="t('searchTermsPrompt')"
           :hidden-context="searchTermsContext"
           :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
           :title="t('searchTermsPrompt')"
+          action-id="suggest-search-terms"
         />
       </template>
     </vjsf>

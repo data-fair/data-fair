@@ -1,9 +1,9 @@
 <template>
   <v-container
     v-if="user"
-    fluid
     class="pa-6"
     style="max-width: 1600px"
+    fluid
   >
     <v-alert
       v-if="missingSubscription"
@@ -24,8 +24,8 @@
 
     <v-row>
       <v-col
-        cols="12"
         :md="side ? 8 : 12"
+        cols="12"
       >
         <v-row>
           <v-col
@@ -33,8 +33,8 @@
             sm="6"
           >
             <dashboard-kpi
-              kind="datasets"
               :limits="limits"
+              kind="datasets"
             />
           </v-col>
           <v-col
@@ -43,8 +43,8 @@
             sm="6"
           >
             <dashboard-kpi
-              kind="applications"
               :limits="limits"
+              kind="applications"
             />
           </v-col>
           <v-col

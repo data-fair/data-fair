@@ -3,18 +3,18 @@
     <component :is="subtitle ? VListItemSubtitle : VListItemTitle">
       <div
         ref="message"
-        class="journal-message"
         :class="{ 'journal-message-expanded': expanded }"
+        class="journal-message"
       >
         {{ text }}
       </div>
     </component>
     <v-btn
       v-if="truncated"
-      variant="text"
-      size="small"
       :color="color"
       :append-icon="expanded ? mdiChevronUp : mdiChevronDown"
+      variant="text"
+      size="small"
       @click="expanded = !expanded"
     >
       {{ expanded ? t('collapseMessage') : t('expandMessage') }}

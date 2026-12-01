@@ -86,8 +86,8 @@
       <v-data-table
         :headers="nodeHeaders"
         :items="data.nodes"
-        item-value="id"
         :items-per-page="-1"
+        item-value="id"
         density="compact"
         show-expand
       >
@@ -122,10 +122,10 @@
           {{ shardCellLabel(item) }}
           <v-chip
             v-if="isShardCapNear(item)"
+            :title="t('nodes.shardCap')"
             color="warning"
             size="x-small"
             class="ml-1"
-            :title="t('nodes.shardCap')"
           >
             !
           </v-chip>
@@ -223,9 +223,9 @@
       <v-data-table
         :headers="searchTaskHeaders"
         :items="data.longTasks.search.items"
-        item-value="id"
         :items-per-page="25"
         :no-data-text="t('longTasks.noneSearch')"
+        item-value="id"
         density="compact"
         show-expand
       >
@@ -312,9 +312,9 @@
       <v-data-table
         :headers="otherTaskHeaders"
         :items="data.longTasks.other.items"
-        item-value="id"
         :items-per-page="25"
         :no-data-text="t('longTasks.noneOther')"
+        item-value="id"
         density="compact"
         show-expand
       >
@@ -390,8 +390,8 @@
         v-else
         :headers="unassignedHeaders"
         :items="unassignedShardRows"
-        item-value="rowKey"
         :items-per-page="25"
+        item-value="rowKey"
         density="compact"
         show-expand
       >
@@ -541,10 +541,10 @@
               <v-btn
                 v-if="w.esWarning !== 'IgnoredKeywordValues'"
                 :icon="mdiPlay"
-                color="primary"
                 :title="t('warnings.reindex')"
-                variant="text"
                 :loading="reindex.loading.value"
+                color="primary"
+                variant="text"
                 @click="reindex.execute(w.id)"
               />
             </template>
@@ -591,10 +591,10 @@
               <template #append>
                 <v-btn
                   :icon="mdiPlay"
-                  color="primary"
                   :title="t('legacyIndex.reindex')"
-                  variant="text"
                   :loading="reindex.loading.value"
+                  color="primary"
+                  variant="text"
                   @click="reindex.execute(d.id)"
                 />
               </template>
@@ -606,8 +606,8 @@
 
     <v-progress-circular
       v-if="diagnoseFetch.loading.value && !data"
-      indeterminate
       color="admin"
+      indeterminate
     />
   </v-container>
 </template>

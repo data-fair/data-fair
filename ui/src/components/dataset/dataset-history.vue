@@ -7,16 +7,16 @@
       <v-select
         v-model="pageSize"
         :items="[10, 20, 50]"
-        hide-details
         density="compact"
         style="max-width: 120px;"
         class="mr-2"
+        hide-details
         @update:model-value="refresh"
       />
       <v-btn
-        icon
         size="small"
         color="primary"
+        icon
         @click="refresh"
       >
         <v-icon :icon="mdiRefresh" />
@@ -34,14 +34,14 @@
         <v-icon
           v-if="item._action === 'delete'"
           :icon="mdiDeleteCircle"
-          color="warning"
           :title="t('deleted')"
+          color="warning"
         />
         <v-icon
           v-else-if="item._action === 'create' || (item._action === 'createOrUpdate' && history && index === history.results.length - 1)"
           :icon="mdiPlusCircle"
-          color="success"
           :title="t('created')"
+          color="success"
         />
         <v-icon
           v-else
@@ -59,9 +59,9 @@
       class="ma-2 justify-center"
     >
       <v-btn
+        :loading="loading"
         variant="text"
         color="primary"
-        :loading="loading"
         @click="fetchMore"
       >
         {{ t('fetchMore') }}

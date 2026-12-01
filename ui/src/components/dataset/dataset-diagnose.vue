@@ -6,10 +6,10 @@
         <v-tabs-window-item value="elasticsearch">
           <v-alert
             v-if="!data.warnings || data.warnings.length === 0"
+            :text="t('noIssues')"
             type="success"
             variant="tonal"
             class="mb-4"
-            :text="t('noIssues')"
           />
           <v-alert
             v-for="w in data.warnings"
@@ -116,8 +116,8 @@
 
     <v-progress-circular
       v-else-if="diagnoseFetch.loading.value"
-      indeterminate
       color="admin"
+      indeterminate
     />
   </div>
 </template>

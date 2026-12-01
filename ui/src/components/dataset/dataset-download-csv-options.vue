@@ -3,13 +3,13 @@
     <v-select
       v-model="csvSep"
       :items="[',', ';']"
-      density="compact"
-      hide-details
       :label="t('separator')"
-      template
+      density="compact"
       style="width: 120px"
       class="mt-1"
       variant="plain"
+      hide-details
+      template
     />
     <template #append>
       <v-btn

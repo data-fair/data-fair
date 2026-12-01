@@ -5,8 +5,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <template #default="{ isActive }">
@@ -45,9 +45,9 @@
             >
               <d-frame
                 :src="applicationLink"
-                state-change-events
                 resize="no"
                 height="400px"
+                state-change-events
                 @state-change="onStateChange"
               />
             </v-card>
@@ -59,10 +59,10 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="primary"
-            variant="flat"
             :loading="downloading"
             :prepend-icon="mdiCamera"
+            color="primary"
+            variant="flat"
             @click="download"
           >
             {{ t('downloadCapture') }}

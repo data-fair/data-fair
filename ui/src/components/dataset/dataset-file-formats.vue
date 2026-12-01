@@ -2,8 +2,8 @@
   <v-data-table
     :headers="headers"
     :items="formats"
-    density="compact"
     :items-per-page="-1"
+    density="compact"
   >
     <template #item.description="{ item }">
       {{ t(item.type.replace('/', '').replace(' ', '')) }}

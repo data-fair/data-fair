@@ -6,14 +6,14 @@
     mandatory
   >
     <v-btn
-      value="grid"
       :icon="mdiViewGrid"
       :title="t('grid')"
+      value="grid"
     />
     <v-btn
-      value="list"
       :icon="mdiViewList"
       :title="t('list')"
+      value="list"
     />
   </v-btn-toggle>
 </template>

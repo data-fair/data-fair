@@ -5,11 +5,11 @@
       :label="t('worksheetIndex')"
       variant="outlined"
       density="compact"
-      clearable
       placeholder="1"
       type="number"
       max-width="500"
       class="mb-2"
+      clearable
       @update:model-value="update('spreadsheetWorksheetIndex', $event)"
     />
     <v-text-field
@@ -17,11 +17,11 @@
       :label="t('headerLine')"
       variant="outlined"
       density="compact"
-      clearable
       placeholder="1"
       type="number"
       max-width="500"
       class="mb-2"
+      clearable
       @update:model-value="update('spreadsheetHeaderLine', $event)"
     />
     <v-text-field
@@ -29,10 +29,10 @@
       :label="t('startCol')"
       variant="outlined"
       density="compact"
-      clearable
       placeholder="1"
       type="number"
       max-width="500"
+      clearable
       @update:model-value="update('spreadsheetStartCol', $event)"
     />
   </div>

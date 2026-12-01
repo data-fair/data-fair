@@ -38,8 +38,8 @@
           >
             <v-list-item-title>
               <a
-                class="simple-link"
                 :href="site.url"
+                class="simple-link"
                 target="_blank"
               >{{ site.title || site.url || site.id }}</a>
             </v-list-item-title>
@@ -70,23 +70,23 @@
 
             <v-list-item-subtitle>
               <v-switch
-                hide-details
-                density="compact"
                 :model-value="isPublished(site)"
                 :disabled="(!canPublish(site) && !site.settings?.staging) || !canRequestPublication(site)"
                 :label="t('published')"
+                density="compact"
                 class="mt-0 ml-6"
                 color="primary"
+                hide-details
                 @update:model-value="(val: boolean | null) => togglePublish(site, !!val)"
               />
               <v-switch
                 v-if="application.owner.type === 'organization' && !site.settings?.staging && !isPublished(site)"
-                hide-details
-                density="compact"
                 :model-value="isRequested(site)"
                 :disabled="isPublished(site) || canPublish(site) || !canRequestPublication(site)"
                 :label="t('publicationRequested')"
+                density="compact"
                 class="mt-0 ml-6"
+                hide-details
                 @update:model-value="(val: boolean | null) => toggleRequested(site, !!val)"
               />
             </v-list-item-subtitle>

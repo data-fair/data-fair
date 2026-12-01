@@ -11,9 +11,9 @@
     />
     <v-alert
       v-else-if="dataset"
+      :text="t('unavailable')"
       type="info"
       class="ma-4"
-      :text="t('unavailable')"
     />
   </v-container>
 </template>

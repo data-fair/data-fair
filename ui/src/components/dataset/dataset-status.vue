@@ -14,9 +14,9 @@
         </p>
         <template #append>
           <v-btn
+            :loading="retryProcessing.loading.value"
             color="primary"
             variant="flat"
-            :loading="retryProcessing.loading.value"
             @click="retryProcessing.execute()"
           >
             {{ t('restart') }}
@@ -37,9 +37,9 @@
             v-else
             :size="20"
             :width="3"
+            color="primary"
             small
             indeterminate
-            color="primary"
           />
         </template>
         <span :class="events[lastProdEvent.type].color ? `${events[lastProdEvent.type].color}--text` : ''">

@@ -3,11 +3,11 @@
     id="registry"
     :src="$sitePath + '/registry/'"
     :sync-path="$sitePath + '/data-fair/admin/registry/'"
-    class="fill-height"
-    sync-params
-    resize="no"
-    emit-iframe-messages
     :adapter.prop="stateChangeAdapter"
+    class="fill-height"
+    resize="no"
+    sync-params
+    emit-iframe-messages
     @message="onMessage"
     @iframe-message="onMessage"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"

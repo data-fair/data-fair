@@ -2,16 +2,23 @@
   <d-frame
     id="api-doc"
     :src="`${$sitePath}/openapi-viewer/?drawerLocation=right&urlType=general`"
+    :adapter.prop="stateChangeAdapter"
     class="fill-height"
     resize="no"
     sync-params
     emit-iframe-messages
-    :adapter.prop="stateChangeAdapter"
     @message="onMessage"
     @iframe-message="onMessage"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
   />
 </template>
+
+<i18n lang="yaml">
+fr:
+  apiDoc: Documentation d'API
+en:
+  apiDoc: API Documentation
+</i18n>
 
 <script setup lang="ts">
 import { useDFramePage } from '~/composables/layout/use-d-frame-page'
@@ -24,10 +31,3 @@ const { stateChangeAdapter, onMessage } = useDFramePage()
 const breadcrumbs = useBreadcrumbs()
 breadcrumbs.receive({ breadcrumbs: [{ text: t('apiDoc') }] })
 </script>
-
-<i18n lang="yaml">
-fr:
-  apiDoc: Documentation d'API
-en:
-  apiDoc: API Documentation
-</i18n>

@@ -34,9 +34,9 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
+          :loading="attach.loading.value"
           color="warning"
           variant="flat"
-          :loading="attach.loading.value"
           @click="attach.execute()"
         >
           {{ t('confirm') }}

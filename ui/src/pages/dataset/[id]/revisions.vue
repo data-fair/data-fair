@@ -7,9 +7,9 @@
     <dataset-history v-if="dataset.rest?.history" />
     <v-alert
       v-else
+      :text="t('unavailable')"
       type="info"
       class="ma-4"
-      :text="t('unavailable')"
     />
   </v-container>
 </template>

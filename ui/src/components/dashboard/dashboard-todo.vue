@@ -21,9 +21,9 @@
       <v-list-item
         v-for="item in items"
         :key="item.key"
+        :style="{ borderLeftColor: `rgb(var(--v-theme-${item.color}))` }"
         lines="one"
         class="dashboard-todo-item"
-        :style="{ borderLeftColor: `rgb(var(--v-theme-${item.color}))` }"
       >
         <template #prepend>
           <v-icon
@@ -66,8 +66,8 @@
     </v-card-text>
     <v-progress-linear
       v-if="!loaded && !items.length"
-      indeterminate
       color="primary"
+      indeterminate
     />
   </v-card>
 </template>

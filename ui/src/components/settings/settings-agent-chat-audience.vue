@@ -31,11 +31,11 @@
           :items="roles"
           :label="t('roles')"
           :placeholder="t('allRoles')"
+          density="compact"
           persistent-placeholder
           multiple
           chips
           closable-chips
-          density="compact"
           hide-details
           @update:model-value="(roles: string[]) => updateRule(i, { ...rule, roles })"
         />

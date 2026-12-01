@@ -13,8 +13,8 @@
       >
         <v-text-field
           v-model="q"
-          name="q"
           :label="t('searchByName')"
+          name="q"
           @keypress.enter="ownersFetch.refresh()"
         />
       </v-col>

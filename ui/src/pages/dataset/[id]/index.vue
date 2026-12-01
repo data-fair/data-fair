@@ -37,22 +37,22 @@
         />
         <v-btn
           v-if="structureHasRealDiff"
+          :disabled="!masterDataFormValid || hasInvalidExtension"
+          :loading="structureEditFetch.save.loading.value"
           class="ml-2"
           color="accent"
           variant="flat"
-          :disabled="!masterDataFormValid || hasInvalidExtension"
-          :loading="structureEditFetch.save.loading.value"
           @click="saveStructure()"
         >
           {{ t('save') }}
         </v-btn>
         <df-agent-chat-action
           v-if="structureHasRealDiff"
-          action-id="summarize-structure-changes"
           :visible-prompt="t('summarizeChanges')"
           :hidden-context="'Summarize everything that is waiting to be saved on this dataset — metadata card and structure alike — following the summarize-dataset-changes skill, so the user can check what they are about to save.'"
           :btn-props="{ class: 'ml-2' }"
           :title="t('summarizeChanges')"
+          action-id="summarize-structure-changes"
         />
       </template>
 
@@ -177,21 +177,21 @@
         />
         <v-btn
           v-if="metadataEditFetch.hasDiff.value"
+          :loading="metadataEditFetch.save.loading.value"
           class="ml-2"
           color="accent"
           variant="flat"
-          :loading="metadataEditFetch.save.loading.value"
           @click="saveMetadata()"
         >
           {{ t('save') }}
         </v-btn>
         <df-agent-chat-action
           v-if="metadataEditFetch.hasDiff.value"
-          action-id="summarize-metadata-changes"
           :visible-prompt="t('summarizeChanges')"
           :hidden-context="'Summarize everything that is waiting to be saved on this dataset — metadata card and structure alike — following the summarize-dataset-changes skill, so the user can check what they are about to save.'"
           :btn-props="{ class: 'ml-2' }"
           :title="t('summarizeChanges')"
+          action-id="summarize-metadata-changes"
         />
       </template>
 
@@ -326,9 +326,9 @@
               v-if="dataset"
               :model-value="permissions"
               :resource="dataset"
-              resource-type="datasets"
               :disabled="!can('setPermissions').value"
               :has-meta-only-fragments="!!dataset.isMetaOnly && nbFragments > 0"
+              resource-type="datasets"
               @save="onSavePermissions"
             />
           </v-tabs-window-item>
@@ -353,8 +353,8 @@
 
           <v-tabs-window-item value="integration">
             <embed-integration
-              resource-type="datasets"
               :resource="dataset"
+              resource-type="datasets"
             />
           </v-tabs-window-item>
         </v-tabs-window>
@@ -390,8 +390,8 @@
             value="traceability"
           >
             <event-traceability
-              resource-type="dataset"
               :resource-id="dataset.id"
+              resource-type="dataset"
             />
           </v-tabs-window-item>
           <v-tabs-window-item
@@ -399,8 +399,8 @@
             value="audience"
           >
             <metrics-audience
-              resource-type="dataset"
               :resource-id="dataset.id"
+              resource-type="dataset"
             />
           </v-tabs-window-item>
           <v-tabs-window-item
@@ -437,11 +437,11 @@
       id="diagnose"
       v-model="diagnoseTab"
       :svg="dataMaintenanceSvg"
-      svg-no-margin
-      color="admin"
       :title="sections.diagnose.title"
       :subtitle="sections.diagnose.subtitle"
       :tabs="sections.diagnose.tabs"
+      color="admin"
+      svg-no-margin
     >
       <template #actions>
         <v-btn
@@ -467,9 +467,9 @@
       v-if="sections.dangerZone"
       id="danger-zone"
       :svg="securitySvg"
-      svg-no-margin
-      color="admin"
       :title="sections.dangerZone.title"
+      color="admin"
+      svg-no-margin
     >
       <template #content>
         <v-list class="py-0">
@@ -509,10 +509,10 @@
             </div>
             <template #append>
               <v-btn
+                :loading="confirmDetach.loading.value"
                 variant="outlined"
                 color="error"
                 class="ml-4 align-self-center"
-                :loading="confirmDetach.loading.value"
                 @click="confirmDetach.execute()"
               >
                 {{ t('detach') }}
@@ -601,17 +601,17 @@
       v-if="can('changeOwner').value && !dataset.partOf"
       v-model="showOwnerDialog"
       :resource="dataset"
-      resource-type="datasets"
       :nb-fragments="nbFragments"
+      resource-type="datasets"
       @changed="store.datasetFetch.refresh()"
     />
 
     <fragment-attach-dialog
       v-if="attachParent && can('changeOwner').value && can('setPermissions').value"
       v-model="showAttachDialog"
-      resource-type="datasets"
       :resource="dataset"
       :parent="attachParent"
+      resource-type="datasets"
       @changed="store.datasetFetch.refresh()"
     />
 
@@ -661,17 +661,17 @@
           </v-btn>
           <v-btn
             v-if="nbFragments"
+            :loading="confirmDetachAllAndRemove.loading.value"
             color="warning"
             variant="outlined"
-            :loading="confirmDetachAllAndRemove.loading.value"
             @click="confirmDetachAllAndRemove.execute()"
           >
             {{ t('detachFirst') }}
           </v-btn>
           <v-btn
+            :loading="confirmRemove.loading.value"
             color="warning"
             variant="flat"
-            :loading="confirmRemove.loading.value"
             @click="confirmRemove.execute()"
           >
             {{ t('yes') }}
@@ -700,9 +700,9 @@
             {{ t('no') }}
           </v-btn>
           <v-btn
+            :loading="confirmDeleteAllLines.loading.value"
             color="warning"
             variant="flat"
-            :loading="confirmDeleteAllLines.loading.value"
             @click="confirmDeleteAllLines.execute()"
           >
             {{ t('yes') }}

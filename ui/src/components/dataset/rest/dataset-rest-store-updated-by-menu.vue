@@ -6,9 +6,9 @@
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
-        icon
-        variant="text"
         :color="color"
+        variant="text"
+        icon
         v-bind="activatorProps"
       >
         <v-icon :icon="mdiPencil" />

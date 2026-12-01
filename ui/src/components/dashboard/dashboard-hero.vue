@@ -18,8 +18,8 @@
           {{ organization ? t('organizationSpace') : t('userSpace') }}
         </div>
         <h1
-          class="text-headline-medium font-weight-bold"
           :class="{ 'mb-1': organization }"
+          class="text-headline-medium font-weight-bold"
         >
           {{ t('hello', { name: user.name }) }}
         </h1>
@@ -44,8 +44,8 @@
           <!-- the creation buttons of the datasets and applications lists -->
           <v-btn
             v-if="canContribDep"
-            to="/new-dataset"
             :prepend-icon="mdiPlusCircle"
+            to="/new-dataset"
             color="accent"
             variant="flat"
             height="40"
@@ -54,8 +54,8 @@
           </v-btn>
           <v-btn
             v-if="canContribDep && !$uiConfig.disableApplications"
-            to="/new-application"
             :prepend-icon="mdiPlusCircle"
+            to="/new-application"
             color="accent"
             variant="outlined"
             height="40"
@@ -89,8 +89,8 @@
 
     <v-alert
       v-if="!organization"
-      color="primary"
       :icon="mdiInformation"
+      color="primary"
       variant="outlined"
     >
       <i18n-t :keypath="user.organizations.length ? 'collaborativeMessage' : 'collaborativeMessageNoOrg'">
@@ -106,11 +106,11 @@
     </v-alert>
     <v-alert
       v-else-if="!canContribDep"
-      color="primary"
       :icon="mdiEyeOutline"
-      variant="outlined"
       :title="t('readOnlyTitle', { name: organization.name })"
       :text="t('readOnlyText')"
+      color="primary"
+      variant="outlined"
     />
   </div>
 </template>

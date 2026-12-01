@@ -15,6 +15,13 @@
   />
 </template>
 
+<i18n lang="yaml">
+fr:
+  agentsActivity: Agents
+en:
+  agentsActivity: Agents
+</i18n>
+
 <script setup lang="ts">
 import { useDFramePage } from '~/composables/layout/use-d-frame-page'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
@@ -28,10 +35,3 @@ const account = computed(() => session.account.value)
 const breadcrumbs = useBreadcrumbs()
 breadcrumbs.receive({ breadcrumbs: [{ text: t('agentsActivity') }] })
 </script>
-
-<i18n lang="yaml">
-fr:
-  agentsActivity: Agents
-en:
-  agentsActivity: Agents
-</i18n>

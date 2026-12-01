@@ -3,31 +3,14 @@
     v-model="model"
     :items="items"
     :label="t('label')"
-    multiple
-    clearable
     density="compact"
     variant="outlined"
-    hide-details
     rounded="md"
+    multiple
+    clearable
+    hide-details
   />
 </template>
-
-<script setup lang="ts">
-const props = defineProps<{
-  resourceType: 'datasets' | 'applications'
-}>()
-
-const model = defineModel<string[]>({ default: () => [] })
-
-const { t } = useI18n()
-
-const filterClasses: Record<string, string[]> = {
-  datasets: ['read', 'write', 'manageOwnLines', 'admin'],
-  applications: ['read', 'write', 'admin']
-}
-
-const items = computed(() => filterClasses[props.resourceType].map(value => ({ title: t('classes.' + value), value })))
-</script>
 
 <i18n lang="yaml">
 fr:
@@ -45,3 +28,20 @@ en:
     manageOwnLines: Write own lines
     admin: Administration
 </i18n>
+
+<script setup lang="ts">
+const props = defineProps<{
+  resourceType: 'datasets' | 'applications'
+}>()
+
+const model = defineModel<string[]>({ default: () => [] })
+
+const { t } = useI18n()
+
+const filterClasses: Record<string, string[]> = {
+  datasets: ['read', 'write', 'manageOwnLines', 'admin'],
+  applications: ['read', 'write', 'admin']
+}
+
+const items = computed(() => filterClasses[props.resourceType].map(value => ({ title: t('classes.' + value), value })))
+</script>

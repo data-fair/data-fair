@@ -40,9 +40,9 @@
 
       <div class="d-flex justify-end mt-4">
         <v-btn
-          color="primary"
           :disabled="!hasChanges"
           :loading="saving"
+          color="primary"
           @click="save"
         >
           {{ t('save') }}

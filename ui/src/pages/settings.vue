@@ -55,11 +55,11 @@
           />
           <v-btn
             v-if="infoEdit.hasDiff.value"
+            :disabled="!infoValid"
+            :loading="infoEdit.save.loading.value"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!infoValid"
-            :loading="infoEdit.save.loading.value"
             @click="infoEdit.save.execute()"
           >
             {{ t('save') }}
@@ -98,11 +98,11 @@
           />
           <v-btn
             v-if="catalogEdit.hasDiff.value"
+            :disabled="!catalogValid"
+            :loading="catalogEdit.save.loading.value || saveConfirm?.loading"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!catalogValid"
-            :loading="catalogEdit.save.loading.value || saveConfirm?.loading"
             @click="saveConfirm?.save(catalogEdit)"
           >
             {{ t('save') }}
@@ -167,10 +167,10 @@
         v-model="integrationsTab"
         :inert="webhooksEdit.save.loading.value"
         :svg="securitySvg"
-        svg-no-margin
         :title="sections.integrations.title"
         :subtitle="t('sections.integrations.subtitle')"
         :tabs="sections.integrations.tabs"
+        svg-no-margin
       >
         <template #actions>
           <confirm-menu
@@ -184,11 +184,11 @@
           />
           <v-btn
             v-if="webhooksEdit.hasDiff.value"
+            :disabled="!webhooksValid"
+            :loading="webhooksEdit.save.loading.value"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!webhooksValid"
-            :loading="webhooksEdit.save.loading.value"
             @click="webhooksEdit.save.execute()"
           >
             {{ t('save') }}
@@ -220,9 +220,9 @@
         id="publicationSites"
         :inert="portalsEdit.save.loading.value"
         :svg="uiSvg"
-        svg-no-margin
         :title="sections.publicationSites.title"
         :subtitle="t('sections.publicationSites.subtitle')"
+        svg-no-margin
       >
         <template #actions>
           <confirm-menu
@@ -236,11 +236,11 @@
           />
           <v-btn
             v-if="portalsEdit.hasDiff.value"
+            :disabled="!portalsValid"
+            :loading="portalsEdit.save.loading.value"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!portalsValid"
-            :loading="portalsEdit.save.loading.value"
             @click="portalsEdit.save.execute()"
           >
             {{ t('save') }}
@@ -263,9 +263,9 @@
         id="features"
         :inert="featuresEdit.save.loading.value || binDisableConfirm?.loading"
         :svg="compatSvg"
-        svg-no-margin
         :title="sections.features.title"
         :subtitle="t('sections.features.subtitle')"
+        svg-no-margin
       >
         <template #actions>
           <confirm-menu
@@ -279,10 +279,10 @@
           />
           <v-btn
             v-if="featuresEdit.hasDiff.value"
+            :loading="featuresEdit.save.loading.value || binDisableConfirm?.loading"
             class="ml-2"
             color="accent"
             variant="flat"
-            :loading="featuresEdit.save.loading.value || binDisableConfirm?.loading"
             @click="binDisableConfirm?.save(featuresEdit)"
           >
             {{ t('save') }}
@@ -358,8 +358,8 @@
       >
         <template #prepend>
           <v-icon
-            color="primary"
             :icon="mdiBookOpenVariant"
+            color="primary"
           />
         </template>
         {{ t('docLink') }}

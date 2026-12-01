@@ -18,11 +18,11 @@
           <v-btn
             v-if="can('setKeys')"
             :icon="mdiDelete"
+            :title="t('delete')"
+            :loading="loading"
             variant="text"
             size="small"
             color="warning"
-            :title="t('delete')"
-            :loading="loading"
             @click="deleteLink"
           />
         </p>
@@ -30,8 +30,8 @@
 
       <v-btn
         v-else-if="can('setKeys')"
-        color="primary"
         :disabled="loading"
+        color="primary"
         @click="addLink"
       >
         {{ t('createProtectedLink') }}

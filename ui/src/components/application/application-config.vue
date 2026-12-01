@@ -12,19 +12,19 @@
       >
         <v-alert
           v-if="!!application.errorMessageDraft"
+          :text="typeof application.errorMessageDraft === 'string' ? application.errorMessageDraft : application.errorMessageDraft.message"
           type="error"
           border="start"
           variant="outlined"
-          :text="typeof application.errorMessageDraft === 'string' ? application.errorMessageDraft : application.errorMessageDraft.message"
           class="ma-4"
         />
         <d-frame
           v-else
           ref="frame"
           :height="`${windowHeight - 48}px`"
-          resize="no"
           :src="`${applicationLink}?d-frame=true&draft=true&primary=${encodeURIComponent(theme.current.value.colors.primary as string)}`"
           :reload="draftPreviewInc"
+          resize="no"
         />
       </v-col>
 
@@ -48,10 +48,10 @@
             </template>
             <v-sheet
               v-else-if="editConfig"
+              :max-height="windowHeight - 110"
               class="pa-4"
               color="rgb(0,0,0,0)"
               style="overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;"
-              :max-height="windowHeight - 110"
             >
               <v-select
                 v-if="availableVersions"
@@ -76,10 +76,10 @@
                 class="d-flex justify-end mb-1"
               >
                 <df-agent-chat-action
-                  action-id="configure-application"
                   :visible-prompt="t('configurePrompt')"
                   :hidden-context="configureContext"
                   :title="t('configurePrompt')"
+                  action-id="configure-application"
                 />
               </div>
               <vjsf
@@ -98,9 +98,9 @@
                 :label="t('cancel')"
                 :title="t('removeDraft')"
                 :text="t('removeDraftWarning')"
+                :btn-props="{ color: 'warning', variant: 'flat', disabled: !hasDraft }"
                 alert="warning"
                 yes-color="warning"
-                :btn-props="{ color: 'warning', variant: 'flat', disabled: !hasDraft }"
                 @confirm="cancelDraft.execute()"
               />
               <v-btn

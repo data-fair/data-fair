@@ -2,11 +2,11 @@
   <v-btn
     v-if="!inlineForm || !createToggle"
     :prepend-icon="mdiPlus"
+    :disabled="saving"
     class="mb-2"
     color="primary"
     density="comfortable"
     variant="flat"
-    :disabled="saving"
     @click="createToggle = true"
   >
     {{ t('addApiKey') }}
@@ -104,10 +104,10 @@
   <v-alert
     v-for="apiKey in newKeys"
     :key="apiKey.id"
+    :title="t('newKeyTitle', { title: apiKey.title })"
     type="warning"
     variant="outlined"
     class="mb-2"
-    :title="t('newKeyTitle', { title: apiKey.title })"
   >
     <p class="mb-2">
       {{ t('newKeyAlert') }}
@@ -140,8 +140,8 @@
     :items-per-page="-1"
     :mobile-breakpoint="'sm'"
     density="comfortable"
-    hide-default-footer
     class="border rounded"
+    hide-default-footer
   >
     <template #item.title="{ item }">
       <div class="py-2">
@@ -220,11 +220,11 @@
 
     <template #item.actions="{ item }">
       <confirm-menu
-        variant="menu"
-        yes-color="warning"
         :btn-props="{ color: 'warning', icon: true, variant: 'text', density: 'comfortable', disabled: saving }"
         :tooltip="t('deleteKey')"
         :text="t('deleteKeyDetails')"
+        variant="menu"
+        yes-color="warning"
         @confirm="removeApiKey(item)"
       />
     </template>

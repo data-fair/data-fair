@@ -27,8 +27,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiCloud"
+          color="primary"
         />
       </template>
       {{ t('useAPI') }}
@@ -36,8 +36,8 @@
 
     <v-list-item
       v-if="remoteService.url"
-      color="admin"
       :disabled="refresh.loading.value"
+      color="admin"
       @click="refresh.execute()"
     >
       <template #prepend>

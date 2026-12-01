@@ -4,9 +4,9 @@
   >
     <template #activator="{ props }">
       <v-btn
-        icon
-        size="large"
         :title="t('selectDisplay')"
+        size="large"
+        icon
         v-bind="props"
       >
         <v-icon

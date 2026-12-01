@@ -57,28 +57,28 @@
       :color="contribProfileModified ? 'accent' : undefined"
       variant="outlined"
       density="compact"
-      hide-details
       class="mt-4"
+      hide-details
     />
 
     <v-switch
       v-if="!simple && resource.rest && resource.rest.lineOwnership"
       v-model="allUsersManageOwnLines"
       :disabled="disabled"
-      color="primary"
       :label="t('allUsersManageOwnLines')"
-      hide-details
+      color="primary"
       class="mt-4"
+      hide-details
     />
 
     <v-switch
       v-if="!simple"
       v-model="detailedMode"
+      :label="t('detailedMode')"
       color="primary"
       density="comfortable"
-      :label="t('detailedMode')"
-      hide-details
       class="mt-4"
+      hide-details
     />
   </template>
 
@@ -190,10 +190,10 @@
               <template #activator="{ props: activatorProps }">
                 <!-- density rather than size: the glyph keeps its native 24px grid and stays crisp -->
                 <v-btn
-                  color="primary"
                   v-bind="activatorProps"
                   :icon="mdiPencil"
                   :title="t('editPermission')"
+                  color="primary"
                   variant="text"
                   density="comfortable"
                 />
@@ -201,12 +201,12 @@
             </permission-dialog>
             <confirm-menu
               v-if="!disabled"
-              variant="menu"
-              yes-color="warning"
               :title="t('deletePermission')"
               :text="t('deletePermissionConfirm')"
               :tooltip="t('deletePermission')"
               :btn-props="{ color: 'warning', icon: true, variant: 'text', density: 'comfortable' }"
+              variant="menu"
+              yes-color="warning"
               @confirm="deletePermission(index)"
             />
           </td>
@@ -223,8 +223,8 @@
     >
       <template #activator="{ props: activatorProps }">
         <v-btn
-          color="primary"
           :prepend-icon="mdiPlus"
+          color="primary"
           class="mt-3"
           v-bind="activatorProps"
         >

@@ -6,9 +6,9 @@
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
-        icon
-        variant="text"
         :color="color"
+        variant="text"
+        icon
         v-bind="activatorProps"
       >
         <v-icon :icon="mdiPencil" />
@@ -18,9 +18,9 @@
       <v-alert
         :text="history ? t('alertDeactivate') : t('alertActivate')"
         :type="history ? 'warning' : 'info'"
+        :icon="false"
         variant="tonal"
         density="compact"
-        :icon="false"
       />
       <v-card-actions>
         <v-spacer />

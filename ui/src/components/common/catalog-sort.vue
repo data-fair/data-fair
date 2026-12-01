@@ -7,8 +7,8 @@
     <template #activator="{ props: tooltipProps }">
       <div
         v-bind="tooltipProps"
-        class="mt-4 mx-4"
         :class="{ 'cursor-not-allowed': disabled }"
+        class="mt-4 mx-4"
       >
         <v-select
           :model-value="field"
@@ -32,15 +32,15 @@
           @update:model-value="sort = `${field}:${$event}`"
         >
           <v-btn
-            value="-1"
             :icon="mdiSortDescending"
             :title="t('descending')"
+            value="-1"
             class="flex-grow-1"
           />
           <v-btn
-            value="1"
             :icon="mdiSortAscending"
             :title="t('ascending')"
+            value="1"
             class="flex-grow-1"
           />
         </v-btn-toggle>
@@ -48,6 +48,19 @@
     </template>
   </v-tooltip>
 </template>
+
+<i18n lang="yaml">
+fr:
+  sort: Trier par
+  ascending: Ordre croissant
+  descending: Ordre décroissant
+  sortDisabledRelevance: "Tri désactivé pendant une recherche : les résultats sont triés par pertinence"
+en:
+  sort: Sort by
+  ascending: Ascending order
+  descending: Descending order
+  sortDisabledRelevance: "Sorting is disabled during a search: results are sorted by relevance"
+</i18n>
 
 <script setup lang="ts">
 import { mdiSortAscending, mdiSortDescending } from '@mdi/js'
@@ -64,16 +77,3 @@ const order = computed(() => sort.value.split(':')[1] ?? '1')
 
 const { t } = useI18n()
 </script>
-
-<i18n lang="yaml">
-fr:
-  sort: Trier par
-  ascending: Ordre croissant
-  descending: Ordre décroissant
-  sortDisabledRelevance: "Tri désactivé pendant une recherche : les résultats sont triés par pertinence"
-en:
-  sort: Sort by
-  ascending: Ascending order
-  descending: Descending order
-  sortDisabledRelevance: "Sorting is disabled during a search: results are sorted by relevance"
-</i18n>

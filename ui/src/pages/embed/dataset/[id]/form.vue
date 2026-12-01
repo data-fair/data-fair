@@ -30,9 +30,9 @@
         <v-row>
           <v-spacer />
           <v-btn
-            color="primary"
             :loading="saveLine.loading.value"
             :disabled="sent || !valid"
+            color="primary"
             @click="saveLine.execute()"
           >
             {{ t('save') }}

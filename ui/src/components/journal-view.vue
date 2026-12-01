@@ -26,8 +26,8 @@
       <journal-message
         v-if="event.type === 'error' && event.data"
         :data="event.data"
-        class="text-error"
         :color="getEventType(event).color || undefined"
+        class="text-error"
       />
       <v-list-item-title v-else>
         {{ eventLabel(event) }}
@@ -35,10 +35,10 @@
       </v-list-item-title>
       <journal-message
         v-if="event.data && !['draft-validated', 'error'].includes(event.type)"
-        subtitle
         :data="event.data"
         :class="{ 'text-error': event.type === 'validation-error' }"
         :color="getEventType(event).color || undefined"
+        subtitle
       />
       <template #append>
         <div class="d-flex flex-column align-end">
@@ -47,11 +47,11 @@
           </span>
           <v-btn
             v-if="(event as any).hasDiagnosticFile && diagnosticDownloadHref(event)"
+            :prepend-icon="mdiFileDownload"
+            :href="diagnosticDownloadHref(event)"
             variant="text"
             size="small"
             color="error"
-            :prepend-icon="mdiFileDownload"
-            :href="diagnosticDownloadHref(event)"
             target="_blank"
           >
             {{ t('downloadDiagnostic') }}

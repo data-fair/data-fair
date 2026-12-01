@@ -6,8 +6,8 @@
     <v-card-item class="text-primary">
       <template #title>
         <span
-          class="font-weight-bold"
           :title="dataset.title || dataset.id"
+          class="font-weight-bold"
         >{{ dataset.title || dataset.id }}</span>
       </template>
       <template #append>
@@ -110,9 +110,9 @@
         />
         <capability-chip
           v-if="showCapabilityChip"
-          resource-type="datasets"
           :user-permissions="cardUserPermissions"
           :access-sources="cardAccessSources"
+          resource-type="datasets"
           class="ml-2"
         />
         <v-progress-circular
@@ -135,6 +135,27 @@
     </v-card-actions>
   </v-card>
 </template>
+
+<i18n lang="yaml">
+fr:
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon
+  error: Erreur
+  records: "0 enregistrement | 1 enregistrement | {count} enregistrements"
+  updatedAt: Mis à jour le {date}
+  completeness: 'Score de complétion des métadonnées : {score} %'
+en:
+  virtual: Virtual
+  editable: Editable
+  metaOnly: Metadata only
+  draft: Draft
+  error: Error
+  records: "0 record | 1 record | {count} records"
+  updatedAt: Updated on {date}
+  completeness: 'Metadata completeness score: {score} %'
+</i18n>
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
@@ -188,24 +209,3 @@ const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString(locale.value)
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon
-  error: Erreur
-  records: "0 enregistrement | 1 enregistrement | {count} enregistrements"
-  updatedAt: Mis à jour le {date}
-  completeness: 'Score de complétion des métadonnées : {score} %'
-en:
-  virtual: Virtual
-  editable: Editable
-  metaOnly: Metadata only
-  draft: Draft
-  error: Error
-  records: "0 record | 1 record | {count} records"
-  updatedAt: Updated on {date}
-  completeness: 'Metadata completeness score: {score} %'
-</i18n>

@@ -6,10 +6,10 @@
   >
     <template #activator="{ props }">
       <v-btn
-        color="primary"
-        icon
-        size="large"
         :title="t('downloadTitle')"
+        color="primary"
+        size="large"
+        icon
         v-bind="props"
       >
         <v-icon :icon="mdiDownload" />

@@ -22,9 +22,9 @@
         <!-- no Tab stop: Enter in the field already submits, the button is for the mouse
              (and stays a named button for assistive technologies) -->
         <v-btn
-          tabindex="-1"
           :icon="mdiMagnify"
           :title="t('searchSubmit')"
+          tabindex="-1"
           density="comfortable"
           size="small"
           variant="text"

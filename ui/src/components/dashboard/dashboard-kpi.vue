@@ -26,8 +26,8 @@
           :aria-label="t(kind + '.title')"
           :color="percent >= 80 ? 'warning' : 'primary'"
           height="8"
-          rounded
           class="mt-4"
+          rounded
         />
         <div class="text-body-small text-medium-emphasis mt-2">
           {{ t($uiConfig.subscriptionUrl ? 'limitSubscription' : 'limit', { consumption: limit.consumption.toLocaleString(locale), limit: limit.limit.toLocaleString(locale) }) }}

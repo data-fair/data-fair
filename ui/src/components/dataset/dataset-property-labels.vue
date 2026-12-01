@@ -30,8 +30,8 @@
       <v-card-text>
         <df-tutorial-alert
           :id="readonly ? 'labels-readonly' : 'labels'"
-          class="mb-2"
           :text="readonly ? t(derivedFrom === 'virtual' ? 'readonlyVirtual' : 'readonlyExtension') : t('tutorialLabels')"
+          class="mb-2"
           persistent
         />
 

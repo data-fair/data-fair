@@ -6,8 +6,8 @@
     <v-card-item class="text-primary">
       <template #title>
         <span
-          class="font-weight-bold"
           :title="application.title || application.id"
+          class="font-weight-bold"
         >{{ application.title || application.id }}</span>
       </template>
       <template #append>
@@ -57,9 +57,9 @@
         />
         <capability-chip
           v-if="showCapabilityChip"
-          resource-type="applications"
           :user-permissions="cardUserPermissions"
           :access-sources="cardAccessSources"
+          resource-type="applications"
           class="ml-2"
         />
         <span
@@ -72,6 +72,13 @@
     </v-card-actions>
   </v-card>
 </template>
+
+<i18n lang="yaml">
+fr:
+  updatedAt: Mis à jour le {date}
+en:
+  updatedAt: Updated on {date}
+</i18n>
 
 <script setup lang="ts">
 import type { Application } from '#api/types'
@@ -104,10 +111,3 @@ const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString(locale.value)
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  updatedAt: Mis à jour le {date}
-en:
-  updatedAt: Updated on {date}
-</i18n>

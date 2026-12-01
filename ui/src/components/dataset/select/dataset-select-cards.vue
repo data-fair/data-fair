@@ -12,11 +12,11 @@
           :label="label || t('selectDataset')"
           :placeholder="t('search')"
           :append-inner-icon="mdiMagnify"
-          return-object
           variant="outlined"
           density="compact"
-          hide-details
           max-width="600"
+          return-object
+          hide-details
           clearable
           @keyup.enter="search = editSearch"
           @click:append-inner="search = editSearch"

@@ -46,8 +46,8 @@
           :loading="toggle.loading.value"
           color="primary"
           density="compact"
-          hide-details
           class="mb-4"
+          hide-details
           @update:model-value="(v) => v ? toggle.execute(true) : disableDialog = true"
         />
       </template>
@@ -57,18 +57,18 @@
            the panel emptied rather than showing a blank tab -->
       <v-alert
         v-if="!state.active && !adminMode"
+        :text="t('disabledInfo')"
         type="info"
         variant="tonal"
-        :text="t('disabledInfo')"
       />
 
       <template v-if="state.active">
         <v-alert
           v-if="state.lastCheck?.status === 'breach'"
+          :title="t('breachTitle')"
           type="error"
           variant="outlined"
           density="compact"
-          :title="t('breachTitle')"
         >
           {{ (state.lastCheck.breach ?? []).map(p => t('part_' + p)).join(', ') }} — {{ t('breachBody') }}
           <!-- owner admins read this panel without any of the remedies below: say who acts -->
@@ -81,20 +81,20 @@
         </v-alert>
         <v-alert
           v-else-if="state.lastCheck?.status === 'ok'"
+          :text="t('okBody')"
           type="success"
           variant="outlined"
           density="compact"
-          :text="t('okBody')"
         />
         <!-- neither ok nor breach: either no check has run yet, or one ran and could not
              conclude ('unknown'). These read very differently to an operator, and the missing
              anchor case is its own story — see below -->
         <v-alert
           v-else-if="!state.lastCheck"
+          :text="t('notCheckedBody')"
           type="warning"
           variant="tonal"
           density="compact"
-          :text="t('notCheckedBody')"
         />
         <!-- a check ran but the store holds NO revision for this dataset: there is nothing to
              compare against, so the guarantee is not effective. The verdict is trustworthy on
@@ -103,39 +103,39 @@
              (initial anchor write failed at enable time, or the objects are gone/elsewhere) -->
         <v-alert
           v-else-if="missingAnchor"
+          :title="t('noAnchorTitle')"
+          :text="t('noAnchorBody')"
           type="warning"
           variant="outlined"
           density="compact"
-          :title="t('noAnchorTitle')"
-          :text="t('noAnchorBody')"
         />
         <v-alert
           v-else
+          :title="t('inconclusiveTitle')"
+          :text="t('inconclusiveBody')"
           type="warning"
           variant="tonal"
           density="compact"
-          :title="t('inconclusiveTitle')"
-          :text="t('inconclusiveBody')"
         />
         <v-alert
           v-if="state.lastRenewal?.status === 'failed'"
+          :title="t('renewalFailedTitle')"
+          :text="state.lastRevision?.retainUntil ? t('renewalFailedBodyDate', { date: formatDate(state.lastRevision.retainUntil) }) : t('renewalFailedBody')"
           type="warning"
           variant="tonal"
           density="compact"
           class="mt-1"
-          :title="t('renewalFailedTitle')"
-          :text="state.lastRevision?.retainUntil ? t('renewalFailedBodyDate', { date: formatDate(state.lastRevision.retainUntil) }) : t('renewalFailedBody')"
         />
         <!-- an 'ok' reads the same at 6 hours and at 3 weeks: the nightly sweep checks a bounded
              batch oldest-first and a failing sweep leaves the old verdict in place, so its age is
              part of the verdict -->
         <v-alert
           v-if="staleVerdict"
+          :text="t('staleVerdict', { age: dayjs(state.lastCheck!.date).fromNow(true) })"
           type="warning"
           variant="tonal"
           density="compact"
           class="mt-1"
-          :text="t('staleVerdict', { age: dayjs(state.lastCheck!.date).fromNow(true) })"
         />
         <div
           v-if="state.lastCheck"
@@ -191,9 +191,9 @@
             <div class="d-flex align-center flex-wrap ga-2 mb-2">
               <span class="text-body-medium">{{ t('part_' + part.key) }}</span>
               <v-chip
+                :color="part.status === 'ok' ? 'success' : (part.status === 'unknown' ? 'warning' : 'error')"
                 size="small"
                 label
-                :color="part.status === 'ok' ? 'success' : (part.status === 'unknown' ? 'warning' : 'error')"
               >
                 {{ t('partStatus_' + part.status) }}
               </v-chip>
@@ -207,11 +207,11 @@
           <!-- lines: the diverging ids, with a per-line history shortcut and the bulk restore -->
           <v-alert
             v-if="part.key === 'lines' && (state.lastCheck?.lines?.diverged ?? 0) > 0"
+            :title="`${state.lastCheck!.lines!.diverged} ${t('linesDivergedTitle')}`"
             type="error"
             variant="outlined"
             density="compact"
             class="mt-2 mb-3"
-            :title="`${state.lastCheck!.lines!.diverged} ${t('linesDivergedTitle')}`"
           >
             <div class="d-flex flex-wrap align-center ga-2 mt-2">
               <div
@@ -227,9 +227,9 @@
                 </v-chip>
                 <v-btn
                   :icon="mdiHistory"
+                  :title="t('viewLineRevisions')"
                   variant="text"
                   size="x-small"
-                  :title="t('viewLineRevisions')"
                   @click="openLineRevisions(lineId)"
                 />
               </div>
@@ -259,11 +259,11 @@
           <!-- search index: what diverges between the served index and the verified source -->
           <v-alert
             v-if="part.key === 'index' && state.lastCheck?.index?.status === 'diverged'"
+            :title="t('indexDivergedTitle', { diverged: state.lastCheck.index.diverged ?? 0 })"
             type="error"
             variant="outlined"
             density="compact"
             class="mt-2 mb-3"
-            :title="t('indexDivergedTitle', { diverged: state.lastCheck.index.diverged ?? 0 })"
           >
             <div
               v-if="state.lastCheck.index.count && state.lastCheck.index.count.expected !== state.lastCheck.index.count.actual"
@@ -307,11 +307,11 @@
           <!-- revision trail: which anomalies were seen in the locked history, and the ack action -->
           <v-alert
             v-if="part.key === 'trail' && state.lastCheck?.trail?.status === 'altered'"
+            :title="t('trailAlteredTitle')"
             type="error"
             variant="outlined"
             density="compact"
             class="mt-2 mb-3"
-            :title="t('trailAlteredTitle')"
           >
             <div class="text-body-medium">
               {{ t('trailAlteredBody') }}
@@ -322,9 +322,9 @@
               class="d-flex align-center ga-2 mt-1"
             >
               <v-chip
+                :color="anomaly.confidence === 'confirmed' ? 'error' : 'warning'"
                 size="x-small"
                 label
-                :color="anomaly.confidence === 'confirmed' ? 'error' : 'warning'"
               >
                 {{ t('anomaly_' + anomaly.kind) }}
               </v-chip>
@@ -340,10 +340,10 @@
             >
               <v-btn
                 :prepend-icon="mdiCheckDecagram"
+                :title="t('ackHelp')"
                 color="warning"
                 variant="text"
                 size="small"
-                :title="t('ackHelp')"
                 @click="ackDialog = true; ackReason = ''"
               >
                 {{ t('ackTrail') }}
@@ -358,8 +358,8 @@
       <template v-if="state.active && dataset?.isRest">
         <help-tooltip
           :text="t('linesAnchoredHelp')"
-          small
           class="mt-4"
+          small
         >
           <div class="text-body-medium mt-4">
             {{ state.lines?.anchored ?? 0 }} {{ t('linesAnchored') }}
@@ -370,18 +370,18 @@
             {{ state.lines!.pending }} {{ t('linesPending') }}
           </div>
           <v-progress-linear
-            indeterminate
             color="primary"
             class="mt-1"
+            indeterminate
           />
         </template>
         <v-alert
           v-if="state.lines?.overGate"
+          :text="t('linesOverGate')"
           type="warning"
           variant="tonal"
           density="compact"
           class="mt-2"
-          :text="t('linesOverGate')"
         />
       </template>
 
@@ -391,10 +391,10 @@
           v-if="state.active"
           :prepend-icon="mdiRefresh"
           :loading="refresh.loading.value"
+          :title="t('refreshHelp')"
           color="primary"
           variant="text"
           size="small"
-          :title="t('refreshHelp')"
           @click="refresh.execute()"
         >
           {{ t('refresh') }}
@@ -407,10 +407,10 @@
           class="ml-2"
         >
           <v-progress-circular
-            indeterminate
             size="14"
             width="2"
             class="mr-2"
+            indeterminate
           />
           {{ t('running') }}
         </v-chip>
@@ -429,10 +429,10 @@
           v-if="adminMode && state.active && (anyBreach || missingAnchor)"
           :prepend-icon="mdiWrench"
           :loading="fix.loading.value"
+          :title="t('fixHelp')"
           color="warning"
           variant="text"
           size="small"
-          :title="t('fixHelp')"
           @click="fixDialog = true; fixReason = ''"
         >
           {{ t('fix') }}
@@ -442,8 +442,8 @@
       <template v-if="state.active">
         <help-tooltip
           :text="historyHelp"
-          small
           class="mt-6"
+          small
         >
           <h4 class="text-title-medium mb-2 mt-6">
             {{ t('historyTitle') }}
@@ -494,28 +494,28 @@
             <template v-if="item.hasPayload">
               <v-btn
                 :icon="mdiFileCompare"
-                variant="text"
-                size="x-small"
                 :loading="openDiff.loading.value"
                 :title="t('viewDiff')"
+                variant="text"
+                size="x-small"
                 @click="openDiff.execute(item.i)"
               />
               <v-btn
                 v-if="item.fileSize"
                 :icon="mdiDownload"
+                :title="t('downloadPayload')"
+                :href="`${$apiPath}/datasets/${dataset!.id}/_integrity/revisions/${item.i}/file`"
                 variant="text"
                 size="x-small"
-                :title="t('downloadPayload')"
                 download
-                :href="`${$apiPath}/datasets/${dataset!.id}/_integrity/revisions/${item.i}/file`"
               />
               <v-btn
                 v-if="adminMode"
                 :icon="mdiBackupRestore"
+                :title="t('restore')"
                 variant="text"
                 size="x-small"
                 color="warning"
-                :title="t('restore')"
                 @click="restoreTarget = item.i; restoreReason = ''"
               />
             </template>
@@ -533,9 +533,9 @@
     />
     <v-alert
       v-else
+      :text="t('loadError')"
       type="error"
       variant="tonal"
-      :text="t('loadError')"
     />
 
     <v-dialog
@@ -598,8 +598,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="restore.loading.value"
+            color="warning"
             @click="restore.execute()"
           >
             {{ t('restore') }}
@@ -629,8 +629,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="fix.loading.value"
+            color="warning"
             @click="fix.execute()"
           >
             {{ t('fix') }}
@@ -660,8 +660,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="ackTrail.loading.value"
+            color="warning"
             @click="ackTrail.execute()"
           >
             {{ t('ackTrail') }}
@@ -684,8 +684,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="toggle.loading.value"
+            color="warning"
             @click="toggle.execute(false)"
           >
             {{ t('disableConfirm') }}
@@ -715,8 +715,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="linesRestore.loading.value"
+            color="warning"
             @click="linesRestore.execute()"
           >
             {{ t('linesRestore') }}
@@ -746,8 +746,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="indexReindex.loading.value"
+            color="warning"
             @click="indexReindex.execute()"
           >
             {{ t('indexReindex') }}
@@ -801,10 +801,10 @@
               <v-btn
                 v-if="item.hasPayload"
                 :icon="mdiFileCompare"
-                variant="text"
-                size="x-small"
                 :loading="openLineDiff.loading.value"
                 :title="t('viewDiff')"
+                variant="text"
+                size="x-small"
                 @click="openLineDiff.execute(item.i)"
               />
               <span

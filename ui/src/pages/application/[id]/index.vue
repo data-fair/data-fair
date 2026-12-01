@@ -35,9 +35,9 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
+            :loading="upgrading"
             color="primary"
             variant="flat"
-            :loading="upgrading"
             @click="confirmUpgrade"
           >
             {{ t('upgrade') }}
@@ -80,10 +80,10 @@
         />
         <v-btn
           v-if="metadataEditFetch.hasDiff.value"
+          :loading="metadataEditFetch.save.loading.value"
           class="ml-2"
           color="accent"
           variant="flat"
-          :loading="metadataEditFetch.save.loading.value"
           @click="metadataEditFetch.save.execute()"
         >
           {{ t('save') }}
@@ -211,9 +211,9 @@
             <v-btn
               v-if="can('writeConfig')"
               :to="`/application/${application.id}/config`"
+              :prepend-icon="mdiSquareEditOutline"
               color="primary"
               variant="flat"
-              :prepend-icon="mdiSquareEditOutline"
               class="mb-4"
             >
               {{ t('editConfig') }}
@@ -277,9 +277,9 @@
               v-if="application"
               :model-value="permissions"
               :resource="application"
-              resource-type="applications"
               :disabled="!can('setPermissions')"
               :has-private-parents="hasPrivateParents"
+              resource-type="applications"
               @save="onSavePermissions"
             />
           </v-tabs-window-item>
@@ -294,8 +294,8 @@
 
           <v-tabs-window-item value="integration">
             <embed-integration
-              resource-type="applications"
               :resource="application"
+              resource-type="applications"
             />
           </v-tabs-window-item>
         </v-tabs-window>
@@ -322,8 +322,8 @@
             value="traceability"
           >
             <event-traceability
-              resource-type="application"
               :resource-id="application.id"
+              resource-type="application"
             />
           </v-tabs-window-item>
           <v-tabs-window-item
@@ -331,8 +331,8 @@
             value="audience"
           >
             <metrics-audience
-              resource-type="application"
               :resource-id="application.id"
+              resource-type="application"
             />
           </v-tabs-window-item>
           <v-tabs-window-item
@@ -362,9 +362,9 @@
       v-if="sections.dangerZone"
       id="danger-zone"
       :svg="securitySvg"
-      svg-no-margin
-      color="admin"
       :title="sections.dangerZone.title"
+      color="admin"
+      svg-no-margin
     >
       <template #content>
         <v-list class="py-0">
@@ -404,10 +404,10 @@
             </div>
             <template #append>
               <v-btn
+                :loading="confirmDetach.loading.value"
                 variant="outlined"
                 color="error"
                 class="ml-4 align-self-center"
-                :loading="confirmDetach.loading.value"
                 @click="confirmDetach.execute()"
               >
                 {{ t('detach') }}
@@ -470,17 +470,17 @@
       v-if="can('delete') && !application.partOf"
       v-model="showOwnerDialog"
       :resource="application"
-      resource-type="applications"
       :nb-fragments="nbFragments"
+      resource-type="applications"
       @changed="store.applicationFetch.refresh()"
     />
 
     <fragment-attach-dialog
       v-if="attachParent && can('delete') && can('setPermissions')"
       v-model="showAttachDialog"
-      resource-type="applications"
       :resource="application"
       :parent="attachParent"
+      resource-type="applications"
       @changed="store.applicationFetch.refresh()"
     />
 
@@ -524,17 +524,17 @@
           </v-btn>
           <v-btn
             v-if="nbFragments"
+            :loading="confirmDetachAllAndRemove.loading.value"
             color="warning"
             variant="outlined"
-            :loading="confirmDetachAllAndRemove.loading.value"
             @click="confirmDetachAllAndRemove.execute()"
           >
             {{ t('detachFirst') }}
           </v-btn>
           <v-btn
+            :loading="confirmRemove.loading.value"
             color="warning"
             variant="flat"
-            :loading="confirmRemove.loading.value"
             @click="confirmRemove.execute()"
           >
             {{ t('yes') }}

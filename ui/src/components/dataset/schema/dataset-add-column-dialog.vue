@@ -2,8 +2,8 @@
   <v-dialog max-width="500">
     <template #activator="{ props: dialogProps }">
       <slot
-        name="activator"
         :props="dialogProps"
+        name="activator"
       >
         <v-btn
           v-bind="dialogProps"
@@ -24,9 +24,9 @@
               :label="t('columnName')"
               :rules="[v => !!v || t('required'), v => validNewColumnKey(v)]"
               :hint="newColumnKey && escapeKey(newColumnKey) ? t('keyHint', { key: escapeKey(newColumnKey) }) : undefined"
-              persistent-hint
               hide-details="auto"
               class="mb-4"
+              persistent-hint
               autofocus
             />
             <v-select
@@ -45,9 +45,9 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
+            :disabled="!isFormValid"
             color="primary"
             variant="flat"
-            :disabled="!isFormValid"
             @click="addColumn(); isActive.value = false"
           >
             {{ t('add') }}

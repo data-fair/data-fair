@@ -44,27 +44,27 @@
     <!-- Agent helpers -->
     <df-agent-chat-action
       v-if="edit && showAgentActions"
-      action-id="help-edit-data"
       :visible-prompt="t('helpEditDataPrompt')"
       :hidden-context="dataEntryContext"
       :btn-props="{ class: 'mx-1' }"
       :title="t('helpEditDataPrompt')"
+      action-id="help-edit-data"
     />
     <df-agent-chat-action
       v-if="showAgentActions"
-      action-id="help-filter-table"
       :visible-prompt="t('helpFilterPrompt')"
       :hidden-context="filterHelpContext"
       :btn-props="{ class: 'mx-1' }"
       :title="t('helpFilterPrompt')"
+      action-id="help-filter-table"
     />
     <df-agent-chat-action
       v-if="showAgentActions"
-      action-id="check-data-quality"
       :visible-prompt="t('checkDataQualityPrompt')"
       :hidden-context="dataQualityContext"
       :btn-props="{ class: 'mx-1' }"
       :title="t('checkDataQualityPrompt')"
+      action-id="check-data-quality"
     />
     <v-btn-group
       v-if="showBtnGroup"
@@ -107,16 +107,16 @@
     <v-progress-linear
       v-if="fetchResults.loading.value && displayMode !== 'list'"
       height="2"
+      style="z-index:3;"
       absolute
       indeterminate
-      style="z-index:3;"
     />
     <v-table
       v-if="displayMode === 'table' || displayMode === 'table-dense'"
       ref="tableRoot"
       :height="pagination ? undefined : height - (showToolbar ? 48 : 0)"
-      class="dataset-table"
       :fixed-header="!pagination"
+      class="dataset-table"
       @keydown="onTableKeydown"
       @focusin="onTableFocusin"
       @focusout="onTableFocusout"
@@ -131,13 +131,11 @@
             :key="header.key"
           >
             <th
-              scope="col"
               :data-row="0"
               :data-col="i"
               :tabindex="isTabbableCell(0, i) ? 0 : -1"
               :aria-sort="header.key === sort?.key ? (sort.direction === 1 ? 'ascending' : 'descending') : undefined"
               :title="header.title"
-              class="text-left"
               :class="{
                 'sticky': header.sticky,
                 'bg-surface': header.sticky,
@@ -150,6 +148,8 @@
                 'min-width': (header.property || header.synthetic) ? (colsWidths[i] ?? minColWidth) + 'px' : '',
                 cursor: header.property && showHeaderMenu(header) ? 'pointer' : 'default',
               }"
+              scope="col"
+              class="text-left"
               @mouseenter="hoveredHeader = showHeaderMenu(header) ? header : undefined"
               @mouseleave="hoveredHeader = undefined"
             >
@@ -468,8 +468,8 @@
             :loading="editLine.loading.value"
             :ro-primary-key="true"
             :owner="!ownLines"
-            prefix-name="editLine_"
             :data-title="t('editLine')"
+            prefix-name="editLine_"
             @on-file-upload="(f: File) => {file = f}"
           />
         </v-card-text>

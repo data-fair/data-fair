@@ -12,8 +12,8 @@
           <span v-bind="tooltipProps">
             {{ t('estimated', {total: n(total)}) }}
             <v-icon
-              size="x-small"
               :icon="mdiInformationOutline"
+              size="x-small"
             />
           </span>
         </template>

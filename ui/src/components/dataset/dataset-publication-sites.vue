@@ -31,8 +31,8 @@
           >
             <v-list-item-title>
               <a
-                class="simple-link"
                 :href="site.url"
+                class="simple-link"
                 target="_blank"
               >{{ site.title || site.url || site.id }}</a>
             </v-list-item-title>
@@ -75,23 +75,23 @@
 
             <v-list-item-subtitle>
               <v-switch
-                hide-details
-                density="compact"
                 :model-value="isPublishedOnSite(site)"
                 :disabled="publishSwitchDisabled(site)"
                 :label="t('published')"
+                density="compact"
                 class="mt-0 ml-6"
                 color="primary"
+                hide-details
                 @update:model-value="togglePublicationSites(site)"
               />
               <v-switch
                 v-if="requestedSwitchVisible(site)"
-                hide-details
-                density="compact"
                 :model-value="isRequestedOnSite(site)"
                 :disabled="requestedSwitchDisabled(site)"
                 :label="t('publicationRequested')"
+                density="compact"
                 class="mt-0 ml-6"
+                hide-details
                 @update:model-value="toggleRequestedPublicationSites(site)"
               />
             </v-list-item-subtitle>

@@ -23,8 +23,8 @@
         class="pa-0 dataset-table-header-actions"
       >
         <slot
-          name="prepend-items"
           :hide="() => {showMenu = false}"
+          name="prepend-items"
         />
 
         <!-- show help -->
@@ -302,9 +302,9 @@
                     <template #prepend>
                       <v-icon
                         v-if="equals.includes(value)"
-                        color="primary"
                         :icon="mdiCheckboxMarked"
                         :size="enumDense ? 'small' : undefined"
+                        color="primary"
                       />
                       <v-icon
                         v-else
@@ -384,9 +384,9 @@
                     <template #prepend>
                       <v-icon
                         v-if="nEquals.includes(value)"
-                        color="primary"
                         :icon="mdiCheckboxMarked"
                         :size="enumDense ? 'small' : undefined"
+                        color="primary"
                       />
                       <v-icon
                         v-else
@@ -435,12 +435,12 @@
               >
                 <template #append>
                   <v-btn
-                    class="mr-1"
-                    density="comfortable"
                     :disabled="!canApply(startsWith, 'starts')"
-                    color="primary"
                     :title="t('applyFilter')"
                     :icon="mdiCheck"
+                    class="mr-1"
+                    density="comfortable"
+                    color="primary"
                     @click="canApply(startsWith, 'starts') && emitNewFilter(startsWith)"
                   />
                 </template>
@@ -465,12 +465,12 @@
               >
                 <template #append>
                   <v-btn
-                    class="mr-1"
-                    density="comfortable"
                     :disabled="!canApply(contains, 'contains')"
-                    color="primary"
                     :title="t('applyFilter')"
                     :icon="mdiCheck"
+                    class="mr-1"
+                    density="comfortable"
+                    color="primary"
                     @click="canApply(contains, 'contains') && emitNewFilter(contains)"
                   />
                 </template>

@@ -7,9 +7,9 @@
       <v-chip
         v-bind="{ ...tooltipProps, ...$attrs }"
         :color="tierColors[tier]"
+        :prepend-icon="mdiShieldAccountOutline"
         size="small"
         variant="outlined"
-        :prepend-icon="mdiShieldAccountOutline"
       >
         {{ t('tier.' + tier) }}
       </v-chip>
@@ -28,6 +28,45 @@
     <span v-else>{{ classesLabel }}</span>
   </v-tooltip>
 </template>
+
+<i18n lang="yaml">
+fr:
+  tier:
+    admin: Administration
+    write: Écriture
+    manageOwnLines: Écriture de ses lignes
+    read: Lecture
+    readAdvanced: Lecture avancée
+    list: Listage
+    use: Utilisation
+  grantedBy: Accès accordé par
+  sources:
+    ownerRole: Rôle {role} dans l'organisation propriétaire
+    public: Permission publique
+    connected: Permission pour tous les utilisateurs connectés
+    user: Permission pour l'utilisateur {name}
+    organization: Permission pour l'organisation {name}
+    mainOrg: organisation principale
+    roles: "(rôles : {roles})"
+en:
+  tier:
+    admin: Administration
+    write: Write
+    manageOwnLines: Write own lines
+    read: Read
+    readAdvanced: Advanced read
+    list: List
+    use: Use
+  grantedBy: Access granted by
+  sources:
+    ownerRole: Role {role} in the owner organization
+    public: Public permission
+    connected: Permission for all authenticated users
+    user: Permission for the user {name}
+    organization: Permission for the organization {name}
+    mainOrg: main organization
+    roles: "(roles: {roles})"
+</i18n>
 
 <script setup lang="ts">
 import { mdiShieldAccountOutline } from '@mdi/js'
@@ -89,42 +128,3 @@ const sourceLines = computed(() => {
   return lines
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  tier:
-    admin: Administration
-    write: Écriture
-    manageOwnLines: Écriture de ses lignes
-    read: Lecture
-    readAdvanced: Lecture avancée
-    list: Listage
-    use: Utilisation
-  grantedBy: Accès accordé par
-  sources:
-    ownerRole: Rôle {role} dans l'organisation propriétaire
-    public: Permission publique
-    connected: Permission pour tous les utilisateurs connectés
-    user: Permission pour l'utilisateur {name}
-    organization: Permission pour l'organisation {name}
-    mainOrg: organisation principale
-    roles: "(rôles : {roles})"
-en:
-  tier:
-    admin: Administration
-    write: Write
-    manageOwnLines: Write own lines
-    read: Read
-    readAdvanced: Advanced read
-    list: List
-    use: Use
-  grantedBy: Access granted by
-  sources:
-    ownerRole: Role {role} in the owner organization
-    public: Public permission
-    connected: Permission for all authenticated users
-    user: Permission for the user {name}
-    organization: Permission for the organization {name}
-    mainOrg: main organization
-    roles: "(roles: {roles})"
-</i18n>

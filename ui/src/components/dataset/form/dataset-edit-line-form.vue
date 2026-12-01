@@ -14,9 +14,9 @@
     :hint="t('ownerHint')"
     :rules="[v => !v || isAccountRef(v) || t('ownerHint')]"
     :readonly="roPrimaryKey && restDataset?.primaryKey?.includes('_owner')"
+    class="mb-4"
     persistent-hint
     clearable
-    class="mb-4"
     @update:model-value="v => model = { ...model, _owner: v }"
   >
     <template

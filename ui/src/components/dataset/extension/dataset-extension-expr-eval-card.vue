@@ -18,9 +18,9 @@
       <v-text-field
         :model-value="extension.expr"
         :label="t('expr')"
-        hide-details
         variant="outlined"
         density="compact"
+        hide-details
         disabled
       />
     </v-card-text>

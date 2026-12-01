@@ -6,8 +6,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <v-card :title="t('title')">
@@ -15,13 +15,13 @@
         <v-file-input
           v-model="fileInputValue"
           :label="t('selectFile')"
+          :prepend-inner-icon="mdiPaperclip"
+          :accept="accepted.join(', ')"
           variant="outlined"
           density="compact"
           class="mb-4"
           prepend-icon=""
           hide-details
-          :prepend-inner-icon="mdiPaperclip"
-          :accept="accepted.join(', ')"
           @update:model-value="onFileChange"
         />
 
@@ -32,13 +32,13 @@
           <v-file-input
             v-model="attachmentsInputValue"
             :label="t('selectAttachments')"
+            :prepend-inner-icon="mdiZipBox"
             variant="outlined"
             density="compact"
-            hide-details
             accept=".zip"
             class="mb-4"
             prepend-icon=""
-            :prepend-inner-icon="mdiZipBox"
+            hide-details
             clearable
           />
         </template>
@@ -67,10 +67,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="primary"
-          variant="flat"
           :disabled="!file || upload.loading.value"
           :loading="upload.loading.value"
+          color="primary"
+          variant="flat"
           @click="upload.execute()"
         >
           {{ t('upload') }}

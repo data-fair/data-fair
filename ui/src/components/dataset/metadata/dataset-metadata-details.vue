@@ -154,9 +154,9 @@
     </v-row>
     <fragment-foreign-references
       v-if="dataset.partOf"
-      resource-type="dataset"
       :resource-id="dataset.id"
       :part-of="dataset.partOf"
+      resource-type="dataset"
     />
   </template>
 </template>

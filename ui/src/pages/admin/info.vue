@@ -3,11 +3,11 @@
     <div class="d-flex flex-wrap align-center ga-2">
       <df-agent-chat-action
         v-if="showAgentChat"
-        action-id="summarize-releases"
         :visible-prompt="t('summarizeReleasesPrompt')"
         :hidden-context="releasesContext"
         :btn-props="{ text: t('summarizeReleasesBtn') }"
         :title="t('summarizeReleasesPrompt')"
+        action-id="summarize-releases"
       />
       <v-btn
         :text="t('refreshStatuses')"
@@ -48,8 +48,8 @@
           <td class="py-2">
             <v-progress-circular
               v-if="statusKey(service) === 'loading'"
-              indeterminate
               size="16"
+              indeterminate
             />
             <v-chip
               v-else
@@ -75,8 +75,8 @@
           </td>
           <td
             v-if="service.error"
-            class="py-2 text-error"
             :colspan="hasStaging ? 3 : 2"
+            class="py-2 text-error"
           >
             {{ service.error }}
           </td>
@@ -84,8 +84,8 @@
             <td class="py-2 text-no-wrap">
               <v-progress-circular
                 v-if="!service.loaded"
-                indeterminate
                 size="16"
+                indeterminate
               />
               <span
                 v-else
@@ -141,8 +141,8 @@
                 <div
                   v-for="pr of service.excludedPullRequests ?? []"
                   :key="pr.number"
-                  class="text-warning"
                   :title="t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut')"
+                  class="text-warning"
                 >
                   <v-icon
                     :icon="mdiAlert"

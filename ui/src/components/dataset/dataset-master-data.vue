@@ -7,10 +7,10 @@
       </p>
       <df-agent-chat-action
         v-if="canManage"
-        action-id="configure-master-data"
         :visible-prompt="t('configurePrompt')"
         :hidden-context="configureContext"
         :title="t('configurePrompt')"
+        action-id="configure-master-data"
       />
     </div>
 

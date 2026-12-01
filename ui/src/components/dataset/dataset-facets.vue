@@ -123,6 +123,111 @@
   </div>
 </template>
 
+<i18n lang="yaml">
+fr:
+  owner: Propriétaire
+  noDepartment: Aucun département
+  status: Statut
+  draftStatus: Statut du brouillon
+  visibility: Visibilité
+  topics: Thématiques
+  keywords: Mots-clés
+  publicationSites: Sites de publication
+  requestedPublicationSites: Publications demandées
+  services: Enrichissement
+  concepts: Concepts
+  type: Type
+  typeValues:
+    file: Fichier
+    rest: Éditable
+    virtual: Virtuel
+    metaOnly: Métadonnées
+  statusValues:
+    draft: Brouillon
+    created: Créé
+    remote: Distant
+    uploaded: Téléversé
+    loaded: Chargé
+    imported: Importé
+    stored: Stocké
+    analyzed: Analysé
+    normalized: Normalisé
+    validated: Validé
+    'validation-updated': Validation mise à jour
+    schematized: Schématisé
+    indexed: Indexé
+    extended: Étendu
+    finalized: Finalisé
+    error: Erreur
+  draftStatusValues:
+    created: Créé
+    loaded: Chargé
+    stored: Ajouté à l'espace de stockage
+    normalized: Format normalisé
+    analyzed: Analyse de la structure ok
+    'validation-updated': Validation mise à jour
+    validated: Validation ok
+    extended: Extension ok
+    indexed: Indexé
+    finalized: Finalisé
+    error: Erreur
+  visibilityValues:
+    public: Public
+    private: Privé
+    protected: Protégé
+en:
+  owner: Owner
+  noDepartment: No department
+  status: Status
+  draftStatus: Draft status
+  visibility: Visibility
+  topics: Topics
+  keywords: Keywords
+  publicationSites: Publication sites
+  requestedPublicationSites: Requested publications
+  services: Extensions
+  concepts: Concepts
+  type: Type
+  typeValues:
+    file: File
+    rest: Editable
+    virtual: Virtual
+    metaOnly: Metadata only
+  statusValues:
+    draft: Draft
+    created: Created
+    remote: Remote
+    uploaded: Uploaded
+    loaded: Loaded
+    imported: Imported
+    stored: Stored
+    analyzed: Analyzed
+    normalized: Normalized
+    validated: Validated
+    'validation-updated': Validation updated
+    schematized: Schematized
+    indexed: Indexed
+    extended: Extended
+    finalized: Finalized
+    error: Error
+  draftStatusValues:
+    created: Created
+    loaded: Loaded
+    stored: Added to storage space
+    normalized: Normalized format
+    analyzed: Structure analysis ok
+    'validation-updated': Validation updated
+    validated: Validation ok
+    extended: Extended
+    indexed: Indexed
+    finalized: Finalized
+    error: Error
+  visibilityValues:
+    public: Public
+    private: Private
+    protected: Protected
+</i18n>
+
 <script setup lang="ts">
 const { t } = useI18n()
 const { departmentLabel } = useDisplayOwner()
@@ -250,108 +355,3 @@ const conceptsItems = facetToItems(
   (f) => !!vocabulary.value[f.value]
 )
 </script>
-
-<i18n lang="yaml">
-fr:
-  owner: Propriétaire
-  noDepartment: Aucun département
-  status: Statut
-  draftStatus: Statut du brouillon
-  visibility: Visibilité
-  topics: Thématiques
-  keywords: Mots-clés
-  publicationSites: Sites de publication
-  requestedPublicationSites: Publications demandées
-  services: Enrichissement
-  concepts: Concepts
-  type: Type
-  typeValues:
-    file: Fichier
-    rest: Éditable
-    virtual: Virtuel
-    metaOnly: Métadonnées
-  statusValues:
-    draft: Brouillon
-    created: Créé
-    remote: Distant
-    uploaded: Téléversé
-    loaded: Chargé
-    imported: Importé
-    stored: Stocké
-    analyzed: Analysé
-    normalized: Normalisé
-    validated: Validé
-    'validation-updated': Validation mise à jour
-    schematized: Schématisé
-    indexed: Indexé
-    extended: Étendu
-    finalized: Finalisé
-    error: Erreur
-  draftStatusValues:
-    created: Créé
-    loaded: Chargé
-    stored: Ajouté à l'espace de stockage
-    normalized: Format normalisé
-    analyzed: Analyse de la structure ok
-    'validation-updated': Validation mise à jour
-    validated: Validation ok
-    extended: Extension ok
-    indexed: Indexé
-    finalized: Finalisé
-    error: Erreur
-  visibilityValues:
-    public: Public
-    private: Privé
-    protected: Protégé
-en:
-  owner: Owner
-  noDepartment: No department
-  status: Status
-  draftStatus: Draft status
-  visibility: Visibility
-  topics: Topics
-  keywords: Keywords
-  publicationSites: Publication sites
-  requestedPublicationSites: Requested publications
-  services: Extensions
-  concepts: Concepts
-  type: Type
-  typeValues:
-    file: File
-    rest: Editable
-    virtual: Virtual
-    metaOnly: Metadata only
-  statusValues:
-    draft: Draft
-    created: Created
-    remote: Remote
-    uploaded: Uploaded
-    loaded: Loaded
-    imported: Imported
-    stored: Stored
-    analyzed: Analyzed
-    normalized: Normalized
-    validated: Validated
-    'validation-updated': Validation updated
-    schematized: Schematized
-    indexed: Indexed
-    extended: Extended
-    finalized: Finalized
-    error: Error
-  draftStatusValues:
-    created: Created
-    loaded: Loaded
-    stored: Added to storage space
-    normalized: Normalized format
-    analyzed: Structure analysis ok
-    'validation-updated': Validation updated
-    validated: Validation ok
-    extended: Extended
-    indexed: Indexed
-    finalized: Finalized
-    error: Error
-  visibilityValues:
-    public: Public
-    private: Private
-    protected: Protected
-</i18n>

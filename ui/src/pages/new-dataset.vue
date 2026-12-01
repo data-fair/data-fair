@@ -17,51 +17,51 @@
     >
       <v-stepper-header class="bg-surface">
         <v-stepper-item
-          value="type"
           :complete="!!datasetType"
           :editable="!!datasetType"
           :color="step === 'type' ? 'primary' : ''"
           :icon="mdiShape"
           :title="t('stepType')"
           :subtitle="datasetType ? t('type_' + datasetType) : undefined"
+          value="type"
         />
         <template v-if="hasInitFromStep">
           <v-divider />
           <v-stepper-item
-            value="init"
             :complete="initStepComplete"
             :editable="initStepComplete"
             :color="step === 'init' ? 'primary' : ''"
             :icon="mdiContentCopy"
             :title="t('stepInit')"
+            value="init"
           />
         </template>
         <v-divider />
         <v-stepper-item
-          value="params"
           :complete="paramsStepComplete"
           :editable="paramsValid"
           :color="step === 'params' ? 'primary' : ''"
           :icon="mdiCog"
           :title="t('stepParams')"
           :subtitle="paramsSubtitle"
+          value="params"
         />
         <v-divider />
         <v-stepper-item
-          value="action"
           :editable="paramsValid"
           :color="step === 'action' ? 'primary' : ''"
           :icon="mdiCheckAll"
           :title="t('stepAction')"
+          value="action"
         />
 
         <df-agent-chat-action
           v-if="showAgentChat"
-          action-id="help-create-dataset"
           :visible-prompt="t('helpCreatePrompt')"
           :hidden-context="createDatasetContext"
           :btn-props="{ text: t('helpCreatePrompt'), class: 'mr-4' }"
           :title="t('helpCreatePrompt')"
+          action-id="help-create-dataset"
         />
       </v-stepper-header>
 
@@ -79,15 +79,15 @@
               sm="6"
             >
               <v-card
-                class="h-100"
                 :color="datasetType === type ? 'primary' : ''"
+                class="h-100"
                 @click="selectType(type)"
               >
                 <v-card-title>
                   <span :class="datasetType !== type ? 'text-primary' : ''">
                     <v-icon
-                      class="mr-2"
                       :icon="datasetTypeIcons[type]"
+                      class="mr-2"
                     />
                     {{ t('type_' + type) }}
                   </span>
@@ -135,12 +135,12 @@
               <v-file-input
                 v-model="fileInputValue"
                 :label="t('selectFile')"
+                :prepend-inner-icon="mdiPaperclip"
                 variant="outlined"
                 density="compact"
-                hide-details
                 style="max-width: 500px;"
                 prepend-icon=""
-                :prepend-inner-icon="mdiPaperclip"
+                hide-details
                 @update:model-value="onFileChange"
               />
 
@@ -148,14 +148,14 @@
                 v-if="!isSimple"
                 v-model="attachmentsInputValue"
                 :label="t('selectAttachments')"
+                :prepend-inner-icon="mdiZipBox"
                 variant="outlined"
                 density="compact"
-                hide-details
                 accept=".zip"
                 class="mt-4"
                 style="max-width: 500px;"
                 prepend-icon=""
-                :prepend-inner-icon="mdiZipBox"
+                hide-details
                 clearable
               />
 
@@ -172,10 +172,10 @@
             <v-text-field
               v-model="fileTitle"
               :label="t('title')"
+              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
               variant="outlined"
               density="compact"
               max-width="500"
-              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
               class="mt-4"
             />
 
@@ -201,8 +201,8 @@
               >
                 {{ t('advancedOptions') }}
                 <v-icon
-                  class="ml-1"
                   :icon="showAdvanced ? mdiChevronUp : mdiChevronDown"
+                  class="ml-1"
                 />
               </div>
               <template v-if="showAdvanced">
@@ -210,25 +210,25 @@
                   v-model="escapeKeyAlgorithm"
                   :label="t('escapeKeyAlgorithm')"
                   :items="escapeKeyOptions"
+                  :hint="t('escapeKeyAlgorithmHint')"
                   variant="outlined"
                   density="compact"
-                  clearable
-                  :hint="t('escapeKeyAlgorithmHint')"
-                  persistent-hint
                   style="max-width: 500px;"
                   class="mb-4"
+                  clearable
+                  persistent-hint
                 />
                 <v-combobox
                   v-if="isTextFile"
                   v-model="fileEncoding"
                   :label="t('encoding')"
                   :items="commonEncodings"
+                  :hint="t('encodingHint')"
                   variant="outlined"
                   density="compact"
-                  clearable
-                  :hint="t('encodingHint')"
-                  persistent-hint
                   style="max-width: 500px;"
+                  clearable
+                  persistent-hint
                 />
               </template>
             </template>
@@ -239,12 +239,12 @@
             <v-text-field
               v-model="restTitle"
               :label="t('title')"
+              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
               class="mt-2"
               variant="outlined"
               density="compact"
               max-width="500"
               hide-details="auto"
-              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
             />
             <v-checkbox
               v-model="restHistory"
@@ -278,12 +278,12 @@
             <v-text-field
               v-model="virtualTitle"
               :label="t('title')"
+              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
               class="mt-2"
               variant="outlined"
               density="compact"
               max-width="500"
               hide-details="auto"
-              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
             />
             <dataset-select
               v-model="virtualChildren"
@@ -320,12 +320,12 @@
             <v-text-field
               v-model="metaOnlyTitle"
               :label="t('title')"
+              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
               class="mt-2"
               variant="outlined"
               density="comfortable"
               max-width="500"
               hide-details="auto"
-              :rules="[val => (val && val.length > 3) || t('titleTooShort')]"
             />
           </template>
         </v-stepper-window-item>
@@ -377,8 +377,8 @@
 
           <df-ui-notif-alert
             :notif="createAction.notif.value"
-            class="mt-4"
             :alert-props="{ maxWidth: 500, variant: 'outlined' }"
+            class="mt-4"
           />
 
           <!-- Upload progress for file type -->
@@ -394,11 +394,11 @@
             />
             <v-btn
               :icon="mdiCancel"
+              :title="t('cancel')"
               color="warning"
               density="compact"
               variant="text"
               class="ml-2"
-              :title="t('cancel')"
               @click="cancelUpload"
             />
           </div>
@@ -414,10 +414,10 @@
       >
         <template #next>
           <v-btn
-            color="primary"
-            variant="flat"
             :disabled="isNextDisabled"
             :loading="step === 'action' && createAction.loading.value"
+            color="primary"
+            variant="flat"
             @click="goToNext"
           >
             {{ nextButtonText }}
@@ -435,6 +435,125 @@
     </v-card>
   </v-container>
 </template>
+
+<i18n lang="yaml">
+fr:
+  home: Accueil
+  datasets: Jeux de données
+  newDataset: Créer un jeu de données
+  newFragment: Nouveau fragment
+  helpCreatePrompt: Aidez-moi à créer un jeu de données
+  choseType: Choisissez le type de jeu de données que vous souhaitez créer.
+  stepType: Type de jeu de données
+  stepInit: Initialisation
+  stepParams: Paramètres
+  stepAction: Confirmation
+  type_file: Fichier
+  type_desc_file: Chargez un fichier parmi les nombreux formats supportés.
+  type_rest: Éditable
+  type_desc_rest: Créez un jeu de données dont le contenu sera saisissable directement avec un formulaire en ligne.
+  type_virtual: Virtuel
+  type_desc_virtual: Créez une vue virtuelle réduite sur un ou plusieurs jeux de données.
+  type_metaOnly: Métadonnées seules
+  type_desc_metaOnly: "Créez un pseudo jeu de données sans données locales, uniquement les autres informations (description, pièces jointes, etc)."
+  optionalStep: Cette étape est optionnelle.
+  loadMainFile: Chargez un fichier de données principal.
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  selectAttachments: Pièces jointes (archive zip, optionnel)
+  title: Titre du jeu de données
+  recapType: "Type :"
+  recapTitle: "Titre :"
+  recapFile: "Fichier :"
+  recapHistory: "Historique des révisions :"
+  recapAttachments: "Pièces jointes :"
+  recapChildren: "Jeux de données sources :"
+  recapEnabled: activé
+  titleTooShort: Le titre doit contenir au moins 4 caractères
+  attachmentsAsImage: Traiter les pièces jointes comme des images
+  formats: Formats supportés
+  advancedOptions: Paramètres avancés
+  escapeKeyAlgorithm: Algorithme de normalisation des clés
+  escapeKeyAlgorithmHint: Paramètre utile uniquement pour une gestion avancée de la rétro-compatibilité d'API.
+  encoding: Encodage du fichier
+  encodingHint: Laissez vide pour utiliser un algorithme de détection automatique de l'encodage.
+  history: Conserver un historique complet des révisions des lignes du jeu de données
+  lineOwnership: Permet de donner la propriété d'une ligne à des utilisateurs (scénarios collaboratifs)
+  attachments: Accepter des pièces jointes
+  attachment: Document numérique attaché
+  children: Jeux enfants
+  virtualDatasetFill: Initialiser le schéma avec toutes les colonnes des jeux enfants
+  virtualDatasetInitFromDesc: Copier la description du 1er jeu enfant
+  virtualDatasetInitFromAttachments: Copier les pièces jointes du 1er jeu enfant
+  completed: complétés
+  continue: Continuer
+  ignore: Ignorer
+  back: Retour
+  import: Lancer l'import
+  createDataset: Créer le jeu de données
+  cancel: Annuler
+  cancelled: Chargement annulé par l'utilisateur
+  fileTooLarge: Le fichier est trop volumineux pour être importé
+  creationError: "Erreur pendant la création du jeu de données"
+  suggestArchive: Le fichier "{name}" est volumineux. Pensez à le compresser en .gz ou .zip avant l'envoi pour réduire le temps de transfert.
+en:
+  home: Home
+  datasets: Datasets
+  newDataset: Create a dataset
+  newFragment: New fragment
+  helpCreatePrompt: Help me create a dataset
+  choseType: Choose the type of dataset you wish to create.
+  stepType: Dataset type
+  stepInit: Initialization
+  stepParams: Parameters
+  stepAction: Confirmation
+  type_file: File
+  type_desc_file: Load a file among the many supported formats.
+  type_rest: Editable
+  type_desc_rest: Create a dataset whose content will be writable directly through a form.
+  type_virtual: Virtual
+  type_desc_virtual: Create a restricted virtual view over one or more datasets.
+  type_metaOnly: Metadata only
+  type_desc_metaOnly: Create a pseudo dataset without any local data, only other information (description, attachments, etc).
+  optionalStep: This step is optional.
+  loadMainFile: Load the main data file.
+  selectFile: Select or drag and drop a file
+  selectAttachments: Attachments (zip archive, optional)
+  title: Dataset title
+  recapType: "Type:"
+  recapTitle: "Title:"
+  recapFile: "File:"
+  recapHistory: "Revision history:"
+  recapAttachments: "Attachments:"
+  recapChildren: "Source datasets:"
+  recapEnabled: enabled
+  titleTooShort: Title must be at least 4 characters
+  attachmentsAsImage: Process the attachments as images
+  formats: Supported formats
+  advancedOptions: Advanced options
+  escapeKeyAlgorithm: Key normalization algorithm
+  escapeKeyAlgorithmHint: Only useful for advanced API backward-compatibility management.
+  encoding: File encoding
+  encodingHint: Leave empty to use automatic encoding detection.
+  history: Keep a full history of the revisions of the lines of the dataset
+  lineOwnership: Accept giving ownership of lines to users (collaborative use-cases)
+  attachments: Accept attachments
+  attachment: Attachment
+  children: Children datasets
+  virtualDatasetFill: Initialize the schema with all columns from children
+  virtualDatasetInitFromDesc: Copy the description of the first child
+  virtualDatasetInitFromAttachments: Copy the attachments of the first child
+  completed: completed
+  continue: Continue
+  ignore: Ignore
+  back: Back
+  import: Proceed with import
+  createDataset: Create the dataset
+  cancel: Cancel
+  cancelled: Loading cancelled by user
+  fileTooLarge: The file is too large to be imported
+  creationError: "Error while creating the dataset"
+  suggestArchive: The file "{name}" is large. Consider compressing it to .gz or .zip before uploading to reduce transfer time.
+</i18n>
 
 <script setup lang="ts">
 import { isTextFileName } from '~/utils/dataset'
@@ -989,122 +1108,3 @@ async function createMetaOnlyDataset () {
   await goToCreated(dataset)
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  home: Accueil
-  datasets: Jeux de données
-  newDataset: Créer un jeu de données
-  newFragment: Nouveau fragment
-  helpCreatePrompt: Aidez-moi à créer un jeu de données
-  choseType: Choisissez le type de jeu de données que vous souhaitez créer.
-  stepType: Type de jeu de données
-  stepInit: Initialisation
-  stepParams: Paramètres
-  stepAction: Confirmation
-  type_file: Fichier
-  type_desc_file: Chargez un fichier parmi les nombreux formats supportés.
-  type_rest: Éditable
-  type_desc_rest: Créez un jeu de données dont le contenu sera saisissable directement avec un formulaire en ligne.
-  type_virtual: Virtuel
-  type_desc_virtual: Créez une vue virtuelle réduite sur un ou plusieurs jeux de données.
-  type_metaOnly: Métadonnées seules
-  type_desc_metaOnly: "Créez un pseudo jeu de données sans données locales, uniquement les autres informations (description, pièces jointes, etc)."
-  optionalStep: Cette étape est optionnelle.
-  loadMainFile: Chargez un fichier de données principal.
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  selectAttachments: Pièces jointes (archive zip, optionnel)
-  title: Titre du jeu de données
-  recapType: "Type :"
-  recapTitle: "Titre :"
-  recapFile: "Fichier :"
-  recapHistory: "Historique des révisions :"
-  recapAttachments: "Pièces jointes :"
-  recapChildren: "Jeux de données sources :"
-  recapEnabled: activé
-  titleTooShort: Le titre doit contenir au moins 4 caractères
-  attachmentsAsImage: Traiter les pièces jointes comme des images
-  formats: Formats supportés
-  advancedOptions: Paramètres avancés
-  escapeKeyAlgorithm: Algorithme de normalisation des clés
-  escapeKeyAlgorithmHint: Paramètre utile uniquement pour une gestion avancée de la rétro-compatibilité d'API.
-  encoding: Encodage du fichier
-  encodingHint: Laissez vide pour utiliser un algorithme de détection automatique de l'encodage.
-  history: Conserver un historique complet des révisions des lignes du jeu de données
-  lineOwnership: Permet de donner la propriété d'une ligne à des utilisateurs (scénarios collaboratifs)
-  attachments: Accepter des pièces jointes
-  attachment: Document numérique attaché
-  children: Jeux enfants
-  virtualDatasetFill: Initialiser le schéma avec toutes les colonnes des jeux enfants
-  virtualDatasetInitFromDesc: Copier la description du 1er jeu enfant
-  virtualDatasetInitFromAttachments: Copier les pièces jointes du 1er jeu enfant
-  completed: complétés
-  continue: Continuer
-  ignore: Ignorer
-  back: Retour
-  import: Lancer l'import
-  createDataset: Créer le jeu de données
-  cancel: Annuler
-  cancelled: Chargement annulé par l'utilisateur
-  fileTooLarge: Le fichier est trop volumineux pour être importé
-  creationError: "Erreur pendant la création du jeu de données"
-  suggestArchive: Le fichier "{name}" est volumineux. Pensez à le compresser en .gz ou .zip avant l'envoi pour réduire le temps de transfert.
-en:
-  home: Home
-  datasets: Datasets
-  newDataset: Create a dataset
-  newFragment: New fragment
-  helpCreatePrompt: Help me create a dataset
-  choseType: Choose the type of dataset you wish to create.
-  stepType: Dataset type
-  stepInit: Initialization
-  stepParams: Parameters
-  stepAction: Confirmation
-  type_file: File
-  type_desc_file: Load a file among the many supported formats.
-  type_rest: Editable
-  type_desc_rest: Create a dataset whose content will be writable directly through a form.
-  type_virtual: Virtual
-  type_desc_virtual: Create a restricted virtual view over one or more datasets.
-  type_metaOnly: Metadata only
-  type_desc_metaOnly: Create a pseudo dataset without any local data, only other information (description, attachments, etc).
-  optionalStep: This step is optional.
-  loadMainFile: Load the main data file.
-  selectFile: Select or drag and drop a file
-  selectAttachments: Attachments (zip archive, optional)
-  title: Dataset title
-  recapType: "Type:"
-  recapTitle: "Title:"
-  recapFile: "File:"
-  recapHistory: "Revision history:"
-  recapAttachments: "Attachments:"
-  recapChildren: "Source datasets:"
-  recapEnabled: enabled
-  titleTooShort: Title must be at least 4 characters
-  attachmentsAsImage: Process the attachments as images
-  formats: Supported formats
-  advancedOptions: Advanced options
-  escapeKeyAlgorithm: Key normalization algorithm
-  escapeKeyAlgorithmHint: Only useful for advanced API backward-compatibility management.
-  encoding: File encoding
-  encodingHint: Leave empty to use automatic encoding detection.
-  history: Keep a full history of the revisions of the lines of the dataset
-  lineOwnership: Accept giving ownership of lines to users (collaborative use-cases)
-  attachments: Accept attachments
-  attachment: Attachment
-  children: Children datasets
-  virtualDatasetFill: Initialize the schema with all columns from children
-  virtualDatasetInitFromDesc: Copy the description of the first child
-  virtualDatasetInitFromAttachments: Copy the attachments of the first child
-  completed: completed
-  continue: Continue
-  ignore: Ignore
-  back: Back
-  import: Proceed with import
-  createDataset: Create the dataset
-  cancel: Cancel
-  cancelled: Loading cancelled by user
-  fileTooLarge: The file is too large to be imported
-  creationError: "Error while creating the dataset"
-  suggestArchive: The file "{name}" is large. Consider compressing it to .gz or .zip before uploading to reduce transfer time.
-</i18n>

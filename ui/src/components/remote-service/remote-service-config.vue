@@ -5,9 +5,9 @@
     <v-select
       v-model="remoteService.server"
       :items="remoteService.apiDoc?.servers"
+      :label="t('server')"
       item-value="url"
       item-title="description"
-      :label="t('server')"
     />
 
     <v-text-field

@@ -25,9 +25,9 @@
         variant="outlined"
         density="compact"
         max-width="400"
+        class="mb-4"
         clearable
         hide-details
-        class="mb-4"
       />
 
       <div
@@ -49,7 +49,6 @@
       <v-card>
         <v-data-table
           v-model="selected"
-          show-select
           :item-value="itemKey"
           :loading="binFetch.loading.value"
           :loading-text="t('loading')"
@@ -57,6 +56,7 @@
           :headers="headers"
           :items="binFetch.data.value?.results ?? []"
           :items-per-page="-1"
+          show-select
           hide-default-footer
         >
           <template #item="{ item, internalItem, isSelected, toggleSelect }">
@@ -107,11 +107,11 @@
               <td>{{ item.storage ? formatBytes(item.storage.size, locale) : '' }}</td>
               <td class="text-no-wrap text-right">
                 <v-btn
+                  :loading="restore.loading.value && restoring === item.id"
+                  :disabled="restore.loading.value || purge.loading.value || bulkPurge.loading.value"
                   color="primary"
                   variant="tonal"
                   size="small"
-                  :loading="restore.loading.value && restoring === item.id"
-                  :disabled="restore.loading.value || purge.loading.value || bulkPurge.loading.value"
                   @click="restore.execute(item)"
                 >
                   {{ t('restore') }}
@@ -150,8 +150,8 @@
       <template #actions>
         <v-btn
           v-if="restored"
-          variant="text"
           :to="restored.type === 'datasets' ? `/dataset/${restored.id}` : `/application/${restored.id}`"
+          variant="text"
         >
           {{ t('open') }}
         </v-btn>

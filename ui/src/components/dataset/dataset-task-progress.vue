@@ -10,8 +10,8 @@
         :color="taskProgress.error ? 'error' : 'primary'"
         :title="compact && taskProgress.progress !== -1 ? `${taskProgress.progress}%` : undefined"
         class="flex-grow-1"
-        rounded
         height="6"
+        rounded
       />
       <span
         v-if="!compact && taskProgress.progress !== -1"

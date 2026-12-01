@@ -34,9 +34,9 @@
         </td>
         <td>
           <v-icon
+            :icon="mdiArrowRight"
             size="large"
             color="primary"
-            :icon="mdiArrowRight"
           />
         </td>
         <td>

@@ -60,8 +60,8 @@
       >
         <template #prepend>
           <v-icon
-            color="primary"
             :icon="mdiWeb"
+            color="primary"
           />
         </template>
         {{ t('viewOnPortal', { title: portalUrl.title }) }}

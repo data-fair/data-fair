@@ -2,10 +2,10 @@
   <d-frame
     id="catalogs"
     :src="$sitePath + '/catalogs/admin/plugins/'"
-    class="fill-height"
-    sync-params
-    resize="no"
     :adapter.prop="stateChangeAdapter"
+    class="fill-height"
+    resize="no"
+    sync-params
     @message="onMessage"
     @iframe-message="onMessage"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"

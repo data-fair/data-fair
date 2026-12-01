@@ -10,12 +10,12 @@
     <template #item="{ element }">
       <v-btn
         :key="element.key"
-        class="px-2"
-        density="compact"
-        variant="flat"
         :class="{ 'font-weight-bold': !!element['x-refersTo'], 'font-weight-regular': !element['x-refersTo'], 'font-italic': !!element['x-extension'] }"
         :color="columnColor(element)"
         :ripple="!sortable"
+        class="px-2"
+        density="compact"
+        variant="flat"
         @click="switchColumn(element.key)"
       >
         <v-icon

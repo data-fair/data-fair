@@ -10,9 +10,9 @@
     >
       <v-card-text>
         <v-alert
+          :title="t('risksTitle')"
           type="warning"
           variant="outlined"
-          :title="t('risksTitle')"
         >
           <p class="mb-2">
             {{ t('risksText') }}
@@ -36,9 +36,9 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
+          :loading="confirmation.edit.save.loading"
           color="warning"
           variant="flat"
-          :loading="confirmation.edit.save.loading"
           @click="confirmSave()"
         >
           {{ t('save') }}
@@ -47,6 +47,35 @@
     </v-card>
   </v-dialog>
 </template>
+
+<i18n lang="yaml">
+fr:
+  save: Enregistrer
+  cancel: Annuler
+  confirmSaveTitle: Confirmer l'enregistrement
+  datasetsCount: "{n} jeu de données | {n} jeu de données | {n} jeux de données"
+  applicationsCount: "{n} visualisation | {n} visualisation | {n} visualisations"
+  and: " et "
+  risksTitle: Des valeurs vont être retirées
+  risksText: "Ces modifications s'appliquent aussi au contenu existant et ne pourront pas être annulées :"
+  customDeleted: "Métadonnée « {title} » supprimée : elle sera retirée de {usage}."
+  customTypeChanged: "Métadonnée « {title} » changée de type : ses valeurs seront vidées dans {usage}."
+  customValueRemoved: "Valeur « {value} » retirée de la liste « {title} » : elle sera retirée de {usage}."
+  topicDeleted: "Thématique « {title} » supprimée : elle sera retirée de {usage}."
+en:
+  save: Save
+  cancel: Cancel
+  confirmSaveTitle: Confirm the save
+  datasetsCount: "{n} dataset | {n} dataset | {n} datasets"
+  applicationsCount: "{n} application | {n} application | {n} applications"
+  and: " and "
+  risksTitle: Values will be removed
+  risksText: "These changes also apply to the existing content and cannot be undone:"
+  customDeleted: "Metadata \"{title}\" deleted: it will be removed from {usage}."
+  customTypeChanged: "Metadata \"{title}\" type changed: its values will be emptied in {usage}."
+  customValueRemoved: "Value \"{value}\" removed from the \"{title}\" list: it will be removed from {usage}."
+  topicDeleted: "Topic \"{title}\" deleted: it will be removed from {usage}."
+</i18n>
 
 <script setup lang="ts">
 import type { Ref } from 'vue'
@@ -125,32 +154,3 @@ async function confirmSave () {
 
 defineExpose({ save: save.execute, loading: save.loading })
 </script>
-
-<i18n lang="yaml">
-fr:
-  save: Enregistrer
-  cancel: Annuler
-  confirmSaveTitle: Confirmer l'enregistrement
-  datasetsCount: "{n} jeu de données | {n} jeu de données | {n} jeux de données"
-  applicationsCount: "{n} visualisation | {n} visualisation | {n} visualisations"
-  and: " et "
-  risksTitle: Des valeurs vont être retirées
-  risksText: "Ces modifications s'appliquent aussi au contenu existant et ne pourront pas être annulées :"
-  customDeleted: "Métadonnée « {title} » supprimée : elle sera retirée de {usage}."
-  customTypeChanged: "Métadonnée « {title} » changée de type : ses valeurs seront vidées dans {usage}."
-  customValueRemoved: "Valeur « {value} » retirée de la liste « {title} » : elle sera retirée de {usage}."
-  topicDeleted: "Thématique « {title} » supprimée : elle sera retirée de {usage}."
-en:
-  save: Save
-  cancel: Cancel
-  confirmSaveTitle: Confirm the save
-  datasetsCount: "{n} dataset | {n} dataset | {n} datasets"
-  applicationsCount: "{n} application | {n} application | {n} applications"
-  and: " and "
-  risksTitle: Values will be removed
-  risksText: "These changes also apply to the existing content and cannot be undone:"
-  customDeleted: "Metadata \"{title}\" deleted: it will be removed from {usage}."
-  customTypeChanged: "Metadata \"{title}\" type changed: its values will be emptied in {usage}."
-  customValueRemoved: "Value \"{value}\" removed from the \"{title}\" list: it will be removed from {usage}."
-  topicDeleted: "Topic \"{title}\" deleted: it will be removed from {usage}."
-</i18n>

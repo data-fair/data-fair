@@ -2,8 +2,8 @@
   <component
     :is="variant === 'menu' ? VMenu : VDialog"
     v-model="dialog"
-    max-width="500"
     :close-on-content-click="false"
+    max-width="500"
   >
     <!-- Trigger button -->
     <template #activator="{ props: activatorProps }">
@@ -26,8 +26,8 @@
       <v-card-text>
         <v-alert
           v-if="alert"
-          variant="outlined"
           :type="alert"
+          variant="outlined"
         >
           {{ text || t('defaultConfirmText') }}
         </v-alert>
@@ -42,8 +42,8 @@
           {{ cancelLabel || t('cancel') }}
         </v-btn>
         <v-btn
-          variant="flat"
           :color="yesColor"
+          variant="flat"
           @click="onConfirm"
         >
           {{ confirmLabel || t('confirm') }}

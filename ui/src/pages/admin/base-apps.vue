@@ -51,8 +51,8 @@
             #prepend
           >
             <v-avatar
-              rounded="0"
               :src="baseApp.thumbnail"
+              rounded="0"
             />
           </template>
 
@@ -106,9 +106,9 @@
 
           <template #append>
             <v-btn
+              :icon="mdiPencil"
               color="primary"
               variant="text"
-              :icon="mdiPencil"
               @click="currentBaseApp = baseApp; patch = newPatch(baseApp); showEditDialog = true;"
             />
           </template>
@@ -141,8 +141,8 @@
               />
               <v-text-field
                 v-model="patch.version"
-                name="version"
                 :label="t('version')"
+                name="version"
                 class="mb-2"
               />
               <v-text-field

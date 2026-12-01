@@ -102,9 +102,9 @@
     </v-row>
     <fragment-foreign-references
       v-if="application.partOf"
-      resource-type="application"
       :resource-id="application.id"
       :part-of="application.partOf"
+      resource-type="application"
     />
   </template>
 </template>

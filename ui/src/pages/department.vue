@@ -3,11 +3,11 @@
     v-if="authorized"
     id="department"
     :src="`${$sdUrl}/organization/${account.id}/department/${account.department}?embed=true`"
+    :adapter.prop="stateChangeAdapter"
     class="fill-height"
     resize="no"
     sync-params
     emit-iframe-messages
-    :adapter.prop="stateChangeAdapter"
     @message="onMessage"
     @iframe-message="onMessage"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
@@ -18,6 +18,15 @@
     </v-alert>
   </v-container>
 </template>
+
+<i18n lang="yaml">
+fr:
+  department: Gestion du département
+  notAuthorized: Vous n'êtes pas autorisé à accéder à cette page.
+en:
+  department: Manage department
+  notAuthorized: You are not authorized to access this page.
+</i18n>
 
 <script setup lang="ts">
 import { useDFramePage } from '~/composables/layout/use-d-frame-page'
@@ -41,12 +50,3 @@ const authorized = computed(() => {
   return true
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  department: Gestion du département
-  notAuthorized: Vous n'êtes pas autorisé à accéder à cette page.
-en:
-  department: Manage department
-  notAuthorized: You are not authorized to access this page.
-</i18n>

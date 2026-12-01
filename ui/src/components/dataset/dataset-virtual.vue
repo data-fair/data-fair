@@ -22,10 +22,10 @@
       <!-- Loading indicator -->
       <v-progress-linear
         v-if="loadingChildren"
-        indeterminate
         color="primary"
         height="2"
         style="margin: 0;"
+        indeterminate
       />
       <div
         v-else
@@ -62,14 +62,14 @@
                   :model-value="null"
                   :items="availableFields(child)"
                   :item-title="(field: any) => field.title || field['x-originalName'] || field.key"
-                  no-filter
-                  hide-no-data
                   :label="t('addColumn')"
-                  return-object
                   max-width="400"
-                  hide-details
                   density="compact"
                   variant="solo"
+                  no-filter
+                  hide-no-data
+                  return-object
+                  hide-details
                   flat
                   @update:model-value="(field: any) => addField(field, child)"
                 />
@@ -80,8 +80,8 @@
               </div>
               <template #append>
                 <v-icon
-                  color="warning"
                   :title="t('delete')"
+                  color="warning"
                   @click="deleteChild(index as number)"
                 >
                   {{ mdiDelete }}
@@ -128,8 +128,8 @@
                   <v-list-item-title>{{ field.title || field['x-originalName'] || field.key }} ({{ field.key }})</v-list-item-title>
                   <template #append>
                     <v-icon
-                      color="warning"
                       :title="t('delete')"
+                      color="warning"
                       @click="deleteField(field)"
                     >
                       {{ mdiDelete }}
@@ -156,13 +156,13 @@
           v-model="searchedFilter"
           v-model:search="searchFilter"
           :items="allColumns.map((c: any) => ({ disabled: !!filtersByKey[c.key], value: c.key, title: c.title || c['x-originalName'] || c.key }))"
-          hide-no-data
           :label="t('addFilter')"
           max-width="400"
           density="compact"
           variant="outlined"
           class="my-2"
           hide-details="auto"
+          hide-no-data
           @update:model-value="addFilter"
         />
 
@@ -188,10 +188,10 @@
                 :label="t('filterType')"
                 :items="[{ value: 'in', title: t('filterTypes.in') }, { value: 'nin', title: t('filterTypes.nin') }]"
                 variant="outlined"
-                hide-details
                 density="compact"
                 class="mt-4"
                 max-width="300"
+                hide-details
                 @update:model-value="(v: string) => filter.operator = v"
               />
               <v-combobox
@@ -199,12 +199,12 @@
                 :items="valuesByKey[filter.key]"
                 :label="t('filterValues')"
                 variant="outlined"
+                density="compact"
+                class="mt-4"
                 chips
                 clearable
                 multiple
                 hide-details
-                density="compact"
-                class="mt-4"
               >
                 <template #chip="{ item, props: chipProps }">
                   <v-chip
@@ -219,8 +219,8 @@
             </v-list-item-subtitle>
             <template #append>
               <v-icon
-                color="warning"
                 :title="t('delete')"
+                color="warning"
                 @click="dataset.virtual.filters = dataset.virtual.filters.filter((f: any) => f.key !== filter.key)"
               >
                 {{ mdiDelete }}

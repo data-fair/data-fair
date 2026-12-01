@@ -10,10 +10,10 @@
       class="d-flex justify-end mt-4"
     >
       <v-btn
-        color="accent"
-        variant="flat"
         :disabled="!valid"
         :loading="settingsEditFetch.save.loading.value"
+        color="accent"
+        variant="flat"
         @click="settingsEditFetch.save.execute()"
       >
         {{ t('save') }}

@@ -7,17 +7,17 @@
         :model-value="value"
         :items="datasetsFetch.data.value?.results"
         :loading="datasetsFetch.loading.value"
-        multiple
-        no-filter
-        item-title="title"
-        item-value="id"
         :label="t('selectDataset')"
         :placeholder="t('search')"
-        return-object
+        item-title="title"
+        item-value="id"
         variant="outlined"
         density="compact"
-        hide-details
         max-width="600"
+        multiple
+        no-filter
+        return-object
+        hide-details
         chips
         closable-chips
         @update:model-value="datasets => {value = datasets.map(d => ({ id: d.id, title: d.title }))}"
