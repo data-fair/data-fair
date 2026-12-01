@@ -8,6 +8,8 @@ export interface StagingPullRequest {
 
 export interface ServiceInfo {
   name: string
+  // a service the page lists without a deployment setting: hidden when its info route is missing
+  optional?: boolean
   loaded?: boolean
   error?: string
   commit?: string
@@ -17,6 +19,15 @@ export interface ServiceInfo {
   baseCommit?: string
   pullRequests?: StagingPullRequest[]
   excludedPullRequests?: StagingPullRequest[]
+}
+
+/**
+ * An optional service whose info route answers 404 is not deployed: the page leaves it out.
+ * Any other failure is shown.
+ */
+export function isAbsentService (service: Pick<ServiceInfo, 'name' | 'optional'>, err: unknown): boolean {
+  const status = (err as { statusCode?: number, status?: number } | undefined)?.statusCode ?? (err as { status?: number } | undefined)?.status
+  return !!service.optional && status === 404
 }
 
 /**
