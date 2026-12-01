@@ -55,11 +55,12 @@ function countOccurrences (text: string): number {
   return count
 }
 
-export async function searchBytes (base: string, index: string, body: Record<string, unknown>): Promise<SearchBytesResult> {
+export async function searchBytes (base: string, index: string, body: Record<string, unknown>, timeoutMs?: number): Promise<SearchBytesResult> {
   const res = await fetch(`${base}/${index}/_search?${SEARCH_QS}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'accept-encoding': 'identity' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs)
   })
   if (res.status >= 400) {
     const text = await res.text()

@@ -3,11 +3,11 @@
 import { esJson } from './es-http.ts'
 
 export type Sample =
-  { t: number, heapUsed: number, request: number, parent: number, tripped: number, youngGc: number, oldGc: number } |
+  { t: number, heapUsed: number, request: number, inflight: number, parent: number, tripped: number, youngGc: number, oldGc: number } |
   { t: number, dead: true } |
   { t: number, error: string }
 
-export type NodeSummary = { heapBase: number, heapPeak: number, requestPeak: number, parentPeak: number, trips: number, youngGc: number, oldGc: number, dead: boolean, pollErrors: number }
+export type NodeSummary = { heapBase: number, heapPeak: number, requestPeak: number, inflightPeak: number, parentPeak: number, trips: number, youngGc: number, oldGc: number, dead: boolean, pollErrors: number }
 
 type LiveSample = Exclude<Sample, { dead: true } | { error: string }>
 
@@ -15,13 +15,14 @@ export function summarize (samples: Sample[]): NodeSummary {
   const live = samples.filter((s): s is LiveSample => !('dead' in s) && !('error' in s))
   const pollErrors = samples.filter(s => 'error' in s).length
   const dead = samples.some(s => 'dead' in s)
-  if (!live.length) return { heapBase: 0, heapPeak: 0, requestPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead, pollErrors }
+  if (!live.length) return { heapBase: 0, heapPeak: 0, requestPeak: 0, inflightPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead, pollErrors }
   const first = live[0]
   const last = live[live.length - 1]
   return {
     heapBase: first.heapUsed,
     heapPeak: Math.max(...live.map(s => s.heapUsed)),
     requestPeak: Math.max(...live.map(s => s.request)),
+    inflightPeak: Math.max(...live.map(s => s.inflight)),
     parentPeak: Math.max(...live.map(s => s.parent)),
     trips: last.tripped - first.tripped,
     youngGc: last.youngGc - first.youngGc,
@@ -50,6 +51,7 @@ async function poll (base: string, coordId: string, t: number): Promise<LiveSamp
     t,
     heapUsed: node.jvm.mem.heap_used_in_bytes,
     request: breakers.request.estimated_size_in_bytes,
+    inflight: breakers.inflight_requests?.estimated_size_in_bytes ?? 0,
     parent: breakers.parent.estimated_size_in_bytes,
     tripped: Object.values(breakers).reduce((sum, b) => sum + b.tripped, 0),
     youngGc: gc.young.collection_count,

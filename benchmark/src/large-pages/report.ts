@@ -29,14 +29,15 @@ function row (c: Cell): string {
   const max = (f: (n: RunResult['node']) => number) => Math.max(0, ...nodes.map(f))
   const outcome = worstOutcome(c.runs.map(r => r.outcome))
   const chunk = median(c.runs.flatMap(r => r.chunkBytes))
-  return `| ${c.variant} | ${c.concurrency} | ${outcome} | ${Math.round(median(c.runs.map(r => r.pageMsMedian)))} | ${mb(max(n => n.heapPeak))} | ${mb(max(n => n.requestPeak))} | ${max(n => n.trips)} | ${max(n => n.oldGc)} | ${max(n => n.pollErrors)} | ${chunk ? (chunk / 1e6).toFixed(1) : '-'} |`
+  const pageMs = median(c.runs.map(r => r.pageMsMedian).filter(ms => ms > 0))
+  return `| ${c.variant} | ${c.concurrency} | ${outcome} | ${pageMs ? Math.round(pageMs) : '-'} | ${mb(max(n => n.heapPeak))} | ${mb(max(n => n.requestPeak))} | ${mb(max(n => n.inflightPeak))} | ${max(n => n.trips)} | ${max(n => n.oldGc)} | ${max(n => n.pollErrors)} | ${chunk ? (chunk / 1e6).toFixed(1) : '-'} |`
 }
 
-export function renderMarkdown (cells: Cell[], meta: { commit: string, date: string, rows: number }): string {
+export function renderMarkdown (cells: Cell[], meta: { commit: string, date: string, rows: number | Record<string, number> }): string {
   const out: string[] = [
     `# Large pages benchmark, ${meta.date} (data-fair ${meta.commit})`,
     '',
-    `Index of ${meta.rows} rows, pages of 10000 rows read in \`_i\` order. Each client reads its own start point; the first client of the first concurrency level of a cell starts without \`search_after\` (exact count path). Outcome is the worst of the runs of the cell; \`data-node\` cells are excluded from the comparison. Peaks are the maximum over the runs; page ms and raw MB per chunk are medians.`,
+    'Pages of 10000 rows read in `_i` order. Each client reads its own start point; the first client of the first concurrency level of a cell starts without `search_after` (exact count path). Outcome is the worst of the runs of the cell; `data-node` cells are excluded from the comparison. Peaks are the maximum over the runs; page ms and raw MB per chunk are medians.',
     ''
   ]
   const groups = new Map<string, Cell[]>()
@@ -44,8 +45,9 @@ export function renderMarkdown (cells: Cell[], meta: { commit: string, date: str
   for (const [, group] of groups) {
     const { es, rowBytes } = group[0]
     out.push(`## ES ${es} — rows of ${Math.round(rowBytes / 1000)} KB`, '')
-    out.push('| variant | concurrency | outcome | page ms | peak heap MB | peak request MB | trips | old GC | poll errors | raw MB per chunk |')
-    out.push('|---|---|---|---|---|---|---|---|---|---|')
+    out.push(`Index of ${typeof meta.rows === 'number' ? meta.rows : meta.rows[groupKey(group[0])]} rows.`, '')
+    out.push('| variant | concurrency | outcome | page ms | peak heap MB | peak request MB | peak inflight MB | trips | old GC | poll errors | raw MB per chunk |')
+    out.push('|---|---|---|---|---|---|---|---|---|---|---|')
     for (const c of group) out.push(row(c))
     out.push('')
     const max = maxConcurrencyOk(group)

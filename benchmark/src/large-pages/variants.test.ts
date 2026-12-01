@@ -69,3 +69,11 @@ test('fetchPage errors on a missing sort or short chunk, and on other statuses',
   const c = await fetchPage('', 'idx', 'single', null, 6000, { search: stubOf([{ status: 503, bytes: 5, hits: 0, lastSort: null, errorType: 'x' }]) })
   assert.equal(c.outcome, 'error'); assert.equal(c.errorType, 'x')
 })
+test('fetchPage turns a rejected request into an error page', async () => {
+  const dies = async () => { throw new TypeError('fetch failed') }
+  const r = await fetchPage('', 'idx', 'single', null, 6000, { search: dies })
+  assert.equal(r.outcome, 'error'); assert.equal(r.errorType, 'connection')
+  const stuck = async () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }) }
+  const r2 = await fetchPage('', 'idx', 'single', null, 6000, { search: stuck })
+  assert.equal(r2.errorType, 'timeout')
+})

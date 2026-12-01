@@ -6,7 +6,9 @@ export const variants: Variant[] = ['single', 'chunks-500', 'chunks-1000', 'chun
 
 export type PageResult = { outcome: 'ok' | '429' | 'error', ms: number, bytes: number, chunks: number[], chunkBytes: number[], errorType?: string }
 
-type Search = (base: string, index: string, body: Record<string, unknown>) => Promise<SearchBytesResult>
+const REQUEST_TIMEOUT_MS = 120_000
+
+type Search = (base: string, index: string, body: Record<string, unknown>, timeoutMs?: number) => Promise<SearchBytesResult>
 
 export function chunkPlan (variant: Variant, pageSize: number, estBytesPerDoc: number, targetBytes = 16_000_000): number[] {
   let size: number
@@ -41,7 +43,13 @@ export async function fetchPage (
     return r
   }
   for (let k = 0; k < chunks.length; k++) {
-    const res = await search(base, index, pageBody(chunks[k], searchAfter, k === 0 && start === null))
+    let res: SearchBytesResult
+    try {
+      res = await search(base, index, pageBody(chunks[k], searchAfter, k === 0 && start === null), REQUEST_TIMEOUT_MS)
+    } catch (err) {
+      // a node that dies mid-response cuts the connection; a node stuck in GC never answers
+      return done('error', (err as Error).name === 'TimeoutError' ? 'timeout' : 'connection')
+    }
     bytes += res.bytes
     chunkBytes.push(res.bytes)
     if (res.status === 429) return done('429', res.errorType)

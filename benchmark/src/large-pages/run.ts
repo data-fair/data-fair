@@ -80,8 +80,8 @@ async function waitHeapBack (base: string, coordId: string, baseline: number) {
 export type MatrixOptions = {
   es: EsVersion
   rowBytes: number
-  rows: number
-  storeBytesPerDoc: number
+  // every index loaded on this ES version, by row size: all are rebuilt after a cluster reset
+  loaded: Record<number, { rows: number, storeBytesPerDoc: number }>
   variants: Variant[]
   concurrency: number[]
   runs: number
@@ -90,13 +90,21 @@ export type MatrixOptions = {
 }
 
 export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
-  const { es, rowBytes, rows, variants, concurrency, runs } = opts
-  let storeBytesPerDoc = opts.storeBytesPerDoc
+  const { es, rowBytes, variants, concurrency, runs } = opts
+  const target = opts.loaded[rowBytes]
+  if (!target) throw new Error(`no loaded index for ${es}/${rowBytes}: run load first`)
+  const { rows } = target
   const index = indexName(rowBytes)
-  let base = coordUrl(es)
+  const base = coordUrl(es)
+  try {
+    const { count } = await esJson(base, 'GET', `/${index}/_count`, undefined, 10_000)
+    if (count !== rows) throw new Error(`${count} documents instead of ${rows}`)
+  } catch (err) {
+    throw new Error(`index ${index} of ${es} is not loaded as recorded (${(err as Error).message}): run load again`)
+  }
   let coordId = await coordNodeId(base)
   await new Promise(resolve => setTimeout(resolve, 2000))
-  const baseline = await heapUsed(base, coordId)
+  let baseline = await heapUsed(base, coordId)
   const cells: Cell[] = []
 
   for (const variant of variants) {
@@ -109,7 +117,7 @@ export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
         const tripsBefore = await dataNodeTrips(base, es)
         const sampler = startSampler(base, coordId)
         const pages = await Promise.all(starts.map((s, k) =>
-          fetchPage(base, index, variant, level === concurrency[0] && k === 0 ? null : [s], storeBytesPerDoc)))
+          fetchPage(base, index, variant, level === concurrency[0] && k === 0 ? null : [s], target.storeBytesPerDoc)))
         const samples = await sampler.stop()
         const node = summarize(samples)
         const coordRunning = await containerRunning(`bench-lp-${short(es)}-coord`)
@@ -134,10 +142,12 @@ export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
       if (needsReset) {
         await clusterDown(es)
         await clusterUp(es, { dataHeap: opts.dataHeap })
-        base = coordUrl(es)
         coordId = await coordNodeId(base)
-        storeBytesPerDoc = (await loadIndex(base, rowBytes, rows)).storeBytesPerDoc
+        for (const [bytes, info] of Object.entries(opts.loaded)) {
+          info.storeBytesPerDoc = (await loadIndex(base, Number(bytes), info.rows)).storeBytesPerDoc
+        }
         await new Promise(resolve => setTimeout(resolve, 2000))
+        baseline = await heapUsed(base, coordId)
       }
       if (cell.runs.some(r => r.outcome !== 'ok')) break
     }

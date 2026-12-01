@@ -112,7 +112,7 @@ holds, on ES 7.17 and 8.19, with a page read in one request (`single`) or in `se
 
 - One ES version up at a time (ports 29271 for 7.17, 29281 for 8.19). Always finish with `down`:
   it removes the containers; nothing else is touched.
-- The data node needs `--data-heap` of RAM (default 8g); use a smaller one on a small host.
+- The data node needs `--data-heap` of RAM (default 8g, `up` only: `up` records it and a reset of the cluster by `run` reuses it); use a smaller one on a small host.
 - `load` stores the measured size per document in `results/.large-pages-state.json` (ignored by git),
   which `run` reads back. `run` recreates and reloads the cluster after an out-of-memory, and a
   variant's ladder stops after its first failed level.

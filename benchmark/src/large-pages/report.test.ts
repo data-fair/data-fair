@@ -4,7 +4,7 @@ import { renderMarkdown, maxConcurrencyOk } from './report.ts'
 import type { Cell, RunResult } from './run.ts'
 import type { Variant } from './variants.ts'
 
-const node = { heapBase: 1, heapPeak: 300e6, requestPeak: 120e6, parentPeak: 0, trips: 0, youngGc: 3, oldGc: 0, dead: false, pollErrors: 0 }
+const node = { heapBase: 1, heapPeak: 300e6, requestPeak: 120e6, inflightPeak: 80e6, parentPeak: 0, trips: 0, youngGc: 3, oldGc: 0, dead: false, pollErrors: 0 }
 const cell = (variant: Variant, concurrency: number, outcome: RunResult['outcome']): Cell => ({
   es: '7.17',
   rowBytes: 6000,
@@ -30,4 +30,10 @@ test('renderMarkdown has one table per ES version and row size, and the commit',
   assert.match(md, /\| single \| 1 \| ok \| 1200 \| 300 \| 120 \|/)
   assert.match(md, /\| single \| 2 \| OOM \|/)
   assert.match(md, /poll errors/i)
+})
+
+test('a cell without an ok page shows no page time', () => {
+  const c = cell('single', 4, '429')
+  c.runs[0].pageMsMedian = 0
+  assert.match(renderMarkdown([c], { commit: 'x', date: 'd', rows: { '7.17/6000': 12000 } }), /\| single \| 4 \| 429 \| - \|/)
 })

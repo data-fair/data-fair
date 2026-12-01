@@ -4,7 +4,7 @@ import { runOutcome, startPoints, median } from './run.ts'
 import type { PageResult } from './variants.ts'
 import type { NodeSummary } from './sampler.ts'
 
-const aliveNode: NodeSummary = { heapBase: 1, heapPeak: 2, requestPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead: false, pollErrors: 0 }
+const aliveNode: NodeSummary = { heapBase: 1, heapPeak: 2, requestPeak: 0, inflightPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead: false, pollErrors: 0 }
 
 test('runOutcome priorities', () => {
   const ok = { outcome: 'ok' } as PageResult
