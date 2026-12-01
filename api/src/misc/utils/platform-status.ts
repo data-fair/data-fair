@@ -1,6 +1,6 @@
 // the platform ping: whether data diffusion works (client portals up), data-fair's reads plus
 // the core services it relies on; each portals url that is not configured is not checked
-import { runHealthChecks, type HealthCheck, type HealthStatus } from '@data-fair/lib-express'
+import type { HealthCheck } from '@data-fair/lib-express'
 import config from '#config'
 import { diffusionChecks } from '../../admin/health.ts'
 // the services of our own infrastructure (configured urls, not user input)
@@ -18,20 +18,11 @@ export const siblingChecks = (urls: { directory: string, portalsManager?: string
   return checks
 }
 
-// a burst of anonymous calls shares one evaluation
-export const memoizeStatus = (getStatus: () => Promise<HealthStatus>, ttlMs = 10000) => {
-  let memo: { at: number, promise: Promise<HealthStatus> } | undefined
-  return () => {
-    if (!memo || Date.now() - memo.at > ttlMs) memo = { at: Date.now(), promise: getStatus() }
-    return memo.promise
-  }
-}
-
-export const getPlatformStatus = memoizeStatus(() => runHealthChecks([
+export const platformChecks = (): HealthCheck[] => [
   ...diffusionChecks(),
   ...siblingChecks({
     directory: (config.privateDirectoryUrl || config.directoryUrl) as string,
     portalsManager: config.privatePortalsManagerUrl,
     portal: config.privatePortalUrl
   })
-]))
+]

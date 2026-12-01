@@ -1,6 +1,7 @@
 /**
  * The platform (diffusion) status: data-fair's checks except clamav, plus the pings of
- * simple-directory, the portals API and the portal server, memoized for a burst of calls.
+ * simple-directory, the portals API and the portal server (the lib's ping handler shares one evaluation
+ * for a burst of calls).
  */
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -9,7 +10,7 @@ import { createServer } from 'node:net'
 
 process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
 
-const { siblingChecks, memoizeStatus } = await import('../../../api/src/misc/utils/platform-status.ts')
+const { siblingChecks, platformChecks } = await import('../../../api/src/misc/utils/platform-status.ts')
 const { diffusionChecks, ownChecks, esHealthOutcome } = await import('../../../api/src/admin/health.ts')
 const { runHealthChecks } = await import('@data-fair/lib-express')
 
@@ -52,19 +53,10 @@ test.describe('platform status', () => {
     assert.equal(status.details[0].status, 'error')
   })
 
-  test('platform ping is memoized', async () => {
-    let evaluations = 0
-    const getStatus = memoizeStatus(async () => {
-      evaluations++
-      await new Promise(resolve => setTimeout(resolve, 20))
-      return { status: 'ok' as const, message: 'Service is ok', details: [] }
-    }, 200)
-    await Promise.all([getStatus(), getStatus(), getStatus()])
-    assert.equal(evaluations, 1, 'concurrent calls share one evaluation')
-    await getStatus()
-    assert.equal(evaluations, 1, 'a call within the memo time reuses the result')
-    await new Promise(resolve => setTimeout(resolve, 250))
-    await getStatus()
-    assert.equal(evaluations, 2, 'a call after the memo time evaluates again')
+  test('the platform checks: the diffusion checks of data-fair and the core services', () => {
+    const names = platformChecks().map(c => c.name)
+    // no clamav (it only blocks writes); the portals checks depend on the urls of the deployment
+    assert.deepEqual(names.slice(0, 4), ['mongodb', 'elasticsearch', 'data-dir', 'simple-directory'])
+    assert.ok(names.slice(4).every(n => ['portals', 'portal'].includes(n)), names.join(', '))
   })
 })

@@ -1,7 +1,7 @@
 import express from 'express'
-import { createPingHandler, sendPing } from '@data-fair/lib-express'
+import { createPingHandler } from '@data-fair/lib-express'
 import { ownChecks } from '../../admin/health.ts'
-import { getPlatformStatus } from '../utils/platform-status.ts'
+import { platformChecks } from '../utils/platform-status.ts'
 import apiDocs from '../../../contract/api-docs.ts'
 import { readAgentSkill } from '../../../contract/agent-skills.ts'
 import projections from '../../../contract/projections.js'
@@ -23,8 +23,8 @@ const remoteServices = config.remoteServices.map((s: any) => ({ ...s }))
 router.get('/ping', allowAnyScope, createPingHandler(ownChecks))
 
 // the diffusion status of the platform (data-fair's reads, simple-directory, portals): the main
-// monitor of the platform's availability, memoized so that anonymous calls do not multiply checks
-router.get('/platform/ping', allowAnyScope, (req, res, next) => sendPing(getPlatformStatus())(req, res, next))
+// monitor of the platform's availability (one evaluation shared for 5s, as every ping)
+router.get('/platform/ping', allowAnyScope, createPingHandler(platformChecks))
 
 router.get('/api-docs.json', allowAnyScope, (req, res) => {
   const session = reqSession(req)
