@@ -44,7 +44,7 @@ test.describe('bin page', () => {
     const row = page.locator('tr').filter({ hasText: 'Bin UI' })
     await expect(row).toBeVisible()
     await expect(row.getByText('bin-ui', { exact: true })).toBeVisible()
-    await expect(row.getByText(/dans (29|30) jours/)).toBeVisible()
+    await expect(row.getByText(/dans (29 jours|un mois)/)).toBeVisible()
     await row.getByRole('button', { name: 'Restaurer' }).click()
     await expect(page.getByText('« Bin UI » a été restauré')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Ouvrir' })).toBeVisible()

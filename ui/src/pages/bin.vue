@@ -188,8 +188,6 @@ fr:
   fragmentOfDataset: "Fragment du jeu de données « {title} »"
   fragmentOfApplication: "Fragment de l'application « {title} »"
   parentShelved: (dans la corbeille, à restaurer en premier)
-  remaining: "dans {n} jour | dans {n} jour | dans {n} jours"
-  remainingHours: "dans {n} heure | dans {n} heure | dans {n} heures"
   imminent: imminente
   restore: Restaurer
   purgeTitle: Supprimer définitivement
@@ -223,8 +221,6 @@ en:
   fragmentOfDataset: "Fragment of the dataset \"{title}\""
   fragmentOfApplication: "Fragment of the application \"{title}\""
   parentShelved: (in the bin, restore it first)
-  remaining: "in {n} day | in {n} day | in {n} days"
-  remainingHours: "in {n} hour | in {n} hour | in {n} hours"
   imminent: imminent
   restore: Restore
   purgeTitle: Delete permanently
@@ -292,16 +288,8 @@ const headers = computed<DataTableHeader[]>(() => ([
 
 const remainingMs = (item: BinItem) => new Date(item.purgeAt).getTime() - Date.now()
 const remainingDays = (item: BinItem) => Math.ceil(remainingMs(item) / 86400000)
-const remainingLabel = (item: BinItem) => {
-  const ms = remainingMs(item)
-  // the hourly purge task deletes an item up to an hour after its date: under an hour it is imminent
-  if (ms < 3600000) return t('imminent')
-  if (ms < 86400000) {
-    const hours = Math.floor(ms / 3600000)
-    return t('remainingHours', { n: hours }, hours)
-  }
-  return t('remaining', { n: remainingDays(item) }, remainingDays(item))
-}
+// past the date, the hourly purge task deletes the item at its next run
+const remainingLabel = (item: BinItem) => remainingMs(item) > 0 ? dayjs(item.purgeAt).fromNow() : t('imminent')
 
 const restoring = ref<string | null>(null)
 const restored = ref<BinItem | null>(null)
