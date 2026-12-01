@@ -17,6 +17,20 @@ test.describe('agent text of the data queries (unit)', () => {
     assert.ok(text.includes('Filter query: a_eq=1'), text)
   })
 
+  test('search_data writes its rows as CSV: quoted when needed, booleans as words, empty for null', async () => {
+    const { formatSearchData } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const results = [
+      { name: 'a, b', quote: 'say "hi"', multi: 'line 1\nline 2', ok: true, nb: 0, none: null },
+      { name: 'c', quote: '', multi: 'x', ok: false, nb: 1.5 }
+    ]
+    const { text } = formatSearchData({ total: 2, results }, { datasetId: 'd' })
+    assert.ok(text.includes([
+      'name,quote,multi,ok,nb,none',
+      '"a, b","say ""hi""","line 1\nline 2",true,0,',
+      'c,,x,false,1.5,'
+    ].join('\n')), JSON.stringify(text))
+  })
+
   test('describe_dataset gives an editable dataset\'s editPage as a link for the person, without navigation nor page tools', async () => {
     // the API's agent text is read by MCP clients: they cannot navigate and never get the page's tools
     const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')

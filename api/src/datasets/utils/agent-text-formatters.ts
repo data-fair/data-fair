@@ -4,6 +4,7 @@
  * page tools were tuned to without depending on them. Only the formatting is copied, not the tools' schemas nor
  * their queries. The copies are not kept in sync: this one is the one that lives on.
  */
+import { stringify as csvStringify } from 'csv-stringify/sync'
 
 // shared helpers
 
@@ -20,16 +21,11 @@ function pick<T extends Record<string, any>> (obj: T, keys: (keyof T)[]): Partia
   return result
 }
 
-function csvEscape (value: any): string {
-  if (value == null) return ''
-  const s = String(value)
-  return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s
-}
-
+// the columns are the first row's: the API gives every row of a page the same keys. Booleans as words (the
+// library's default writes 1 and an empty field), no record delimiter after the last row.
 function toCsv (rows: Record<string, any>[]): string {
   if (!rows.length) return ''
-  const keys = Object.keys(rows[0])
-  return [keys.map(csvEscape).join(','), ...rows.map(row => keys.map(k => csvEscape(row[k])).join(','))].join('\n')
+  return csvStringify(rows, { header: true, columns: Object.keys(rows[0]), cast: { boolean: value => String(value) } }).replace(/\n$/, '')
 }
 
 /** Models copy the quotes of a quoted example ('"-count"'), which the API rejects as an unknown field. */
