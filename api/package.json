@@ -19,7 +19,7 @@
     "@aws-sdk/lib-storage": "^3.995.0",
     "@data-fair/data-fair-shared": "*",
     "@data-fair/lib-common-types": "^1.27.0",
-    "@data-fair/lib-express": "^2.0.0",
+    "@data-fair/lib-express": "^2.1.0",
     "@data-fair/lib-node": "^3.0.0",
     "@data-fair/lib-utils": "^1.12.0",
     "@data-fair/lib-validation": "^1.0.2",
