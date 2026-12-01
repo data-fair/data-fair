@@ -1460,17 +1460,69 @@ export interface OrphanIndexCandidate {
   aliases: string[]
 }
 
+export type OrphanReason = 'no-alias' | 'dataset-deleted'
+
 export interface OrphanIndex {
   index: string
   datasetId: string
-  reason: 'no-alias' | 'dataset-deleted'
+  reason: OrphanReason
 }
 
 /**
- * Select the indices to delete among those named after a dataset: older than the grace period,
- * of a dataset not locked by a running task, and either referenced by no alias or belonging to a
- * dataset that no longer exists. An index named otherwise is never selected.
+ * The state of an index named after a dataset, the one definition shared by the sweep, the admin
+ * page and the per-dataset diagnosis:
+ * - `ok`: referenced by an alias of a dataset that exists;
+ * - `orphan`: referenced by no alias, or belonging to a deleted dataset, and deleted by the next sweep;
+ * - `pending`: an orphan the sweep keeps for now, inside the grace period (`deleteInMs` is the time
+ *   left) or of a dataset locked by a running task (`deleteInMs` null, after the task), or without
+ *   a known creation date (`deleteInMs` null, kept).
  */
+export type IndexState =
+  | { state: 'ok', reason?: undefined, deleteInMs?: undefined, locked?: undefined }
+  | { state: 'orphan', reason: OrphanReason, deleteInMs?: undefined, locked?: undefined }
+  | { state: 'pending', reason: OrphanReason, deleteInMs: number | null, locked: boolean }
+
+export const classifyIndex = (
+  candidate: OrphanIndexCandidate,
+  datasetExists: boolean,
+  locked: boolean,
+  now: number,
+  graceMs: number
+): IndexState => {
+  let reason: OrphanReason
+  if (!datasetExists) reason = 'dataset-deleted'
+  else if (!candidate.aliases.length) reason = 'no-alias'
+  else return { state: 'ok' }
+  const age = now - candidate.createdAt
+  if (Number.isNaN(age)) return { state: 'pending', reason, deleteInMs: null, locked }
+  if (locked) return { state: 'pending', reason, deleteInMs: null, locked }
+  if (age < graceMs) return { state: 'pending', reason, deleteInMs: graceMs - age, locked }
+  return { state: 'orphan', reason }
+}
+
+/**
+ * Classify the indices named after a dataset; an index named otherwise is left out. Extra fields of
+ * the candidates (e.g. their size) are kept.
+ */
+export const classifyDatasetIndices = <C extends OrphanIndexCandidate>(
+  candidates: C[],
+  indicesPrefix: string,
+  existingDatasetIds: Set<string>,
+  lockedDatasetIds: Set<string>,
+  now: number,
+  graceMs: number
+): Array<C & { datasetId: string } & IndexState> => {
+  const out: Array<C & { datasetId: string } & IndexState> = []
+  for (const candidate of candidates) {
+    const datasetId = parseIndexName(candidate.index, indicesPrefix)
+    if (!datasetId) continue
+    const state = classifyIndex(candidate, existingDatasetIds.has(datasetId), lockedDatasetIds.has(datasetId), now, graceMs)
+    out.push({ ...candidate, datasetId, ...state })
+  }
+  return out
+}
+
+/** The indices the sweep deletes: the `orphan` ones of classifyDatasetIndices. */
 export const selectOrphanIndices = (
   candidates: OrphanIndexCandidate[],
   indicesPrefix: string,
@@ -1480,15 +1532,38 @@ export const selectOrphanIndices = (
   graceMs: number
 ): OrphanIndex[] => {
   const orphans: OrphanIndex[] = []
-  for (const candidate of candidates) {
-    const datasetId = parseIndexName(candidate.index, indicesPrefix)
-    if (!datasetId) continue
-    if (!(now - candidate.createdAt >= graceMs)) continue
-    if (lockedDatasetIds.has(datasetId)) continue
-    if (!existingDatasetIds.has(datasetId)) orphans.push({ index: candidate.index, datasetId, reason: 'dataset-deleted' })
-    else if (!candidate.aliases.length) orphans.push({ index: candidate.index, datasetId, reason: 'no-alias' })
+  for (const c of classifyDatasetIndices(candidates, indicesPrefix, existingDatasetIds, lockedDatasetIds, now, graceMs)) {
+    if (c.state === 'orphan') orphans.push({ index: c.index, datasetId: c.datasetId, reason: c.reason })
   }
   return orphans
+}
+
+/**
+ * Build the candidates from the rows of `cat.indices` (h: index,creation.date,store.size, bytes: b)
+ * and of `cat.aliases` (h: alias,index). `cat.aliases` lists the aliases of the cluster state;
+ * `indices.getAlias` on a wildcard can answer 404 when an index of the pattern is deleted during
+ * the request, on a cluster with constant churn.
+ */
+export const joinIndexAliases = (
+  catIndexRows: Array<Record<string, any>>,
+  catAliasRows: Array<Record<string, any>>
+): Array<OrphanIndexCandidate & { storeBytes: number }> => {
+  const aliasesByIndex = new Map<string, string[]>()
+  for (const row of catAliasRows) {
+    if (!row.index || !row.alias) continue
+    let aliases = aliasesByIndex.get(row.index)
+    if (!aliases) aliasesByIndex.set(row.index, aliases = [])
+    aliases.push(row.alias)
+  }
+  return catIndexRows
+    .filter(row => row.index)
+    .map(row => ({
+      index: row.index as string,
+      // Number(null) would be 0, an index as old as can be
+      createdAt: row['creation.date'] == null || row['creation.date'] === '' ? NaN : Number(row['creation.date']),
+      aliases: aliasesByIndex.get(row.index) ?? [],
+      storeBytes: Number(row['store.size'] ?? 0) || 0
+    }))
 }
 
 // above this share of the dataset indices (and this count), deletions for deleted datasets are refused

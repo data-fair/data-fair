@@ -7,6 +7,7 @@ import {
   mapLongTasks,
   mapUnassignedShards,
   mapIndicesSummary,
+  mapOrphanIndices,
   resolveWatermark,
   safeSection,
   extractSourceQuery
@@ -330,13 +331,12 @@ test.describe('mapIndicesSummary', () => {
   const indicesPrefix = 'dataset-test'
   const sha = (id: string) => crypto.createHash('sha1').update(id).digest('hex').slice(0, 12)
 
-  test('sums totals and counts orphans', () => {
+  test('sums totals', () => {
     const catRows = [
       { index: `${indicesPrefix}-a-${sha('a')}`, 'docs.count': '100', 'docs.deleted': '10', 'pri.store.size': '1000' },
       { index: `${indicesPrefix}-b-${sha('b')}`, 'docs.count': '200', 'docs.deleted': '0', 'pri.store.size': '2000' }
     ]
-    const mongoIdsPresent = new Set(['a']) // 'b' is orphan
-    const out = mapIndicesSummary(catRows as any, indicesPrefix, 42, mongoIdsPresent)
+    const out = mapIndicesSummary(catRows as any, indicesPrefix, 42)
     assert.equal(out.nbDataFairIndices, 2)
     assert.equal(out.nbDatasetsWithIndex, 2)
     assert.equal(out.nbDatasetsInMongo, 42)
@@ -344,13 +344,48 @@ test.describe('mapIndicesSummary', () => {
     assert.equal(out.totalDeletedDocs, 10)
     assert.equal(out.totalPrimaryBytes, 3000)
     assert.ok(Math.abs(out.deletedRatio - (10 / 310)) < 1e-9)
-    assert.equal(out.orphanIndicesCount, 1)
   })
 
   test('zero ratio when no docs', () => {
-    const out = mapIndicesSummary([], indicesPrefix, 0, new Set())
+    const out = mapIndicesSummary([], indicesPrefix, 0)
     assert.equal(out.deletedRatio, 0)
     assert.equal(out.totalDocs, 0)
+  })
+})
+
+test.describe('mapOrphanIndices', () => {
+  const now = 1_800_000_000_000
+  const hour = 60 * 60 * 1000
+  const owner = { type: 'user', id: 'u1', name: 'User 1' }
+  const datasetsById = new Map([['a', { id: 'a', title: 'A', owner }]])
+  const classified = [
+    { index: 'i-ok', datasetId: 'a', createdAt: now - 48 * hour, aliases: ['x'], storeBytes: 5000, state: 'ok' as const },
+    { index: 'i-noalias', datasetId: 'a', createdAt: now - 48 * hour, aliases: [], storeBytes: 300, state: 'orphan' as const, reason: 'no-alias' as const },
+    { index: 'i-deleted', datasetId: 'gone', createdAt: now - 72 * hour, aliases: ['y'], storeBytes: 100, state: 'orphan' as const, reason: 'dataset-deleted' as const },
+    { index: 'i-pending', datasetId: 'a', createdAt: now - 2 * hour, aliases: [], storeBytes: 900, state: 'pending' as const, reason: 'no-alias' as const, deleteInMs: 22 * hour, locked: false }
+  ]
+
+  test('counts the indices and their volume by state and reason', () => {
+    const out = mapOrphanIndices(classified, datasetsById, now, 10)
+    assert.deepEqual(out.byState, {
+      orphan: { 'no-alias': { count: 1, storeBytes: 300 }, 'dataset-deleted': { count: 1, storeBytes: 100 } },
+      pending: { 'no-alias': { count: 1, storeBytes: 900 }, 'dataset-deleted': { count: 0, storeBytes: 0 } }
+    })
+  })
+
+  test('lists the largest orphan and pending indices, capped', () => {
+    const out = mapOrphanIndices(classified, datasetsById, now, 2)
+    assert.equal(out.largest.totalCount, 3)
+    assert.equal(out.largest.truncated, true)
+    assert.deepEqual(out.largest.items, [
+      { index: 'i-pending', datasetId: 'a', datasetTitle: 'A', datasetOwner: owner, state: 'pending', reason: 'no-alias', ageMs: 2 * hour, deleteInMs: 22 * hour, locked: false, storeBytes: 900 },
+      { index: 'i-noalias', datasetId: 'a', datasetTitle: 'A', datasetOwner: owner, state: 'orphan', reason: 'no-alias', ageMs: 48 * hour, deleteInMs: 0, locked: false, storeBytes: 300 }
+    ])
+  })
+
+  test('an index without creation date has no age', () => {
+    const out = mapOrphanIndices([{ ...classified[1], createdAt: NaN }], datasetsById, now, 10)
+    assert.equal(out.largest.items[0].ageMs, null)
   })
 })
 

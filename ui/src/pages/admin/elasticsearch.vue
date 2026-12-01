@@ -483,27 +483,133 @@
               {{ (data.indicesSummary.deletedRatio * 100).toFixed(1) }}%
             </div>
           </v-col>
-          <v-col
-            cols="6"
-            md="3"
-          >
-            <div class="text-body-small text-medium-emphasis">
-              {{ t('indices.orphans') }}
-            </div>
-            <div class="text-body-medium">
-              {{ data.indicesSummary.orphanIndicesCount }}
-              <v-chip
-                v-if="data.indicesSummary.orphanIndicesCount > 0"
-                color="warning"
-                size="x-small"
-                class="ml-1"
-              >
-                !
-              </v-chip>
-            </div>
-          </v-col>
         </v-row>
       </v-card-text>
+    </v-card>
+
+    <!-- Indices named after a dataset that the hourly sweep deletes (orphan) or will delete (pending),
+         with the shared definition of datasets/es/operations.ts classifyIndex -->
+    <v-card
+      v-if="data?.orphanIndices"
+      variant="flat"
+      class="mb-4"
+    >
+      <v-card-title class="text-body-large">
+        {{ t('orphans.title') }}
+      </v-card-title>
+      <v-card-text>
+        <p class="text-medium-emphasis mb-2">
+          {{ t('orphans.help') }}
+        </p>
+        <v-table
+          density="compact"
+          class="mb-2"
+          style="max-width: 600px"
+        >
+          <thead>
+            <tr>
+              <th />
+              <th>{{ t('orphans.headers.count') }}</th>
+              <th>{{ t('orphans.headers.size') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in orphanVolumeRows"
+              :key="row.key"
+            >
+              <td>{{ row.label }}</td>
+              <td>{{ row.count }}</td>
+              <td>
+                {{ formatBytes(row.storeBytes, locale) }}
+                <v-chip
+                  v-if="row.state === 'orphan' && row.count > 0"
+                  color="warning"
+                  size="x-small"
+                  class="ml-1"
+                >
+                  !
+                </v-chip>
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+        <p
+          v-if="data.orphanIndices.lastSweep"
+          class="text-body-small text-medium-emphasis"
+        >
+          {{ t('orphans.lastSweep', { date: dayjs(data.orphanIndices.lastSweep.at).format('lll'), nb: data.orphanIndices.lastSweep.nbDeleted }) }}
+        </p>
+        <p
+          v-else
+          class="text-body-small text-medium-emphasis"
+        >
+          {{ t('orphans.noSweep') }}
+        </p>
+        <v-alert
+          v-if="data.orphanIndices.lastSweep?.refused"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="my-2"
+        >
+          {{ t('orphans.refused', data.orphanIndices.lastSweep.refused) }}
+        </v-alert>
+        <v-alert
+          v-if="data.orphanIndices.lastSweep?.nbFailures"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="my-2"
+        >
+          {{ t('orphans.failures', { nb: data.orphanIndices.lastSweep.nbFailures }) }}
+          <ul>
+            <li
+              v-for="f in data.orphanIndices.lastSweep.failures"
+              :key="f.index"
+            >
+              <code>{{ f.index }}</code> : {{ f.message }}
+            </li>
+          </ul>
+        </v-alert>
+      </v-card-text>
+      <template v-if="data.orphanIndices.largest.items.length">
+        <v-card-subtitle v-if="data.orphanIndices.largest.truncated">
+          {{ t('orphans.truncated', { shown: data.orphanIndices.largest.items.length, total: data.orphanIndices.largest.totalCount }) }}
+        </v-card-subtitle>
+        <v-data-table
+          :headers="orphanHeaders"
+          :items="data.orphanIndices.largest.items"
+          item-value="index"
+          :items-per-page="25"
+          density="compact"
+        >
+          <template #item.index="{ item }">
+            <code>{{ item.index }}</code>
+          </template>
+          <template #item.datasetId="{ item }">
+            <a
+              v-if="item.datasetTitle"
+              :href="`/data-fair/dataset/${item.datasetId}`"
+              target="_top"
+              class="simple-link"
+            >{{ item.datasetTitle }}</a>
+            <span v-else>{{ item.datasetId }}</span>
+          </template>
+          <template #item.reason="{ item }">
+            {{ t('orphans.reasons.' + reasonKey(item.reason)) }}
+          </template>
+          <template #item.deleteInMs="{ item }">
+            {{ deletionLabel(item) }}
+          </template>
+          <template #item.ageMs="{ item }">
+            {{ item.ageMs == null ? '—' : formatDelay(item.ageMs) }}
+          </template>
+          <template #item.storeBytes="{ item }">
+            {{ formatBytes(item.storeBytes, locale) }}
+          </template>
+        </v-data-table>
+      </template>
     </v-card>
 
     <!-- Datasets with ES warnings (moved from errors.vue) -->
@@ -661,7 +767,33 @@ fr:
     totalDocs: Documents (total)
     totalPrimary: Stockage primaire
     deletedRatio: Documents supprimés
-    orphans: Index orphelins
+  orphans:
+    title: Index orphelins
+    help: "Index nommés d'après un jeu de données mais référencés par aucun alias, ou dont le jeu de données n'existe plus. Le balayage horaire supprime les orphelins ; les index en attente sont dans le délai de grâce de 24 h (une indexation en cours n'a pas encore d'alias) ou leur jeu de données est verrouillé par une tâche en cours. Volumes réplicas compris."
+    headers:
+      count: Nombre
+      size: Taille
+      index: index
+      dataset: jeu de données
+      reason: raison
+      age: âge
+      deletion: suppression
+    states:
+      orphan: Orphelins
+      pending: En attente
+    reasons:
+      noAlias: sans alias
+      datasetDeleted: jeu de données supprimé
+    lastSweep: "Dernier balayage le {date} : {nb} index supprimé(s)."
+    noSweep: Aucun balayage enregistré.
+    refused: "Le dernier balayage a refusé de supprimer {nbDeleted} des {nbDatasetIndices} index dont le jeu de données est absent de la base : vérifiez la connexion à la base de données."
+    failures: "{nb} suppression(s) en échec au dernier balayage, retentée(s) au prochain :"
+    truncated: "Les {shown} plus gros sur {total}"
+    nextSweep: au prochain balayage
+    locked: après la tâche en cours
+    unknownAge: date de création inconnue
+    hours: "{n} h"
+    days: "{n} j"
   warnings:
     title: Jeux de données avec avertissements Elasticsearch
     none: Aucun jeu de données avec avertissements Elasticsearch
@@ -720,7 +852,33 @@ en:
     totalDocs: Total docs
     totalPrimary: Primary storage
     deletedRatio: Deleted docs
-    orphans: Orphan indices
+  orphans:
+    title: Orphan indices
+    help: "Indices named after a dataset but referenced by no alias, or whose dataset no longer exists. The hourly sweep deletes the orphans; the pending ones are inside the 24h grace period (a running indexing has no alias yet) or their dataset is locked by a running task. Sizes include replicas."
+    headers:
+      count: Count
+      size: Size
+      index: index
+      dataset: dataset
+      reason: reason
+      age: age
+      deletion: deletion
+    states:
+      orphan: Orphans
+      pending: Pending
+    reasons:
+      noAlias: no alias
+      datasetDeleted: dataset deleted
+    lastSweep: "Last sweep on {date}: {nb} index(es) deleted."
+    noSweep: No sweep recorded.
+    refused: "The last sweep refused to delete {nbDeleted} of {nbDatasetIndices} indices whose dataset is missing from the database: check the database connection."
+    failures: "{nb} deletion(s) failed in the last sweep, retried in the next one:"
+    truncated: "The {shown} largest of {total}"
+    nextSweep: next sweep
+    locked: after the running task
+    unknownAge: unknown creation date
+    hours: "{n}h"
+    days: "{n}d"
   warnings:
     title: Datasets with Elasticsearch warnings
     none: No datasets with Elasticsearch warnings
@@ -753,6 +911,11 @@ type DiagnoseResponse = {
   longTasks: { search: LongTaskBucket, other: LongTaskBucket }
   unassignedShards: any[]
   indicesSummary: any | null
+  orphanIndices: {
+    byState: Record<'orphan' | 'pending', Record<'no-alias' | 'dataset-deleted', { count: number, storeBytes: number }>>
+    largest: { items: any[], totalCount: number, truncated: boolean }
+    lastSweep: any | null
+  } | null
   datasetsWithEsWarnings: { count: number, results: any[] }
   restDatasetsWithoutLineBytes: { count: number, results: any[] }
   errors: Array<{ section: string, message: string }>
@@ -859,5 +1022,40 @@ const unassignedHeaders = [
   { title: 'role', key: 'primary' },
   { title: 'reason', key: 'reason' },
   { title: '', key: 'data-table-expand' }
+]
+
+const HOUR = 60 * 60 * 1000
+const reasonKey = (reason: string) => reason === 'no-alias' ? 'noAlias' : 'datasetDeleted'
+const formatDelay = (ms: number) => ms < 48 * HOUR
+  ? t('orphans.hours', { n: Math.max(1, Math.ceil(ms / HOUR)) })
+  : t('orphans.days', { n: Math.floor(ms / (24 * HOUR)) })
+
+const deletionLabel = (item: any) => {
+  if (item.state === 'orphan') return t('orphans.nextSweep')
+  if (item.locked) return t('orphans.locked')
+  if (item.deleteInMs == null) return t('orphans.unknownAge')
+  return formatDelay(item.deleteInMs)
+}
+
+const orphanVolumeRows = computed(() => {
+  const byState = data.value?.orphanIndices?.byState
+  if (!byState) return []
+  return (['orphan', 'pending'] as const).flatMap(state =>
+    (['no-alias', 'dataset-deleted'] as const).map(reason => ({
+      key: `${state}-${reason}`,
+      state,
+      label: `${t('orphans.states.' + state)} — ${t('orphans.reasons.' + reasonKey(reason))}`,
+      ...byState[state][reason]
+    }))
+  )
+})
+
+const orphanHeaders = [
+  { title: t('orphans.headers.index'), key: 'index' },
+  { title: t('orphans.headers.dataset'), key: 'datasetId' },
+  { title: t('orphans.headers.reason'), key: 'reason' },
+  { title: t('orphans.headers.age'), key: 'ageMs' },
+  { title: t('orphans.headers.deletion'), key: 'deleteInMs' },
+  { title: t('orphans.headers.size'), key: 'storeBytes' }
 ]
 </script>
