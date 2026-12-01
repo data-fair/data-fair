@@ -7,11 +7,12 @@ const TAIL_SIZE = 256 * 1024
 const HIT_MARKER = '"_index":'
 const SEARCH_QS = 'allow_partial_search_results=false&timeout=45s'
 
-export async function esJson (base: string, method: string, path: string, body?: unknown): Promise<any> {
+export async function esJson (base: string, method: string, path: string, body?: unknown, timeoutMs?: number): Promise<any> {
   const res = await fetch(base + path, {
     method,
     headers: { 'content-type': 'application/json', 'accept-encoding': 'identity' },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs)
   })
   const text = await res.text()
   if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}: ${text.slice(0, 500)}`)

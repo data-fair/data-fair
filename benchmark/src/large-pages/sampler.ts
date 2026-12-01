@@ -4,16 +4,18 @@ import { esJson } from './es-http.ts'
 
 export type Sample =
   { t: number, heapUsed: number, request: number, parent: number, tripped: number, youngGc: number, oldGc: number } |
-  { t: number, dead: true }
+  { t: number, dead: true } |
+  { t: number, error: string }
 
-export type NodeSummary = { heapBase: number, heapPeak: number, requestPeak: number, parentPeak: number, trips: number, youngGc: number, oldGc: number, dead: boolean }
+export type NodeSummary = { heapBase: number, heapPeak: number, requestPeak: number, parentPeak: number, trips: number, youngGc: number, oldGc: number, dead: boolean, pollErrors: number }
 
-type LiveSample = Exclude<Sample, { dead: true }>
+type LiveSample = Exclude<Sample, { dead: true } | { error: string }>
 
 export function summarize (samples: Sample[]): NodeSummary {
-  const live = samples.filter((s): s is LiveSample => !('dead' in s))
+  const live = samples.filter((s): s is LiveSample => !('dead' in s) && !('error' in s))
+  const pollErrors = samples.filter(s => 'error' in s).length
   const dead = samples.some(s => 'dead' in s)
-  if (!live.length) return { heapBase: 0, heapPeak: 0, requestPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead }
+  if (!live.length) return { heapBase: 0, heapPeak: 0, requestPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead, pollErrors }
   const first = live[0]
   const last = live[live.length - 1]
   return {
@@ -24,12 +26,23 @@ export function summarize (samples: Sample[]): NodeSummary {
     trips: last.tripped - first.tripped,
     youngGc: last.youngGc - first.youngGc,
     oldGc: last.oldGc - first.oldGc,
-    dead
+    dead,
+    pollErrors
   }
 }
 
+const POLL_TIMEOUT_MS = 2000
+const DEAD_CODES = ['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET', 'EPIPE']
+
+// A rejected fetch caused by a closed connection, as opposed to an error status or a timeout.
+function isConnectionFailure (err: unknown): boolean {
+  if (!(err instanceof TypeError)) return false
+  const code = (err.cause as { code?: string } | undefined)?.code
+  return code !== undefined && DEAD_CODES.includes(code)
+}
+
 async function poll (base: string, coordId: string, t: number): Promise<LiveSample> {
-  const res = await esJson(base, 'GET', `/_nodes/${coordId}/stats/jvm,breaker`)
+  const res = await esJson(base, 'GET', `/_nodes/${coordId}/stats/jvm,breaker`, undefined, POLL_TIMEOUT_MS)
   const node = res.nodes[coordId]
   const breakers = node.breakers as Record<string, { estimated_size_in_bytes: number, tripped: number }>
   const gc = node.jvm.gc.collectors
@@ -54,9 +67,12 @@ export function startSampler (base: string, coordId: string, intervalMs = 50): {
       const t = Math.round(started - t0)
       try {
         samples.push(await poll(base, coordId, t))
-      } catch {
-        samples.push({ t, dead: true })
-        return
+      } catch (err) {
+        if (isConnectionFailure(err)) {
+          samples.push({ t, dead: true })
+          return
+        }
+        samples.push({ t, error: (err as Error).message })
       }
       const wait = intervalMs - (performance.now() - started)
       if (wait > 0 && !state.stopping) await new Promise(resolve => setTimeout(resolve, wait))

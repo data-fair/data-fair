@@ -70,13 +70,22 @@ export async function clusterUp (v: EsVersion, opts: { dataHeap?: string } = {})
   } catch {
     await docker(['network', 'create', NETWORK])
   }
-  await docker(dockerRunArgs(v, 'data', opts))
-  await docker(dockerRunArgs(v, 'coord', opts))
+  try {
+    await docker(dockerRunArgs(v, 'data', opts))
+    await docker(dockerRunArgs(v, 'coord', opts))
+    await waitReady(v)
+  } catch (err) {
+    await removeContainers(v)
+    throw err
+  }
+}
+
+async function waitReady (v: EsVersion): Promise<void> {
   const deadline = Date.now() + 180_000
   let lastError = ''
   while (Date.now() < deadline) {
     try {
-      const health = await esJson(coordUrl(v), 'GET', '/_cluster/health')
+      const health = await esJson(coordUrl(v), 'GET', '/_cluster/health', undefined, 5000)
       if (health.status === 'green' && health.number_of_nodes === 2) return
       lastError = `status ${health.status}, ${health.number_of_nodes} nodes`
     } catch (err) {
@@ -118,7 +127,11 @@ async function bulk (base: string, ndjson: string) {
 
 export async function loadIndex (base: string, rowBytes: number, rows: number): Promise<{ index: string, storeBytesPerDoc: number }> {
   const index = indexName(rowBytes)
-  try { await esJson(base, 'DELETE', '/' + index) } catch { /* absent */ }
+  try {
+    await esJson(base, 'DELETE', '/' + index)
+  } catch (err) {
+    if (!(err as Error).message.includes('-> 404')) throw err
+  }
   await esJson(base, 'PUT', '/' + index, {
     settings: { number_of_shards: 1, number_of_replicas: 0 },
     mappings: indexMapping()
@@ -128,7 +141,7 @@ export async function loadIndex (base: string, rowBytes: number, rows: number): 
   for (let i = 0; i < rows; i++) {
     const line = JSON.stringify({ index: { _index: index, _id: String(i) } }) + '\n' + JSON.stringify(generateRow(i, rowBytes)) + '\n'
     batch.push(line)
-    size += line.length
+    size += Buffer.byteLength(line)
     if (size >= BATCH_BYTES) {
       await bulk(base, batch.join(''))
       batch = []
