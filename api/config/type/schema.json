@@ -54,6 +54,7 @@
     "extensionsBatchSize",
     "apiKeysMaxDuration",
     "apiKeysExpirationCron",
+    "binPurgeCron",
     "orphanIndicesCron"
   ],
   "properties": {
@@ -550,6 +551,9 @@
       "type": "number"
     },
     "apiKeysExpirationCron": {
+      "type": "string"
+    },
+    "binPurgeCron": {
       "type": "string"
     },
     "orphanIndicesCron": {

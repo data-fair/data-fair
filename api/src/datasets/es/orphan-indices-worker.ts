@@ -40,6 +40,7 @@ export const runOnce = async (opts: { graceMs?: number, datasetId?: string } = {
 
   const datasetIds = [...new Set(candidates.map(c => parseIndexName(c.index, config.indicesPrefix)).filter((id): id is string => !!id))]
   const existingDatasetIds = new Set<string>()
+  // no notShelved here: a dataset in the bin keeps its index until purged (docs/architecture/bin.md)
   for await (const d of mongo.datasets.find({ id: { $in: datasetIds } }, { projection: { id: 1 } })) existingDatasetIds.add(d.id)
   const lockedDatasetIds = new Set<string>()
   const lockIds = datasetIds.map(id => `datasets:${id}`)
