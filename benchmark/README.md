@@ -98,6 +98,26 @@ Limits:
   table, so paint and rasterisation probably dominate. These run in software in headless
   Chromium, so treat paint-heavy differences with care.
 
+## Large pages
+
+Measures how many concurrent 10,000-row pages a coordinating-only Elasticsearch node with a 1 GB heap
+holds, on ES 7.17 and 8.19, with a page read in one request (`single`) or in `search_after` chunks
+(`chunks-500`, `chunks-1000`, `chunks-2000`, `chunks-bytes`). It runs its own two-node clusters
+(containers `bench-lp-*`, network `bench-lp-net`), independent of the dev stack.
+
+    npm --prefix benchmark run large-pages -- up --es=8.19 [--data-heap=8g]
+    npm --prefix benchmark run large-pages -- load --es=8.19 [--row-bytes=6000,25000] [--rows=50000]
+    npm --prefix benchmark run large-pages -- run --es=8.19 [--row-bytes=...] [--variants=single,chunks-1000] [--concurrency=1,2,4,8,16] [--runs=3]
+    npm --prefix benchmark run large-pages -- down --es=8.19
+
+- One ES version up at a time (ports 29271 for 7.17, 29281 for 8.19). Always finish with `down`:
+  it removes the containers; nothing else is touched.
+- The data node needs `--data-heap` of RAM (default 8g); use a smaller one on a small host.
+- `load` stores the measured size per document in `results/.large-pages-state.json` (ignored by git),
+  which `run` reads back. `run` recreates and reloads the cluster after an out-of-memory, and a
+  variant's ladder stops after its first failed level.
+- Results are appended to `results/large-pages-<date>.md`.
+
 ## Results
 
 Experiment and throughput results print to the console and are saved as JSON in

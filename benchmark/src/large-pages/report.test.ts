@@ -1,0 +1,33 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { renderMarkdown, maxConcurrencyOk } from './report.ts'
+import type { Cell, RunResult } from './run.ts'
+import type { Variant } from './variants.ts'
+
+const node = { heapBase: 1, heapPeak: 300e6, requestPeak: 120e6, parentPeak: 0, trips: 0, youngGc: 3, oldGc: 0, dead: false, pollErrors: 0 }
+const cell = (variant: Variant, concurrency: number, outcome: RunResult['outcome']): Cell => ({
+  es: '7.17',
+  rowBytes: 6000,
+  variant,
+  concurrency,
+  runs: [{ outcome, pageMsMedian: 1200, bytes: 60e6, node, chunkBytes: [30e6, 30e6] }]
+})
+
+test('maxConcurrencyOk takes the highest all-ok level', () => {
+  assert.deepEqual(maxConcurrencyOk([cell('single', 1, 'ok'), cell('single', 2, 'ok'), cell('single', 4, '429')]), { '7.17/6000/single': 2 })
+})
+
+test('maxConcurrencyOk needs every run ok', () => {
+  const mixed = cell('single', 2, 'ok')
+  mixed.runs.push({ ...mixed.runs[0], outcome: 'OOM' })
+  assert.deepEqual(maxConcurrencyOk([cell('single', 1, 'ok'), mixed]), { '7.17/6000/single': 1 })
+})
+
+test('renderMarkdown has one table per ES version and row size, and the commit', () => {
+  const md = renderMarkdown([cell('single', 1, 'ok'), cell('single', 2, 'OOM')], { commit: 'abc1234', date: '2026-12-02', rows: 50000 })
+  assert.match(md, /abc1234/)
+  assert.match(md, /## ES 7\.17 — rows of 6 KB/)
+  assert.match(md, /\| single \| 1 \| ok \| 1200 \| 300 \| 120 \|/)
+  assert.match(md, /\| single \| 2 \| OOM \|/)
+  assert.match(md, /poll errors/i)
+})
