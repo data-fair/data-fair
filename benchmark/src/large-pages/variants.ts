@@ -47,9 +47,8 @@ export async function fetchPage (
     if (res.status === 429) return done('429', res.errorType)
     if (res.status >= 400) return done('error', res.errorType ?? `http_${res.status}`)
     if (res.status !== 200) return done('error', `http_${res.status}`)
-    if (k < chunks.length - 1 && (res.lastSort === null || res.hits < chunks[k])) {
-      return done('error', 'missing_search_after')
-    }
+    if (res.hits < chunks[k]) return done('error', 'short-page')
+    if (k < chunks.length - 1 && res.lastSort === null) return done('error', 'missing_search_after')
     searchAfter = res.lastSort
   }
   return done('ok')

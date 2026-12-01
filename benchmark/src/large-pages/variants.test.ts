@@ -32,11 +32,11 @@ test('fetchPage stops at the first 429', async () => {
   assert.equal(r.chunks.length, 10)
 })
 test('fetchPage chains search_after and succeeds', async () => {
-  const stub = stubOf([ok(5000, [5000]), ok(5000, [10000])])
+  const stub = stubOf([ok(10000, [10000])])
   const r = await fetchPage('', 'idx', 'chunks-bytes', [1], 1600, { search: stub })
   // 16_000_000 / 1600 = 10000 -> a single chunk
   assert.equal(r.outcome, 'ok'); assert.equal(stub.calls, 1)
-  const stub2 = stubOf([ok(5000, [5000]), ok(5000, [10000])])
+  const stub2 = stubOf([ok(10000, [10000])])
   const r2 = await fetchPage('', 'idx', 'single', null, 6000, { search: stub2 })
   assert.equal(r2.outcome, 'ok')
   const s3 = stubOf([ok(2000, [2]), ok(2000, [4]), ok(2000, [6]), ok(2000, [8]), ok(2000, [10])])
@@ -44,6 +44,14 @@ test('fetchPage chains search_after and succeeds', async () => {
   assert.equal(r3.outcome, 'ok'); assert.equal(r3.bytes, 500)
   assert.equal(s3.bodies[0].track_total_hits, true); assert.equal(s3.bodies[1].track_total_hits, false)
   assert.deepEqual(s3.bodies[1].search_after, [2]); assert.equal('search_after' in s3.bodies[0], false)
+})
+test('fetchPage errors on a short last chunk and on a short single page', async () => {
+  const a = await fetchPage('', 'idx', 'chunks-2000', null, 6000, { search: stubOf([ok(2000), ok(2000), ok(2000), ok(2000), ok(1500)]) })
+  assert.equal(a.outcome, 'error'); assert.equal(a.errorType, 'short-page')
+  const b = await fetchPage('', 'idx', 'single', null, 6000, { search: stubOf([ok(9000)]) })
+  assert.equal(b.outcome, 'error'); assert.equal(b.errorType, 'short-page')
+  const c = await fetchPage('', 'idx', 'single', null, 6000, { search: stubOf([ok(10000, null)]) })
+  assert.equal(c.outcome, 'ok')
 })
 test('fetchPage errors on a missing sort or short chunk, and on other statuses', async () => {
   const a = await fetchPage('', 'idx', 'chunks-1000', null, 6000, { search: stubOf([ok(1000, null)]) })
