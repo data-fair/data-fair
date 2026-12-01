@@ -27,6 +27,8 @@ const { locale } = useI18n()
 
 const vjsfOptions = computed<VjsfOptions>(() => ({
   validateOn: 'input',
+  // the title and URL are required: show it on a new license before the save button stays disabled
+  initialValidation: 'always',
   updateOn: 'blur',
   density: 'comfortable',
   // a schema default is a fallback read by the code, never stored with the settings

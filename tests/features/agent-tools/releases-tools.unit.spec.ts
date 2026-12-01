@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {
   validateGithubPath,
   truncateBody,
-  serializeServicesInfo
+  serializeServicesInfo,
+  isAbsentService
 } from '../../../ui/src/composables/agent/releases-tools-logic.ts'
 
 test.describe('validateGithubPath', () => {
@@ -89,5 +90,18 @@ test.describe('serializeServicesInfo', () => {
     assert.match(dataFair, /left out.*#14 Conflicting change \(conflict\)/)
     assert.match(events, /default branch only/)
     assert.doesNotMatch(portals, /pull request|default branch/)
+  })
+})
+
+test.describe('isAbsentService', () => {
+  test('an optional service whose info answers 404 is not deployed', () => {
+    assert.equal(isAbsentService({ name: 'data-fair/mcp', optional: true }, { statusCode: 404 }), true)
+    assert.equal(isAbsentService({ name: 'data-fair/mcp', optional: true }, { status: 404 }), true)
+  })
+
+  test('any other failure, or a failing service that is not optional, is an error to show', () => {
+    assert.equal(isAbsentService({ name: 'data-fair/mcp', optional: true }, { statusCode: 500 }), false)
+    assert.equal(isAbsentService({ name: 'data-fair/mcp', optional: true }, new Error('network')), false)
+    assert.equal(isAbsentService({ name: 'data-fair/agents' }, { statusCode: 404 }), false)
   })
 })

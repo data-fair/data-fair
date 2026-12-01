@@ -1,155 +1,193 @@
 <template>
   <v-container v-if="services">
-    <df-agent-chat-action
-      v-if="showAgentChat"
-      action-id="summarize-releases"
-      :visible-prompt="t('summarizeReleasesPrompt')"
-      :hidden-context="releasesContext"
-      :btn-props="{ text: t('summarizeReleasesBtn'), class: 'mb-4' }"
-      :title="t('summarizeReleasesPrompt')"
-    />
-    <v-btn
-      :text="t('refreshStatuses')"
-      :loading="statusesLoading"
-      color="primary"
-      variant="text"
-      class="mb-2"
-      @click="fetchStatuses"
-    />
-
-    <div
-      v-for="service of services"
-      :key="service.name"
-    >
-      <h2 class="text-title-large mt-4">
-        {{ t('services.' + service.name) }}
-      </h2>
-      <div class="d-flex flex-wrap align-center ga-2 my-2">
-        <v-chip
-          :color="statusColor(service)"
-          variant="flat"
-          size="small"
-        >
-          {{ t('status.' + statusKey(service)) }}
-        </v-chip>
-        <v-chip
-          v-for="check of statuses[service.name]?.status?.details ?? []"
-          :key="check.name"
-          :color="checkColors[check.status]"
-          variant="outlined"
-          size="small"
-        >
-          {{ check.name }} · {{ check.timeInMs }} ms
-        </v-chip>
-      </div>
-      <v-alert
-        v-for="check of (statuses[service.name]?.status?.details ?? []).filter(c => c.status !== 'ok')"
-        :key="check.name"
-        :type="check.status === 'error' ? 'error' : 'warning'"
-        density="compact"
-        variant="outlined"
-        class="mb-2"
-      >
-        {{ check.name }} : {{ check.message }}
-      </v-alert>
-      <v-alert
-        v-if="service.error"
-        type="error"
-      >
-        {{ service.error }}
-      </v-alert>
-      <v-progress-circular
-        v-else-if="!service.loaded"
-        indeterminate
-        size="16"
+    <div class="d-flex flex-wrap align-center ga-2">
+      <df-agent-chat-action
+        v-if="showAgentChat"
+        action-id="summarize-releases"
+        :visible-prompt="t('summarizeReleasesPrompt')"
+        :hidden-context="releasesContext"
+        :btn-props="{ text: t('summarizeReleasesBtn') }"
+        :title="t('summarizeReleasesPrompt')"
       />
-      <p v-else>
-        <img
-          v-if="service.version"
-          :alt="`Version installée : ${service.version}`"
-          :src="`https://img.shields.io/badge/${encodeURIComponent(t('installed') + '-' + service.version.replace(/-/g, '--') + '-green')}`"
-          :href="`https://github.com/${service.name}/releases`"
-          :title="serviceTitle(service)"
-          class="mr-2"
-          target="_blank"
-        >
-        <a
-          :href="`https://github.com/${service.name}/releases`"
-          target="_blank"
-        >
-          <img
-            alt="Dernière version disponible"
-            :src="`https://img.shields.io/github/v/tag/${service.name}?sort=semver&label=${encodeURIComponent(t('available'))}`"
-          >
-        </a>
-      </p>
-      <div
-        v-if="service.loaded && service.pullRequests"
-        class="text-body-medium mt-2"
-      >
-        <p>
-          {{ t('stagingBase') }}
-          <a
-            :href="`https://github.com/${service.name}/commit/${service.baseCommit}`"
-            target="_blank"
-          ><code>{{ service.baseCommit?.slice(0, 7) }}</code></a>
-        </p>
-        <p v-if="!service.pullRequests.length && !service.excludedPullRequests?.length">
-          {{ t('stagingDefaultOnly') }}
-        </p>
-        <ul
-          v-if="service.pullRequests.length"
-          class="ml-6"
-        >
-          <li
-            v-for="pr of service.pullRequests"
-            :key="pr.number"
-          >
-            <a
-              :href="pr.url"
-              target="_blank"
-            >#{{ pr.number }}</a> {{ pr.title }}
-          </li>
-        </ul>
-        <v-alert
-          v-for="pr of service.excludedPullRequests ?? []"
-          :key="pr.number"
-          type="warning"
-          density="compact"
-          variant="tonal"
-          class="mt-2"
-        >
-          {{ t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut') }}
-          <a
-            :href="pr.url"
-            target="_blank"
-          >#{{ pr.number }}</a> {{ pr.title }}
-        </v-alert>
-      </div>
+      <v-btn
+        :text="t('refreshStatuses')"
+        :loading="statusesLoading"
+        color="primary"
+        variant="text"
+        @click="fetchStatuses"
+      />
     </div>
+
+    <v-table
+      density="compact"
+      class="mt-4"
+    >
+      <thead>
+        <tr>
+          <th>{{ t('service') }}</th>
+          <th>{{ t('status') }}</th>
+          <th>{{ t('installedVersion') }}</th>
+          <th>{{ t('availableVersion') }}</th>
+          <th v-if="hasStaging">
+            {{ t('staging') }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="service of services"
+          :key="service.name"
+          class="align-top"
+        >
+          <td class="py-2">
+            <a
+              :href="`https://github.com/${service.name}`"
+              target="_blank"
+            >{{ service.name.split('/')[1] }}</a> - {{ t('services.' + service.name) }}
+          </td>
+          <td class="py-2">
+            <v-progress-circular
+              v-if="statusKey(service) === 'loading'"
+              indeterminate
+              size="16"
+            />
+            <v-chip
+              v-else
+              :color="statusColors[statusKey(service)]"
+              :title="checksSummary(service)"
+              size="small"
+              variant="flat"
+            >
+              {{ t('statuses.' + statusKey(service)) }}
+            </v-chip>
+            <div
+              v-for="check of problems(service)"
+              :key="check.name"
+              :class="check.status === 'error' ? 'text-error' : 'text-warning'"
+              class="text-body-small mt-1"
+            >
+              <v-icon
+                :icon="mdiAlert"
+                size="small"
+              />
+              {{ check.name }} : {{ check.message }}
+            </div>
+          </td>
+          <td
+            v-if="service.error"
+            class="py-2 text-error"
+            :colspan="hasStaging ? 3 : 2"
+          >
+            {{ service.error }}
+          </td>
+          <template v-else>
+            <td class="py-2 text-no-wrap">
+              <v-progress-circular
+                v-if="!service.loaded"
+                indeterminate
+                size="16"
+              />
+              <span
+                v-else
+                :title="service.date"
+              >
+                {{ service.version }}
+                <template v-if="service.commit">
+                  ·
+                  <a
+                    :href="`https://github.com/${service.name}/commit/${service.commit}`"
+                    target="_blank"
+                  ><code>{{ service.commit.slice(0, 7) }}</code></a>
+                </template>
+              </span>
+            </td>
+            <td class="py-2">
+              <a
+                :href="`https://github.com/${service.name}/releases`"
+                target="_blank"
+              >
+                <img
+                  :alt="t('availableVersion')"
+                  :src="`https://img.shields.io/github/v/tag/${service.name}?sort=semver&label=${encodeURIComponent(t('available'))}`"
+                  class="d-block"
+                >
+              </a>
+            </td>
+            <td
+              v-if="hasStaging"
+              class="py-2"
+            >
+              <template v-if="service.loaded && service.pullRequests">
+                <div>
+                  {{ t('stagingBase') }}
+                  <a
+                    :href="`https://github.com/${service.name}/commit/${service.baseCommit}`"
+                    target="_blank"
+                  ><code>{{ service.baseCommit?.slice(0, 7) }}</code></a>
+                  <span
+                    v-if="!service.pullRequests.length && !service.excludedPullRequests?.length"
+                    class="text-medium-emphasis"
+                  > · {{ t('stagingDefaultOnly') }}</span>
+                </div>
+                <div
+                  v-for="pr of service.pullRequests"
+                  :key="pr.number"
+                >
+                  <a
+                    :href="pr.url"
+                    target="_blank"
+                  >#{{ pr.number }}</a> {{ pr.title }}
+                </div>
+                <div
+                  v-for="pr of service.excludedPullRequests ?? []"
+                  :key="pr.number"
+                  class="text-warning"
+                  :title="t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut')"
+                >
+                  <v-icon
+                    :icon="mdiAlert"
+                    size="small"
+                  />
+                  <a
+                    :href="pr.url"
+                    target="_blank"
+                  >#{{ pr.number }}</a> {{ pr.title }} ({{ t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflowShort' : 'stagingLeftOutShort') }})
+                </div>
+              </template>
+            </td>
+          </template>
+        </tr>
+      </tbody>
+    </v-table>
   </v-container>
 </template>
 
 <i18n lang="yaml">
   fr:
     info: Informations sur les services
-    installed: installé
-    available: disponible
-    stagingBase: "Branche par défaut au commit :"
-    stagingDefaultOnly: Branche par défaut seule, aucune pull request en recette.
-    stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
-    stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
-    summarizeReleasesBtn: Résumer les mises à jour
+    service: Service
+    status: Statut
     refreshStatuses: Rafraîchir les statuts
-    status:
+    statuses:
       loading: Statut en cours de lecture
       ok: Opérationnel
       warning: Dégradé
       error: En erreur
       unreachable: Statut injoignable
+    installedVersion: Version installée
+    availableVersion: Dernière version
+    staging: Recette
+    available: disponible
+    stagingBase: "Base :"
+    stagingDefaultOnly: branche par défaut seule
+    stagingLeftOutShort: exclue, conflit à rebaser
+    stagingLeftOutWorkflowShort: exclue, modifie les workflows
+    stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
+    stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
+    summarizeReleasesBtn: Résumer les mises à jour
     summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
     services:
-      data-fair/data-fair: Data Fair - Back Office
+      data-fair/data-fair: Back Office
       data-fair/simple-directory: Gestion des comptes
       data-fair/events: Gestion des événements & notifications
       data-fair/catalogs: Gestion des catalogues
@@ -159,25 +197,32 @@
       data-fair/metrics: Suivi d'audience
       data-fair/openapi-viewer: Visualisateur de documentation d'API
       data-fair/registry: Registre d'applications et services
+      data-fair/mcp: Serveur MCP
   en:
     info: Services information
-    installed: installed
-    available: available
-    stagingBase: "Default branch at commit:"
-    stagingDefaultOnly: Default branch only, no pull request on staging.
-    stagingLeftOut: "Left out of staging (conflict, needs a rebase):"
-    stagingLeftOutWorkflow: "Left out of staging (changes GitHub workflows, to validate once merged):"
-    summarizeReleasesBtn: Summarize updates
+    service: Service
+    status: Status
     refreshStatuses: Refresh statuses
-    status:
+    statuses:
       loading: Reading status
       ok: Operational
       warning: Degraded
       error: Error
       unreachable: Status unreachable
+    installedVersion: Installed version
+    availableVersion: Latest version
+    staging: Staging
+    available: available
+    stagingBase: "Base:"
+    stagingDefaultOnly: default branch only
+    stagingLeftOutShort: left out, conflict to rebase
+    stagingLeftOutWorkflowShort: left out, changes workflows
+    stagingLeftOut: "Left out of staging (conflict, needs a rebase):"
+    stagingLeftOutWorkflow: "Left out of staging (changes GitHub workflows, to validate once merged):"
+    summarizeReleasesBtn: Summarize updates
     summarizeReleasesPrompt: Summarize the latest service updates with a focus on versions that are available but not yet deployed.
     services:
-      data-fair/data-fair: Data Fair - Back Office
+      data-fair/data-fair: Back Office
       data-fair/simple-directory: Accounts management
       data-fair/events: Events & notifications management
       data-fair/catalogs: Catalogs management
@@ -187,6 +232,7 @@
       data-fair/metrics: Audience tracking
       data-fair/openapi-viewer: API documentation viewer
       data-fair/registry: Applications and services registry
+      data-fair/mcp: MCP server
   </i18n>
 
 <script setup lang="ts">
@@ -194,7 +240,8 @@ import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 import { useAgentServicesInfoTool, useAgentGithubTool } from '~/composables/agent/releases-tools'
-import type { ServiceInfo } from '~/composables/agent/releases-tools-logic'
+import { mdiAlert } from '@mdi/js'
+import { isAbsentService, type ServiceInfo } from '~/composables/agent/releases-tools-logic'
 
 const { t, locale } = useI18n()
 const breadcrumbs = useBreadcrumbs()
@@ -232,6 +279,8 @@ if ($uiConfig.openapiViewerIntegration) {
 if ($uiConfig.registryIntegration) {
   services.value.push({ name: 'data-fair/registry', infoUrl: '/registry/api/admin/info' })
 }
+// no deployment setting: left out when its info route is missing
+services.value.push({ name: 'data-fair/mcp', infoUrl: '/mcp-server/api/admin/info', optional: true })
 
 const showAgentChat = useShowAgentChat()
 
@@ -245,20 +294,25 @@ useAgentServicesInfoTool(locale, services)
 useAgentGithubTool(locale)
 
 onMounted(async () => {
-  for (const service of services.value) {
+  for (const service of [...services.value]) {
     try {
       Object.assign(service, await $fetch(window.location.origin + service.infoUrl))
       service.loaded = true
     } catch (err: any) {
-      service.error = err.message ?? err.response?.data ?? err
+      if (isAbsentService(service, err)) services.value = services.value.filter(s => s.name !== service.name)
+      else service.error = err.message ?? err.response?.data ?? err
     }
   }
 })
 
+const hasStaging = computed(() => services.value.some(s => s.pullRequests))
+
 // the admin status of each service (its own dependencies), next to its admin info route
 type HealthCheckStatus = 'ok' | 'warning' | 'error'
-type HealthStatus = { status: HealthCheckStatus, message: string, details: { name: string, status: HealthCheckStatus, timeInMs: number, message?: string }[] }
-const checkColors: Record<HealthCheckStatus, string> = { ok: 'success', warning: 'warning', error: 'error' }
+type HealthCheckResult = { name: string, status: HealthCheckStatus, timeInMs: number, message?: string }
+type HealthStatus = { status: HealthCheckStatus, message: string, details: HealthCheckResult[] }
+type StatusKey = HealthCheckStatus | 'loading' | 'unreachable'
+const statusColors: Record<StatusKey, string> = { loading: 'default', ok: 'success', warning: 'warning', error: 'error', unreachable: 'error' }
 const statuses = ref<Record<string, { status?: HealthStatus, unreachable?: boolean }>>({})
 const statusesLoading = ref(false)
 const fetchStatuses = async () => {
@@ -275,20 +329,17 @@ const fetchStatuses = async () => {
 }
 onMounted(fetchStatuses)
 
-const statusKey = (service: Service) => {
+const statusKey = (service: Service): StatusKey => {
   const s = statuses.value[service.name]
   if (!s) return 'loading'
   if (s.unreachable) return 'unreachable'
   return s.status?.status ?? 'error'
 }
-const statusColor = (service: Service) => ({ loading: 'default', unreachable: 'error', ok: 'success', warning: 'warning', error: 'error' })[statusKey(service)]
-
-const serviceTitle = (service: Service) => {
-  const parts = []
-  if (service.commit) parts.push('commit: ' + service.commit)
-  if (service.date) parts.push('date: ' + service.date)
-  return parts.join('\n')
-}
+// every check with its duration, on hover of the status
+const checksSummary = (service: Service) => (statuses.value[service.name]?.status?.details ?? [])
+  .map(c => `${c.name}: ${c.status} (${c.timeInMs} ms)`).join('\n')
+// the checks in warning or error, under the status
+const problems = (service: Service) => (statuses.value[service.name]?.status?.details ?? []).filter(c => c.status !== 'ok')
 </script>
 
 <style lang="css">

@@ -130,6 +130,7 @@
 		},
 		"settings": {
 			"duplicateTopicId": "The topics \"{{{first}}}\" and \"{{{second}}}\" have the same identifier",
+			"duplicateLicenseHref": "The licenses \"{{{first}}}\" and \"{{{second}}}\" have the same URL",
 			"reservedGroupKey": "The category \"{{{title}}}\" uses a reserved identifier",
 			"duplicateGroupKey": "The categories \"{{{first}}}\" and \"{{{second}}}\" have the same identifier"
 		},

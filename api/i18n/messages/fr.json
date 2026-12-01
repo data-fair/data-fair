@@ -130,6 +130,7 @@
 		},
 		"settings": {
 			"duplicateTopicId": "Les thématiques \"{{{first}}}\" et \"{{{second}}}\" ont le même identifiant",
+			"duplicateLicenseHref": "Les licences \"{{{first}}}\" et \"{{{second}}}\" ont la même URL",
 			"reservedGroupKey": "La catégorie \"{{{title}}}\" utilise un identifiant réservé",
 			"duplicateGroupKey": "Les catégories \"{{{first}}}\" et \"{{{second}}}\" ont le même identifiant"
 		},
