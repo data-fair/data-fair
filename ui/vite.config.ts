@@ -52,7 +52,6 @@ export default defineConfig(({ command, isPreview }) => ({
   resolve: {
     alias: {
       '~': path.resolve(import.meta.dirname, 'src/'),
-      '@data-fair/lib-vuetify/navigation-right.vue': path.resolve(import.meta.dirname, 'src/components/df-local/navigation-right-local.vue'),
     },
   },
   html: {
@@ -71,8 +70,7 @@ export default defineConfig(({ command, isPreview }) => ({
       dts: './dts/auto-imports.d.ts',
       vueTemplate: true,
       imports: [
-        // useEditFetch is data-fair's own (src/composables/use-edit-fetch.ts)
-        ...(autoImports as any[]).map(entry => typeof entry === 'object' ? Object.fromEntries(Object.entries(entry).filter(([from]) => from !== '@data-fair/lib-vue/edit-fetch.js')) : entry),
+        ...autoImports,
         {
           '~/context': ['$uiConfig', '$sitePath', '$cspNonce', '$siteUrl', '$sdUrl', '$apiPath', '$fetch', '$wsUrl'],
           'truncate-middle': [['default', '$truncate']],
