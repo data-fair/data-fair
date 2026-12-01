@@ -102,7 +102,7 @@
               <td>{{ item.shelved.by.name }}</td>
               <td>{{ dayjs(item.shelved.at).format('ll') }}</td>
               <td :class="{ 'text-error': remainingDays(item) <= 3 }">
-                {{ remainingDays(item) > 0 ? t('remaining', { n: remainingDays(item) }, remainingDays(item)) : t('imminent') }}
+                {{ remainingLabel(item) }}
               </td>
               <td>{{ item.storage ? formatBytes(item.storage.size, locale) : '' }}</td>
               <td class="text-no-wrap text-right">
@@ -189,6 +189,7 @@ fr:
   fragmentOfApplication: "Fragment de l'application « {title} »"
   parentShelved: (dans la corbeille, à restaurer en premier)
   remaining: "dans {n} jour | dans {n} jour | dans {n} jours"
+  remainingHours: "dans {n} heure | dans {n} heure | dans {n} heures"
   imminent: imminente
   restore: Restaurer
   purgeTitle: Supprimer définitivement
@@ -223,6 +224,7 @@ en:
   fragmentOfApplication: "Fragment of the application \"{title}\""
   parentShelved: (in the bin, restore it first)
   remaining: "in {n} day | in {n} day | in {n} days"
+  remainingHours: "in {n} hour | in {n} hour | in {n} hours"
   imminent: imminent
   restore: Restore
   purgeTitle: Delete permanently
@@ -288,7 +290,18 @@ const headers = computed<DataTableHeader[]>(() => ([
   { title: '', key: 'actions', sortable: false }
 ]))
 
-const remainingDays = (item: BinItem) => Math.ceil((new Date(item.purgeAt).getTime() - Date.now()) / 86400000)
+const remainingMs = (item: BinItem) => new Date(item.purgeAt).getTime() - Date.now()
+const remainingDays = (item: BinItem) => Math.ceil(remainingMs(item) / 86400000)
+const remainingLabel = (item: BinItem) => {
+  const ms = remainingMs(item)
+  // the hourly purge task deletes an item up to an hour after its date: under an hour it is imminent
+  if (ms < 3600000) return t('imminent')
+  if (ms < 86400000) {
+    const hours = Math.floor(ms / 3600000)
+    return t('remainingHours', { n: hours }, hours)
+  }
+  return t('remaining', { n: remainingDays(item) }, remainingDays(item))
+}
 
 const restoring = ref<string | null>(null)
 const restored = ref<BinItem | null>(null)

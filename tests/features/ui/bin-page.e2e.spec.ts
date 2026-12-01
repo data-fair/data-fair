@@ -1,6 +1,6 @@
 import { test, expect } from '../../fixtures/login.ts'
 import { axiosAuth, clean, mockAppUrl } from '../../support/axios.ts'
-import { waitForFinalize } from '../../support/workers.ts'
+import { waitForFinalize, patchRawDataset } from '../../support/workers.ts'
 
 const baseUrl = `http://${process.env.DEV_HOST}:${process.env.NGINX_PORT}`
 
@@ -102,6 +102,11 @@ test.describe('bin page', () => {
     await expect(page.getByRole('heading', { name: '1 élément dans la corbeille' })).toBeVisible()
     const ids = (await ax.get('/api/v1/bin')).data.results.map((r: any) => r.id)
     if (ids.length !== 1 || ids[0] !== 'bin-bulk-3') throw new Error('unexpected bin content ' + JSON.stringify(ids))
+
+    // under a day before the purge, the countdown is in hours
+    await patchRawDataset('bin-bulk-3', { 'shelved.at': new Date(Date.now() - 30 * 86400000 + 5 * 3600000 + 60000).toISOString() })
+    await page.reload()
+    await expect(page.locator('tr').filter({ hasText: 'Bin bulk 3' }).getByText('dans 5 heures')).toBeVisible({ timeout: 15000 })
 
     await ax.patch('/api/v1/settings/organization/test_datafair_org1', { bin: { active: false } })
   })
