@@ -45,6 +45,14 @@ test('fetchPage chains search_after and succeeds', async () => {
   assert.equal(s3.bodies[0].track_total_hits, true); assert.equal(s3.bodies[1].track_total_hits, false)
   assert.deepEqual(s3.bodies[1].search_after, [2]); assert.equal('search_after' in s3.bodies[0], false)
 })
+test('exact count only on a page without search_after', async () => {
+  const a = stubOf(Array.from({ length: 10 }, () => ok(1000)))
+  await fetchPage('', 'idx', 'chunks-1000', null, 6000, { search: a })
+  assert.equal(a.bodies[0].track_total_hits, true); assert.equal(a.bodies[1].track_total_hits, false)
+  const b = stubOf([ok(10000)])
+  await fetchPage('', 'idx', 'single', [123], 6000, { search: b })
+  assert.deepEqual(b.bodies[0].search_after, [123]); assert.equal(b.bodies[0].track_total_hits, false)
+})
 test('fetchPage errors on a short last chunk and on a short single page', async () => {
   const a = await fetchPage('', 'idx', 'chunks-2000', null, 6000, { search: stubOf([ok(2000), ok(2000), ok(2000), ok(2000), ok(1500)]) })
   assert.equal(a.outcome, 'error'); assert.equal(a.errorType, 'short-page')

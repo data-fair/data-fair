@@ -41,7 +41,7 @@ export async function fetchPage (
     return r
   }
   for (let k = 0; k < chunks.length; k++) {
-    const res = await search(base, index, pageBody(chunks[k], searchAfter, k === 0))
+    const res = await search(base, index, pageBody(chunks[k], searchAfter, k === 0 && start === null))
     bytes += res.bytes
     chunkBytes.push(res.bytes)
     if (res.status === 429) return done('429', res.errorType)
