@@ -63,7 +63,7 @@
     <template #append>
       <div class="pa-2 text-center">
         <a
-          href="https://data-fair.github.io/4/"
+          href="https://datafair.cloud"
           class="text-label-small"
           style="color: inherit; text-decoration: none; opacity: 0.9;"
         >Powered by Data Fair</a>
@@ -126,6 +126,7 @@ fr:
   dep: Gestion du département
   accessAudit: Audit des accès
   params: Paramètres
+  bin: Corbeille
   catalogs: Catalogues distants
   processings: Traitements périodiques
   agents: Agents
@@ -164,6 +165,7 @@ en:
   dep: Manage department
   accessAudit: Access audit
   params: Parameters
+  bin: Bin
   catalogs: Remote catalogs
   processings: Periodic processings
   agents: Agents

@@ -20,6 +20,7 @@ import { clearApiKeysCache } from '../misc/utils/api-key.ts'
 import { markStale } from '../misc/utils/text-search/mark-stale.ts'
 import { scoreInputs } from '#types/metadata-completeness.ts'
 import * as notifications from '../misc/utils/notifications.ts'
+import { getProjection } from '../projections/registry.ts'
 import { validateSettings, cleanSettings, fillSettings, cleanDatasetsMetadata, trimSettings, isMainSettings, isDepartmentSettings, rootSettingsFilter, matchAgentChatAudience, type SettingsParams } from './operations.ts'
 import { stampHistorizeMany } from '../integrity/outbox.ts'
 
@@ -184,6 +185,23 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     }
   }
 
+  if (isMainSettings(settings) && settings.projections) {
+    // the selection only shapes the editor, but it must name codes of the registry when written
+    for (const code of settings.projections) {
+      if (!getProjection(code)) throw httpError(400, `The projection ${code} is not in the EPSG registry.`)
+    }
+  }
+
+  if (isMainSettings(settings) && settings.licenses) {
+    // the href identifies a license, on datasets as in the license picker
+    const seenHrefs = new Map<string, string>(standardLicenses.map(l => [l.href, l.title]))
+    for (const license of settings.licenses) {
+      const existing = seenHrefs.get(license.href)
+      if (existing) throw i18nHttpError(400, 'errors.settings.duplicateLicenseHref', { first: existing, second: license.title })
+      seenHrefs.set(license.href, license.title)
+    }
+  }
+
   if (isMainSettings(settings) && settings.datasetsMetadata) {
     cleanDatasetsMetadata(settings.datasetsMetadata)
     // category keys are tab values on the dataset page, next to the fixed tabs
@@ -205,6 +223,10 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     await topicsUtils.updateTopics(owner, oldSettings.topics || [], settings.topics)
   }
 
+  if (oldSettings && isMainSettings(oldSettings) && isMainSettings(settings) && settings.licenses) {
+    await updateLicenses(owner, oldSettings.licenses || [], settings.licenses)
+  }
+
   if (oldSettings && isMainSettings(oldSettings) && isMainSettings(settings) && settings.datasetsMetadata) {
     await updateDatasetsMetadata(owner, oldSettings.datasetsMetadata || {}, settings.datasetsMetadata)
   }
@@ -217,7 +239,27 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     }
   }
 
+  // disabling the bin purges what it holds. Fire and forget: the hourly cron is the safety net
+  if (oldSettings && isMainSettings(oldSettings) && isMainSettings(settings) && oldSettings.bin?.active && !settings.bin?.active) {
+    import('../bin/service.ts')
+      .then(({ purgeOwner }) => purgeOwner({ type: owner.type, id: owner.id }))
+      .catch(err => log.error('bin purge on disabling failed', { code: 'bin-purge-disable', err }))
+  }
+
   return cleanSettings({ ...settings, apiKeys: returnedApiKeys })
+}
+
+// a removed license stays on datasets: the API accepts any license there
+const updateLicenses = async (owner: AccountKeys, oldLicenses: NonNullable<Settings['licenses']>, newLicenses: NonNullable<Settings['licenses']>) => {
+  for (const license of newLicenses) {
+    const oldLicense = oldLicenses.find(l => l.href === license.href)
+    if (!oldLicense || oldLicense.title === license.title) continue
+    for (const path of ['license', 'draft.license']) {
+      await mongo.datasets.updateMany(
+        { 'owner.type': owner.type, 'owner.id': owner.id, [`${path}.href`]: license.href },
+        { $set: { [`${path}.title`]: license.title } })
+    }
+  }
 }
 
 const updateDatasetsMetadata = async (owner: AccountKeys, oldDatasetsMetadata: DatasetsMetadataOptions, newDatasetsMetadata: DatasetsMetadataOptions) => {
@@ -297,6 +339,13 @@ export const getDatasetsMetadata = async (params: SettingsParams) => {
   const settings = mongo.settings
   const result = await settings.findOne(ownerFilter)
   return result && isMainSettings(result) && result.datasetsMetadata ? result.datasetsMetadata : {}
+}
+
+export const getProjections = async (params: SettingsParams): Promise<{ code: string, title: string }[]> => {
+  const result = await mongo.settings.findOne(rootSettingsFilter(params.owner), { projection: { _id: 0, projections: 1 } }) as { projections?: string[] } | null
+  const codes = result?.projections?.length ? result.projections : config.defaultProjections
+  // a code a later regeneration dropped from the registry is skipped, it must not break the read
+  return codes.map(code => getProjection(code)).filter(p => !!p).map(p => ({ code: p.code, title: p.title }))
 }
 
 export const getAgentChat = async (params: SettingsParams, sessionState: SessionStateAuthenticated) => {

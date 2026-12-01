@@ -135,7 +135,7 @@ export const buildPublicationSiteSubscriptions = (owner: AccountKeys, site: any,
 
 /**
  * Filter matching the account's root settings document, whatever department the caller is in.
- * Org-level settings (agentChat, compatODS, topics, info, datasetsMetadata, privateVocabulary) are
+ * Org-level settings (agentChat, compatODS, topics, info, datasetsMetadata, projections, privateVocabulary) are
  * only stored there and departments inherit them, so reading them must never match a department
  * document. Department-level settings (apiKeys, publicationSites, webhooks) use ownerFilter instead.
  */

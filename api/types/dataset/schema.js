@@ -71,6 +71,10 @@ const datasetProperties = {
     type: 'string',
     description: 'Readonly field. The URL where this resource can be viewed in the UI'
   },
+  editPage: {
+    type: 'string',
+    description: 'Readonly field. For an editable (REST) dataset whose rows the caller may write: the URL of the back-office page where its rows are added and corrected'
+  },
   title: {
     type: 'string',
     title: 'Title',
@@ -685,7 +689,7 @@ const datasetProperties = {
   },
   projection: {
     type: 'object',
-    description: 'The cartographic projection of this dataset. Refers to the list of supported projections in contract/projections.json',
+    description: 'The cartographic projection of this dataset. Refers to the EPSG registry, see GET /api/v1/projections',
     properties: {
       title: {
         type: 'string'
@@ -980,6 +984,24 @@ const datasetProperties = {
       filterActiveAccount: {
         type: 'boolean'
       }
+    }
+  },
+  shelved: {
+    type: 'object',
+    readOnly: true,
+    description: 'Present when the dataset is in the bin (corbeille). Managed by the server, not patchable.',
+    required: ['at', 'by'],
+    additionalProperties: false,
+    properties: {
+      at: { type: 'string', format: 'date-time' },
+      by: {
+        type: 'object',
+        required: ['id', 'name'],
+        additionalProperties: false,
+        properties: { id: { type: 'string' }, name: { type: 'string' } }
+      },
+      cascade: { type: 'boolean', const: true, description: 'This fragment was shelved because of its parent.' },
+      purging: { type: 'string', format: 'date-time', description: 'Set while a purge of this item runs (claim), a restore is refused meanwhile.' }
     }
   },
   partOf: {

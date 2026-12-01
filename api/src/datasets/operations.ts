@@ -225,7 +225,7 @@ export const safeSchema = (schema: any[]): any[] => schema.map(({ enum: _enum, '
 const safeDescriptionKeys = [
   'id', 'slug', 'title', 'summary', 'description', 'keywords', 'topics', 'license', 'image', 'owner',
   'createdAt', 'updatedAt', 'isRest', 'isVirtual', 'isMetaOnly', 'rest', 'primaryKey', 'attachmentsAsImage',
-  'status', 'draftReason', 'partOf', 'public', 'visibility', 'userPermissions', 'href', 'page'
+  'status', 'draftReason', 'partOf', 'public', 'visibility', 'userPermissions', 'href', 'page', 'editPage'
 ]
 
 /**

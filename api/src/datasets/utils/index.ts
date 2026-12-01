@@ -188,7 +188,14 @@ export const clean = (req: Request, dataset: any, draft = false, sessionState?: 
     if (dataset.schema && !select.includes('-previews')) {
       dataset.previews = previews(dataset, publicUrl)
     }
-    if (!select.includes('-links')) findUtils.setResourceLinks(dataset, 'dataset', publicUrl, publicationSite && publicationSite.datasetUrlTemplate)
+    if (!select.includes('-links')) {
+      findUtils.setResourceLinks(dataset, 'dataset', publicUrl, publicationSite && publicationSite.datasetUrlTemplate)
+      // the back-office's data-entry page, for a caller who may write the rows (as the UI's own link
+      // to it): an assistant reading the API (MCP tools) gives it to the person. A portal has none.
+      if (dataset.isRest && !publicationSite && (dataset.userPermissions.includes('createLine') || dataset.userPermissions.includes('postLine'))) {
+        dataset.editPage = `${dataset.page}/edit-data`
+      }
+    }
     if (dataset.image && dataset.public && !select.includes('-thumbnail')) {
       dataset.thumbnail = prepareThumbnailUrl(publicUrl + '/api/v1/datasets/' + encodeURIComponent(dataset.id) + '/thumbnail', thumbnail)
     }

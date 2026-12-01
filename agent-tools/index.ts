@@ -1,3 +1,5 @@
+// Deprecated: the page tools give way to the MCP tools of the API (data-fair's MCP server) and will be removed.
+// The API renders its agent text with its own copy of these formatters (api/src/datasets/utils/agent-text-formatters.ts).
 export * from './_utils.js'
 export * as searchData from './search-data.js'
 export * as aggregateData from './aggregate-data.js'

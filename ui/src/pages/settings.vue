@@ -132,6 +132,15 @@
             </div>
           </v-tabs-window-item>
 
+          <v-tabs-window-item value="projections">
+            <div class="pa-4 narrow-section">
+              <settings-projections
+                v-model="settings.projections"
+                v-model:valid="projectionsValid"
+              />
+            </div>
+          </v-tabs-window-item>
+
           <v-tabs-window-item value="privateVocabulary">
             <div class="pa-4 narrow-section">
               <v-alert
@@ -252,7 +261,7 @@
       <df-section-tabs
         v-if="sections.features"
         id="features"
-        :inert="featuresEdit.save.loading.value"
+        :inert="featuresEdit.save.loading.value || binDisableConfirm?.loading"
         :svg="compatSvg"
         svg-no-margin
         :title="sections.features.title"
@@ -273,8 +282,8 @@
             class="ml-2"
             color="accent"
             variant="flat"
-            :loading="featuresEdit.save.loading.value"
-            @click="featuresEdit.save.execute()"
+            :loading="featuresEdit.save.loading.value || binDisableConfirm?.loading"
+            @click="binDisableConfirm?.save(featuresEdit)"
           >
             {{ t('save') }}
           </v-btn>
@@ -294,6 +303,32 @@
                 v-model="settings.agentChatAudience"
                 :departments="departments.filter(d => d.id !== '__root')"
                 :roles="accountDetailsFetch.data.value?.roles ?? []"
+              />
+            </template>
+            <template v-if="showBin">
+              <h3 class="text-title-medium">
+                {{ t('binTitle') }}
+              </h3>
+              <p class="text-body-medium">
+                {{ t('binSubtitle') }}
+              </p>
+              <v-checkbox
+                :model-value="!!settings.bin?.active"
+                :label="t('binToggle')"
+                hide-details
+                @update:model-value="value => setBin({ active: !!value })"
+              />
+              <v-number-input
+                v-if="settings.bin?.active"
+                :model-value="settings.bin?.retentionDays ?? 30"
+                :label="t('binRetentionDays')"
+                :min="1"
+                control-variant="stacked"
+                variant="outlined"
+                density="compact"
+                class="mt-2"
+                max-width="300"
+                @update:model-value="value => { if (value && value >= 1) setBin({ retentionDays: Math.round(value) }) }"
               />
             </template>
             <template v-if="showCompat">
@@ -317,7 +352,7 @@
     <df-navigation-right>
       <!-- Documentation link -->
       <v-list-item
-        :href="'https://data-fair.github.io/3/user-guide-backoffice/parameters'"
+        href="https://docs.koumoul.com/pages-administration/metadonnees"
         target="_blank"
         link
       >
@@ -338,6 +373,12 @@
     <settings-save-confirm
       ref="save-confirm"
       :account="settingsAccount"
+      :previous="settingsEditFetch.serverData.value"
+      :current="settings"
+    />
+    <!-- disabling the bin purges it at once, the save asks for confirmation first -->
+    <settings-bin-disable-confirm
+      ref="bin-disable-confirm"
       :previous="settingsEditFetch.serverData.value"
       :current="settings"
     />
@@ -365,6 +406,10 @@ fr:
   compatTitle: Gestion des compatibilités
   compatSubtitle: Compatibilité des APIs avec d'autres services. Peut être utile en période de transition.
   compatODS: Activer la compatibilité ODS
+  binTitle: Corbeille
+  binSubtitle: Les jeux de données et applications supprimés sont conservés dans la corbeille pendant la durée choisie, un administrateur peut les restaurer.
+  binToggle: Activer la corbeille
+  binRetentionDays: Durée de conservation (jours)
   sections:
     info:
       title: Informations de contact
@@ -377,6 +422,7 @@ fr:
         topics: Thématiques
         datasetsMetadata: Métadonnées
         licenses: Licences
+        projections: Projections cartographiques
         privateVocabulary: Vocabulaire privé
     integrations:
       title: Accès & intégrations
@@ -410,6 +456,10 @@ en:
   compatTitle: Compatibility management
   compatSubtitle: API compatibility with other services. Can be useful during transition periods.
   compatODS: Enable ODS compatibility
+  binTitle: Bin
+  binSubtitle: Deleted datasets and applications are kept in the bin for the chosen duration, an admin can restore them.
+  binToggle: Enable the bin
+  binRetentionDays: Retention (days)
   sections:
     info:
       title: Contact information
@@ -422,6 +472,7 @@ en:
         topics: Topics
         datasetsMetadata: Metadata
         licenses: Licenses
+        projections: Map projections
         privateVocabulary: Private vocabulary
     integrations:
       title: Access & integrations
@@ -439,10 +490,12 @@ en:
 
 <script setup lang="ts">
 import { type Settings } from '#api/types'
-import { mdiBookOpenVariant, mdiCancel, mdiCertificate, mdiFileDocumentEdit, mdiBookAlphabet, mdiTagMultiple, mdiKey, mdiWebhook } from '@mdi/js'
+import { mdiBookOpenVariant, mdiCancel, mdiCertificate, mdiEarth, mdiFileDocumentEdit, mdiBookAlphabet, mdiTagMultiple, mdiKey, mdiWebhook } from '@mdi/js'
 import { useLeaveGuard } from '@data-fair/lib-vue/leave-guard'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
+import equal from 'fast-deep-equal'
+import { useBinSettings } from '~/composables/use-bin-settings'
 import qualitySvg from '~/assets/svg/data-arranging-two-color.svg?raw'
 import securitySvg from '~/assets/svg/security-two-color.svg?raw'
 import uiSvg from '~/assets/svg/user-interface-two-color.svg?raw'
@@ -504,11 +557,11 @@ watch(settingsEditFetch.serverData, (s) => {
 // Sub-edits, each section has its own save/cancel
 const infoEdit = settingsEditFetch.createSubEdit(['info'], { success: t('saved') })
 const catalogEdit = settingsEditFetch.createSubEdit(
-  ['topics', 'licenses', 'datasetsMetadata', 'privateVocabulary'],
+  ['topics', 'licenses', 'projections', 'datasetsMetadata', 'privateVocabulary'],
   { success: t('saved') }
 )
 const portalsEdit = settingsEditFetch.createSubEdit(['publicationSites'], { success: t('saved') })
-const featuresEdit = settingsEditFetch.createSubEdit(['agentChat', 'agentChatAudience', 'compatODS'], { success: t('saved') })
+const featuresEdit = settingsEditFetch.createSubEdit(['agentChat', 'agentChatAudience', 'compatODS', 'bin'], { success: t('saved') })
 
 const webhooksEdit = settingsEditFetch.createSubEdit(['webhooks'], { success: t('saved') })
 
@@ -523,17 +576,19 @@ useLeaveGuard(anyDirty, { locale })
 const catalogTab = ref('topics')
 const integrationsTab = ref('apiKeys')
 const saveConfirm = useTemplateRef('save-confirm')
+const binDisableConfirm = useTemplateRef('bin-disable-confirm')
 
 // Validation state from child components
 const infoValid = ref(true)
 const webhooksValid = ref(true)
 const topicsValid = ref(true)
 const licensesValid = ref(true)
+const projectionsValid = ref(true)
 const datasetsMetadataValid = ref(true)
 const privateVocabularyValid = ref(true)
 const portalsValid = ref(true)
 // only a modified tab counts: an unmounted form keeps reporting its last state
-const catalogTabs = { topics: topicsValid, datasetsMetadata: datasetsMetadataValid, licenses: licensesValid, privateVocabulary: privateVocabularyValid }
+const catalogTabs = { topics: topicsValid, datasetsMetadata: datasetsMetadataValid, licenses: licensesValid, projections: projectionsValid, privateVocabulary: privateVocabularyValid }
 const catalogValid = computed(() => Object.entries(catalogTabs).every(([key, valid]) => valid.value || !catalogEdit.keyHasDiff(key as keyof Settings).value))
 
 // Tab color helper: for a modified tab, red if invalid and accent otherwise
@@ -544,6 +599,19 @@ function tabColor (hasDiff: boolean, valid: boolean): string | undefined {
 
 // agentChat and compatODS are activated at the organization level only, departments inherit them
 const showAgentChat = computed(() => !settingsAccount.value.department && !!$uiConfig.agentsIntegration)
+// the bin too, and only for organizations
+const showBin = computed(() => !settingsAccount.value.department && settingsAccount.value.type === 'organization')
+function setBin (patch: { active?: boolean, retentionDays?: number }) {
+  const bin = { ...settings.value!.bin, ...patch }
+  // back to the server state when nothing was ever set, the switch left untouched
+  if (!settingsEditFetch.serverData.value?.bin && !bin.active && bin.retentionDays === undefined) delete settings.value!.bin
+  else settings.value!.bin = bin
+}
+// the navigation and the delete dialogs read the bin setting, refreshed once saved
+const binSettings = useBinSettings()
+watch(() => settingsEditFetch.serverData.value?.bin, (bin, oldBin) => {
+  if (!settingsAccount.value.department && !equal(bin, oldBin)) binSettings.refresh()
+})
 const showCompat = computed(() => !settingsAccount.value.department && !!$uiConfig.compatODS && !!session.user.value.adminMode)
 
 const sections = computed(() => {
@@ -556,6 +624,7 @@ const sections = computed(() => {
         { key: 'topics', title: t('sections.catalog.tabs.topics'), icon: mdiTagMultiple, color: tabColor(catalogEdit.keyHasDiff('topics').value, topicsValid.value) },
         { key: 'datasetsMetadata', title: t('sections.catalog.tabs.datasetsMetadata'), icon: mdiFileDocumentEdit, color: tabColor(catalogEdit.keyHasDiff('datasetsMetadata').value, datasetsMetadataValid.value) },
         { key: 'licenses', title: t('sections.catalog.tabs.licenses'), icon: mdiCertificate, color: tabColor(catalogEdit.keyHasDiff('licenses').value, licensesValid.value) },
+        { key: 'projections', title: t('sections.catalog.tabs.projections'), icon: mdiEarth, color: tabColor(catalogEdit.keyHasDiff('projections').value, projectionsValid.value) },
         { key: 'privateVocabulary', title: t('sections.catalog.tabs.privateVocabulary'), icon: mdiBookAlphabet, color: tabColor(catalogEdit.keyHasDiff('privateVocabulary').value, privateVocabularyValid.value) }
       ]
     }
@@ -570,7 +639,7 @@ const sections = computed(() => {
   if (!$uiConfig.disablePublicationSites) {
     result.publicationSites = { title: t('sections.publicationSites.title') }
   }
-  if (showAgentChat.value || showCompat.value) {
+  if (showAgentChat.value || showCompat.value || showBin.value) {
     result.features = { title: t('sections.features.title') }
   }
   return result

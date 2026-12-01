@@ -7,6 +7,7 @@ import { i18nHttpError } from '../../misc/utils/i18n-errors.ts'
 import mime from 'mime-types'
 import config from '#config'
 import * as geo from './geo.ts'
+import { assertKnownProjection } from '../../projections/registry.ts'
 import * as datasetUtils from './index.ts'
 import * as extensions from './extensions.ts'
 import { checkConstraints } from './constraints.ts'
@@ -23,6 +24,8 @@ export const preparePatch = async (app: any, patch: any, dataset: any, sessionSt
   if (patch.image?.startsWith(config.publicUrl)) {
     patch.image = patch.image.slice(config.publicUrl.length)
   }
+
+  if ('projection' in patch) assertKnownProjection(patch.projection)
 
   patch.id = dataset.id
   patch.slug = patch.slug || dataset.slug

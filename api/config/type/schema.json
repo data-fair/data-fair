@@ -44,6 +44,7 @@
     "dateFormats",
     "dateTimeFormats",
     "defaultTimeZone",
+    "defaultProjections",
     "i18n",
     "observer",
     "agentkeepaliveOptions",
@@ -53,7 +54,9 @@
     "extensionUpdateDelay",
     "extensionsBatchSize",
     "apiKeysMaxDuration",
-    "apiKeysExpirationCron"
+    "apiKeysExpirationCron",
+    "binPurgeCron",
+    "orphanIndicesCron"
   ],
   "properties": {
     "mode": {
@@ -488,6 +491,10 @@
     "defaultTimeZone": {
       "type": "string"
     },
+    "defaultProjections": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "i18n": {
       "type": "object",
       "required": ["locales", "defaultLocale"],
@@ -549,6 +556,12 @@
       "type": "number"
     },
     "apiKeysExpirationCron": {
+      "type": "string"
+    },
+    "binPurgeCron": {
+      "type": "string"
+    },
+    "orphanIndicesCron": {
       "type": "string"
     }
   },

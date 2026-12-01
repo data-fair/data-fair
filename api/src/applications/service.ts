@@ -1,3 +1,4 @@
+import { notShelved } from '../bin/operations.ts'
 import mongo from '#mongo'
 import config from '#config'
 import moment from 'moment'
@@ -66,7 +67,7 @@ export const findApplications = async (locale: string, publicationSite: any, pub
     reqQuery.service = config.publicUrl + '/api/v1/remote-services/' + reqQuery.service
   }
 
-  const extraFilters = []
+  const extraFilters: any[] = [notShelved]
   if (asVisitorFilters) extraFilters.push(...asVisitorFilters)
 
   // the api exposed on a secondary domain should not be able to access resources outside of the owner account
@@ -171,6 +172,8 @@ export const syncDatasets = async (newApp: any, oldApp: any = {}) => {
 
 export const initNewApplication = async (body: any, owner: AccountKeys, user: { id: string }, id?: string) => {
   const application = { ...body }
+  // the bin marker is set by DELETE only (the body schema already refuses it, defense in depth)
+  delete application.shelved
   // a PUT create chooses the id: it is also the slug, as for datasets. Without a slug no _uniqueRefs is
   // set, and every such application of an owner collided on the (non-sparse) unique-refs index
   if (id) {
@@ -199,8 +202,8 @@ export const createApplication = async (ctx: ApplicationWriteContext, applicatio
   application.id = nanoid()
 
   if (application.initFrom) {
-    const parentApplication = await mongo.applications.findOne({ id: application.initFrom.application })
-    if (!parentApplication) throw new Error('[noretry] unknown initialization application ' + application.initFrom.application)
+    const parentApplication = await mongo.applications.findOne({ id: application.initFrom.application, ...notShelved })
+    if (!parentApplication) throw httpError(404, 'unknown initialization application ' + application.initFrom.application)
     // mongo findOne returns WithId<Application>, not Resource — cast bridges the gap
     const parentApplicationPermissions = permissions.list('applications', parentApplication as any, ctx.sessionState)
     if (!parentApplicationPermissions.includes('readDescription')) {
@@ -268,6 +271,8 @@ export const tryInsertApplication = async (ctx: ApplicationWriteContext, newAppl
 }
 
 export const replaceApplication = async (ctx: ApplicationWriteContext, existingApplication: Application, newApplication: any, isNew: boolean) => {
+  // the bin marker is set by DELETE only, never by a body (a shelved application 404s before here)
+  delete newApplication.shelved
   // preserve all readonly properties, the rest is overwritten
   for (const key of Object.keys(existingApplication)) {
     if (!(patchKeys as string[]).includes(key)) {
@@ -417,7 +422,8 @@ export const changeApplicationOwner = async (ctx: ApplicationWriteContext, appli
   return patchedApp! as Application
 }
 
-export const deleteApplication = async (ctx: ApplicationWriteContext, application: Application) => {
+/** The purge (bin) runs without a session and without the deletion notification, sent at shelving time. */
+export const deleteApplication = async (ctx: { sessionState?: SessionStateAuthenticated }, application: Application, opts: { notify?: boolean } = {}) => {
   const db = mongo.db
   await db.collection('applications').deleteOne({ id: application.id })
   await db.collection('journals').deleteOne({ type: 'application', id: application.id })
@@ -436,14 +442,15 @@ export const deleteApplication = async (ctx: ApplicationWriteContext, applicatio
 
   log.info(`deleted application ${application.slug} (${application.id})`, { code: 'df.applications.delete', ...resourceLogFields('applications', application) })
 
-  const sessionState = ctx.sessionState
-  await notifications.send({
-    ...notifications.eventTexts('applications.delete', { title: application.title, full: `${application.title} (${application.slug})` }),
-    topic: {
-      key: `data-fair:application-delete:${application.id}`
-    },
-    sender: application.owner
-  }, sessionState)
+  if (opts.notify !== false) {
+    await notifications.send({
+      ...notifications.eventTexts('applications.delete', { title: application.title, full: `${application.title} (${application.slug})` }),
+      topic: {
+        key: `data-fair:application-delete:${application.id}`
+      },
+      sender: application.owner
+    }, ctx.sessionState)
+  }
 
   await syncDatasets(application)
 }

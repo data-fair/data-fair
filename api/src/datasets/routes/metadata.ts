@@ -30,7 +30,8 @@ import * as limits from '../../limits/service.ts'
 import { syncDataset as syncRemoteService } from '../../remote-services/service.ts'
 import { reqPublicBaseUrl } from '../../misc/utils/public-base-url.ts'
 import { reqPublicationSite } from '../../misc/utils/publication-sites.ts'
-import { findDatasets, applyPatch, deleteDataset, changeDatasetOwner } from '../service.ts'
+import { findDatasets, applyPatch, deleteDatasetAndFragments, changeDatasetOwner } from '../service.ts'
+import { binActiveFor, shelveDataset } from '../../bin/service.ts'
 import { hasAttachmentField } from '../../integrity/service.ts'
 import { whoFromReq } from '../../integrity/who.ts'
 import * as fragmentsService from '../../fragments/service.ts'
@@ -38,6 +39,7 @@ import { fragmentWriteGuard } from '../../fragments/middlewares.ts'
 import { reqBypassPermissions } from '../../misc/utils/req-context.ts'
 import { preparePatch } from '../utils/patch.ts'
 import * as datasetUtils from '../utils/index.ts'
+import * as agentText from '../utils/agent-text.ts'
 import { tableSchema, jsonSchema, getSchemaBreakingChanges, schemasFullyCompatible, filterSchema } from '../utils/data-schema.ts'
 import { filterByContextualCardinality, filterByUniqueValues, createEsRequestOptions, hasDataFilters } from '../es/index.ts'
 import { manageESError } from './_es-error.ts'
@@ -168,7 +170,9 @@ export const registerMetadataRoutes = (router: Router) => {
     const dataset = clone(reqDataset(req))
     const full = can('datasets', dataset, 'readDescription', reqSession(req), permissions.reqBypassPermissions(req))
     const cleaned = clean(req as DfRequest, dataset)
-    res.status(200).send(full ? cleaned : safeDescription(cleaned))
+    const body = full ? cleaned : safeDescription(cleaned)
+    if (agentText.wantsAgentText(req.query)) body.agentText = agentText.describeDatasetText(req, body)
+    res.status(200).send(body)
   })
 
   // fillDescendants is required by prepareQuery when the contextual maxCardinality filter
@@ -186,7 +190,7 @@ export const registerMetadataRoutes = (router: Router) => {
     readDataset({
       acceptedStatuses: (patch, dataset) => {
         // accept different statuses of the dataset depending on the content of the patch
-        if (!dataset.isMetaOnly && (patch.schema || patch.virtual || patch.extensions || patch.publications || patch.projection)) {
+        if (!dataset.isMetaOnly && (patch.schema || patch.virtual || patch.extensions || patch.publications || patch.projection || patch.rest)) {
           return ['finalized', 'error']
         } else {
           return null
@@ -194,8 +198,9 @@ export const registerMetadataRoutes = (router: Router) => {
       }
     }),
     apiKeyMiddlewareWrite, rateLimiting.middleware,
+    // rest changes re-run the pipeline (history back-fill...): without the lock a running task overwrites their status
     lockDataset((patch: any) => {
-      return !!(patch.schema || patch.virtual || patch.extensions || patch.publications || patch.projection)
+      return !!(patch.schema || patch.virtual || patch.extensions || patch.publications || patch.projection || patch.rest)
     }),
     (req: Request, res: Response, next: NextFunction) => {
       if (descriptionHasBreakingChanges(req)) {
@@ -344,20 +349,12 @@ export const registerMetadataRoutes = (router: Router) => {
   router.delete('/:datasetId', readDataset({ acceptedStatuses: ['*'], alwaysDraft: true }), apiKeyMiddlewareAdmin, rateLimiting.middleware, permissions.middleware('delete', 'admin'), async (req, res) => {
     const dataset: any = reqDataset(req)
     const datasetFull: any = reqDatasetFull(req)
-
-    // fragments first: a failed fragment deletion leaves a still-consistent parent (spec §6)
-    await fragmentsService.deleteFragments(req.app, { sessionState: reqSessionAuthenticated(req) }, 'dataset', dataset.id, dataset.owner)
-
-    await deleteDataset(req.app, dataset)
-    if (dataset.draftReason && datasetFull.status !== 'draft') {
-      await deleteDataset(req.app, datasetFull)
+    const sessionState = reqSessionAuthenticated(req)
+    if (await binActiveFor(dataset.owner)) {
+      await shelveDataset(sessionState, dataset, datasetFull)
+    } else {
+      await deleteDatasetAndFragments({ sessionState }, dataset, datasetFull)
     }
-
-    log.info(`dataset deleted ${dataset.slug} (${dataset.id})`, { code: 'df.datasets.delete', ...resourceLogFields('datasets', dataset) })
-    await notifications.sendResourceEvent('datasets', datasetFull, reqSessionAuthenticated(req), 'delete')
-
-    await syncRemoteService({ ...datasetFull, masterData: null })
-    await updateTotalStorage(datasetFull.owner)
     res.sendStatus(204)
   })
 }

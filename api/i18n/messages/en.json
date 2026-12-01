@@ -12,6 +12,7 @@
 		"exceedLimitIndexed": "You exceeded your datasets volume limit.",
 		"exceedLimitNbDatasets": "You exceeded your number of datasets limit.",
 		"exceedLimitNbApplications": "You exceeded your number of applications limit.",
+		"shelvedRef": "A dataset or an application with this identifier is in the bin. An administrator must empty the bin or restore it first.",
 		"missingPermission": "You don't have the permission to perform this action.",
 		"exceedRateLimiting": "Too much requests in a small time interval for this API.",
 		"exceedComputeBudget": "The cumulated processing time of your requests exceeds the budget allowed on this API. Please wait before trying again, or reduce the cost of your requests.",
@@ -130,6 +131,7 @@
 		},
 		"settings": {
 			"duplicateTopicId": "The topics \"{{{first}}}\" and \"{{{second}}}\" have the same identifier",
+			"duplicateLicenseHref": "The licenses \"{{{first}}}\" and \"{{{second}}}\" have the same URL",
 			"reservedGroupKey": "The category \"{{{title}}}\" uses a reserved identifier",
 			"duplicateGroupKey": "The categories \"{{{first}}}\" and \"{{{second}}}\" have the same identifier"
 		},
@@ -263,6 +265,15 @@
 		},
 		"customMetadata": {
 			"unknown": "unknown custom metadata: {{{key}}}"
+		},
+		"bin": {
+			"notActive": "The bin is not active for this account",
+			"adminOnlyList": "Only administrators can see the bin",
+			"adminOnlyRestore": "Only administrators can restore from the bin",
+			"adminOnlyPurge": "Only administrators can permanently delete from the bin",
+			"unknownItem": "Unknown resource in the bin",
+			"purging": "This resource is being permanently deleted, it can no longer be restored",
+			"parentShelved": "This resource is a fragment of a resource that is itself in the bin, restore the parent resource first"
 		}
 	},
 	"appRequire": {
@@ -446,6 +457,14 @@
 			"delete": {
 				"title": "Dataset {{{label}}} deleted",
 				"body": "The dataset {{{label}}} was deleted."
+			},
+			"shelve": {
+				"title": "Dataset {{{label}}} moved to the bin",
+				"body": "The dataset {{{label}}} was moved to the bin."
+			},
+			"restore": {
+				"title": "Dataset {{{label}}} restored from the bin",
+				"body": "The dataset {{{label}}} was restored from the bin."
 			}
 		},
 		"applications": {
@@ -488,6 +507,14 @@
 			"write-keys": {
 				"title": "Protection key of the application {{{label}}} defined",
 				"body": "A protection key was defined on the application {{{label}}}."
+			},
+			"shelve": {
+				"title": "Application {{{label}}} moved to the bin",
+				"body": "The application {{{label}}} was moved to the bin."
+			},
+			"restore": {
+				"title": "Application {{{label}}} restored from the bin",
+				"body": "The application {{{label}}} was restored from the bin."
 			}
 		},
 		"settings": {

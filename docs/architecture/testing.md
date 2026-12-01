@@ -96,6 +96,9 @@ tests/
   raising a timeout, so slowness stays visible
 - `clean()` fails, listing the tasks still running, when the worker is not idle after 20 s: the
   test before it leaked work. `checkPendingTasks()` in `afterEach` has a 10 s budget
+- `setConfig()` changes the config of the API process only: the worker tasks run in piscina threads
+  (`api/src/workers/tasks.ts`) with their own copy, so it cannot change how a task like `indexLines`
+  behaves. To make a worker task fail, give it data it refuses (a unique constraint, a broken file)
 - `goToWithAuth(url, user, { org, dep, adminMode })` logs in through simple-directory's API, once per
   user and account per worker (again after 10 min, the id_token lasts 15). Pages never send the
   session keepalive (a future `sd-keepalive` in localStorage), so the single-use exchange token is
@@ -109,6 +112,18 @@ API restarted during the test (nodemon reacting to an edit in the checkout), an 
 "the API restarted during this test, re-run it: not a regression", printed under the failure.
 - Tests interact with the API via HTTP (no direct DB access from tests)
 - Import utilities from `tests/support/`
+- The agent surface golden (`tests/fixtures/agent-surface.json`, checked by
+  `tests/features/agent-tools/api-docs-agent-surface.unit.spec.ts`) also holds the schemas of
+  `api/types/**/schema.js`: editing a property description there fails the unit project. Run the
+  whole `--project=unit` suite after such an edit, and if only the golden differs, regenerate it with
+  `UPDATE_GOLDEN=1` and check the diff is just that text
+- Dev and tests run with `filesStorage: 'fs'` (`api/config/development.mjs`), so code that reads
+  an uploaded file from the local disk passes every test and fails in production on S3. On a file
+  update, `_handleFile` (`api/src/datasets/utils/upload.ts`) streams the upload straight into the
+  storage backend with no local copy (only a dataset creation goes through a local tmp file): compute
+  what you need while the upload streams (like its `md5Tee`) or read back through `filesStorage`.
+  The specs exercising S3 are in `tests/features/infra/` (`files-storage-s3.api.spec.ts`,
+  `s3-*.spec.ts`) and `tests/features/integrity/`
 
 ## Quality gates
 
@@ -124,6 +139,7 @@ runs what is worth its cost there:
 | push | `.husky/pre-push` → `dev/pre-push.sh` | type ratchet, all unit tests, the `@smoke` api/e2e set, and the api/e2e spec files changed since `origin/master` |
 | push | `commits.yml` | docker build + staging deploy only, no quality checks |
 | pull request | `pull-requests.yml` → `reuse-quality.yml` | the full gate: lint, type ratchet, builds, UI types, audit, and the whole unit/api/e2e suite (unit in the static job, api and two e2e shards in three parallel jobs) |
+| draft or `staging` pull request | `pull-requests.yml` → `reuse-quality.yml` (`smoke: true`) | builds + the `@smoke` api/e2e set in one job, no static job; the full gate runs once the pull request is ready for review and no longer labeled `staging` |
 | release tag | `releases.yml` → `reuse-quality.yml` | the full gate, before building the image |
 | nightly | `nightly.yml` → `reuse-quality.yml` | the full gate on master without retries, its e2e tests on one browser engine per night (chromium, firefox, webkit in turn; pull requests stay on chromium), skipped when this master commit already passed a night on that engine |
 
@@ -142,7 +158,8 @@ in three parallel jobs, each a fresh runner with every docker service, a dev API
 only the Playwright browser binaries are cached between runs. The jobs split by project first:
 `--shard` over the whole suite follows the file order, and its 3 shards came out at 16 s /
 2.6 min / 23.9 min. e2e alone (~15-20 min against ~12 for api) is then halved. On a failure a job uploads `test-results/` and `dev/logs/` as
-an artifact. A new push on a pull request cancels its running checks.
+an artifact. A new push on a pull request cancels its running checks, as does a switch between
+the smoke set and the full gate (marked ready for review, `staging` label added or removed).
 
 **Map tests expected to fail on Firefox in CI.** The embed map tests that need the map to
 render (`dataset-map.e2e.spec.ts` legend test, `dataset-map-popup.e2e.spec.ts`) are marked

@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "datafair_list_account_datasets",
-      "description": "List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, and last update.",
+      "description": "List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, last update, and for an editable dataset its editPage: the page where its rows are added and corrected, to give to the person.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -37,7 +37,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, slug, title, summary, count, status, updatedAt, page. detailed: every field."
+            "description": "concise: id, slug, title, summary, count, status, updatedAt, page, editPage. detailed: every field."
           }
         },
         "additionalProperties": false
@@ -253,7 +253,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, slug, title, summary, description, page, count, keywords, origin, license, topics, spatial, temporal, frequency, bbox, timePeriod, publicationSites, schema. detailed: every field."
+            "description": "concise: id, slug, title, summary, description, page, editPage, count, status, keywords, origin, license, topics, spatial, temporal, frequency, bbox, timePeriod, publicationSites, schema. detailed: every field."
           }
         },
         "additionalProperties": false,
@@ -383,7 +383,7 @@
     },
     {
       "name": "datafair_delete_dataset",
-      "description": "Delete a dataset permanently, with its data. The datasets and applications attached to it (partOf) are deleted too. Irreversible.",
+      "description": "Delete a dataset, with its data. The datasets and applications attached to it (partOf) are deleted too. If the organization bin is active, the item is moved to the bin and an admin can restore it; otherwise irreversible.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -447,7 +447,7 @@
           },
           "body": {
             "type": "object",
-            "description": "The request body. Properties (`?` marks optional):\n\nslug?: string | null — Identifier of the dataset, usually a slug for URL readability (unique inside the…\ntitle?: string — Short title of the dataset\nsummary?: string | null — Short description of the dataset\ndescription?: string | null — Detailed description of the dataset\nimage?: string | null — URL of an image used as thumbnail\nspatial?: string | null — Geographic coverage\ntemporal?: object | null — Temporal coverage\nkeywords?: string[] | null — Keywords\nsearchTerms?: string | null — Free text used only by the catalog search, never displayed: synonyms, acronyms w…\nfrequency?: \"\"|\"irregular\"|\"continuous\"|\"daily\"|\"threeTimesAWeek\"|\"semiweekly\"|\"weekly\"|\"threeTimesAMonth\"|… (18 values) | null — Update frequency\ncreator?: string | null — Producer\nmodified?: string | null — Date the data was modified at its source, when it differs from the date it was l…\nattachments?: object[] | null\nprimaryKey?: string[] | null — List of properties of the schema used as unique primary key for each line\nschema?: object[] | null — JSON schema properties of the fields\nprojection?: object | null — The cartographic projection of this dataset. Refers to the list of supported pro…\nconformsTo?: object | null — Reference to an external schema or standard the dataset conforms to.\nlicense?: object | null — License\norigin?: string | null — Address of the page where the original data is published, for example on the pro…\nconstraints?: object | object[] | null — Validation constraints at the dataset level, beyond the validations of each colu…\nextensions?: object[] | null — Definition of the extensions applied to this dataset\nrequestedPublicationSites?: string[] | null — References to all sites the dataset would be exposed in if validated by an admin…\nattachmentsAsImage?: boolean | null — Set to true to use attached files as illustrations of the line\nvirtual?: object | null — A configuration object dedicated to virtual datasets.\nrest?: object | null — A configuration object dedicated to REST datasets.\ntopics?: object[] | null — Topics\nrelatedDatasets?: object[] | null — Other related datasets (same topic, similar structure, or other criteria) sugges…\nthumbnails?: object | null\nextras?: object | null — An object for extra content from client services of data-fair\ncustomMetadata?: object | null — Values of the custom metadata defined in the owner settings (datasetsMetadata.cu…\nanalysis?: object | null\nnonBlockingValidation?: boolean | null"
+            "description": "The request body. Properties (`?` marks optional):\n\nslug?: string | null — Identifier of the dataset, usually a slug for URL readability (unique inside the…\ntitle?: string — Short title of the dataset\nsummary?: string | null — Short description of the dataset\ndescription?: string | null — Detailed description of the dataset\nimage?: string | null — URL of an image used as thumbnail\nspatial?: string | null — Geographic coverage\ntemporal?: object | null — Temporal coverage\nkeywords?: string[] | null — Keywords\nsearchTerms?: string | null — Free text used only by the catalog search, never displayed: synonyms, acronyms w…\nfrequency?: \"\"|\"irregular\"|\"continuous\"|\"daily\"|\"threeTimesAWeek\"|\"semiweekly\"|\"weekly\"|\"threeTimesAMonth\"|… (18 values) | null — Update frequency\ncreator?: string | null — Producer\nmodified?: string | null — Date the data was modified at its source, when it differs from the date it was l…\nattachments?: object[] | null\nprimaryKey?: string[] | null — List of properties of the schema used as unique primary key for each line\nschema?: object[] | null — JSON schema properties of the fields\nprojection?: object | null — The cartographic projection of this dataset. Refers to the EPSG registry, see GE…\nconformsTo?: object | null — Reference to an external schema or standard the dataset conforms to.\nlicense?: object | null — License\norigin?: string | null — Address of the page where the original data is published, for example on the pro…\nconstraints?: object | object[] | null — Validation constraints at the dataset level, beyond the validations of each colu…\nextensions?: object[] | null — Definition of the extensions applied to this dataset\nrequestedPublicationSites?: string[] | null — References to all sites the dataset would be exposed in if validated by an admin…\nattachmentsAsImage?: boolean | null — Set to true to use attached files as illustrations of the line\nvirtual?: object | null — A configuration object dedicated to virtual datasets.\nrest?: object | null — A configuration object dedicated to REST datasets.\ntopics?: object[] | null — Topics\nrelatedDatasets?: object[] | null — Other related datasets (same topic, similar structure, or other criteria) sugges…\nthumbnails?: object | null\nextras?: object | null — An object for extra content from client services of data-fair\ncustomMetadata?: object | null — Values of the custom metadata defined in the owner settings (datasetsMetadata.cu…\nanalysis?: object | null\nnonBlockingValidation?: boolean | null"
           },
           "datasetTitle": {
             "type": "string",
@@ -743,13 +743,22 @@
     },
     {
       "name": "datafair_describe_application",
-      "description": "Get the metadata and configuration of an application: title, description, base application, the datasets its configuration uses, publication status.",
+      "description": "Get the metadata of an application: title, summary, base application, status, and its links (page, exposedUrl). Its configuration is not part of the result.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "applicationId": {
             "type": "string",
             "description": "The \"id\" of a datafair_list_account_applications result."
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "default": "concise",
+            "description": "concise: id, slug, title, summary, url, page, exposedUrl, baseApp, status. detailed: every field."
           }
         },
         "additionalProperties": false,
@@ -808,7 +817,7 @@
     },
     {
       "name": "datafair_delete_application",
-      "description": "Delete an application permanently. The datasets and applications attached to it (partOf) are deleted too. Irreversible.",
+      "description": "Delete an application. The datasets and applications attached to it (partOf) are deleted too. If the organization bin is active, the item is moved to the bin and an admin can restore it; otherwise irreversible.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1413,7 +1422,7 @@
     },
     {
       "name": "datafair_search_data",
-      "description": "Retrieve dataset rows matching filters and/or full-text search. Do NOT use it to compute statistics — use datafair_aggregate_data or datafair_calculate_metric. Paginate with the \"after\" value returned as next.",
+      "description": "Retrieve dataset rows matching filters and/or full-text search. Do NOT use it to compute statistics — use datafair_aggregate_data or datafair_calculate_metric. Paginate with the \"after\" value the result gives for its next page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1423,7 +1432,7 @@
           },
           "after": {
             "type": "string",
-            "description": "Pagination en profondeur : la valeur à passer est celle du paramètre `after` de l'URL **next** du résultat précédent.\n\n*Automatiquement renseigné par la propriété **next** du résultat de la requête précédente.*"
+            "description": "Deep pagination: the after value of the previous result's next page, given as is."
           },
           "size": {
             "default": 12,
@@ -2307,7 +2316,7 @@
     {
       "name": "datafair-workflow",
       "description": "How to explore datasets: find them, read their schema, then search rows, aggregate or compute metrics. Read it before querying data.",
-      "digest": "sha256:9383ad730105d54365259b89152826e1c1e05f4ed91be9ec430961e5c79b75cf"
+      "digest": "sha256:881d71780a1e16040c4a10bfe994eabdd4ca8727cf7801824cfe29a4d26ecafe"
     }
   ],
   "guides": []

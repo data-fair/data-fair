@@ -55,7 +55,8 @@ export const findFragments = async (type: PartOf['type'], id: string, owner: Own
 export const preparePartOf = async (resourceType: FragmentResourceType, fragment: FragmentLike, partOf: PartOf, sessionState: SessionState) => {
   const parent = await getParent(partOf)
   const parentType = partOfCollectionName(partOf.type)
-  if (!parent || !permissions.can(parentType, parent as any, 'readDescription', sessionState)) {
+  // a parent in the bin reads as missing (getParent stays raw: the purge needs it)
+  if (!parent || parent.shelved || !permissions.can(parentType, parent as any, 'readDescription', sessionState)) {
     throw i18nHttpError(404, 'errors.fragments.unknownParent', { type: partOf.type, id: partOf.id })
   }
   // An application fragment's configuration declares the operations it grants, in application
@@ -211,7 +212,7 @@ export const changeFragmentsOwner = async (ctx: { sessionState: SessionStateAuth
  * Delete every fragment of a parent through the full service deletes (journal, index, files, keys).
  * Dynamic imports: datasets/service and applications/service both import this module.
  */
-export const deleteFragments = async (app: any, ctx: { sessionState: SessionStateAuthenticated }, parentType: PartOf['type'], parentId: string, parentOwner: OwnerLike) => {
+export const deleteFragments = async (app: any, ctx: { sessionState?: SessionStateAuthenticated }, parentType: PartOf['type'], parentId: string, parentOwner: OwnerLike, opts: { notify?: boolean } = {}) => {
   const { datasets, applications } = await findFragments(parentType, parentId, parentOwner)
   if (datasets.length) {
     const { deleteDataset, mergeDraft } = await import('../datasets/service.ts')
@@ -238,6 +239,6 @@ export const deleteFragments = async (app: any, ctx: { sessionState: SessionStat
   }
   if (applications.length) {
     const { deleteApplication } = await import('../applications/service.ts')
-    for (const application of applications) await deleteApplication(ctx, application as any)
+    for (const application of applications) await deleteApplication(ctx, application as any, opts)
   }
 }

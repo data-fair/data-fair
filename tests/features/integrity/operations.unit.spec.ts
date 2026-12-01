@@ -488,7 +488,7 @@ test('shouldNotify: alerts on entry, re-alerts only past the window, silent when
 // ---------------------------------------------------------------------------------------------
 
 const COVERED_TOP_LEVEL = [
-  'id', 'slug', 'href', 'page', 'title', 'summary', 'description', 'image', 'spatial', 'temporal',
+  'id', 'slug', 'href', 'page', 'editPage', 'title', 'summary', 'description', 'image', 'spatial', 'temporal',
   'keywords', 'frequency', 'creator', 'modified', 'visibility', 'file', 'originalFile',
   'attachments', 'createdAt', 'owner', 'primaryKey', 'schema', 'bbox', 'timePeriod', 'timeZone',
   'projection', 'conformsTo', 'license', 'origin', 'constraints', 'extensions', 'masterData',

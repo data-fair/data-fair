@@ -317,8 +317,20 @@
           :model-value="tab"
           class="pa-4"
         >
-          <v-tabs-window-item value="traceability">
+          <v-tabs-window-item
+            v-if="$uiConfig.eventsIntegration"
+            value="traceability"
+          >
             <event-traceability
+              resource-type="application"
+              :resource-id="application.id"
+            />
+          </v-tabs-window-item>
+          <v-tabs-window-item
+            v-if="$uiConfig.metricsIntegration"
+            value="audience"
+          >
+            <metrics-audience
               resource-type="application"
               :resource-id="application.id"
             />
@@ -437,7 +449,7 @@
               {{ t('deleteApp') }}
             </div>
             <div class="text-body-medium text-medium-emphasis">
-              {{ t('deleteAppDesc') }}
+              {{ binShelves ? t('deleteAppBinDesc', { n: binSettings.retentionDays.value }) : t('deleteAppDesc') }}
             </div>
             <template #append>
               <v-btn
@@ -481,7 +493,18 @@
         :loading="confirmRemove.loading.value ? 'warning' : undefined"
       >
         <v-card-text>
-          {{ t('deleteMsg', { title: application?.title }) }}
+          <template v-if="binShelves">
+            <p>{{ t('deleteBinMsg', { title: application?.title }) }}</p>
+            <p class="mt-2">
+              {{ t('deleteBinInaccessible') }}
+            </p>
+            <p class="mt-2">
+              {{ t('deleteBinRestore', { n: binSettings.retentionDays.value }) }}
+            </p>
+          </template>
+          <template v-else>
+            {{ t('deleteMsg', { title: application?.title }) }}
+          </template>
           <v-alert
             v-if="nbFragments"
             type="warning"
@@ -551,6 +574,7 @@ fr:
   integration: Intégrer dans un site
   tracking: Suivi
   traceability: Traçabilité
+  audience: Audience
   notifications: Notifications
   webhooks: Webhooks
   upgradeAvailable: "Version {version} disponible"
@@ -577,6 +601,10 @@ fr:
   deleteApp: Supprimer l'application
   deleteAppSuccess: L'application a bien été supprimée.
   deleteAppDesc: La suppression est définitive et la configuration ne pourra pas être récupérée.
+  deleteAppBinDesc: L'application sera placée dans la corbeille, un administrateur pourra la restaurer pendant {n} jours.
+  deleteBinMsg: Voulez-vous vraiment supprimer l'application "{title}" ?
+  deleteBinInaccessible: L'application sera placée dans la corbeille et deviendra immédiatement inaccessible (portails, intégrations, pages de visualisation).
+  deleteBinRestore: Un administrateur pourra la restaurer pendant {n} jours, après quoi elle sera définitivement supprimée.
   deleteMsg: Voulez-vous vraiment supprimer l'application "{title}" ? La suppression est définitive et la configuration de l'application ne pourra pas être récupérée.
   yes: Oui
   no: Non
@@ -603,6 +631,7 @@ en:
   integration: Embed in a website
   tracking: Tracking
   traceability: Traceability
+  audience: Audience
   notifications: Notifications
   webhooks: Webhooks
   upgradeAvailable: "Version {version} available"
@@ -629,6 +658,10 @@ en:
   deleteApp: Delete application
   deleteAppSuccess: Application was deleted successfully.
   deleteAppDesc: Deletion is permanent and configuration cannot be recovered.
+  deleteAppBinDesc: The application will be moved to the bin, an admin will be able to restore it for {n} days.
+  deleteBinMsg: Do you really want to delete the application "{title}"?
+  deleteBinInaccessible: The application will be moved to the bin and will immediately become inaccessible (portals, embeds, visualization pages).
+  deleteBinRestore: An admin will be able to restore it for {n} days, after which it will be permanently deleted.
   deleteMsg: Do you really want to delete the application "{title}"? Deletion is permanent and the application configuration cannot be recovered.
   yes: Yes
   no: No
@@ -640,7 +673,7 @@ import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import { useAgentLeaveGuard } from '~/composables/use-agent-leave-guard'
 import { useTheme } from 'vuetify'
-import { mdiAccountSwitch, mdiBell, mdiCancel, mdiClipboardTextClock, mdiCloudKey, mdiCodeTags, mdiDatabase, mdiDelete, mdiImageMultiple, mdiInformation, mdiPaperclip, mdiPresentation, mdiPuzzle, mdiSecurity, mdiSquareEditOutline, mdiWebhook } from '@mdi/js'
+import { mdiAccountSwitch, mdiBell, mdiCancel, mdiChartBar, mdiClipboardTextClock, mdiCloudKey, mdiCodeTags, mdiDatabase, mdiDelete, mdiImageMultiple, mdiInformation, mdiPaperclip, mdiPresentation, mdiPuzzle, mdiSecurity, mdiSquareEditOutline, mdiWebhook } from '@mdi/js'
 import informationsSvg from '~/assets/svg/data-process-two-color.svg?raw'
 import checklistSvg from '~/assets/svg/checklist-two-color.svg?raw'
 import creativeSvg from '~/assets/svg/creative-process-two-color.svg?raw'
@@ -650,9 +683,14 @@ import securitySvg from '~/assets/svg/security-two-color.svg?raw'
 import { useApplicationVersions } from '~/composables/application/versions'
 import { useApplicationWatch } from '~/composables/application/watch'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
+import { useBinSettings } from '~/composables/use-bin-settings'
 import { useAgentApplicationMetadataTools } from '~/composables/application/agent-metadata-tools'
 import { useAgentApplicationPageGuidance } from '~/composables/application/agent-page-guidance-tools'
 import { $uiConfig, $apiPath } from '~/context'
+import { usePermissions } from '~/composables/use-permissions'
+
+// the audience is reserved to the admins and contributors of the active account (metrics checks it too)
+const { canContribDep } = usePermissions()
 
 const { t, locale } = useI18n()
 const route = useRoute<'/application/[id]/'>()
@@ -718,6 +756,11 @@ const cancelMetadata = () => {
 const showUpgradeDialog = ref(false)
 const showOwnerDialog = ref(false)
 const showDeleteDialog = ref(false)
+
+// with the bin of the owner organization active, a deletion shelves the application
+const session = useSession()
+const binSettings = useBinSettings()
+const binShelves = computed(() => binSettings.active.value && application.value?.owner.type === 'organization' && application.value.owner.id === session.account.value?.id)
 const upgrading = ref(false)
 
 // Fetch additional data once application is loaded
@@ -860,15 +903,21 @@ const sections = computedDeepDiff(() => {
     result.share = { title: t('share'), tabs: shareTabs, agentDesc: 'Access control and publication settings for this application.' }
   }
 
+  const activityTabs = []
+  if ($uiConfig.eventsIntegration && can('readJournal')) {
+    activityTabs.push({ key: 'traceability', title: t('traceability'), icon: mdiClipboardTextClock, agentDesc: 'Audit trail of user actions on this application (who did what, when).' })
+  }
+  if ($uiConfig.metricsIntegration && can('readJournal') && canContribDep.value) {
+    activityTabs.push({ key: 'audience', title: t('audience'), icon: mdiChartBar, agentDesc: 'Audience of this application over a period, from the metrics service: openings, API calls sent from its pages and the volume they loaded, their history, the datasets it reads, and the openings by calling site, user category and consumer.' })
+  }
   if ($uiConfig.eventsIntegration) {
-    const activityTabs = []
-    if (can('readJournal')) {
-      activityTabs.push({ key: 'traceability', title: t('traceability'), icon: mdiClipboardTextClock, agentDesc: 'Audit trail of user actions on this application (who did what, when).' })
-    }
     activityTabs.push({ key: 'notifications', title: t('notifications'), icon: mdiBell, agentDesc: 'Subscribe to in-app / email notifications for events on this application.' })
     if (can('setPermissions')) {
       activityTabs.push({ key: 'webhooks', title: t('webhooks'), icon: mdiWebhook, agentDesc: 'Configure webhooks fired on events for this application.' })
     }
+  }
+  // the audience does not depend on the events integration
+  if (activityTabs.length) {
     result.activity = { title: t('tracking'), tabs: activityTabs, agentDesc: 'Activity tracking for this application.' }
   }
 
@@ -878,6 +927,12 @@ const sections = computedDeepDiff(() => {
 
   return result
 })
+
+// v-tabs highlights the first tab when the default one is missing (traceability without the events
+// integration) but leaves the window on the missing one
+watch(() => sections.value.activity?.tabs, (tabs) => {
+  if (tabs?.length && !tabs.some((tab: any) => tab.key === activityTab.value)) activityTab.value = tabs[0].key
+}, { immediate: true })
 
 const tocSections = computed(() => {
   return Object.entries(sections.value).map(([id, s]) => ({

@@ -426,6 +426,29 @@ export default {
         }
       }
     },
+    projections: {
+      type: 'array',
+      title: 'Map projections',
+      'x-i18n-title': {
+        fr: 'Projections cartographiques'
+      },
+      description: 'The projections offered when choosing the projection of a dataset. Without a list of its own, an organization uses the default list of the platform. Imports and conversions accept any EPSG code.',
+      'x-i18n-description': {
+        fr: "Les projections proposées pour choisir la projection d'un jeu de données. Sans liste propre, une organisation utilise la liste par défaut de la plateforme. Les imports et conversions acceptent tout code EPSG."
+      },
+      items: { type: 'string' },
+      layout: {
+        getItems: {
+          // context.apiPath is given by the settings component, it includes the site path prefix
+          // eslint-disable-next-line no-template-curly-in-string
+          url: { type: 'js-tpl', expr: '${context.apiPath}/projections?q={q}', pure: true },
+          // a selected code missing from the fetched items comes as the bare code string
+          itemKey: 'typeof item === "string" ? item : item.code',
+          itemTitle: 'typeof item === "string" ? item : item.code + " " + item.title'
+        },
+        props: { clearable: true }
+      }
+    },
     topics: {
       type: 'array',
       title: 'Topics',
@@ -828,6 +851,16 @@ export default {
             items: { type: 'string' }
           }
         }
+      }
+    },
+    bin: {
+      type: 'object',
+      title: 'Bin',
+      description: 'Corbeille des jeux de données et applications, activée au niveau de l\'organisation uniquement.',
+      additionalProperties: false,
+      properties: {
+        active: { type: 'boolean', default: false, description: 'Les suppressions sont d\'abord placées dans la corbeille.' },
+        retentionDays: { type: 'integer', minimum: 1, default: 30, description: 'Nombre de jours avant suppression définitive.' }
       }
     }
   }

@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "test",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::3943" } },
+"features": [
+{ "type": "Feature", "properties": { "prop": 1 }, "geometry": { "type": "Point", "coordinates": [ 1771050.416, 2267026.799 ] } }
+]
+}

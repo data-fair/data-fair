@@ -55,6 +55,7 @@ const linesSelection: Record<string, AgentParamOverride> = {
   collapse: { exclude: true },
   arrays: { exclude: true },
   truncate: { exclude: true },
+  agent_text: { exclude: true },
   sort: { description: 'Array of column keys to sort by, one per element. Prefix a key with - for descending.' },
   select: { description: 'Column keys to include in the response, as an array. Use column keys from datafair_describe_dataset. If omitted, all columns are returned.' },
   ...queryParams
@@ -135,7 +136,7 @@ export const operations = {
   listDatasets: {
     name: 'list_account_datasets',
     title: { fr: 'Lister les jeux de données du compte', en: 'List the account\'s datasets' },
-    description: 'List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, and last update.',
+    description: 'List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, last update, and for an editable dataset its editPage: the page where its rows are added and corrected, to give to the person.',
     params: {
       q: { description: 'French keywords for full-text search (simple terms, not sentences). Examples: "élus", "DPE", "entreprises"' },
       publicationSites: publicationSitesFilter('datasets'),
@@ -156,8 +157,9 @@ export const operations = {
       queryable: { exclude: true },
       visibility: { exclude: true }
     },
-    fixed: { mine: 'true', select: 'id,slug,title,summary,topics,count,status,updatedAt,page' },
-    response: { rows: '/results', concise: ['id', 'slug', 'title', 'summary', 'count', 'status', 'updatedAt', 'page'], detailed: true }
+    // isRest: the API sets editPage from it
+    fixed: { mine: 'true', select: 'id,slug,title,summary,topics,count,status,updatedAt,page,isRest' },
+    response: { rows: '/results', concise: ['id', 'slug', 'title', 'summary', 'count', 'status', 'updatedAt', 'page', 'editPage'], detailed: true }
   },
   listCatalogDatasets: {
     name: 'list_datasets',
@@ -179,24 +181,32 @@ export const operations = {
     name: 'describe_dataset',
     title: { fr: 'Décrire un jeu de données', en: 'Describe a dataset' },
     description: 'Get detailed metadata and column schema for a dataset: title, description, license, topics, row count, geo/temporal coverage and every column with its type, concept and enum values. Call datafair_search_data with size=3 afterwards to see sample rows.',
-    params: { id: datasetId },
+    params: { id: datasetId, agent_text: { exclude: true } },
+    // the text the model reads is the API's agentText (status, geo and time, editing, the schema as a
+    // table); the projected body stays the structuredContent of scripts
+    fixed: { agent_text: 'true' },
     response: {
-      concise: ['id', 'slug', 'title', 'summary', 'description', 'page', 'count', 'keywords', 'origin', 'license', 'topics', 'spatial', 'temporal', 'frequency', 'bbox', 'timePeriod', 'publicationSites', 'schema'],
-      detailed: true
+      concise: ['id', 'slug', 'title', 'summary', 'description', 'page', 'editPage', 'count', 'status', 'keywords', 'origin', 'license', 'topics', 'spatial', 'temporal', 'frequency', 'bbox', 'timePeriod', 'publicationSites', 'schema'],
+      detailed: true,
+      text: '/agentText'
     }
   },
   readLines: [
     {
       name: 'search_data',
       title: { fr: 'Rechercher des lignes de données', en: 'Search data rows' },
-      description: 'Retrieve dataset rows matching filters and/or full-text search. Do NOT use it to compute statistics — use datafair_aggregate_data or datafair_calculate_metric. Paginate with the "after" value returned as next.',
+      description: 'Retrieve dataset rows matching filters and/or full-text search. Do NOT use it to compute statistics — use datafair_aggregate_data or datafair_calculate_metric. Paginate with the "after" value the result gives for its next page.',
       params: {
         ...linesSelection,
+        after: { description: 'Deep pagination: the after value of the previous result\'s next page, given as is.' },
         size: { default: 12, maximum: 100 },
         format: { exclude: true }
       },
-      fixed: { hint: 'true' },
-      response: { rows: '/results', hints: '/meta/hints' }
+      // the text the model reads is the API's agentText (rows, filter query, table/map links); the
+      // projected body stays the structuredContent of scripts. No hint=true: the performance advice
+      // names parameters the tool lacks (count, agg_size); the correctness hints come without it
+      fixed: { agent_text: 'true' },
+      response: { rows: '/results', hints: '/meta/hints', text: '/agentText' }
     },
     {
       name: 'export_data',
@@ -248,8 +258,8 @@ export const operations = {
       hint: { exclude: true },
       ...queryParams
     },
-    fixed: { hint: 'true', size: '0' },
-    response: { rows: '/aggs', concise: ['value', 'total', 'metric'], hints: '/meta/hints' }
+    fixed: { size: '0', agent_text: 'true' },
+    response: { rows: '/aggs', concise: ['value', 'total', 'metric'], hints: '/meta/hints', text: '/agentText' }
   },
   getMetricAgg: {
     name: 'calculate_metric',
@@ -263,7 +273,8 @@ export const operations = {
       q: qFilter,
       ...queryParams
     },
-    response: { rows: '/metric' }
+    fixed: { agent_text: 'true' },
+    response: { rows: '/metric', text: '/agentText' }
   },
   downloadOriginalData: {
     name: 'download_dataset_file',
@@ -320,7 +331,7 @@ export const operations = {
     name: 'delete_dataset',
     annotations: { openWorldHint: false },
     title: { fr: 'Supprimer un jeu de données', en: 'Delete a dataset' },
-    description: 'Delete a dataset permanently, with its data. The datasets and applications attached to it (partOf) are deleted too. Irreversible.',
+    description: 'Delete a dataset, with its data. The datasets and applications attached to it (partOf) are deleted too. If the organization bin is active, the item is moved to the bin and an admin can restore it; otherwise irreversible.',
     params: { id: datasetId }
   },
   getDatasetPermissions: {
@@ -362,8 +373,10 @@ export const operations = {
     name: 'describe_application',
     annotations: { openWorldHint: false },
     title: { fr: 'Décrire une application', en: 'Describe an application' },
-    description: 'Get the metadata and configuration of an application: title, description, base application, the datasets its configuration uses, publication status.',
-    params: { id: applicationId }
+    description: 'Get the metadata of an application: title, summary, base application, status, and its links (page, exposedUrl). Its configuration is not part of the result.',
+    params: { id: applicationId },
+    // baseApp keeps its id, url and meta (its title) here: its datasetsFilters are excluded in api-docs.ts
+    response: { concise: ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status'], detailed: true }
   },
   patchApplication: [
     {
@@ -399,7 +412,7 @@ export const operations = {
     name: 'delete_application',
     annotations: { openWorldHint: false },
     title: { fr: 'Supprimer une application', en: 'Delete an application' },
-    description: 'Delete an application permanently. The datasets and applications attached to it (partOf) are deleted too. Irreversible.',
+    description: 'Delete an application. The datasets and applications attached to it (partOf) are deleted too. If the organization bin is active, the item is moved to the bin and an admin can restore it; otherwise irreversible.',
     params: { id: applicationId },
     labels: applicationLabels
   }

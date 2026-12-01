@@ -18,7 +18,10 @@ test.describe('admin pages', () => {
   test('displays info page with status and services', async ({ page, goToAsAdmin }) => {
     await goToAsAdmin('/data-fair/admin/info')
     await expect(page.getByText('Statut :')).toBeVisible({ timeout: 10000 })
-    await expect(page.getByText('Data Fair - Back Office')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('columnheader', { name: 'Version installée' })).toBeVisible({ timeout: 10000 })
+    const row = page.getByRole('row', { name: /data-fair - Back Office/ })
+    await expect(row).toBeVisible({ timeout: 10000 })
+    await expect(row.getByRole('progressbar')).toHaveCount(0, { timeout: 10000 })
   })
 
   test('displays errors page listing datasets in error', async ({ page, goToAsAdmin }) => {

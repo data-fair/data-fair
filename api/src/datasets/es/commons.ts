@@ -203,6 +203,14 @@ export const applyCollapse = (esQuery: any, dataset: any, query: Record<string, 
 
 export const maxQLength = 1000
 
+/**
+ * An agent's read (agent_text=true, the MCP tools): without a select, its rows leave out the internal columns,
+ * which address nothing it can use (`_id` addresses a row: a select naming it keeps it). The MCP tools return
+ * the rows beside the text, so both say the same.
+ */
+const isAgentRead = (query: Record<string, any>) => query.agent_text === 'true'
+const agentHiddenKeys = ['_i', '_rand']
+
 export const prepareQuery = (dataset: any, query: Record<string, any>, qFields?: string[], sqsOptions: any = {}, qsAsFilter?: boolean, ignoreInvalidQS?: boolean) => {
   const esQuery: any = {}
   qFields = qFields || (query.q_fields && query.q_fields.split(','))
@@ -250,10 +258,11 @@ export const prepareQuery = (dataset: any, query: Record<string, any>, qFields?:
 
   // Select fields to return
   const fields = dataset.schema.map((f: any) => f.key)
-  // do not include by default heavy calculated fields used for indexing geo data
+  // do not include by default heavy calculated fields used for indexing geo data, nor, for an agent's read
+  // (agent_text), the internal columns
   esQuery._source = (query.select && query.select !== '*')
     ? query.select.split(',')
-    : fields.filter((key: string) => key !== '_geoshape' && key !== '_geocorners')
+    : fields.filter((key: string) => key !== '_geoshape' && key !== '_geocorners' && !(isAgentRead(query) && agentHiddenKeys.includes(key)))
   const unknownField = esQuery._source.find((s: string) => !fields.includes(s))
   if (unknownField) throw unknownFieldError('select', unknownField)
 
@@ -654,7 +663,9 @@ export const prepareResultContext = (dataset: any, query: Record<string, any>) =
     if (f.separator) separatorKeys.add(f.key)
   }
 
-  const selectIncludesId = hasIdField && (!query.select || query.select === '*' || query.select.split(',').includes('_id'))
+  const selectIncludesId = hasIdField && (query.select
+    ? query.select === '*' || query.select.split(',').includes('_id')
+    : !isAgentRead(query))
   const highlightKeys = query.highlight ? query.highlight.split(',') : null
   const truncate = query.truncate ? Number(query.truncate) : 0
   const skipTruncateKeys = new Set(['_thumbnail', '_highlight', '_id', '_geopoint', '_geoshape', '_attachment_url'])
@@ -717,7 +728,8 @@ export const rewriteAttachmentUrl = (url: string, dataset: any, publicBaseUrl?: 
 
 export const prepareResultItem = (hit: any, dataset: any, query: Record<string, any>, flatten: (source: any) => any, publicBaseUrl: string = config.publicUrl, ctx: any) => {
   const res = flatten(hit._source)
-  res._score = hit._score
+  // an agent's read gets _score only from a full-text search, where it ranks the rows: else it is always empty
+  if (!isAgentRead(query) || query.q) res._score = hit._score
 
   if (ctx.selectIncludesId) res._id = hit._id
 

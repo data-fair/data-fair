@@ -385,8 +385,20 @@
             />
           </v-tabs-window-item>
 
-          <v-tabs-window-item value="traceability">
+          <v-tabs-window-item
+            v-if="$uiConfig.eventsIntegration"
+            value="traceability"
+          >
             <event-traceability
+              resource-type="dataset"
+              :resource-id="dataset.id"
+            />
+          </v-tabs-window-item>
+          <v-tabs-window-item
+            v-if="$uiConfig.metricsIntegration"
+            value="audience"
+          >
+            <metrics-audience
               resource-type="dataset"
               :resource-id="dataset.id"
             />
@@ -567,7 +579,7 @@
                 {{ t('deleteDataset') }}
               </div>
               <div class="text-body-medium text-medium-emphasis">
-                {{ t('deleteDatasetDesc') }}
+                {{ binShelves ? t('deleteDatasetBinDesc', { n: binSettings.retentionDays.value }) : t('deleteDatasetDesc') }}
               </div>
             </div>
             <template #append>
@@ -612,7 +624,24 @@
         :loading="confirmRemove.loading.value ? 'warning' : undefined"
       >
         <v-card-text class="pb-0">
-          {{ t('deleteMsg', { title: dataset?.title }) }}
+          <template v-if="binShelves">
+            <p>{{ t('deleteBinMsg', { title: dataset?.title }) }}</p>
+            <p class="mt-2">
+              {{ t('deleteBinInaccessible') }}
+            </p>
+            <p class="mt-2">
+              {{ t('deleteBinRestore', { n: binSettings.retentionDays.value }) }}
+            </p>
+            <p
+              v-if="catalogPublicationsCount"
+              class="mt-2"
+            >
+              {{ t('deleteBinCatalogs') }}
+            </p>
+          </template>
+          <template v-else>
+            {{ t('deleteMsg', { title: dataset?.title }) }}
+          </template>
           <v-alert
             v-if="nbFragments"
             type="warning"
@@ -746,6 +775,7 @@ fr:
   tracking: Suivi
   journal: Journal
   traceability: Traçabilité
+  audience: Audience
   notifications: Notifications
   webhooks: Webhooks
   integrity: Intégrité
@@ -773,6 +803,11 @@ fr:
   deleteDatasetDesc: La suppression est définitive et les données ne pourront pas être récupérées.
   deleteMsg: Voulez-vous vraiment supprimer le jeu de données "{title}" ? La suppression est définitive et les données ne pourront pas être récupérées.
   deleteDatasetSuccess: Le jeu de données a bien été supprimé.
+  deleteDatasetBinDesc: Le jeu de données sera placé dans la corbeille, un administrateur pourra le restaurer pendant {n} jours.
+  deleteBinMsg: Voulez-vous vraiment supprimer le jeu de données "{title}" ?
+  deleteBinInaccessible: Le jeu de données sera placé dans la corbeille et deviendra immédiatement inaccessible (API, portails, applications).
+  deleteBinRestore: Un administrateur pourra le restaurer pendant {n} jours, après quoi il sera définitivement supprimé.
+  deleteBinCatalogs: Ses publications sur les catalogues distants seront supprimées et ne seront pas restaurées.
   deleteAllLinesSuccess: Toutes les lignes ont bien été supprimées.
   yes: Oui
   no: Non
@@ -821,6 +856,7 @@ en:
   tracking: Tracking
   journal: Journal
   traceability: Traceability
+  audience: Audience
   notifications: Notifications
   webhooks: Webhooks
   integrity: Integrity
@@ -848,6 +884,11 @@ en:
   deleteDatasetDesc: Deletion is permanent and data cannot be recovered.
   deleteMsg: Do you really want to delete the dataset "{title}"? Deletion is permanent and data cannot be recovered.
   deleteDatasetSuccess: Dataset was deleted successfully.
+  deleteDatasetBinDesc: The dataset will be moved to the bin, an admin will be able to restore it for {n} days.
+  deleteBinMsg: Do you really want to delete the dataset "{title}"?
+  deleteBinInaccessible: The dataset will be moved to the bin and will immediately become inaccessible (API, portals, applications).
+  deleteBinRestore: An admin will be able to restore it for {n} days, after which it will be permanently deleted.
+  deleteBinCatalogs: Its publications on remote catalogs will be deleted and will not be restored.
   deleteAllLinesSuccess: All lines were deleted successfully.
   yes: Yes
   no: No
@@ -866,7 +907,7 @@ import dataMaintenanceSvg from '~/assets/svg/data-maintenance-two-color.svg?raw'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import DatasetRestConfig from '~/components/dataset/rest/dataset-rest-config.vue'
-import { mdiAccountSwitch, mdiAlertCircle, mdiAllInclusive, mdiAttachment, mdiBell, mdiCalendarText, mdiCancel, mdiClipboardTextClock, mdiCodeJson, mdiCodeTags, mdiContentCopy, mdiDatabaseSearch, mdiDelete, mdiDeleteSweep, mdiEarth, mdiFingerprint, mdiHistory, mdiImage, mdiImageMultiple, mdiInformation, mdiKey, mdiLock, mdiMap, mdiPictureInPictureBottomRightOutline, mdiPlus, mdiPresentation, mdiPuzzle, mdiRefresh, mdiSecurity, mdiShapeOutline, mdiShieldKey, mdiStarFourPoints, mdiTable, mdiTableCog, mdiTableColumnPlusAfter, mdiTransitConnection, mdiWebhook } from '@mdi/js'
+import { mdiAccountSwitch, mdiAlertCircle, mdiAllInclusive, mdiAttachment, mdiBell, mdiCalendarText, mdiCancel, mdiChartBar, mdiClipboardTextClock, mdiCodeJson, mdiCodeTags, mdiContentCopy, mdiDatabaseSearch, mdiDelete, mdiDeleteSweep, mdiEarth, mdiFingerprint, mdiHistory, mdiImage, mdiImageMultiple, mdiInformation, mdiKey, mdiLock, mdiMap, mdiPictureInPictureBottomRightOutline, mdiPlus, mdiPresentation, mdiPuzzle, mdiRefresh, mdiSecurity, mdiShapeOutline, mdiShieldKey, mdiStarFourPoints, mdiTable, mdiTableCog, mdiTableColumnPlusAfter, mdiTransitConnection, mdiWebhook } from '@mdi/js'
 import equal from 'fast-deep-equal'
 import { useWindowSize } from '@vueuse/core'
 import { useAgentLeaveGuard } from '~/composables/use-agent-leave-guard'
@@ -877,6 +918,8 @@ import { refreshExtensionPatch } from '~/utils/extensions'
 import { useDatasetWatch } from '~/composables/dataset/watch'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 import { usePermissions } from '~/composables/use-permissions'
+import { useBinSettings } from '~/composables/use-bin-settings'
+import { ofetch } from 'ofetch'
 import { fieldGroup, modifiedGroups, usedGroups } from '~/utils/metadata-groups'
 import { useAgentDatasetSummaryTools } from '~/composables/dataset/agent-summary-tools'
 import { useAgentDatasetDescriptionTools } from '~/composables/dataset/agent-description-tools'
@@ -947,6 +990,8 @@ const structureEditFetch = useEditFetch<any>(`${$apiPath}/datasets/${route.param
 const metadataEditFetch = useEditFetch<any>(`${$apiPath}/datasets/${route.params.id}`, {
   query: { draft: true },
   patch: true,
+  // a store refresh (finalize-end...) refetches while the user may be typing
+  keepLocalEdits: true,
   saveOptions: {
     success: t('saved')
   }
@@ -1081,6 +1126,21 @@ const onRefreshExtension = async (extension: any) => {
 
 const showOwnerDialog = ref(false)
 const showDeleteDialog = ref(false)
+
+// with the bin of the owner organization active, a deletion shelves the dataset
+const binSettings = useBinSettings()
+const binShelves = computed(() => binSettings.active.value && dataset.value?.owner.type === 'organization' && dataset.value.owner.id === session.account.value?.id)
+// the catalogs service drops its publications at shelving, they do not come back on restore
+const catalogPublicationsCount = ref(0)
+watch(showDeleteDialog, async (show) => {
+  if (!show || !binShelves.value || !$uiConfig.catalogsIntegration || accountRole.value !== 'admin' || !dataset.value) return
+  try {
+    const res = await ofetch<{ count: number }>(`${$sitePath}/catalogs/api/publications`, { query: { dataFairDatasetId: dataset.value.id, size: 0 } })
+    catalogPublicationsCount.value = res.count
+  } catch {
+    catalogPublicationsCount.value = 0
+  }
+})
 const showDeleteAllLinesDialog = ref(false)
 const diagnoseRef = useTemplateRef<{ refresh: () => void, loading: boolean }>('diagnoseRef')
 
@@ -1433,10 +1493,14 @@ const sections = computedDeepDiff(() => {
   if (can('readJournal').value && !d.isMetaOnly) {
     activityTabs.push({ key: 'journal', title: t('journal'), icon: mdiCalendarText, agentDesc: 'Chronological processing journal: ingestion, indexing, extension execution, errors. The natural first place to look when investigating why a dataset is stuck or in error state.' })
   }
+  if ($uiConfig.eventsIntegration && can('readJournal').value) {
+    activityTabs.push({ key: 'traceability', title: t('traceability'), icon: mdiClipboardTextClock, agentDesc: 'Audit trail of user actions on this dataset (who did what, when).' })
+  }
+  // the audience is reserved to the admins and contributors of the active account (metrics checks it too)
+  if ($uiConfig.metricsIntegration && can('readJournal').value && canContribDep.value) {
+    activityTabs.push({ key: 'audience', title: t('audience'), icon: mdiChartBar, agentDesc: 'Audience of this dataset over a period, from the metrics service: downloads, downloaded volume, API calls, their history, and the requests by visualization, calling site, user category and consumer.' })
+  }
   if ($uiConfig.eventsIntegration) {
-    if (can('readJournal').value) {
-      activityTabs.push({ key: 'traceability', title: t('traceability'), icon: mdiClipboardTextClock, agentDesc: 'Audit trail of user actions on this dataset (who did what, when).' })
-    }
     if (!d.isMetaOnly) {
       activityTabs.push({ key: 'notifications', title: t('notifications'), icon: mdiBell, agentDesc: 'Subscribe the current user to in-app / email notifications for events on this dataset (errors, publication, etc.).' })
     }
@@ -1446,7 +1510,7 @@ const sections = computedDeepDiff(() => {
   }
   // the journal is data-fair's own: the section must not depend on the events integration
   if (activityTabs.length) {
-    result.activity = { title: t('tracking'), tabs: activityTabs, agentDesc: 'Logs, audit trail, notifications and webhooks for this dataset.' }
+    result.activity = { title: t('tracking'), tabs: activityTabs, agentDesc: 'Logs, audit trail, audience, notifications and webhooks for this dataset.' }
   }
   // Integrity tab — appended to the activity section, creating it if eventsIntegration is off.
   // Reads (status + revision history) are visible to the owner's admins; the enable/disable and
@@ -1459,7 +1523,7 @@ const sections = computedDeepDiff(() => {
     // readers without readIntegrity) — no extra request needed to color the tab
     const integrityBreach = d.integrity?.lastCheck?.status === 'breach'
     activityTabs.push({ key: 'integrity', title: t('integrity'), icon: mdiShieldKey, color: integrityBreach ? 'error' : undefined, agentDesc: 'Data-integrity panel: tamper-detection status, last check and revision history — readable by the owner account admins. The enable/disable and reconcile (fix) actions are superadmin-only.' })
-    result.activity = result.activity || { title: t('tracking'), tabs: activityTabs, agentDesc: 'Logs, audit trail, notifications and webhooks for this dataset.' }
+    result.activity = result.activity || { title: t('tracking'), tabs: activityTabs, agentDesc: 'Logs, audit trail, audience, notifications and webhooks for this dataset.' }
   }
 
   // Diagnose section (superadmin only)
@@ -1483,6 +1547,12 @@ const sections = computedDeepDiff(() => {
 
   return result
 })
+
+// v-tabs highlights the first tab when the default one is missing (traceability without the events
+// integration, journal of a metadata-only dataset) but leaves the window on the missing one
+watch(() => sections.value.activity?.tabs, (tabs) => {
+  if (tabs?.length && !tabs.some((tab: any) => tab.key === activityTab.value)) activityTab.value = tabs[0].key
+}, { immediate: true })
 
 const tocSections = computed(() => {
   return Object.entries(sections.value).map(([id, s]) => ({
