@@ -177,11 +177,7 @@ export default {
       __name: 'ES_NB_REPLICAS',
       __format: 'json'
     },
-    searchTimeout: 'ES_SEARCH_TIMEOUT',
-    acceptYellowStatus: {
-      __name: 'ES_ACCEPT_YELLOW_STATUS',
-      __format: 'json'
-    }
+    searchTimeout: 'ES_SEARCH_TIMEOUT'
   },
   secretKeys: {
     identities: 'SECRET_IDENTITIES',

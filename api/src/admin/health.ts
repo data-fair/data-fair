@@ -1,5 +1,5 @@
 // the health checks of data-fair's own dependencies, never another service of the platform
-import type { HealthCheck } from '@data-fair/lib-express'
+import type { HealthCheck, HealthCheckOutcome } from '@data-fair/lib-express'
 import config from '#config'
 import mongo from '#mongo'
 import es from '#es'
@@ -9,15 +9,17 @@ const mongoCheck: HealthCheck = {
   fn: async () => { await mongo.db.command({ ping: 1 }) }
 }
 
+// yellow: every primary shard is assigned (reads and writes work) but some replicas are not, the
+// cluster lost redundancy (or runs on a single node): a warning, not an error
+export const esHealthOutcome = (healthStatus: string | undefined): HealthCheckOutcome => {
+  if (healthStatus === 'green') return
+  if (healthStatus === 'yellow') return { warning: 'Health status is yellow (some replicas are not assigned)' }
+  throw new Error('Health status is ' + healthStatus)
+}
+
 const esCheck: HealthCheck = {
   name: 'elasticsearch',
-  fn: async () => {
-    const health = await (await es.client).cluster.health()
-    const healthStatus = health?.status
-    if (healthStatus === 'green') return
-    if (config.elasticsearch.acceptYellowStatus && healthStatus === 'yellow') return
-    throw new Error('Health status is ' + healthStatus)
-  }
+  fn: async () => esHealthOutcome((await (await es.client).cluster.health())?.status)
 }
 
 // files storage and clamav are imported on use: their module chain cannot load in the unit tests

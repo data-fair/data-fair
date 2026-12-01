@@ -10,7 +10,7 @@ import { createServer } from 'node:net'
 process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
 
 const { siblingChecks, memoizeStatus } = await import('../../../api/src/misc/utils/platform-status.ts')
-const { diffusionChecks, ownChecks } = await import('../../../api/src/admin/health.ts')
+const { diffusionChecks, ownChecks, esHealthOutcome } = await import('../../../api/src/admin/health.ts')
 const { runHealthChecks } = await import('@data-fair/lib-express')
 
 const closedPortUrl = async () => {
@@ -26,6 +26,13 @@ test.describe('platform status', () => {
     assert.ok(ownChecks().some(c => c.name === 'clamav'), 'clamav is active in the development config')
     assert.deepEqual(diffusionChecks().map(c => c.name), ['mongodb', 'elasticsearch', 'data-dir'])
     assert.deepEqual(ownChecks().map(c => c.name), ['mongodb', 'elasticsearch', 'data-dir', 'clamav'])
+  })
+
+  test('elasticsearch yellow is a warning, red an error', () => {
+    assert.equal(esHealthOutcome('green'), undefined)
+    assert.deepEqual(esHealthOutcome('yellow'), { warning: 'Health status is yellow (some replicas are not assigned)' })
+    assert.throws(() => esHealthOutcome('red'), /Health status is red/)
+    assert.throws(() => esHealthOutcome(undefined), /Health status is undefined/)
   })
 
   test('platform ping without portals', () => {

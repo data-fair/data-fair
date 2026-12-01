@@ -111,7 +111,6 @@ export default {
     },
     singleLineOpRefresh: 'wait_for',
     searchTimeout: '45s', // bound search complexity, TODO: measure actual requests and lower this to a more reasonable value
-    acceptYellowStatus: false, // change to "true" to tolerate a single node instance
     diagnose: {
       segmentsPerShardWarn: 30,
       deletedRatioWarn: 0.2,

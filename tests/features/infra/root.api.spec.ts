@@ -75,7 +75,9 @@ test.describe('root', () => {
     assert.equal(res.status, 200)
     // data-fair's own dependencies only: no check of simple-directory
     assert.deepEqual(res.data.details.map((d: any) => d.name), ['mongodb', 'elasticsearch', 'data-dir', 'clamav'])
-    assert.ok(res.data.details.every((d: any) => d.status === 'ok'))
+    // the single node elasticsearch of the dev environment is yellow: a warning, never an error
+    assert.ok(res.data.details.every((d: any) => d.status !== 'error'))
+    assert.notEqual(res.data.status, 'error')
   })
 
   test('Ping service', async () => {

@@ -35,7 +35,7 @@
         <v-chip
           v-for="check of statuses[service.name]?.status?.details ?? []"
           :key="check.name"
-          :color="check.status === 'ok' ? 'success' : 'error'"
+          :color="checkColors[check.status]"
           variant="outlined"
           size="small"
         >
@@ -43,9 +43,9 @@
         </v-chip>
       </div>
       <v-alert
-        v-for="check of (statuses[service.name]?.status?.details ?? []).filter(c => c.status === 'error')"
+        v-for="check of (statuses[service.name]?.status?.details ?? []).filter(c => c.status !== 'ok')"
         :key="check.name"
-        type="error"
+        :type="check.status === 'error' ? 'error' : 'warning'"
         density="compact"
         variant="outlined"
         class="mb-2"
@@ -144,6 +144,7 @@
     status:
       loading: Statut en cours de lecture
       ok: Opérationnel
+      warning: Dégradé
       error: En erreur
       unreachable: Statut injoignable
     summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
@@ -171,6 +172,7 @@
     status:
       loading: Reading status
       ok: Operational
+      warning: Degraded
       error: Error
       unreachable: Status unreachable
     summarizeReleasesPrompt: Summarize the latest service updates with a focus on versions that are available but not yet deployed.
@@ -254,7 +256,9 @@ onMounted(async () => {
 })
 
 // the admin status of each service (its own dependencies), next to its admin info route
-type HealthStatus = { status: 'ok' | 'error', message: string, details: { name: string, status: 'ok' | 'error', timeInMs: number, message?: string }[] }
+type HealthCheckStatus = 'ok' | 'warning' | 'error'
+type HealthStatus = { status: HealthCheckStatus, message: string, details: { name: string, status: HealthCheckStatus, timeInMs: number, message?: string }[] }
+const checkColors: Record<HealthCheckStatus, string> = { ok: 'success', warning: 'warning', error: 'error' }
 const statuses = ref<Record<string, { status?: HealthStatus, unreachable?: boolean }>>({})
 const statusesLoading = ref(false)
 const fetchStatuses = async () => {
@@ -275,9 +279,9 @@ const statusKey = (service: Service) => {
   const s = statuses.value[service.name]
   if (!s) return 'loading'
   if (s.unreachable) return 'unreachable'
-  return s.status?.status === 'ok' ? 'ok' : 'error'
+  return s.status?.status ?? 'error'
 }
-const statusColor = (service: Service) => ({ loading: 'default', unreachable: 'warning', ok: 'success', error: 'error' })[statusKey(service)]
+const statusColor = (service: Service) => ({ loading: 'default', unreachable: 'error', ok: 'success', warning: 'warning', error: 'error' })[statusKey(service)]
 
 const serviceTitle = (service: Service) => {
   const parts = []
