@@ -161,10 +161,9 @@ export function formatSearchData (data: any, params: SearchDataParams, options?:
   const totalLabel = data.meta?.totalMarginPct ? `**~${data.total}** rows found (±${data.meta.totalMarginPct}% sampled estimate)` : `**${data.total}** rows found`
   const lines = [
     // a page reached through a cursor (next / after) carries no total, and its number is unknown
-    data.total == null ? `Showing ${rows.length} more rows (a following page)` : `${totalLabel} (showing ${rows.length}, page ${params.page || 1})`,
-    '',
-    toCsv(rows)
+    data.total == null ? `Showing ${rows.length} more rows (a following page)` : `${totalLabel} (showing ${rows.length}, page ${params.page || 1})`
   ]
+  if (rows.length) lines.push('', toCsv(rows))
   // defensive: this tool hardcodes q_mode=complete (exempt from adapt) so ignoredWords should
   // not appear today — but render it faithfully rather than silently dropping it if that changes
   if (data.meta?.ignoredWords?.length) {

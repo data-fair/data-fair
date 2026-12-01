@@ -56,7 +56,25 @@ test.describe('agent text of the data queries', () => {
     assert.ok('_id' in selected.data.results[0] && '_i' in selected.data.results[0], JSON.stringify(selected.data.results[0]))
     assert.ok(selected.data.agentText.includes('_id'), 'a row addressed by its _id keeps it in the text')
     const plain = await ax.get(`/api/v1/datasets/${dataset.id}/lines`)
-    assert.ok('_id' in plain.data.results[0] && '_i' in plain.data.results[0], 'other callers are unchanged')
+    assert.ok('_id' in plain.data.results[0] && '_i' in plain.data.results[0] && '_score' in plain.data.results[0], 'other callers are unchanged')
+  })
+
+  test('lines: an agent\'s read gives _score only with a full-text search, where it ranks the rows', async () => {
+    const ax = testUser1Org
+    const dataset = await sendDataset('datasets/dataset1.csv', ax)
+    const res = await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { agent_text: 'true' } })
+    for (const row of res.data.results) assert.ok(!('_score' in row), JSON.stringify(row))
+    assert.ok(!res.data.agentText.includes('_score'), res.data.agentText)
+    const searched = await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { agent_text: 'true', q: 'koumoul' } })
+    assert.equal(typeof searched.data.results[0]._score, 'number', JSON.stringify(searched.data.results[0]))
+  })
+
+  test('lines: no rows, no blank lines in their place', async () => {
+    const ax = testUser1Org
+    const dataset = await sendDataset('datasets/dataset1.csv', ax)
+    const res = await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { agent_text: 'true', q: 'nothingmatchesthis' } })
+    assert.equal(res.data.results.length, 0)
+    assert.ok(!res.data.agentText.includes('\n\n\n'), JSON.stringify(res.data.agentText))
   })
 
   test('lines: the next page is given as the after value the tool takes', async () => {

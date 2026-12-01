@@ -728,7 +728,8 @@ export const rewriteAttachmentUrl = (url: string, dataset: any, publicBaseUrl?: 
 
 export const prepareResultItem = (hit: any, dataset: any, query: Record<string, any>, flatten: (source: any) => any, publicBaseUrl: string = config.publicUrl, ctx: any) => {
   const res = flatten(hit._source)
-  res._score = hit._score
+  // an agent's read gets _score only from a full-text search, where it ranks the rows: else it is always empty
+  if (!isAgentRead(query) || query.q) res._score = hit._score
 
   if (ctx.selectIncludesId) res._id = hit._id
 

@@ -17,6 +17,12 @@ test.describe('agent text of the data queries (unit)', () => {
     assert.ok(text.includes('Filter query: a_eq=1'), text)
   })
 
+  test('search_data without rows leaves no blank lines in their place', async () => {
+    const { formatSearchData } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const { text } = formatSearchData({ total: 0, results: [] }, { datasetId: 'd', filters: { a_eq: '1' } })
+    assert.equal(text, '**0** rows found (showing 0, page 1)\n\nFilter query: a_eq=1')
+  })
+
   test('search_data writes its rows as CSV: quoted when needed, booleans as words, empty for null', async () => {
     const { formatSearchData } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
     const results = [
