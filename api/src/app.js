@@ -1,3 +1,4 @@
+import { notShelved } from './bin/operations.ts'
 import * as metrics from './misc/utils/metrics.ts' // import early so that memoizee can be used in the following imports
 import { resolve, parse as parsePath, join } from 'node:path'
 import { trackEmbed } from './embed.js'
@@ -22,6 +23,7 @@ import { cleanTmp } from './datasets/utils/files.ts'
 import eventsQueue from '@data-fair/lib-node/events-queue.js'
 import { reqSiteUrl } from '@data-fair/lib-express/site.js'
 import { memoizedGetPublicationSiteSettings } from './misc/utils/settings.ts'
+import { assertDefaultProjections } from './projections/registry.ts'
 
 const debugDomain = debug('domain')
 
@@ -29,6 +31,8 @@ let app, server, httpTerminator
 
 // Run app and return it in a promise
 export const run = async () => {
+  // not in config.ts: the ui build bundles it and does not ship the registry
+  assertDefaultProjections(config.defaultProjections)
   app = express()
 
   // a middleware for performance analysis
@@ -155,6 +159,7 @@ export const run = async () => {
     app.use('/api/v1/datasets', scopeFamilyGate('datasets'), (await import('./datasets/router.ts')).default)
     app.use('/api/v1/stats', apiKey('stats'), (await import('./stats/router.ts')).default)
     app.use('/api/v1/settings', (await import('./settings/router.ts')).default)
+    app.use('/api/v1/bin', (await import('./bin/router.ts')).default)
     app.use('/api/v1/admin', (await import('./admin/router.ts')).default)
     app.use('/api/v1/identities', (await import('./identities/router.ts')).default(app))
     app.use('/api/v1/activity', (await import('./activity/router.ts')).default)
@@ -292,6 +297,7 @@ export const run = async () => {
     })
     const apiKeysExpirationWorker = await import('./settings/api-keys-expiration-worker.ts')
     apiKeysExpirationWorker.start()
+    ;(await import('./bin/purge-worker.ts')).start()
     const orphanIndicesWorker = await import('./datasets/es/orphan-indices-worker.ts')
     orphanIndicesWorker.start()
     if (config.integrity?.active) {
@@ -331,7 +337,7 @@ export const run = async () => {
         }
         const [type, id, subject] = channel.split('/')
         if (type !== 'datasets' && type !== 'applications') throw httpError(404, `Unknown resource ${type}/${id}.`)
-        const resource = await db.collection(type).findOne({ id })
+        const resource = await db.collection(type).findOne({ id, ...notShelved })
         if (!resource) throw httpError(404, `Unknown resource ${type}/${id}.`)
         // TODO: readApiKey is called without the request here, so the "only from inside the infrastructure"
         // check of adminMode api keys (assertReqInternal) is skipped for websocket subscriptions.
@@ -342,7 +348,7 @@ export const run = async () => {
         let bypassPermissions
         if (type === 'datasets' && (message.applicationKey || message.appId)) {
           // re-read through the typed collection (db.collection(type) above yields an untyped doc)
-          const dataset = await mongo.datasets.findOne({ id })
+          const dataset = await mongo.datasets.findOne({ id, ...notShelved })
           if (dataset) {
             const match = await resolveApplicationContextBypass(message.applicationKey ?? null, dataset, message.appId, sessionState)
             bypassPermissions = match?.bypassPermissions
@@ -383,6 +389,7 @@ export const stop = async () => {
   if (config.mode.includes('worker')) {
     await (await import('./workers/index.ts')).stop()
     await (await import('./settings/api-keys-expiration-worker.ts')).stop()
+    await (await import('./bin/purge-worker.ts')).stop()
     await (await import('./datasets/es/orphan-indices-worker.ts')).stop()
     if (config.integrity?.active) {
       await (await import('./integrity/checker.ts')).stop()

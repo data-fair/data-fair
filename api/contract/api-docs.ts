@@ -8,6 +8,7 @@ import { resolvedSchema as application } from '../types/application/.type/index.
 import { resolvedSchema as applicationPatchReq } from '../doc/applications/patch-req/.type/index.js'
 import { resolvedSchema as applicationPostReq } from '../doc/applications/post-req/.type/index.js'
 import privateDatasetAPIDocs from './dataset-private-api-docs.ts'
+import { withAgentTextProperty } from './dataset-api-docs.ts'
 import * as utils from './utils.js'
 import { oauth2Scheme, applyOauth2Security, agentSecurity } from './scopes-security.ts'
 import publicationSitesSchema from './publication-sites.js'
@@ -44,6 +45,11 @@ const applicationIdParam = {
   required: true,
   schema: { type: 'string', title: "Identifiant de l'application" }
 }
+
+const binItemParams = [
+  { in: 'path', name: 'type', required: true, schema: { type: 'string', enum: ['datasets', 'applications'] } },
+  { in: 'path', name: 'id', required: true, schema: { type: 'string' } }
+]
 
 /** Wraps a description into a text/plain OpenAPI response object. */
 const textPlainResponse = (description: string) => ({
@@ -100,10 +106,24 @@ type RootApiDoc = {
  */
 /** The dataset component with the agent hints on the column key and flag; a clone, the resolved schema is shared. */
 const annotateDatasetSchema = (schema: any) => {
-  const out = structuredClone(schema)
+  const out = withAgentTextProperty(schema)
   const column = out?.properties?.schema?.items?.properties
   if (column?.key) column.key['x-agent'] = datasetSchemaKeyHint
   if (column?.['x-calculated']) column['x-calculated']['x-agent'] = datasetSchemaCalculatedHint
+  return out
+}
+
+/**
+ * The application component with the base application reduced, for the agent tools, to what names it
+ * (id, url, meta and its title): its datasetsFilters are kilobytes of configuration-form rules, and
+ * its mongo _id means nothing to an agent.
+ */
+const annotateApplicationSchema = (schema: any) => {
+  const out = structuredClone(schema)
+  for (const key of ['baseApp', 'baseAppDraft']) {
+    const ref = out?.properties?.[key]
+    if (ref) ref.properties = { ...ref.properties, _id: { type: 'string', 'x-agent': { exclude: true } }, datasetsFilters: { type: 'array', 'x-agent': { exclude: true } } }
+  }
   return out
 }
 
@@ -161,7 +181,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
         dataset: annotateDatasetSchema(dataset),
         datasetPatch: datasetPatch.properties.body,
         datasetPost: datasetPostMultipart,
-        application,
+        application: annotateApplicationSchema(application),
         applicationPatch: applicationPatchReq.properties.body,
         applicationPost: applicationPostReq.properties.body,
       },
@@ -254,6 +274,37 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
                         },
                         type: { type: 'string' },
                         tag: { type: 'string' }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      '/projections': {
+        get: {
+          summary: 'Rechercher des projections',
+          description: 'Rechercher une projection du registre EPSG par code ou titre. Sans recherche, la liste par défaut du déploiement est retournée.',
+          operationId: 'listProjections',
+          tags: ['Administration'],
+          parameters: [
+            { in: 'query', name: 'q', description: 'Recherche sur le code et le titre.', schema: { type: 'string' } },
+            { in: 'query', name: 'size', description: 'Nombre maximal de résultats.', schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 } }
+          ],
+          responses: {
+            200: {
+              description: 'La liste des projections.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        code: { type: 'string' },
+                        title: { type: 'string' }
                       }
                     }
                   }
@@ -645,6 +696,79 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
                 }
               }
             },
+            ...readErrorResponses
+          }
+        }
+      },
+      '/bin': {
+        get: {
+          summary: 'Lister la corbeille',
+          description: "Lister les jeux de données et applications placés dans la corbeille du compte actif (organisation ou département), du plus récent au plus ancien. Réservé aux administrateurs ; 404 si la corbeille n'est pas activée. Les fragments placés avec leur parent sont comptés dans `fragments`.",
+          operationId: 'listBin',
+          tags: ['Corbeille'],
+          parameters: [{ in: 'query', name: 'q', description: 'Filtre insensible à la casse sur le titre et l\'identifiant de publication.', schema: { type: 'string' } }],
+          responses: {
+            200: {
+              description: 'Le contenu de la corbeille.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      count: { type: 'integer' },
+                      results: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            type: { type: 'string', enum: ['datasets', 'applications'] },
+                            id: { type: 'string' },
+                            slug: { type: 'string' },
+                            title: { type: 'string' },
+                            owner: { type: 'object' },
+                            shelved: { type: 'object', description: 'Date (`at`) et auteur (`by`) du placement dans la corbeille.' },
+                            storage: { type: 'object', description: 'Espace libéré par la suppression définitive : la ressource et ses fragments.', properties: { size: { type: 'integer' } } },
+                            fragments: { type: 'integer', description: 'Nombre de fragments placés dans la corbeille avec cette ressource.' },
+                            parent: {
+                              type: 'object',
+                              description: 'Pour un fragment placé seul dans la corbeille : sa ressource parente, active ou elle-même dans la corbeille.',
+                              properties: { type: { type: 'string', enum: ['dataset', 'application'] }, id: { type: 'string' }, title: { type: 'string' }, shelved: { type: 'boolean' } }
+                            },
+                            purgeAt: { type: 'string', format: 'date-time', description: 'Date de suppression définitive.' }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            ...readErrorResponses
+          }
+        }
+      },
+      '/bin/{type}/{id}/_restore': {
+        parameters: binItemParams,
+        post: {
+          summary: 'Restaurer depuis la corbeille',
+          description: 'Sortir une ressource de la corbeille, avec les fragments placés avec elle. 409 si la ressource est un fragment dont le parent est dans la corbeille.',
+          operationId: 'restoreFromBin',
+          tags: ['Corbeille'],
+          responses: {
+            204: { description: 'Ressource restaurée.' },
+            ...readErrorResponses
+          }
+        }
+      },
+      '/bin/{type}/{id}': {
+        parameters: binItemParams,
+        delete: {
+          summary: 'Supprimer définitivement depuis la corbeille',
+          description: 'Supprimer définitivement une ressource de la corbeille et ses fragments.',
+          operationId: 'purgeFromBin',
+          tags: ['Corbeille'],
+          responses: {
+            204: { description: 'Ressource supprimée définitivement.' },
             ...readErrorResponses
           }
         }

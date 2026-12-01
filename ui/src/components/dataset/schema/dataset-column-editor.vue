@@ -84,6 +84,7 @@
             v-if="!column['x-calculated'] && !column['x-extension']"
             :property="column"
             :editable="true"
+            :is-rest="dataset?.isRest"
           />
         </template>
         <dataset-property-labels

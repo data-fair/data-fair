@@ -4,7 +4,7 @@ import { ownChecks } from '../../admin/health.ts'
 import { platformChecks } from '../utils/platform-status.ts'
 import apiDocs from '../../../contract/api-docs.ts'
 import { readAgentSkill } from '../../../contract/agent-skills.ts'
-import projections from '../../../contract/projections.js'
+import { getProjection, searchProjections } from '../../projections/registry.ts'
 import * as settingsUtils from '../utils/settings.ts'
 import * as ajv from '../utils/ajv.ts'
 import config from '#config'
@@ -62,7 +62,10 @@ router.get('/vocabulary', allowAnyScope, async (req, res) => {
 
 router.get('/projections', allowAnyScope, (req, res) => {
   reqSessionAuthenticated(req)
-  res.json(projections.map(p => ({ title: p.title, code: p.code })))
+  const q = typeof req.query.q === 'string' ? req.query.q : ''
+  const size = Math.min(Math.max(Math.floor(Number(req.query.size)) || 20, 1), 100)
+  if (q) return res.json(searchProjections(q, size))
+  res.json(config.defaultProjections.map(code => getProjection(code)).filter(p => !!p).map(p => ({ code: p.code, title: p.title })).slice(0, size))
 })
 
 // Check an Api documentation format

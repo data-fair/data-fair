@@ -2,6 +2,7 @@ export default {
   port: 'PORT',
   mode: 'MODE',
   apiKeysExpirationCron: 'API_KEYS_EXPIRATION_CRON',
+  binPurgeCron: 'BIN_PURGE_CRON',
   orphanIndicesCron: 'ORPHAN_INDICES_CRON',
   publicUrl: 'PUBLIC_URL',
   oldPublicUrl: 'OLD_PUBLIC_URL',
@@ -402,6 +403,10 @@ export default {
     __format: 'json'
   },
   defaultTimeZone: 'DEFAULT_TIME_ZONE',
+  defaultProjections: {
+    __name: 'DEFAULT_PROJECTIONS',
+    __format: 'json'
+  },
   i18n: {
     locales: 'I18N_LOCALES',
     defaultLocale: 'I18N_DEFAULT_LOCALE'

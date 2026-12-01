@@ -521,6 +521,18 @@ router.post('/integrity-purge/run', async (req, res, next) => {
   }
 })
 
+// Run the bin retention purge on demand (test-only), on the owners of one test sub-space
+router.post('/bin-purge/run', async (req, res, next) => {
+  try {
+    const ownerIdPrefix = sweepPrefix(req, res)
+    if (!ownerIdPrefix) return
+    const { runOnce } = await import('../../bin/purge-worker.ts')
+    res.json({ purged: await runOnce({ ownerIdPrefix }) })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // Trigger the check-stale alert sweep on demand (test-only)
 router.post('/integrity-stale/run', async (req, res, next) => {
   try {
