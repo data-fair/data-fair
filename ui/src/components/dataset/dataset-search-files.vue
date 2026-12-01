@@ -47,12 +47,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  download: "Télécharger {name} (nouvelle fenêtre)"
-  downloadWithSize: "Télécharger {name} — {size} (nouvelle fenêtre)"
 en:
   download: "Download {name} (new window)"
   downloadWithSize: "Download {name} — {size} (new window)"
+fr:
+  download: "Télécharger {name} (nouvelle fenêtre)"
+  downloadWithSize: "Télécharger {name} — {size} (nouvelle fenêtre)"
 </i18n>
 
 <script setup lang="ts">

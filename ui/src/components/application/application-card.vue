@@ -74,10 +74,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  updatedAt: Mis à jour le {date}
 en:
   updatedAt: Updated on {date}
+fr:
+  updatedAt: Mis à jour le {date}
 </i18n>
 
 <script setup lang="ts">

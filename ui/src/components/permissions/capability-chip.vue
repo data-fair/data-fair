@@ -30,24 +30,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  tier:
-    admin: Administration
-    write: Écriture
-    manageOwnLines: Écriture de ses lignes
-    read: Lecture
-    readAdvanced: Lecture avancée
-    list: Listage
-    use: Utilisation
-  grantedBy: Accès accordé par
-  sources:
-    ownerRole: Rôle {role} dans l'organisation propriétaire
-    public: Permission publique
-    connected: Permission pour tous les utilisateurs connectés
-    user: Permission pour l'utilisateur {name}
-    organization: Permission pour l'organisation {name}
-    mainOrg: organisation principale
-    roles: "(rôles : {roles})"
 en:
   tier:
     admin: Administration
@@ -66,6 +48,24 @@ en:
     organization: Permission for the organization {name}
     mainOrg: main organization
     roles: "(roles: {roles})"
+fr:
+  tier:
+    admin: Administration
+    write: Écriture
+    manageOwnLines: Écriture de ses lignes
+    read: Lecture
+    readAdvanced: Lecture avancée
+    list: Listage
+    use: Utilisation
+  grantedBy: Accès accordé par
+  sources:
+    ownerRole: Rôle {role} dans l'organisation propriétaire
+    public: Permission publique
+    connected: Permission pour tous les utilisateurs connectés
+    user: Permission pour l'utilisateur {name}
+    organization: Permission pour l'organisation {name}
+    mainOrg: organisation principale
+    roles: "(rôles : {roles})"
 </i18n>
 
 <script setup lang="ts">

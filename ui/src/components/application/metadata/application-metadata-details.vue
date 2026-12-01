@@ -110,14 +110,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  owner: Propriétaire
-  baseApp: Modèle d'application
-  version: version
-  metadataUpdated: Métadonnées mises à jour
-  created: Création
-  usedByLabel: Utilisée par
-  nbParentApps: aucune application | 1 application | {count} applications
 en:
   owner: Owner
   baseApp: Application model
@@ -126,6 +118,14 @@ en:
   created: Created
   usedByLabel: Used by
   nbParentApps: no application | 1 application | {count} applications
+fr:
+  owner: Propriétaire
+  baseApp: Modèle d'application
+  version: version
+  metadataUpdated: Métadonnées mises à jour
+  created: Création
+  usedByLabel: Utilisée par
+  nbParentApps: aucune application | 1 application | {count} applications
 </i18n>
 
 <script setup lang="ts">

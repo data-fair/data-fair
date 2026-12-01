@@ -124,57 +124,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  owner: Propriétaire
-  noDepartment: Aucun département
-  status: Statut
-  draftStatus: Statut du brouillon
-  visibility: Visibilité
-  topics: Thématiques
-  keywords: Mots-clés
-  publicationSites: Sites de publication
-  requestedPublicationSites: Publications demandées
-  services: Enrichissement
-  concepts: Concepts
-  type: Type
-  typeValues:
-    file: Fichier
-    rest: Éditable
-    virtual: Virtuel
-    metaOnly: Métadonnées
-  statusValues:
-    draft: Brouillon
-    created: Créé
-    remote: Distant
-    uploaded: Téléversé
-    loaded: Chargé
-    imported: Importé
-    stored: Stocké
-    analyzed: Analysé
-    normalized: Normalisé
-    validated: Validé
-    'validation-updated': Validation mise à jour
-    schematized: Schématisé
-    indexed: Indexé
-    extended: Étendu
-    finalized: Finalisé
-    error: Erreur
-  draftStatusValues:
-    created: Créé
-    loaded: Chargé
-    stored: Ajouté à l'espace de stockage
-    normalized: Format normalisé
-    analyzed: Analyse de la structure ok
-    'validation-updated': Validation mise à jour
-    validated: Validation ok
-    extended: Extension ok
-    indexed: Indexé
-    finalized: Finalisé
-    error: Erreur
-  visibilityValues:
-    public: Public
-    private: Privé
-    protected: Protégé
 en:
   owner: Owner
   noDepartment: No department
@@ -226,6 +175,57 @@ en:
     public: Public
     private: Private
     protected: Protected
+fr:
+  owner: Propriétaire
+  noDepartment: Aucun département
+  status: Statut
+  draftStatus: Statut du brouillon
+  visibility: Visibilité
+  topics: Thématiques
+  keywords: Mots-clés
+  publicationSites: Sites de publication
+  requestedPublicationSites: Publications demandées
+  services: Enrichissement
+  concepts: Concepts
+  type: Type
+  typeValues:
+    file: Fichier
+    rest: Éditable
+    virtual: Virtuel
+    metaOnly: Métadonnées
+  statusValues:
+    draft: Brouillon
+    created: Créé
+    remote: Distant
+    uploaded: Téléversé
+    loaded: Chargé
+    imported: Importé
+    stored: Stocké
+    analyzed: Analysé
+    normalized: Normalisé
+    validated: Validé
+    'validation-updated': Validation mise à jour
+    schematized: Schématisé
+    indexed: Indexé
+    extended: Étendu
+    finalized: Finalisé
+    error: Erreur
+  draftStatusValues:
+    created: Créé
+    loaded: Chargé
+    stored: Ajouté à l'espace de stockage
+    normalized: Format normalisé
+    analyzed: Analyse de la structure ok
+    'validation-updated': Validation mise à jour
+    validated: Validation ok
+    extended: Extension ok
+    indexed: Indexé
+    finalized: Finalisé
+    error: Erreur
+  visibilityValues:
+    public: Public
+    private: Privé
+    protected: Protégé
 </i18n>
 
 <script setup lang="ts">

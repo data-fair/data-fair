@@ -123,27 +123,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noIssues: Aucun problème détecté
-  summary: Résumé
-  locksFree: Aucun verrou actif
-  lockOrigin: origine
-  lockRefreshed: rafraîchi le
-  lockNeverRefreshed: jamais rafraîchi (ne peut pas expirer)
-  rawJson: JSON brut
-  warning:
-    MissingIndex: Index Elasticsearch manquant
-    IndexHealthRed: Index en statut rouge
-    MissingIndexSettings: Paramètres d'index manquants
-    IgnoredKeywordValues: Valeurs longues exclues des filtres exacts, tris et regroupements
-    ShardingRecommended: Sharding à ajuster
-    MissingSearchOnWide: Champ _search manquant (dataset large)
-    MappingNearLimit: Nombre de champs proche de la limite
-    ReplicaDrift: Nombre de réplicas non aligné avec la configuration
-    HighSegmentCount: Trop de segments par shard
-    LargeDeletedDocsRatio: Ratio élevé de documents supprimés
-    ShardSizeOutOfBand: Taille de shard hors plage
-    OrphanIndices: Index orphelins pour ce dataset
 en:
   noIssues: No issues detected
   summary: Summary
@@ -165,6 +144,27 @@ en:
     LargeDeletedDocsRatio: Large deleted-docs ratio
     ShardSizeOutOfBand: Shard size out of band
     OrphanIndices: Orphan indices for this dataset
+fr:
+  noIssues: Aucun problème détecté
+  summary: Résumé
+  locksFree: Aucun verrou actif
+  lockOrigin: origine
+  lockRefreshed: rafraîchi le
+  lockNeverRefreshed: jamais rafraîchi (ne peut pas expirer)
+  rawJson: JSON brut
+  warning:
+    MissingIndex: Index Elasticsearch manquant
+    IndexHealthRed: Index en statut rouge
+    MissingIndexSettings: Paramètres d'index manquants
+    IgnoredKeywordValues: Valeurs longues exclues des filtres exacts, tris et regroupements
+    ShardingRecommended: Sharding à ajuster
+    MissingSearchOnWide: Champ _search manquant (dataset large)
+    MappingNearLimit: Nombre de champs proche de la limite
+    ReplicaDrift: Nombre de réplicas non aligné avec la configuration
+    HighSegmentCount: Trop de segments par shard
+    LargeDeletedDocsRatio: Ratio élevé de documents supprimés
+    ShardSizeOutOfBand: Taille de shard hors plage
+    OrphanIndices: Index orphelins pour ce dataset
 </i18n>
 
 <script setup lang="ts">

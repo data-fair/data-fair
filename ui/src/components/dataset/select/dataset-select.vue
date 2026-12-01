@@ -43,16 +43,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectDataset: Choisissez un jeu de données
-  masterData: Données de référence
-  ownerDatasets: Vos jeux de données
-  search: Rechercher
 en:
   selectDataset: Chose a dataset
   masterData: Master data
   ownerDatasets: Your datasets
   search: Search
+fr:
+  selectDataset: Choisissez un jeu de données
+  masterData: Données de référence
+  ownerDatasets: Vos jeux de données
+  search: Rechercher
 </i18n>
 
 <script setup lang="ts">

@@ -19,12 +19,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  grid: Vue en cartes
-  list: Vue en liste
 en:
   grid: Cards view
   list: List view
+fr:
+  grid: Vue en cartes
+  list: Vue en liste
 </i18n>
 
 <script setup lang="ts">

@@ -20,12 +20,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  organization: Gestion de l'organisation
-  notAuthorized: Vous n'êtes pas autorisé à accéder à cette page.
 en:
   organization: Manage organization
   notAuthorized: You are not authorized to access this page.
+fr:
+  organization: Gestion de l'organisation
+  notAuthorized: Vous n'êtes pas autorisé à accéder à cette page.
 </i18n>
 
 <script setup lang="ts">

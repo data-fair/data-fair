@@ -19,10 +19,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  unavailable: Ce jeu de données n'a pas de colonne de documents numériques.
 en:
   unavailable: This dataset has no digital document column.
+fr:
+  unavailable: Ce jeu de données n'a pas de colonne de documents numériques.
 </i18n>
 
 <script setup lang="ts">

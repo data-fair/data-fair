@@ -81,19 +81,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Mettre à jour le fichier de données
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  selectAttachments: Pièces jointes (archive zip, optionnel)
-  attachmentsMsg: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces jointes.
-  encoding: Encodage du fichier
-  encodingAuto: Détection automatique
-  cancel: Annuler
-  cancelled: Chargement annulé par l'utilisateur
-  upload: Charger
-  close: Fermer
-  uploadSuccess: Fichier chargé avec succès
-  fileTooLarge: Le fichier est trop volumineux pour être importé
 en:
   title: Update data file
   selectFile: Select or drag and drop a file
@@ -107,6 +94,19 @@ en:
   close: Close
   uploadSuccess: File uploaded successfully
   fileTooLarge: The file is too large to be imported
+fr:
+  title: Mettre à jour le fichier de données
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  selectAttachments: Pièces jointes (archive zip, optionnel)
+  attachmentsMsg: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces jointes.
+  encoding: Encodage du fichier
+  encodingAuto: Détection automatique
+  cancel: Annuler
+  cancelled: Chargement annulé par l'utilisateur
+  upload: Charger
+  close: Fermer
+  uploadSuccess: Fichier chargé avec succès
+  fileTooLarge: Le fichier est trop volumineux pour être importé
 </i18n>
 
 <script setup lang="ts">

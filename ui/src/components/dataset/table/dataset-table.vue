@@ -495,23 +495,6 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    cancel: Annuler
-    delete: Supprimer
-    save: Enregistrer
-    editLine: Éditer une ligne
-    deleteLine: Supprimer une ligne
-    deleteLineWarning: Attention, la donnée de cette ligne sera perdue définitivement.
-    helpFilterPrompt: Aide-moi à filtrer ces données
-    checkDataQualityPrompt: Vérifier la qualité de ces données
-    helpEditDataPrompt: Aide-moi à saisir des données
-    fullscreen: Afficher en plein écran
-    tableCaption: "Tableau de données : {title}"
-    tableCaptionFallback: Tableau de données
-    keyboardHint: Utilisez les flèches pour passer d'une cellule à l'autre et Entrée pour utiliser les actions d'une cellule.
-    colTitles:
-      _updatedBy: Mis à jour par
-      _owner: Propriétaire de ligne
   en:
     cancel: Cancel
     delete: Delete
@@ -529,6 +512,23 @@
     colTitles:
       _updatedBy: Updated by
       _owner: Line owner
+  fr:
+    cancel: Annuler
+    delete: Supprimer
+    save: Enregistrer
+    editLine: Éditer une ligne
+    deleteLine: Supprimer une ligne
+    deleteLineWarning: Attention, la donnée de cette ligne sera perdue définitivement.
+    helpFilterPrompt: Aide-moi à filtrer ces données
+    checkDataQualityPrompt: Vérifier la qualité de ces données
+    helpEditDataPrompt: Aide-moi à saisir des données
+    fullscreen: Afficher en plein écran
+    tableCaption: "Tableau de données : {title}"
+    tableCaptionFallback: Tableau de données
+    keyboardHint: Utilisez les flèches pour passer d'une cellule à l'autre et Entrée pour utiliser les actions d'une cellule.
+    colTitles:
+      _updatedBy: Mis à jour par
+      _owner: Propriétaire de ligne
 </i18n>
 
 <script setup lang="ts">

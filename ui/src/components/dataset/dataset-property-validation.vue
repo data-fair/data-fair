@@ -208,25 +208,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  validationConfig: Validation des données
-  required: Information obligatoire
-  restricted: Cochez cette case pour restreindre les données aux valeurs avec libellés associés
-  pattern: Format
-  patternErrorMessage: Message d'erreur en cas de format erroné
-  minimum: Minimum
-  maximum: Maximum
-  minLength: Longueur minimale
-  maxLength: Longueur maximale
-  validationRestMessage: Ces règles de validation seront appliquées dans les formulaires d'édition et vérifiées au moment de la réception de la donnée par la plateforme.
-  validationFileMessage: Ces règles de validation seront appliquées lors de l'analyse des nouvelles versions de fichier. Les brouillons ne seront pas automatiquement validés si des erreurs sont détectées.
-  validationRegexpMessage: La définition du format est basée sur une expression régulière. Il s'agit d'un paramétrage avancé.
-  validationRegexError: expression régulière invalide
-  dateFormatMessage: Vous pouvez choisir un format de date accepté. Par défaut le seul format accepté est ISO 8601.
-  dateFormat: Formatage de date
-  dateTimeFormatMessage: Vous pouvez choisir un format de date et heure accepté. Par défaut le seul format accepté est IS0 8601.
-  dateTimeFormat: Formatage de date et heure
-  masterData: Valeurs issues d'une donnée de référence
 en:
   validationConfig: Data validation
   required: required information
@@ -246,6 +227,25 @@ en:
   dateTimeFormatMessage: You can choose an accepted datetime format. By default only ISO 8601 is accepted.
   dateTimeFormat: Datetime format
   masterData: Values coming from a master-data dataset
+fr:
+  validationConfig: Validation des données
+  required: Information obligatoire
+  restricted: Cochez cette case pour restreindre les données aux valeurs avec libellés associés
+  pattern: Format
+  patternErrorMessage: Message d'erreur en cas de format erroné
+  minimum: Minimum
+  maximum: Maximum
+  minLength: Longueur minimale
+  maxLength: Longueur maximale
+  validationRestMessage: Ces règles de validation seront appliquées dans les formulaires d'édition et vérifiées au moment de la réception de la donnée par la plateforme.
+  validationFileMessage: Ces règles de validation seront appliquées lors de l'analyse des nouvelles versions de fichier. Les brouillons ne seront pas automatiquement validés si des erreurs sont détectées.
+  validationRegexpMessage: La définition du format est basée sur une expression régulière. Il s'agit d'un paramétrage avancé.
+  validationRegexError: expression régulière invalide
+  dateFormatMessage: Vous pouvez choisir un format de date accepté. Par défaut le seul format accepté est ISO 8601.
+  dateFormat: Formatage de date
+  dateTimeFormatMessage: Vous pouvez choisir un format de date et heure accepté. Par défaut le seul format accepté est IS0 8601.
+  dateTimeFormat: Formatage de date et heure
+  masterData: Valeurs issues d'une donnée de référence
 </i18n>
 
 <script setup lang="ts">

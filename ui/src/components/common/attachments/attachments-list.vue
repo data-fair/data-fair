@@ -119,22 +119,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noAttachment: Vous n'avez pas encore ajouté de pièces jointes.
-  thumbnailDataset: Utiliser comme vignette du jeu de données
-  thumbnailApplication: Utiliser comme vignette de l'application
-  deleteTitle: Supprimer la pièce jointe
-  deleteText: Êtes-vous sûr de vouloir supprimer cette pièce jointe ? Cette action est irréversible.
-  cancel: Annuler
-  confirmDelete: Supprimer
-  saveSuccess: La pièce jointe a été enregistrée
-  deleteSuccess: La pièce jointe a été supprimée
-  deleteError: Erreur lors de la suppression de la pièce jointe
-  thumbnailConfirmTitle: Remplacer la vignette
-  thumbnailConfirmText: Une vignette est déjà définie. Souhaitez-vous la remplacer ?
-  thumbnailConfirm: Remplacer
-  thumbnailSuccess: La vignette a été mise à jour
-  thumbnailError: Erreur lors de la mise à jour de la vignette
 en:
   noAttachment: You have not added any attachments yet.
   thumbnailDataset: Use as dataset thumbnail
@@ -151,6 +135,22 @@ en:
   thumbnailConfirm: Replace
   thumbnailSuccess: Thumbnail has been updated
   thumbnailError: Error while updating the thumbnail
+fr:
+  noAttachment: Vous n'avez pas encore ajouté de pièces jointes.
+  thumbnailDataset: Utiliser comme vignette du jeu de données
+  thumbnailApplication: Utiliser comme vignette de l'application
+  deleteTitle: Supprimer la pièce jointe
+  deleteText: Êtes-vous sûr de vouloir supprimer cette pièce jointe ? Cette action est irréversible.
+  cancel: Annuler
+  confirmDelete: Supprimer
+  saveSuccess: La pièce jointe a été enregistrée
+  deleteSuccess: La pièce jointe a été supprimée
+  deleteError: Erreur lors de la suppression de la pièce jointe
+  thumbnailConfirmTitle: Remplacer la vignette
+  thumbnailConfirmText: Une vignette est déjà définie. Souhaitez-vous la remplacer ?
+  thumbnailConfirm: Remplacer
+  thumbnailSuccess: La vignette a été mise à jour
+  thumbnailError: Erreur lors de la mise à jour de la vignette
 </i18n>
 
 <script setup lang="ts">

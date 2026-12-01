@@ -165,17 +165,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  sortCreatedAt: Création
-  sortUpdatedAt: Mise à jour
-  sortDataUpdatedAt: Mise à jour des données
-  sortTitle: Titre
-  sortCompleteness: Score de complétion des métadonnées
-  showAll: Voir tous les jeux de données
-  showFragments: Voir aussi les fragments
-  createDataset: Créer un nouveau jeu de données
-  noDataset: Vous n'avez pas encore créé de jeu de données.
-  datasets: "{count} jeux de données"
 en:
   sortCreatedAt: Creation
   sortUpdatedAt: Update
@@ -187,6 +176,17 @@ en:
   createDataset: Create a dataset
   noDataset: You haven't created a dataset yet.
   datasets: "{count} datasets"
+fr:
+  sortCreatedAt: Création
+  sortUpdatedAt: Mise à jour
+  sortDataUpdatedAt: Mise à jour des données
+  sortTitle: Titre
+  sortCompleteness: Score de complétion des métadonnées
+  showAll: Voir tous les jeux de données
+  showFragments: Voir aussi les fragments
+  createDataset: Créer un nouveau jeu de données
+  noDataset: Vous n'avez pas encore créé de jeu de données.
+  datasets: "{count} jeux de données"
 </i18n>
 
 <script setup lang="ts">

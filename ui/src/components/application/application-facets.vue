@@ -70,18 +70,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  owner: Propriétaire
-  noDepartment: Aucun département
-  baseApplication: Modèle d'application
-  visibility: Visibilité
-  topics: Thématiques
-  publicationSites: Sites de publication
-  requestedPublicationSites: Publications demandées
-  visibilityValues:
-    public: Public
-    private: Privé
-    protected: Protégé
 en:
   owner: Owner
   noDepartment: No department
@@ -94,6 +82,18 @@ en:
     public: Public
     private: Private
     protected: Protected
+fr:
+  owner: Propriétaire
+  noDepartment: Aucun département
+  baseApplication: Modèle d'application
+  visibility: Visibilité
+  topics: Thématiques
+  publicationSites: Sites de publication
+  requestedPublicationSites: Publications demandées
+  visibilityValues:
+    public: Public
+    private: Privé
+    protected: Protégé
 </i18n>
 
 <script setup lang="ts">

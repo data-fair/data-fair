@@ -50,16 +50,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  sort: Trier par
-  ascending: Ordre croissant
-  descending: Ordre décroissant
-  sortDisabledRelevance: "Tri désactivé pendant une recherche : les résultats sont triés par pertinence"
 en:
   sort: Sort by
   ascending: Ascending order
   descending: Descending order
   sortDisabledRelevance: "Sorting is disabled during a search: results are sorted by relevance"
+fr:
+  sort: Trier par
+  ascending: Ordre croissant
+  descending: Ordre décroissant
+  sortDisabledRelevance: "Tri désactivé pendant une recherche : les résultats sont triés par pertinence"
 </i18n>
 
 <script setup lang="ts">

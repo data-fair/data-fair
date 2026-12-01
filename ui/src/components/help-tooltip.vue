@@ -34,10 +34,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  showHelp: Afficher l'aide
 en:
   showHelp: Show help
+fr:
+  showHelp: Afficher l'aide
 </i18n>
 
 <script setup lang="ts">

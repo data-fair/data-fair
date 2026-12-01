@@ -73,15 +73,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  error: En erreur
-  status:
-    created: Créée
-    running: En cours
-    error: Erreur
-    stopped: Arrêté
-    configured: Configuré
-    configured-draft: Brouillon
 en:
   error: Error status
   status:
@@ -91,6 +82,15 @@ en:
     stopped: Stopped
     configured: Configured
     configured-draft: Draft
+fr:
+  error: En erreur
+  status:
+    created: Créée
+    running: En cours
+    error: Erreur
+    stopped: Arrêté
+    configured: Configuré
+    configured-draft: Brouillon
 </i18n>
 
 <script setup lang="ts">

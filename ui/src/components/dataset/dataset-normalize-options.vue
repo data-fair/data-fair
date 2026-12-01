@@ -39,14 +39,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  worksheetIndex: Numéro de la feuille
-  headerLine: Numéro de ligne de l'entête
-  startCol: Numéro de la 1ère colonne de données
 en:
   worksheetIndex: Worksheet number
   headerLine: Header row number
   startCol: First data column number
+fr:
+  worksheetIndex: Numéro de la feuille
+  headerLine: Numéro de ligne de l'entête
+  startCol: Numéro de la 1ère colonne de données
 </i18n>
 
 <script setup lang="ts">

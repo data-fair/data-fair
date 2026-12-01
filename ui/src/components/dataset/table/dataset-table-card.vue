@@ -168,18 +168,18 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    showFullValue: Afficher la valeur entière
-    selectLine: Sélectionner la ligne
-    unselectLine: Désélectionner la ligne
-    showMapPreview: Voir sur une carte
-    openMenu: Trier, filtrer ou masquer cette colonne
   en:
     showFullValue: Show full value
     selectLine: Select the line
     unselectLine: Deselect the line
     showMapPreview: Show on a map
     openMenu: Sort, filter or hide this column
+  fr:
+    showFullValue: Afficher la valeur entière
+    selectLine: Sélectionner la ligne
+    unselectLine: Désélectionner la ligne
+    showMapPreview: Voir sur une carte
+    openMenu: Trier, filtrer ou masquer cette colonne
   </i18n>
 
 <script setup lang="ts">

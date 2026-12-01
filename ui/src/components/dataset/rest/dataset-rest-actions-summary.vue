@@ -92,18 +92,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  resultOk: "{nb} ligne(s) OK"
-  resultModified: "{nb} ligne(s) modifiée(s)"
-  resultNotModified: "{nb} ligne(s) sans modification"
-  resultErrors: "{nb} erreur(s)"
-  resultWarnings: "{nb} avertissement(s)"
-  resultCreated: "{nb} ligne(s) créée(s)"
-  resultDeleted: "{nb} ligne(s) supprimées(s)"
-  line: ligne
-  dropped: "Toutes les lignes existantes ont été supprimées"
-  cancelled: "Suppression des lignes existantes et autres opérations annulées à cause des erreurs"
-  waitForIndex: Les opérations demandées étant volumineuses, elles seront traitées de manière légèrement différée. Veuillez patienter, la table sera rafraîchie quand les données seront traitées.
 en:
   resultOk: "{nb} OK line(s)"
   resultModified: "{nb} modified line(s)"
@@ -116,6 +104,18 @@ en:
   dropped: "All existing lines have been deleted"
   cancelled: "Deletion of existing lines and other operations cancelled because of errors"
   waitForIndex: The requested operations are large, they will be processed with a slight delay. Please wait, the table will be refreshed when the data is processed.
+fr:
+  resultOk: "{nb} ligne(s) OK"
+  resultModified: "{nb} ligne(s) modifiée(s)"
+  resultNotModified: "{nb} ligne(s) sans modification"
+  resultErrors: "{nb} erreur(s)"
+  resultWarnings: "{nb} avertissement(s)"
+  resultCreated: "{nb} ligne(s) créée(s)"
+  resultDeleted: "{nb} ligne(s) supprimées(s)"
+  line: ligne
+  dropped: "Toutes les lignes existantes ont été supprimées"
+  cancelled: "Suppression des lignes existantes et autres opérations annulées à cause des erreurs"
+  waitForIndex: Les opérations demandées étant volumineuses, elles seront traitées de manière légèrement différée. Veuillez patienter, la table sera rafraîchie quand les données seront traitées.
 </i18n>
 
 <script setup lang="ts">

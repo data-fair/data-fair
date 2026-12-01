@@ -12,12 +12,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  remoteServices: Services interopérables
-  apiDoc: Documentation API
 en:
   remoteServices: Interoperable services
   apiDoc: API Documentation
+fr:
+  remoteServices: Services interopérables
+  apiDoc: Documentation API
 </i18n>
 
 <script setup lang="ts">

@@ -48,16 +48,16 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    editLine: Éditer une ligne
-    deleteLine: Supprimer une ligne
-    selectLine: Sélectionner la ligne
-    unselectLine: Désélectionner la ligne
   en:
     editLine: Edit a line
     deleteLine: Delete a line
     selectLine: Select the line
     unselectLine: Deselect the line
+  fr:
+    editLine: Éditer une ligne
+    deleteLine: Supprimer une ligne
+    selectLine: Sélectionner la ligne
+    unselectLine: Désélectionner la ligne
 </i18n>
 
 <script setup lang="ts">

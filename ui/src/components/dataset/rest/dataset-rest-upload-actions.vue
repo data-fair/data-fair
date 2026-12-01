@@ -131,20 +131,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  loadLines: Charger plusieurs lignes depuis un fichier
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  cancel: Annuler
-  cancelled: Chargement annulé
-  load: Charger
-  ok: Ok
-  separator: Séparateur
-  drop: Cochez pour supprimer toutes les lignes existantes avant d'importer les nouvelles
-  uploading: Envoi du fichier
-  processing: Traitement des lignes
-  finalizing: Finalisation
-  selectAttachmentsFile: Sélectionnez un fichier zip de pièces jointes
-  attachmentsMsg: Optionnellement vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal. Dans ce cas le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
 en:
   loadLines: Load multiple lines from a file
   selectFile: Select or drag and drop a file
@@ -159,6 +145,20 @@ en:
   finalizing: Finalizing
   selectAttachmentsFile: Select an attachments zip file
   attachmentsMsg: Optionally you can load a zip archive containing files to be used as attachments to the lines of the main dataset file. In this case the main data file must have a column that contains paths of the attachments in the archive.
+fr:
+  loadLines: Charger plusieurs lignes depuis un fichier
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  cancel: Annuler
+  cancelled: Chargement annulé
+  load: Charger
+  ok: Ok
+  separator: Séparateur
+  drop: Cochez pour supprimer toutes les lignes existantes avant d'importer les nouvelles
+  uploading: Envoi du fichier
+  processing: Traitement des lignes
+  finalizing: Finalisation
+  selectAttachmentsFile: Sélectionnez un fichier zip de pièces jointes
+  attachmentsMsg: Optionnellement vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal. Dans ce cas le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
 </i18n>
 
 <script setup lang="ts">

@@ -23,10 +23,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  unknownPage: Page inconnue {id}
 en:
   unknownPage: Unknown page {id}
+fr:
+  unknownPage: Page inconnue {id}
 </i18n>
 
 <script setup lang="ts">

@@ -12,12 +12,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  apiDoc: Documentation API
 en:
   datasets: Datasets
   apiDoc: API Documentation
+fr:
+  datasets: Jeux de données
+  apiDoc: Documentation API
 </i18n>
 
 <script setup lang="ts">

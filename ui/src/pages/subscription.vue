@@ -16,10 +16,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  subscription: Abonnement
 en:
   subscription: Subscription
+fr:
+  subscription: Abonnement
 </i18n>
 
 <script setup lang="ts">

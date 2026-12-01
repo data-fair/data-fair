@@ -120,14 +120,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  changeVersion: Changer de version
-  validate: Valider
-  cancel: Annuler
-  removeDraft: Effacer le brouillon
-  removeDraftWarning: Attention ! Le brouillon sera perdu et l'application reviendra à son état validé précédent.
-  appConfig: Configuration d'application
-  configurePrompt: Aide-moi à configurer cette application
 en:
   changeVersion: Change version
   validate: Validate
@@ -136,6 +128,14 @@ en:
   removeDraftWarning: Warning ! The draft will be lost and the application will get back to its previously validated state.
   appConfig: Application configuration
   configurePrompt: Help me configure this application
+fr:
+  changeVersion: Changer de version
+  validate: Valider
+  cancel: Annuler
+  removeDraft: Effacer le brouillon
+  removeDraftWarning: Attention ! Le brouillon sera perdu et l'application reviendra à son état validé précédent.
+  appConfig: Configuration d'application
+  configurePrompt: Aide-moi à configurer cette application
 </i18n>
 
 <script setup lang="ts">

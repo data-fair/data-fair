@@ -82,22 +82,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  visitorKind: Visiteur simulé
-  kinds:
-    member: Un membre de {org}
-    role: Les membres de {org} ayant un rôle
-    partner: Les membres d'une organisation partenaire
-    email: Un utilisateur désigné par son adresse email
-    connected: N'importe quel utilisateur connecté
-    anonymous: Un visiteur anonyme
-  role: Rôle
-  department: Département
-  mainOrg: Organisation principale
-  partner: Organisation partenaire
-  noPartner: Aucune organisation partenaire
-  email: Adresse email
-  emailHint: Validez avec Entrée
 en:
   visitorKind: Simulated visitor
   kinds:
@@ -114,6 +98,22 @@ en:
   noPartner: No partner organization
   email: Email address
   emailHint: Press Enter to validate
+fr:
+  visitorKind: Visiteur simulé
+  kinds:
+    member: Un membre de {org}
+    role: Les membres de {org} ayant un rôle
+    partner: Les membres d'une organisation partenaire
+    email: Un utilisateur désigné par son adresse email
+    connected: N'importe quel utilisateur connecté
+    anonymous: Un visiteur anonyme
+  role: Rôle
+  department: Département
+  mainOrg: Organisation principale
+  partner: Organisation partenaire
+  noPartner: Aucune organisation partenaire
+  email: Adresse email
+  emailHint: Validez avec Entrée
 </i18n>
 
 <script setup lang="ts">

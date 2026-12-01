@@ -98,18 +98,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noPublicationSite: Vous n'avez pas configuré de portail sur lequel publier cette application.
-  publishThisApp: Publiez cette application sur un ou plusieurs de vos portails.
-  published: Publié
-  publicationRequested: Publication demandée par un contributeur
-  contributorPortal: Portail ouvert aux contributions de votre département
-  preferLargeDisplay: Privilégier un rendu large
-  preferLargeDisplayTutorial: En cochant l'option ci-dessous vous indiquez aux portails que cette application est à afficher sur une largeur importante autant que possible. Ceci pourra changer l'affichage dans les pages des jeux de données ou les tableaux de bords par exemple.
-  publishedNotif: L'application a été publiée sur le portail
-  unpublishedNotif: L'application a été dépubliée du portail
-  requestedNotif: La demande de publication a été envoyée
-  requestCancelledNotif: La demande de publication a été annulée
 en:
   noPublicationSite: You haven't configured a portal to publish this application on.
   publishThisApp: Publish this application on one or more of your portals.
@@ -122,6 +110,18 @@ en:
   unpublishedNotif: The application was unpublished from the portal
   requestedNotif: The publication request was sent
   requestCancelledNotif: The publication request was cancelled
+fr:
+  noPublicationSite: Vous n'avez pas configuré de portail sur lequel publier cette application.
+  publishThisApp: Publiez cette application sur un ou plusieurs de vos portails.
+  published: Publié
+  publicationRequested: Publication demandée par un contributeur
+  contributorPortal: Portail ouvert aux contributions de votre département
+  preferLargeDisplay: Privilégier un rendu large
+  preferLargeDisplayTutorial: En cochant l'option ci-dessous vous indiquez aux portails que cette application est à afficher sur une largeur importante autant que possible. Ceci pourra changer l'affichage dans les pages des jeux de données ou les tableaux de bords par exemple.
+  publishedNotif: L'application a été publiée sur le portail
+  unpublishedNotif: L'application a été dépubliée du portail
+  requestedNotif: La demande de publication a été envoyée
+  requestCancelledNotif: La demande de publication a été annulée
 </i18n>
 
 <script setup lang="ts">

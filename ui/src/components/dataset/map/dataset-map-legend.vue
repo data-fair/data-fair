@@ -41,10 +41,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  other: Autres valeurs
 en:
   other: Other values
+fr:
+  other: Autres valeurs
 </i18n>
 
 <script setup lang="ts">

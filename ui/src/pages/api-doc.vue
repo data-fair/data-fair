@@ -14,10 +14,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  apiDoc: Documentation d'API
 en:
   apiDoc: API Documentation
+fr:
+  apiDoc: Documentation d'API
 </i18n>
 
 <script setup lang="ts">

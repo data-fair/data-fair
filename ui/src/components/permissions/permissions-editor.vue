@@ -236,69 +236,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  description: Permettez à d'autres utilisateurs d'utiliser cette ressource.
-  visibilityLabel: Qui peut consulter cette ressource ?
-  visibility:
-    public: Tout le monde
-    privateOrg: Uniquement les administrateurs de l'organisation {org}
-    privateOrgDep: Uniquement les administrateurs du département {dep} et ceux de l'organisation {org}
-    privateOrgContrib: Les administrateurs et contributeurs de l'organisation {org}
-    privateOrgContribDep: Les administrateurs et contributeurs du département {dep} et de l'organisation {org}
-    privateUser: Uniquement l'utilisateur {user}
-    sharedInOrg: Tous les utilisateurs de l'organisation {org}
-    sharedInDep: Tous les utilisateurs du département {dep} et de l'organisation {org}
-    sharedInOrgDep: Tous les utilisateurs de l'organisation {org}, tous départements confondus
-  contribProfileLabel: Qui peut contribuer à cette ressource ?
-  contribProfile:
-    adminOnly: Uniquement les administrateurs de l'organisation {org}
-    adminOnlyDep: Uniquement les administrateurs du département {dep} et ceux de l'organisation {org}
-    contribWriteData: Les contributeurs {scope} peuvent modifier uniquement les données et seulement si elles sont compatibles
-    contribWriteNoBreaking: Les contributeurs {scope} peuvent tout modifier à l'exception de ce qui risquerait de provoquer une rupture de compatibilité
-    contribWriteAll: Les contributeurs {scope} peuvent tout modifier et supprimer la ressource
-  contribScope:
-    org: de l'organisation {org}
-    dep: du département {dep} et de l'organisation {org}
-  warningPrivateDataset: Vous ne devriez pas rendre ce jeu de données privé tant qu'il est présent dans des applications publiques.
-  warningMetaOnlyFragments: "Attention, seules les classes de permissions entières (Lister, Lecture) sont transmises aux jeux de données enfants : les actions détaillées ne s'appliquent qu'à ce jeu de données."
-  warningPublicApp: Vous ne devriez pas rendre cette application publique, elle utilise des sources de données privées.
-  addPermission: Ajouter une permission
-  editPermission: Éditer cette permission
-  deletePermission: Supprimer cette permission
-  deletePermissionConfirm: Cette permission sera retirée de la ressource.
-  public: Public
-  organization: Organisation
-  user: Utilisateur
-  organizationName: Organisation {name}
-  userName: Utilisateur {name}
-  rolesLabel: Rôles (tous si aucun coché)
-  allRoles: Tous les rôles
-  restrictedRoles: "Restreint aux rôles : {roles}"
-  validate: Valider
-  cancel: Annuler
-  scope: Portée
-  detailedActions: Actions détaillées
-  detailedMode: Édition détaillée des permissions
-  actions: Actions
-  permissionsUpdated: Les permissions ont été mises à jour
-  scopeDep: "Département {dep} et racine de l'organisation"
-  scopeRoot: Racine de l'organisation uniquement
-  scopeAll: Tous les départements
-  implicitScopeOrg: Administrateurs de l'organisation {org}
-  implicitScopeDep: Administrateurs du département {dep} et de l'organisation {org}
-  implicitScopeUser: Utilisateur {org}
-  implicitHint: Permission implicite, liée à la propriété de la ressource
-  allActions: Toutes les actions
-  readDepPermissionsDoc: Consultez la documentation sur les départements pour comprendre les permissions des membres du département et de l'organisation.
-  classNames:
-    list: Lister
-    read: Lecture
-    manageOwnLines: Gestion de ses propres lignes
-    readAdvanced: Lecture informations avancées
-    write: Écriture
-    admin: Administration
-    use: Utiliser le service
-  allUsersManageOwnLines: Permettre à tous les utilisateurs externes de gérer leurs propres lignes à l'intérieur de ce jeu de données (usages crowd-sourcing avancés).
 en:
   description: Allow other users to use this resource.
   visibilityLabel: Who can read this resource?
@@ -362,6 +299,69 @@ en:
     admin: Administration
     use: Use the service
   allUsersManageOwnLines: Allow all external users to manage their own lines inside the dataset (advanced crowd-sourcing use-cases).
+fr:
+  description: Permettez à d'autres utilisateurs d'utiliser cette ressource.
+  visibilityLabel: Qui peut consulter cette ressource ?
+  visibility:
+    public: Tout le monde
+    privateOrg: Uniquement les administrateurs de l'organisation {org}
+    privateOrgDep: Uniquement les administrateurs du département {dep} et ceux de l'organisation {org}
+    privateOrgContrib: Les administrateurs et contributeurs de l'organisation {org}
+    privateOrgContribDep: Les administrateurs et contributeurs du département {dep} et de l'organisation {org}
+    privateUser: Uniquement l'utilisateur {user}
+    sharedInOrg: Tous les utilisateurs de l'organisation {org}
+    sharedInDep: Tous les utilisateurs du département {dep} et de l'organisation {org}
+    sharedInOrgDep: Tous les utilisateurs de l'organisation {org}, tous départements confondus
+  contribProfileLabel: Qui peut contribuer à cette ressource ?
+  contribProfile:
+    adminOnly: Uniquement les administrateurs de l'organisation {org}
+    adminOnlyDep: Uniquement les administrateurs du département {dep} et ceux de l'organisation {org}
+    contribWriteData: Les contributeurs {scope} peuvent modifier uniquement les données et seulement si elles sont compatibles
+    contribWriteNoBreaking: Les contributeurs {scope} peuvent tout modifier à l'exception de ce qui risquerait de provoquer une rupture de compatibilité
+    contribWriteAll: Les contributeurs {scope} peuvent tout modifier et supprimer la ressource
+  contribScope:
+    org: de l'organisation {org}
+    dep: du département {dep} et de l'organisation {org}
+  warningPrivateDataset: Vous ne devriez pas rendre ce jeu de données privé tant qu'il est présent dans des applications publiques.
+  warningMetaOnlyFragments: "Attention, seules les classes de permissions entières (Lister, Lecture) sont transmises aux jeux de données enfants : les actions détaillées ne s'appliquent qu'à ce jeu de données."
+  warningPublicApp: Vous ne devriez pas rendre cette application publique, elle utilise des sources de données privées.
+  addPermission: Ajouter une permission
+  editPermission: Éditer cette permission
+  deletePermission: Supprimer cette permission
+  deletePermissionConfirm: Cette permission sera retirée de la ressource.
+  public: Public
+  organization: Organisation
+  user: Utilisateur
+  organizationName: Organisation {name}
+  userName: Utilisateur {name}
+  rolesLabel: Rôles (tous si aucun coché)
+  allRoles: Tous les rôles
+  restrictedRoles: "Restreint aux rôles : {roles}"
+  validate: Valider
+  cancel: Annuler
+  scope: Portée
+  detailedActions: Actions détaillées
+  detailedMode: Édition détaillée des permissions
+  actions: Actions
+  permissionsUpdated: Les permissions ont été mises à jour
+  scopeDep: "Département {dep} et racine de l'organisation"
+  scopeRoot: Racine de l'organisation uniquement
+  scopeAll: Tous les départements
+  implicitScopeOrg: Administrateurs de l'organisation {org}
+  implicitScopeDep: Administrateurs du département {dep} et de l'organisation {org}
+  implicitScopeUser: Utilisateur {org}
+  implicitHint: Permission implicite, liée à la propriété de la ressource
+  allActions: Toutes les actions
+  readDepPermissionsDoc: Consultez la documentation sur les départements pour comprendre les permissions des membres du département et de l'organisation.
+  classNames:
+    list: Lister
+    read: Lecture
+    manageOwnLines: Gestion de ses propres lignes
+    readAdvanced: Lecture informations avancées
+    write: Écriture
+    admin: Administration
+    use: Utiliser le service
+  allUsersManageOwnLines: Permettre à tous les utilisateurs externes de gérer leurs propres lignes à l'intérieur de ce jeu de données (usages crowd-sourcing avancés).
 </i18n>
 
 <script setup lang="ts">

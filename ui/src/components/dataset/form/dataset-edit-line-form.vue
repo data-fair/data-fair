@@ -52,16 +52,16 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    loadAttachment: Chargez un fichier en pièce jointe.
-    selectFile: Sélectionnez un fichier
-    owner: Propriétaire de ligne
-    ownerHint: "Identifiant du compte, par exemple user:abc ou organization:xyz:departement"
   en:
     loadAttachment: Load a file as an attachment
     selectFile: Select a file
     owner: Line owner
     ownerHint: "Account identifier, for example user:abc or organization:xyz:department"
+  fr:
+    loadAttachment: Chargez un fichier en pièce jointe.
+    selectFile: Sélectionnez un fichier
+    owner: Propriétaire de ligne
+    ownerHint: "Identifiant du compte, par exemple user:abc ou organization:xyz:departement"
 </i18n>
 
 <script setup lang="ts">

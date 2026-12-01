@@ -232,52 +232,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  apiKeyUseDetails: Vous pouvez vous référer aux documentations d'API et utiliser cette clé en passant sa valeur dans le header "x-apiKey".
-  addApiKey: Ajouter une clé d'API
-  addNewApiKey: Ajout d'une nouvelle clé d'API
-  title: Titre
-  required: Champ requis
-  superadminKey: Clé de type super-administrateur
-  asAccountKey: Clé permettant de travailler dans le contexte d'autres comptes (nécessaire pour configurer le service de traitements périodiques)
-  superadminShort: Super-administrateur
-  asAccountShort: Contexte d'autres comptes
-  cancel: Annuler
-  add: Ajouter
-  newKeyTitle: "Clé « {title} » créée"
-  newKeyAlert: Cette clé secrète apparaît en clair car vous venez de la créer. Copiez-la car elle ne sera plus lisible par la suite.
-  copySecret: Copier la clé
-  copied: Copié
-  copyEmail: "Copier l'email de la clé : {email}"
-  copyFailed: "Impossible d'accéder au presse-papiers, copiez la valeur manuellement."
-  copyEmailFailed: "Impossible d'accéder au presse-papiers. Email de la clé : {email}"
-  scope: Portée
-  email: Email
-  noScope: Permissions explicites uniquement
-  scopeMsg: En attribuant des portées à cette clé d'API, celle-ci pourra effectuer les opérations sélectionnées sur l'ensemble des ressources accessibles aux administrateurs du compte. Sans portée définie, la clé ne bénéficiera que des permissions explicitement associées à son identifiant (pseudo adresse mail).
-  emailMsg: Le pseudo email d'une clé, à copier depuis sa ligne, peut être utilisé pour lui affecter des permissions fines.
-  expireAt: Date d'expiration
-  expiration: Expiration
-  expired: Expirée
-  expiresToday: Expire aujourd'hui
-  expiresIn: "Expire dans {n} jour | Expire dans {n} jour | Expire dans {n} jours"
-  deleteKey: Supprimer cette clé d'API
-  deleteKeyDetails: Voulez-vous vraiment supprimer cette clé d'API ? Si des programmes l'utilisent ils cesseront de fonctionner.
-  datasets: Jeux de données - toutes opérations
-  datasets-read: Jeux de données - lecture
-  datasets-write: Jeux de données - écriture
-  datasets-admin: Jeux de données - administration
-  applications: Applications
-  catalogs: Connecteurs aux catalogues
-  stats: Récupération d'informations statistiques
-  scopeShort:
-    datasets: Jeux de données
-    datasets-read: Jeux de données (lecture)
-    datasets-write: Jeux de données (écriture)
-    datasets-admin: Jeux de données (administration)
-    applications: Applications
-    catalogs: Catalogues
-    stats: Statistiques
 en:
   apiKeyUseDetails: You can refer to the API documentation and use this key by passing its value in the "x-apiKey" header.
   addApiKey: Add an API key
@@ -324,6 +278,52 @@ en:
     applications: Applications
     catalogs: Catalogs
     stats: Stats
+fr:
+  apiKeyUseDetails: Vous pouvez vous référer aux documentations d'API et utiliser cette clé en passant sa valeur dans le header "x-apiKey".
+  addApiKey: Ajouter une clé d'API
+  addNewApiKey: Ajout d'une nouvelle clé d'API
+  title: Titre
+  required: Champ requis
+  superadminKey: Clé de type super-administrateur
+  asAccountKey: Clé permettant de travailler dans le contexte d'autres comptes (nécessaire pour configurer le service de traitements périodiques)
+  superadminShort: Super-administrateur
+  asAccountShort: Contexte d'autres comptes
+  cancel: Annuler
+  add: Ajouter
+  newKeyTitle: "Clé « {title} » créée"
+  newKeyAlert: Cette clé secrète apparaît en clair car vous venez de la créer. Copiez-la car elle ne sera plus lisible par la suite.
+  copySecret: Copier la clé
+  copied: Copié
+  copyEmail: "Copier l'email de la clé : {email}"
+  copyFailed: "Impossible d'accéder au presse-papiers, copiez la valeur manuellement."
+  copyEmailFailed: "Impossible d'accéder au presse-papiers. Email de la clé : {email}"
+  scope: Portée
+  email: Email
+  noScope: Permissions explicites uniquement
+  scopeMsg: En attribuant des portées à cette clé d'API, celle-ci pourra effectuer les opérations sélectionnées sur l'ensemble des ressources accessibles aux administrateurs du compte. Sans portée définie, la clé ne bénéficiera que des permissions explicitement associées à son identifiant (pseudo adresse mail).
+  emailMsg: Le pseudo email d'une clé, à copier depuis sa ligne, peut être utilisé pour lui affecter des permissions fines.
+  expireAt: Date d'expiration
+  expiration: Expiration
+  expired: Expirée
+  expiresToday: Expire aujourd'hui
+  expiresIn: "Expire dans {n} jour | Expire dans {n} jour | Expire dans {n} jours"
+  deleteKey: Supprimer cette clé d'API
+  deleteKeyDetails: Voulez-vous vraiment supprimer cette clé d'API ? Si des programmes l'utilisent ils cesseront de fonctionner.
+  datasets: Jeux de données - toutes opérations
+  datasets-read: Jeux de données - lecture
+  datasets-write: Jeux de données - écriture
+  datasets-admin: Jeux de données - administration
+  applications: Applications
+  catalogs: Connecteurs aux catalogues
+  stats: Récupération d'informations statistiques
+  scopeShort:
+    datasets: Jeux de données
+    datasets-read: Jeux de données (lecture)
+    datasets-write: Jeux de données (écriture)
+    datasets-admin: Jeux de données (administration)
+    applications: Applications
+    catalogs: Catalogues
+    stats: Statistiques
 </i18n>
 
 <script setup lang="ts">

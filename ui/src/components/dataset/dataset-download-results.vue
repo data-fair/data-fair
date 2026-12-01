@@ -148,16 +148,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  downloadTitle: Télécharger les résultats
-  alert1: Ces téléchargements tiennent compte du tri et de la recherche.
-  alert2: Les formats suivants sont limités aux 10 000 premières lignes.
-  csv: Télécharger au format CSV
-  xlsx: Télécharger au format XLSX
-  ods: Télécharger au format ODS
-  geojson: Télécharger au format GeoJSON
-  shp: Télécharger au format Shapefile
-  cancel: Annuler
 en:
   downloadTitle: Download results
   alert1: These downloads take into consideration the current filters and sorting.
@@ -168,6 +158,16 @@ en:
   geojson: Download as GeoJSON
   shp: Download as Shapefile
   cancel: Cancel
+fr:
+  downloadTitle: Télécharger les résultats
+  alert1: Ces téléchargements tiennent compte du tri et de la recherche.
+  alert2: Les formats suivants sont limités aux 10 000 premières lignes.
+  csv: Télécharger au format CSV
+  xlsx: Télécharger au format XLSX
+  ods: Télécharger au format ODS
+  geojson: Télécharger au format GeoJSON
+  shp: Télécharger au format Shapefile
+  cancel: Annuler
 </i18n>
 
 <script setup lang="ts">

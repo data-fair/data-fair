@@ -73,21 +73,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: À traiter
-  subtitle: Ce qui demande votre attention
-  see: Voir
-  upToDate: Rien à traiter, tout est à jour.
-  checksFailed: Certaines vérifications n'ont pas abouti.
-  datasetsError: Jeu de données en erreur | Jeux de données en erreur
-  datasetsDraftError: Brouillon de jeu de données en erreur | Brouillons de jeux de données en erreur
-  processingsError: Traitement en erreur | Traitements en erreur
-  storage: Espace de stockage rempli à {n} %
-  datasetsPublications: Publication de jeu de données à valider | Publications de jeux de données à valider
-  applicationsPublications: Publication d'application à valider | Publications d'applications à valider
-  reusesPublications: Publication de réutilisation à valider | Publications de réutilisations à valider
-  pagesPublications: Publication de page à valider | Publications de pages à valider
-  datasetsDraft: Brouillon de jeu de données à valider | Brouillons de jeux de données à valider
 en:
   title: To do
   subtitle: What needs your attention
@@ -103,6 +88,21 @@ en:
   reusesPublications: Reuse publication to validate | Reuse publications to validate
   pagesPublications: Page publication to validate | Page publications to validate
   datasetsDraft: Draft dataset to validate | Draft datasets to validate
+fr:
+  title: À traiter
+  subtitle: Ce qui demande votre attention
+  see: Voir
+  upToDate: Rien à traiter, tout est à jour.
+  checksFailed: Certaines vérifications n'ont pas abouti.
+  datasetsError: Jeu de données en erreur | Jeux de données en erreur
+  datasetsDraftError: Brouillon de jeu de données en erreur | Brouillons de jeux de données en erreur
+  processingsError: Traitement en erreur | Traitements en erreur
+  storage: Espace de stockage rempli à {n} %
+  datasetsPublications: Publication de jeu de données à valider | Publications de jeux de données à valider
+  applicationsPublications: Publication d'application à valider | Publications d'applications à valider
+  reusesPublications: Publication de réutilisation à valider | Publications de réutilisations à valider
+  pagesPublications: Publication de page à valider | Publications de pages à valider
+  datasetsDraft: Brouillon de jeu de données à valider | Brouillons de jeux de données à valider
 </i18n>
 
 <script setup lang="ts">

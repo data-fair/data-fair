@@ -97,14 +97,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  filterValue: Filtrer les lignes qui ont la même valeur dans cette colonne
-  removeFilter: Retirer le filtre sur cette valeur
-  showFullValue: Afficher la valeur entière
-  download: "Télécharger {name} (nouvelle fenêtre)"
-  dtSource: Source
-  dtUtc: UTC
-  dtLocal: Votre fuseau
 en:
   filterValue: Filter the lines that have the same value in this column
   removeFilter: Remove the filter on this value
@@ -113,6 +105,14 @@ en:
   dtSource: Source
   dtUtc: UTC
   dtLocal: Your timezone
+fr:
+  filterValue: Filtrer les lignes qui ont la même valeur dans cette colonne
+  removeFilter: Retirer le filtre sur cette valeur
+  showFullValue: Afficher la valeur entière
+  download: "Télécharger {name} (nouvelle fenêtre)"
+  dtSource: Source
+  dtUtc: UTC
+  dtLocal: Votre fuseau
 </i18n>
 
 <script setup lang="ts">

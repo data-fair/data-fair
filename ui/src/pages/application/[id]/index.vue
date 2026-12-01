@@ -551,63 +551,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  applications: Applications
-  informationsSubtitle: Retrouvez les informations générales et techniques de l'application.
-  metadata: Métadonnées
-  info: Informations
-  attachments: Pièces jointes
-  fragments: Fragments
-  fragmentsTutorial1: "Un fragment est une ressource qui n'existe que pour servir cette application. Par exemple un jeu de données utilitaire qu'elle affiche, ou une sous-application intégrée dans un tableau de bord."
-  fragmentsTutorial2: "Les fragments n'apparaissent dans aucune liste, c'est ici qu'on les retrouve. Ils ont le même propriétaire que cette application et leurs accès découlent des siens, ils ne sont ni partagés ni publiés en propre et ils sont supprimés avec elle."
-  datasets: Jeux de données utilisés
-  childrenApps: Applications utilisées
-  render: Rendu
-  config: Configuration
-  editConfig: Éditer la configuration
-  validatedError: "Erreur dans la {bold}"
-  validatedErrorBold: version validée
-  share: Permissions & partage
-  permissions: Permissions
-  protectedLink: Lien protégé
-  publicationSites: Portails
-  integration: Intégrer dans un site
-  tracking: Suivi
-  traceability: Traçabilité
-  audience: Audience
-  notifications: Notifications
-  webhooks: Webhooks
-  upgradeAvailable: "Version {version} disponible"
-  upgradeAction: Mettre à jour
-  upgradeTitle: Mise à jour de version
-  upgradeConfirm: "Voulez-vous mettre à jour l'application vers la version {version} ? L'application sera reconfigurée avec la nouvelle version."
-  details: Détails
-  save: Enregistrer
-  saved: Les modifications ont été enregistrées
-  permissionsUpdated: Les permissions ont été mises à jour
-  confirmCancelText: Souhaitez-vous annuler vos modifications ?
-  cancel: Annuler
-  upgrade: Mettre à jour
-  dangerZone: Zone de danger
-  changeOwner: Changer le propriétaire
-  changeOwnerDesc: Transférer cette application à un autre propriétaire.
-  detach: Détacher du parent
-  detachDesc: Cette ressource redevient une application indépendante, avec les permissions qu'elle porte actuellement.
-  detachSuccess: L'application a été détachée.
-  attach: Rattacher à l'application parente
-  attachDesc: "Cette application n'est intégrée que dans « {parent} » : en faire un fragment de cette application, masqué des listes et supprimé avec elle."
-  deleteFragmentsWarning: "Cette application a {count} fragment(s) qui seront supprimés avec elle."
-  detachFirst: Détacher d'abord
-  deleteApp: Supprimer l'application
-  deleteAppSuccess: L'application a bien été supprimée.
-  deleteAppDesc: La suppression est définitive et la configuration ne pourra pas être récupérée.
-  deleteAppBinDesc: L'application sera placée dans la corbeille, un administrateur pourra la restaurer pendant {n} jours.
-  deleteBinMsg: Voulez-vous vraiment supprimer l'application "{title}" ?
-  deleteBinInaccessible: L'application sera placée dans la corbeille et deviendra immédiatement inaccessible (portails, intégrations, pages de visualisation).
-  deleteBinRestore: Un administrateur pourra la restaurer pendant {n} jours, après quoi elle sera définitivement supprimée.
-  deleteMsg: Voulez-vous vraiment supprimer l'application "{title}" ? La suppression est définitive et la configuration de l'application ne pourra pas être récupérée.
-  yes: Oui
-  no: Non
 en:
   applications: Applications
   informationsSubtitle: Find the general and technical information for this application.
@@ -665,6 +608,63 @@ en:
   deleteMsg: Do you really want to delete the application "{title}"? Deletion is permanent and the application configuration cannot be recovered.
   yes: Yes
   no: No
+fr:
+  applications: Applications
+  informationsSubtitle: Retrouvez les informations générales et techniques de l'application.
+  metadata: Métadonnées
+  info: Informations
+  attachments: Pièces jointes
+  fragments: Fragments
+  fragmentsTutorial1: "Un fragment est une ressource qui n'existe que pour servir cette application. Par exemple un jeu de données utilitaire qu'elle affiche, ou une sous-application intégrée dans un tableau de bord."
+  fragmentsTutorial2: "Les fragments n'apparaissent dans aucune liste, c'est ici qu'on les retrouve. Ils ont le même propriétaire que cette application et leurs accès découlent des siens, ils ne sont ni partagés ni publiés en propre et ils sont supprimés avec elle."
+  datasets: Jeux de données utilisés
+  childrenApps: Applications utilisées
+  render: Rendu
+  config: Configuration
+  editConfig: Éditer la configuration
+  validatedError: "Erreur dans la {bold}"
+  validatedErrorBold: version validée
+  share: Permissions & partage
+  permissions: Permissions
+  protectedLink: Lien protégé
+  publicationSites: Portails
+  integration: Intégrer dans un site
+  tracking: Suivi
+  traceability: Traçabilité
+  audience: Audience
+  notifications: Notifications
+  webhooks: Webhooks
+  upgradeAvailable: "Version {version} disponible"
+  upgradeAction: Mettre à jour
+  upgradeTitle: Mise à jour de version
+  upgradeConfirm: "Voulez-vous mettre à jour l'application vers la version {version} ? L'application sera reconfigurée avec la nouvelle version."
+  details: Détails
+  save: Enregistrer
+  saved: Les modifications ont été enregistrées
+  permissionsUpdated: Les permissions ont été mises à jour
+  confirmCancelText: Souhaitez-vous annuler vos modifications ?
+  cancel: Annuler
+  upgrade: Mettre à jour
+  dangerZone: Zone de danger
+  changeOwner: Changer le propriétaire
+  changeOwnerDesc: Transférer cette application à un autre propriétaire.
+  detach: Détacher du parent
+  detachDesc: Cette ressource redevient une application indépendante, avec les permissions qu'elle porte actuellement.
+  detachSuccess: L'application a été détachée.
+  attach: Rattacher à l'application parente
+  attachDesc: "Cette application n'est intégrée que dans « {parent} » : en faire un fragment de cette application, masqué des listes et supprimé avec elle."
+  deleteFragmentsWarning: "Cette application a {count} fragment(s) qui seront supprimés avec elle."
+  detachFirst: Détacher d'abord
+  deleteApp: Supprimer l'application
+  deleteAppSuccess: L'application a bien été supprimée.
+  deleteAppDesc: La suppression est définitive et la configuration ne pourra pas être récupérée.
+  deleteAppBinDesc: L'application sera placée dans la corbeille, un administrateur pourra la restaurer pendant {n} jours.
+  deleteBinMsg: Voulez-vous vraiment supprimer l'application "{title}" ?
+  deleteBinInaccessible: L'application sera placée dans la corbeille et deviendra immédiatement inaccessible (portails, intégrations, pages de visualisation).
+  deleteBinRestore: Un administrateur pourra la restaurer pendant {n} jours, après quoi elle sera définitivement supprimée.
+  deleteMsg: Voulez-vous vraiment supprimer l'application "{title}" ? La suppression est définitive et la configuration de l'application ne pourra pas être récupérée.
+  yes: Oui
+  no: Non
 </i18n>
 
 <script setup lang="ts">

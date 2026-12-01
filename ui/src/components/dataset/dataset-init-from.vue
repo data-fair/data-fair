@@ -98,34 +98,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  initFromDataset: Utiliser un jeu de données existant comme modèle
-  initFromData: Copier la donnée
-  initFromExtensions: Copier les extensions
-  initFromAttachments: Copier les pièces jointes
-  initFromAllMetadata: Copier toutes les métadonnées
-  initFromMetadata: Métadonnées à copier
-  metadata:
-    summary: Résumé
-    description: Description
-    license: Licence
-    origin: Provenance
-    image: Image
-    topics: Thématiques
-    keywords: Mots-clés
-    searchTerms: Termes de recherche
-    spatial: Couverture géographique
-    temporal: Couverture temporelle
-    frequency: Fréquence de mise à jour
-    creator: Producteur
-    modified: Date de modification de la source
-    customMetadata: Métadonnées personnalisées
-    relatedDatasets: Jeux de données liés
-  notCopyable:
-    topics: Aucune de ces thématiques n'existe dans votre compte
-    customMetadata: Aucune de ces métadonnées personnalisées n'existe dans votre compte
-  sourceHasNoData: Le jeu de données sélectionné ne contient aucune ligne, la copie des données n'est pas possible.
-  sourceNotFinalized: Le jeu de données sélectionné n'est pas finalisé, la copie des données n'est pas possible.
 en:
   initFromDataset: Use an existing dataset as a model
   initFromData: Copy data
@@ -154,6 +126,34 @@ en:
     customMetadata: None of these custom metadata exist in your account
   sourceHasNoData: The selected dataset contains no rows, copying data is not possible.
   sourceNotFinalized: The selected dataset is not finalized, copying data is not possible.
+fr:
+  initFromDataset: Utiliser un jeu de données existant comme modèle
+  initFromData: Copier la donnée
+  initFromExtensions: Copier les extensions
+  initFromAttachments: Copier les pièces jointes
+  initFromAllMetadata: Copier toutes les métadonnées
+  initFromMetadata: Métadonnées à copier
+  metadata:
+    summary: Résumé
+    description: Description
+    license: Licence
+    origin: Provenance
+    image: Image
+    topics: Thématiques
+    keywords: Mots-clés
+    searchTerms: Termes de recherche
+    spatial: Couverture géographique
+    temporal: Couverture temporelle
+    frequency: Fréquence de mise à jour
+    creator: Producteur
+    modified: Date de modification de la source
+    customMetadata: Métadonnées personnalisées
+    relatedDatasets: Jeux de données liés
+  notCopyable:
+    topics: Aucune de ces thématiques n'existe dans votre compte
+    customMetadata: Aucune de ces métadonnées personnalisées n'existe dans votre compte
+  sourceHasNoData: Le jeu de données sélectionné ne contient aucune ligne, la copie des données n'est pas possible.
+  sourceNotFinalized: Le jeu de données sélectionné n'est pas finalisé, la copie des données n'est pas possible.
 </i18n>
 
 <script setup lang="ts">

@@ -63,16 +63,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  unitaryOp: Opération unitaire
-  bulkOp: Opération de masse
-  noInput: Pas de données en entrée
-  withoutConcepts: "colonne sans concept | colonnes sans concept"
 en:
   unitaryOp: Unitary operation
   bulkOp: Bulk operation
   noInput: No input data
   withoutConcepts: "column without concept | columns without concept"
+fr:
+  unitaryOp: Opération unitaire
+  bulkOp: Opération de masse
+  noInput: Pas de données en entrée
+  withoutConcepts: "colonne sans concept | colonnes sans concept"
 </i18n>
 
 <script setup lang="ts">

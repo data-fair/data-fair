@@ -38,16 +38,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  conflicts: Doublons potentiels
-  ignoreConflicts: Ignorer ces doublons potentiels
-  conflict_filename: Le nom de fichier est identique
-  conflict_title: Le titre du jeu de données est identique
 en:
   conflicts: Potential duplicates
   ignoreConflicts: Ignore these potential duplicates
   conflict_filename: The filename is the same
   conflict_title: The dataset title is the same
+fr:
+  conflicts: Doublons potentiels
+  ignoreConflicts: Ignorer ces doublons potentiels
+  conflict_filename: Le nom de fichier est identique
+  conflict_title: Le titre du jeu de données est identique
 </i18n>
 
 <script setup lang="ts">

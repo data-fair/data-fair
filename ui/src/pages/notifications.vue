@@ -80,20 +80,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  notifications: Notifications
-  devices: Appareils configurés pour recevoir vos notifications
-  datasetsOrgEvents: "Événements des jeux de données de l'organisation {name}"
-  datasetsUserEvents: Événements des jeux de données de votre compte personnel
-  appsOrgEvents: "Événements des applications de l'organisation {name}"
-  appsUserEvents: Événements des applications de votre compte personnel
-  datasetPublished: "Un jeu de données a été publié sur {title}"
-  datasetPublishedTopic: "Un jeu de données a été publié dans la thématique {topic} sur {title}"
-  datasetPublicationRequested: "Un contributeur demande de publier un jeu de données sur {title}"
-  applicationPublicationRequested: "Un contributeur demande de publier une application sur {title}"
-  userCreated: "Un utilisateur s'est enregistré sur {title}"
-  sites: "Événements liés à un portail de l'organisation {name}"
-  selectSite: "Sélectionnez un portail"
 en:
   notifications: Notifications
   devices: Devices configured to receive your notifications
@@ -108,6 +94,20 @@ en:
   userCreated: "A user registered on {title}"
   sites: "Events related to a portal of organization {name}"
   selectSite: "Select a portal"
+fr:
+  notifications: Notifications
+  devices: Appareils configurés pour recevoir vos notifications
+  datasetsOrgEvents: "Événements des jeux de données de l'organisation {name}"
+  datasetsUserEvents: Événements des jeux de données de votre compte personnel
+  appsOrgEvents: "Événements des applications de l'organisation {name}"
+  appsUserEvents: Événements des applications de votre compte personnel
+  datasetPublished: "Un jeu de données a été publié sur {title}"
+  datasetPublishedTopic: "Un jeu de données a été publié dans la thématique {topic} sur {title}"
+  datasetPublicationRequested: "Un contributeur demande de publier un jeu de données sur {title}"
+  applicationPublicationRequested: "Un contributeur demande de publier une application sur {title}"
+  userCreated: "Un utilisateur s'est enregistré sur {title}"
+  sites: "Événements liés à un portail de l'organisation {name}"
+  selectSite: "Sélectionnez un portail"
 </i18n>
 
 <script setup lang="ts">

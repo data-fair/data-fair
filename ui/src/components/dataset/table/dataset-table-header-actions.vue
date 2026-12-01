@@ -231,17 +231,6 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    cancel: Annuler
-    delete: Supprimer
-    save: Enregistrer
-    ok: Ok
-    addLine: Ajouter une ligne
-    selectAllLines: Sélectionner les {nbLines} lignes
-    unselectAllLines: Désélectionner toutes les lignes
-    deleteAllLines: Supprimer les {nbLines} lignes sélectionnées
-    deleteAllLinesWarning: Attention, la donnée de ces lignes sera perdue définitivement.
-    editAllLines: Éditer les {nbLines} lignes sélectionnées
   en:
     cancel: Cancel
     delete: Delete
@@ -253,6 +242,17 @@
     deleteAllLines: Delete the {nbLines} selected lines
     deleteAllLinesWarning: Warning, the data from these lines will be lost permanently
     editAllLines: Edit the {nbLines} selected lines
+  fr:
+    cancel: Annuler
+    delete: Supprimer
+    save: Enregistrer
+    ok: Ok
+    addLine: Ajouter une ligne
+    selectAllLines: Sélectionner les {nbLines} lignes
+    unselectAllLines: Désélectionner toutes les lignes
+    deleteAllLines: Supprimer les {nbLines} lignes sélectionnées
+    deleteAllLinesWarning: Attention, la donnée de ces lignes sera perdue définitivement.
+    editAllLines: Éditer les {nbLines} lignes sélectionnées
 </i18n>
 
 <script setup lang="ts">

@@ -32,14 +32,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  member: Membre de {org}
-  typeToSearch: Saisissez au moins 3 caractères pour rechercher un membre
-  noMember: Aucun membre trouvé
 en:
   member: Member of {org}
   typeToSearch: Type at least 3 characters to search for a member
   noMember: No member found
+fr:
+  member: Membre de {org}
+  typeToSearch: Saisissez au moins 3 caractères pour rechercher un membre
+  noMember: Aucun membre trouvé
 </i18n>
 
 <script setup lang="ts">

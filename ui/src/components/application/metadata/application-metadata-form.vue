@@ -101,14 +101,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Titre
-  summary: Résumé
-  description: Description
-  topics: Thématiques
-  image: Adresse d'une image utilisée comme vignette
-  summarizePrompt: Aide-moi à rédiger un résumé pour cette application
-  describePrompt: Aide-moi à rédiger une description pour cette application
 en:
   title: Title
   summary: Summary
@@ -117,6 +109,14 @@ en:
   image: URL of an image used as thumbnail
   summarizePrompt: Help me write a summary for this application
   describePrompt: Help me write a description for this application
+fr:
+  title: Titre
+  summary: Résumé
+  description: Description
+  topics: Thématiques
+  image: Adresse d'une image utilisée comme vignette
+  summarizePrompt: Aide-moi à rédiger un résumé pour cette application
+  describePrompt: Aide-moi à rédiger une description pour cette application
 </i18n>
 
 <script setup lang="ts">

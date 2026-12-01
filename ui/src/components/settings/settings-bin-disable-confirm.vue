@@ -38,18 +38,18 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  confirmTitle: Désactiver la corbeille
-  purgeCount: "{n} élément dans la corbeille sera définitivement supprimé | {n} élément dans la corbeille sera définitivement supprimé | {n} éléments dans la corbeille seront définitivement supprimés"
-  purgeUnknown: Les éléments de la corbeille seront définitivement supprimés.
-  cancel: Annuler
-  confirm: Confirmer
 en:
   confirmTitle: Disable the bin
   purgeCount: "{n} item in the bin will be permanently deleted | {n} item in the bin will be permanently deleted | {n} items in the bin will be permanently deleted"
   purgeUnknown: The items in the bin will be permanently deleted.
   cancel: Cancel
   confirm: Confirm
+fr:
+  confirmTitle: Désactiver la corbeille
+  purgeCount: "{n} élément dans la corbeille sera définitivement supprimé | {n} élément dans la corbeille sera définitivement supprimé | {n} éléments dans la corbeille seront définitivement supprimés"
+  purgeUnknown: Les éléments de la corbeille seront définitivement supprimés.
+  cancel: Annuler
+  confirm: Confirmer
 </i18n>
 
 <script setup lang="ts">

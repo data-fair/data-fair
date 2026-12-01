@@ -33,14 +33,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  authRequired: Vous devez être authentifié pour utiliser ce service.
-  login: Se connecter / S'inscrire
-  description: Enrichissez et publiez facilement vos données. Vous pouvez les utiliser dans des applications dédiées et les mettre à disposition d'autres personnes en mode ouvert ou privé.
 en:
   authRequired: You must be logged in to use this service.
   login: Login / Sign up
   description: Easily enrich and publish your data. You can use it in dedicated applications and make it available to other people both openly or privately.
+fr:
+  authRequired: Vous devez être authentifié pour utiliser ce service.
+  login: Se connecter / S'inscrire
+  description: Enrichissez et publiez facilement vos données. Vous pouvez les utiliser dans des applications dédiées et les mettre à disposition d'autres personnes en mode ouvert ou privé.
 </i18n>
 
 <script setup lang="ts">

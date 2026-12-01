@@ -27,14 +27,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  server: Serveur
-  apiKey: Clé d'API
-  url: URL de mise à jour
 en:
   server: Server
   apiKey: API key
   url: Update URL
+fr:
+  server: Serveur
+  apiKey: Clé d'API
+  url: URL de mise à jour
 </i18n>
 
 <script setup lang="ts">

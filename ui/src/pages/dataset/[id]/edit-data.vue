@@ -17,12 +17,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  editData: Éditer les données
 en:
   datasets: Datasets
   editData: Edit data
+fr:
+  datasets: Jeux de données
+  editData: Éditer les données
 </i18n>
 
 <script setup lang="ts">

@@ -67,16 +67,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  everyone: "Tous les membres de l'organisation ont accès à l'assistant. Ajoutez des règles pour le réserver à certains départements ou rôles."
-  restricted: "Seuls les membres correspondant à l'une de ces règles ont accès à l'assistant."
-  department: Département
-  rootDepartment: Organisation principale seulement
-  anyDepartment: Tous les départements
-  roles: Rôles
-  allRoles: Tous les rôles
-  addRule: Ajouter une règle
-  removeRule: Supprimer la règle
 en:
   everyone: Every member of the organization can use the assistant. Add rules to reserve it to some departments or roles.
   restricted: Only the members matching one of these rules can use the assistant.
@@ -87,6 +77,16 @@ en:
   allRoles: All roles
   addRule: Add a rule
   removeRule: Remove the rule
+fr:
+  everyone: "Tous les membres de l'organisation ont accès à l'assistant. Ajoutez des règles pour le réserver à certains départements ou rôles."
+  restricted: "Seuls les membres correspondant à l'une de ces règles ont accès à l'assistant."
+  department: Département
+  rootDepartment: Organisation principale seulement
+  anyDepartment: Tous les départements
+  roles: Rôles
+  allRoles: Tous les rôles
+  addRule: Ajouter une règle
+  removeRule: Supprimer la règle
 </i18n>
 
 <script setup lang="ts">

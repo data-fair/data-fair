@@ -115,17 +115,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  errors: Erreurs
-  reindex: Réindexer
-  noDatasetsInError: Aucun jeu de données en erreur
-  breach: "Intégrité rompue : le contenu a divergé de son ancrage"
-  trail-altered: "Historique de révisions altéré : révisions masquées ou réécrites"
-  datasetsInError: Jeux de données en erreur
-  noApplicationsInError: Aucune application en erreur
-  applicationsInError: Applications en erreur
-  noApplicationsWithDraftError: Aucune application avec brouillon en erreur
-  applicationsWithDraftError: Applications avec brouillon en erreur
 en:
   errors: Errors
   reindex: Reindex
@@ -137,6 +126,17 @@ en:
   applicationsInError: Applications in error
   noApplicationsWithDraftError: No applications with draft in error
   applicationsWithDraftError: Applications with draft in error
+fr:
+  errors: Erreurs
+  reindex: Réindexer
+  noDatasetsInError: Aucun jeu de données en erreur
+  breach: "Intégrité rompue : le contenu a divergé de son ancrage"
+  trail-altered: "Historique de révisions altéré : révisions masquées ou réécrites"
+  datasetsInError: Jeux de données en erreur
+  noApplicationsInError: Aucune application en erreur
+  applicationsInError: Applications en erreur
+  noApplicationsWithDraftError: Aucune application avec brouillon en erreur
+  applicationsWithDraftError: Applications avec brouillon en erreur
 </i18n>
 
 <script setup lang="ts">

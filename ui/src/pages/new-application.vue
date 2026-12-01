@@ -276,33 +276,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  newFragment: Nouveau fragment
-  apps: Applications
-  breadcrumb: Créer une application
-  helpCreatePrompt: Aidez-moi à créer une application
-  selectCreationType: Type d'initialisation
-  choseType: Choisissez la manière dont vous souhaitez initialiser une nouvelle application.
-  selectBaseApp: Sélection du modèle d'application
-  selectApp: Sélection de l'application à copier
-  info: Informations
-  customApp: "Koumoul réalise aussi des {highlight} sur demande. N'hésitez pas à {link} !"
-  customAppHighlight: applications personnalisées
-  customAppContact: nous contacter
-  title: Titre de la nouvelle application
-  save: Enregistrer
-  back: Retour
-  continue: Continuer
-  creationError: Erreur pendant la création de l'application
-  copy: copie
-  type_copy: Copie d'application
-  type_desc_copy: Copiez une configuration complète depuis une application existante.
-  type_baseApp: Nouvelle configuration
-  type_desc_baseApp: Créez une configuration vierge à partir d'un modèle d'application.
-  appType: "Application de type {category}"
-  searchApp: Choisissez une application
-  search: Rechercher
-  restrictedAccess: Application à accès restreint
 en:
   newFragment: New fragment
   apps: Applications
@@ -330,6 +303,33 @@ en:
   searchApp: Choose an application
   search: Search
   restrictedAccess: Application with restricted access
+fr:
+  newFragment: Nouveau fragment
+  apps: Applications
+  breadcrumb: Créer une application
+  helpCreatePrompt: Aidez-moi à créer une application
+  selectCreationType: Type d'initialisation
+  choseType: Choisissez la manière dont vous souhaitez initialiser une nouvelle application.
+  selectBaseApp: Sélection du modèle d'application
+  selectApp: Sélection de l'application à copier
+  info: Informations
+  customApp: "Koumoul réalise aussi des {highlight} sur demande. N'hésitez pas à {link} !"
+  customAppHighlight: applications personnalisées
+  customAppContact: nous contacter
+  title: Titre de la nouvelle application
+  save: Enregistrer
+  back: Retour
+  continue: Continuer
+  creationError: Erreur pendant la création de l'application
+  copy: copie
+  type_copy: Copie d'application
+  type_desc_copy: Copiez une configuration complète depuis une application existante.
+  type_baseApp: Nouvelle configuration
+  type_desc_baseApp: Créez une configuration vierge à partir d'un modèle d'application.
+  appType: "Application de type {category}"
+  searchApp: Choisissez une application
+  search: Rechercher
+  restrictedAccess: Application à accès restreint
 </i18n>
 
 <script setup lang="ts">

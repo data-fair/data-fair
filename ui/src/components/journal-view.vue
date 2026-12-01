@@ -74,14 +74,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  draft: Brouillon
-  downloadDiagnostic: Télécharger le diagnostic
-  showMore: Voir plus
 en:
   draft: Draft
   downloadDiagnostic: Download diagnostic
   showMore: Show more
+fr:
+  draft: Brouillon
+  downloadDiagnostic: Télécharger le diagnostic
+  showMore: Voir plus
 </i18n>
 
 <script setup lang="ts">

@@ -386,56 +386,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  pageTitle: Paramètres - Data Fair
-  settings: Paramètres
-  pageHeader: "Paramètres de l'{type} {name}"
-  organization: organisation
-  user: utilisateur
-  accountRole: "Vous êtes {role} dans cette organisation."
-  department: Département
-  rootDepartment: "Racine de l'organisation"
-  save: Enregistrer
-  cancel: Annuler
-  saved: Les paramètres ont été mis à jour
-  confirmCancelText: Voulez-vous annuler les modifications en cours ?
-  docLink: Documentation
-  privateVocabWarning: Attention, si vous supprimez un concept référencé dans des jeux de données vous pouvez causer des dysfonctionnements.
-  agentChatTitle: Assistant IA
-  agentChatToggle: Activer l'assistant IA
-  compatTitle: Gestion des compatibilités
-  compatSubtitle: Compatibilité des APIs avec d'autres services. Peut être utile en période de transition.
-  compatODS: Activer la compatibilité ODS
-  binTitle: Corbeille
-  binSubtitle: Les jeux de données et applications supprimés sont conservés dans la corbeille pendant la durée choisie, un administrateur peut les restaurer.
-  binToggle: Activer la corbeille
-  binRetentionDays: Durée de conservation (jours)
-  sections:
-    info:
-      title: Informations de contact
-      subtitle: Informations de contact pour les utilisateurs de vos APIs et applications.
-    catalog:
-      title: Catalogue
-      subtitle: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données et applications.
-      subtitleNoApps: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données.
-      tabs:
-        topics: Thématiques
-        datasetsMetadata: Métadonnées
-        licenses: Licences
-        projections: Projections cartographiques
-        privateVocabulary: Vocabulaire privé
-    integrations:
-      title: Accès & intégrations
-      subtitle: "Clés d'API pour accéder à l'API Data Fair, webhooks pour notifier des services externes. Configuration technique destinée aux utilisateurs avancés."
-      tabs:
-        apiKeys: "Clés d'API"
-        webhooks: Webhooks
-    publicationSites:
-      title: Portails
-      subtitle: Paramètres de vos portails de publication de ressources.
-    features:
-      title: Fonctionnalités
-      subtitle: Fonctionnalités optionnelles activées pour votre compte.
 en:
   pageTitle: Parameters - Data Fair
   settings: Settings
@@ -486,6 +436,56 @@ en:
     features:
       title: Features
       subtitle: Optional features enabled for your account.
+fr:
+  pageTitle: Paramètres - Data Fair
+  settings: Paramètres
+  pageHeader: "Paramètres de l'{type} {name}"
+  organization: organisation
+  user: utilisateur
+  accountRole: "Vous êtes {role} dans cette organisation."
+  department: Département
+  rootDepartment: "Racine de l'organisation"
+  save: Enregistrer
+  cancel: Annuler
+  saved: Les paramètres ont été mis à jour
+  confirmCancelText: Voulez-vous annuler les modifications en cours ?
+  docLink: Documentation
+  privateVocabWarning: Attention, si vous supprimez un concept référencé dans des jeux de données vous pouvez causer des dysfonctionnements.
+  agentChatTitle: Assistant IA
+  agentChatToggle: Activer l'assistant IA
+  compatTitle: Gestion des compatibilités
+  compatSubtitle: Compatibilité des APIs avec d'autres services. Peut être utile en période de transition.
+  compatODS: Activer la compatibilité ODS
+  binTitle: Corbeille
+  binSubtitle: Les jeux de données et applications supprimés sont conservés dans la corbeille pendant la durée choisie, un administrateur peut les restaurer.
+  binToggle: Activer la corbeille
+  binRetentionDays: Durée de conservation (jours)
+  sections:
+    info:
+      title: Informations de contact
+      subtitle: Informations de contact pour les utilisateurs de vos APIs et applications.
+    catalog:
+      title: Catalogue
+      subtitle: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données et applications.
+      subtitleNoApps: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données.
+      tabs:
+        topics: Thématiques
+        datasetsMetadata: Métadonnées
+        licenses: Licences
+        projections: Projections cartographiques
+        privateVocabulary: Vocabulaire privé
+    integrations:
+      title: Accès & intégrations
+      subtitle: "Clés d'API pour accéder à l'API Data Fair, webhooks pour notifier des services externes. Configuration technique destinée aux utilisateurs avancés."
+      tabs:
+        apiKeys: "Clés d'API"
+        webhooks: Webhooks
+    publicationSites:
+      title: Portails
+      subtitle: Paramètres de vos portails de publication de ressources.
+    features:
+      title: Fonctionnalités
+      subtitle: Fonctionnalités optionnelles activées pour votre compte.
 </i18n>
 
 <script setup lang="ts">

@@ -53,16 +53,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Score de complétion des métadonnées
-  help: Chaque métadonnée renseignée rapporte son poids, ou la moitié seulement si sa taille sort du minimum et du maximum recommandés.
-  weight: 'Poids {weight}'
-  empty: Non renseignée
-  chars: 'aucun caractère | {n} caractère | {n} caractères'
-  values: 'aucune valeur | {n} valeur | {n} valeurs'
-  range: '{min} à {max} recommandés'
-  min: 'au moins {min} recommandés'
-  max: 'au plus {max} recommandés'
 en:
   title: Metadata completeness score
   help: Each filled metadata earns its weight, or only half of it when its size is outside the recommended minimum and maximum.
@@ -73,6 +63,16 @@ en:
   range: '{min} to {max} recommended'
   min: 'at least {min} recommended'
   max: 'at most {max} recommended'
+fr:
+  title: Score de complétion des métadonnées
+  help: Chaque métadonnée renseignée rapporte son poids, ou la moitié seulement si sa taille sort du minimum et du maximum recommandés.
+  weight: 'Poids {weight}'
+  empty: Non renseignée
+  chars: 'aucun caractère | {n} caractère | {n} caractères'
+  values: 'aucune valeur | {n} valeur | {n} valeurs'
+  range: '{min} à {max} recommandés'
+  min: 'au moins {min} recommandés'
+  max: 'au plus {max} recommandés'
 </i18n>
 
 <script setup lang="ts">

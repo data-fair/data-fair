@@ -163,41 +163,6 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    info: Informations sur les services
-    service: Service
-    status: Statut
-    refreshStatuses: Rafraîchir les statuts
-    statuses:
-      loading: Statut en cours de lecture
-      ok: Opérationnel
-      warning: Dégradé
-      error: En erreur
-      unreachable: Statut injoignable
-    installedVersion: Version installée
-    availableVersion: Dernière version
-    staging: Recette
-    available: disponible
-    stagingBase: "Base :"
-    stagingDefaultOnly: branche par défaut seule
-    stagingLeftOutShort: exclue, conflit à rebaser
-    stagingLeftOutWorkflowShort: exclue, modifie les workflows
-    stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
-    stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
-    summarizeReleasesBtn: Résumer les mises à jour
-    summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
-    services:
-      data-fair/data-fair: Back Office
-      data-fair/simple-directory: Gestion des comptes
-      data-fair/events: Gestion des événements & notifications
-      data-fair/catalogs: Gestion des catalogues
-      data-fair/processings: Gestion des traitements
-      data-fair/portals: Gestion des portails
-      data-fair/agents: Gestion des agents IA
-      data-fair/metrics: Suivi d'audience
-      data-fair/openapi-viewer: Visualisateur de documentation d'API
-      data-fair/registry: Registre d'applications et services
-      data-fair/mcp: Serveur MCP
   en:
     info: Services information
     service: Service
@@ -233,6 +198,41 @@
       data-fair/openapi-viewer: API documentation viewer
       data-fair/registry: Applications and services registry
       data-fair/mcp: MCP server
+  fr:
+    info: Informations sur les services
+    service: Service
+    status: Statut
+    refreshStatuses: Rafraîchir les statuts
+    statuses:
+      loading: Statut en cours de lecture
+      ok: Opérationnel
+      warning: Dégradé
+      error: En erreur
+      unreachable: Statut injoignable
+    installedVersion: Version installée
+    availableVersion: Dernière version
+    staging: Recette
+    available: disponible
+    stagingBase: "Base :"
+    stagingDefaultOnly: branche par défaut seule
+    stagingLeftOutShort: exclue, conflit à rebaser
+    stagingLeftOutWorkflowShort: exclue, modifie les workflows
+    stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
+    stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
+    summarizeReleasesBtn: Résumer les mises à jour
+    summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
+    services:
+      data-fair/data-fair: Back Office
+      data-fair/simple-directory: Gestion des comptes
+      data-fair/events: Gestion des événements & notifications
+      data-fair/catalogs: Gestion des catalogues
+      data-fair/processings: Gestion des traitements
+      data-fair/portals: Gestion des portails
+      data-fair/agents: Gestion des agents IA
+      data-fair/metrics: Suivi d'audience
+      data-fair/openapi-viewer: Visualisateur de documentation d'API
+      data-fair/registry: Registre d'applications et services
+      data-fair/mcp: Serveur MCP
   </i18n>
 
 <script setup lang="ts">

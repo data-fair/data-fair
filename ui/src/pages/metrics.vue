@@ -15,9 +15,9 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  metrics: Audience
 en:
+  metrics: Audience
+fr:
   metrics: Audience
 </i18n>
 

@@ -109,20 +109,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  remoteServices: Services interopérables
-  info: Informations
-  extensions: Extensions supportées
-  params: Paramètres
-  visibility: Visibilité
-  permissions: Visibilité
-  services: Services
-  metadata: Métadonnées
-  configuration: Configuration
-  share: Partage
-  virtualDatasets: Jeux virtuels
-  save: Enregistrer
-  saved: les modifications ont été enregistrées
 en:
   remoteServices: Interoperable services
   info: Informations
@@ -137,6 +123,20 @@ en:
   virtualDatasets: Virtual datasets
   save: Save
   saved: changes were saved
+fr:
+  remoteServices: Services interopérables
+  info: Informations
+  extensions: Extensions supportées
+  params: Paramètres
+  visibility: Visibilité
+  permissions: Visibilité
+  services: Services
+  metadata: Métadonnées
+  configuration: Configuration
+  share: Partage
+  virtualDatasets: Jeux virtuels
+  save: Enregistrer
+  saved: les modifications ont été enregistrées
 </i18n>
 
 <script setup lang="ts">

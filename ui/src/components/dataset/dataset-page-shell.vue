@@ -9,10 +9,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  backToDatasets: Retour aux jeux de données
 en:
   backToDatasets: Back to datasets
+fr:
+  backToDatasets: Retour aux jeux de données
 </i18n>
 
 <script setup lang="ts">

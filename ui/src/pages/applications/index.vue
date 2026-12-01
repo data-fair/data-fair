@@ -152,14 +152,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  sortCreatedAt: Création
-  sortUpdatedAt: Mise à jour
-  sortTitle: Titre
-  showAll: Voir toutes les applications
-  newApplication: Créer une nouvelle application
-  noApplication: Vous n'avez pas encore configuré d'application.
-  applications: "{count} applications"
 en:
   sortCreatedAt: Creation
   sortUpdatedAt: Update
@@ -167,6 +159,14 @@ en:
   showAll: Show all applications
   newApplication: Create a new application
   noApplication: You haven't configured any application yet.
+  applications: "{count} applications"
+fr:
+  sortCreatedAt: Création
+  sortUpdatedAt: Mise à jour
+  sortTitle: Titre
+  showAll: Voir toutes les applications
+  newApplication: Créer une nouvelle application
+  noApplication: Vous n'avez pas encore configuré d'application.
   applications: "{count} applications"
 </i18n>
 

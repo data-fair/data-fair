@@ -57,12 +57,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Vos portails
-  open: Ouvrir {title} (nouvelle fenêtre)
 en:
   title: Your portals
   open: Open {title} (new window)
+fr:
+  title: Vos portails
+  open: Ouvrir {title} (nouvelle fenêtre)
 </i18n>
 
 <script lang="ts">

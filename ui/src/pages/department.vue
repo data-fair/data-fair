@@ -20,12 +20,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  department: Gestion du département
-  notAuthorized: Vous n'êtes pas autorisé à accéder à cette page.
 en:
   department: Manage department
   notAuthorized: You are not authorized to access this page.
+fr:
+  department: Gestion du département
+  notAuthorized: Vous n'êtes pas autorisé à accéder à cette page.
 </i18n>
 
 <script setup lang="ts">

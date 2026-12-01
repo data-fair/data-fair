@@ -54,14 +54,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  cancel: Annuler
-  confirm: Confirmer
-  defaultConfirmText: Souhaitez-vous confirmer cette opération ?
 en:
   cancel: Cancel
   confirm: Confirm
   defaultConfirmText: Do you want to confirm this operation?
+fr:
+  cancel: Annuler
+  confirm: Confirmer
+  defaultConfirmText: Souhaitez-vous confirmer cette opération ?
 </i18n>
 
 <script setup lang="ts">

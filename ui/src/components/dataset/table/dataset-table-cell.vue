@@ -107,14 +107,14 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    showMapPreview: Voir sur une carte
-    selectLine: Sélectionner la ligne
-    unselectLine: Désélectionner la ligne
   en:
     showMapPreview: Show on a map
     selectLine: Select the line
     unselectLine: Deselect the line
+  fr:
+    showMapPreview: Voir sur une carte
+    selectLine: Sélectionner la ligne
+    unselectLine: Désélectionner la ligne
 </i18n>
 
 <script setup lang="ts">

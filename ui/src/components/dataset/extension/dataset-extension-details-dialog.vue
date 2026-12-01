@@ -42,10 +42,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  extensionReport: Rapport d'enrichissement
 en:
   extensionReport: Extension report
+fr:
+  extensionReport: Rapport d'enrichissement
 </i18n>
 
 <script setup lang="ts">

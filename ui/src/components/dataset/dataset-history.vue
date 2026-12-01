@@ -71,13 +71,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  created: Création
-  deleted: Suppression
-  edited: Édition
-  fetchMore: Voir plus
-  updatedAt: Date
-  id: Identifiant de ligne
 en:
   created: Created
   deleted: Deleted
@@ -85,6 +78,13 @@ en:
   fetchMore: See more
   updatedAt: Date
   id: Line identifier
+fr:
+  created: Création
+  deleted: Suppression
+  edited: Édition
+  fetchMore: Voir plus
+  updatedAt: Date
+  id: Identifiant de ligne
 </i18n>
 
 <script setup lang="ts">

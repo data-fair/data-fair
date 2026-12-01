@@ -137,15 +137,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon
-  error: Erreur
-  records: "0 enregistrement | 1 enregistrement | {count} enregistrements"
-  updatedAt: Mis à jour le {date}
-  completeness: 'Score de complétion des métadonnées : {score} %'
 en:
   virtual: Virtual
   editable: Editable
@@ -155,6 +146,15 @@ en:
   records: "0 record | 1 record | {count} records"
   updatedAt: Updated on {date}
   completeness: 'Metadata completeness score: {score} %'
+fr:
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon
+  error: Erreur
+  records: "0 enregistrement | 1 enregistrement | {count} enregistrements"
+  updatedAt: Mis à jour le {date}
+  completeness: 'Score de complétion des métadonnées : {score} %'
 </i18n>
 
 <script setup lang="ts">

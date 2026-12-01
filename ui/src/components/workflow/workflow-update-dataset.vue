@@ -320,42 +320,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  updateDataset: Mettre à jour un jeu de données
-  choseType: Quelle action de mise à jour souhaitez vous effectuer ?
-  home: Accueil
-  type_file: Remplacer un fichier
-  type_desc_file: Chargez un fichier parmi les nombreux formats supportés et remplacez le fichier d'un jeu de données existant.
-  type_rest: Contribuer à un jeu de données éditable
-  type_desc_rest: Créez, supprimez et éditez des lignes. Vous pouvez également charger un fichier pour mettre à jour plusieurs lignes à la fois.
-  selectDataset: Choisissez un jeu de données
-  stepFile: Fichier
-  stepDataset: Jeu de données
-  stepAction: Confirmation
-  stepAttachment: Pièces jointes
-  stepReview: Résultat
-  continue: Continuer
-  cancel: Annuler
-  loadMainFile: Chargez un fichier de données principal.
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  formats: Formats supportés
-  attachmentInfo: Cette étape est optionnelle
-  attachmentsMsg1: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal.
-  attachmentsMsg2: Le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
-  suggestArchive:
-    part1: "Ce fichier est volumineux. Pour économiser du temps et de l'énergie vous pouvez si vous le souhaitez le charger sous forme compressée."
-    part2: 'Pour ce faire vous devez créer soit un fichier "{name}.gz" soit une archive .zip contenant uniquement ce fichier.'
-  updateMsg: Après la soumission vous pourrez observer les changements et vous serez averti si il y a un risque d'incompatibilité.
-  update: Mettre à jour
-  loaded: chargées
-  editTable: Édition des lignes
-  missingPermissions: "Vous semblez pouvoir charger des données sur ce jeu de données, mais il vous manque une partie des permissions nécessaires au fonctionnement complet de cette page. Permissions manquantes :"
-  permissions:
-    readJournal: Lister les événements du journal du jeu de données.
-    readLines: Requêter les lignes du jeu de données.
-  draftCancelled: Votre fichier a été rejeté automatiquement. Vous pouvez corriger un problème de structure dans le fichier avant de le charger de nouveau, ou contacter un administrateur.
-  changeFile: Changer de fichier
-  apiDocBtn: Accéder à la documentation d'API du jeu de données - Nouvelle fenêtre
 en:
   updateDataset: Update a dataset
   choseType: What update action do you wish to perform ?
@@ -392,6 +356,42 @@ en:
   draftCancelled: Your file was rejected. You can fix a structure problem in the file before loading it again, or contact an administrator.
   changeFile: Change file
   apiDocBtn: Access the dataset API documentation - New window
+fr:
+  updateDataset: Mettre à jour un jeu de données
+  choseType: Quelle action de mise à jour souhaitez vous effectuer ?
+  home: Accueil
+  type_file: Remplacer un fichier
+  type_desc_file: Chargez un fichier parmi les nombreux formats supportés et remplacez le fichier d'un jeu de données existant.
+  type_rest: Contribuer à un jeu de données éditable
+  type_desc_rest: Créez, supprimez et éditez des lignes. Vous pouvez également charger un fichier pour mettre à jour plusieurs lignes à la fois.
+  selectDataset: Choisissez un jeu de données
+  stepFile: Fichier
+  stepDataset: Jeu de données
+  stepAction: Confirmation
+  stepAttachment: Pièces jointes
+  stepReview: Résultat
+  continue: Continuer
+  cancel: Annuler
+  loadMainFile: Chargez un fichier de données principal.
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  formats: Formats supportés
+  attachmentInfo: Cette étape est optionnelle
+  attachmentsMsg1: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal.
+  attachmentsMsg2: Le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
+  suggestArchive:
+    part1: "Ce fichier est volumineux. Pour économiser du temps et de l'énergie vous pouvez si vous le souhaitez le charger sous forme compressée."
+    part2: 'Pour ce faire vous devez créer soit un fichier "{name}.gz" soit une archive .zip contenant uniquement ce fichier.'
+  updateMsg: Après la soumission vous pourrez observer les changements et vous serez averti si il y a un risque d'incompatibilité.
+  update: Mettre à jour
+  loaded: chargées
+  editTable: Édition des lignes
+  missingPermissions: "Vous semblez pouvoir charger des données sur ce jeu de données, mais il vous manque une partie des permissions nécessaires au fonctionnement complet de cette page. Permissions manquantes :"
+  permissions:
+    readJournal: Lister les événements du journal du jeu de données.
+    readLines: Requêter les lignes du jeu de données.
+  draftCancelled: Votre fichier a été rejeté automatiquement. Vous pouvez corriger un problème de structure dans le fichier avant de le charger de nouveau, ou contacter un administrateur.
+  changeFile: Changer de fichier
+  apiDocBtn: Accéder à la documentation d'API du jeu de données - Nouvelle fenêtre
 </i18n>
 
 <script setup lang="ts">

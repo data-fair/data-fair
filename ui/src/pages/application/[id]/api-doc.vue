@@ -12,12 +12,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  applications: Applications
-  apiDoc: Documentation API
 en:
   applications: Applications
   apiDoc: API Documentation
+fr:
+  applications: Applications
+  apiDoc: Documentation API
 </i18n>
 
 <script setup lang="ts">

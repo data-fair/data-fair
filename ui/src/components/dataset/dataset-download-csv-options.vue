@@ -25,12 +25,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  separator: Séparateur
-  validate: Valider
 en:
   separator: Separator
   validate: Validate
+fr:
+  separator: Séparateur
+  validate: Valider
 </i18n>
 
 <script setup lang="ts">

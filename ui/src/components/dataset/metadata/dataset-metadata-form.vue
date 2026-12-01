@@ -41,18 +41,18 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  summarizePrompt: Aide-moi à rédiger un résumé pour ce jeu de données
-  describePrompt: Aide-moi à rédiger une description pour ce jeu de données
-  searchTermsPrompt: Aide-moi à trouver des termes de recherche pour ce jeu de données
-  url: URL
-  linkTitle: Libellé du lien
 en:
   summarizePrompt: Help me write a summary for this dataset
   describePrompt: Help me write a description for this dataset
   searchTermsPrompt: Help me find search terms for this dataset
   url: URL
   linkTitle: Link label
+fr:
+  summarizePrompt: Aide-moi à rédiger un résumé pour ce jeu de données
+  describePrompt: Aide-moi à rédiger une description pour ce jeu de données
+  searchTermsPrompt: Aide-moi à trouver des termes de recherche pour ce jeu de données
+  url: URL
+  linkTitle: Libellé du lien
 </i18n>
 
 <script setup lang="ts">

@@ -34,14 +34,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  intro: Transformez ce jeu de données en une donnée de référence et augmentez sa ré-utilisabilité dans de multiples contextes.
-  configurePrompt: Aide-moi à configurer les données de référence
-  orgAdminOnly: Seuls les administrateurs de l'organisation peuvent modifier la configuration des données de référence. Contactez l'un d'eux pour la faire évoluer.
 en:
   intro: Transform this dataset into a master data source and increase its reusability in multiple contexts.
   configurePrompt: Help me configure master data
   orgAdminOnly: Only the organization's administrators can change the master data configuration. Contact one of them to update it.
+fr:
+  intro: Transformez ce jeu de données en une donnée de référence et augmentez sa ré-utilisabilité dans de multiples contextes.
+  configurePrompt: Aide-moi à configurer les données de référence
+  orgAdminOnly: Seuls les administrateurs de l'organisation peuvent modifier la configuration des données de référence. Contactez l'un d'eux pour la faire évoluer.
 </i18n>
 
 <script setup lang="ts">

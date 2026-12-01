@@ -437,64 +437,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  home: Accueil
-  datasets: Jeux de données
-  newDataset: Créer un jeu de données
-  newFragment: Nouveau fragment
-  helpCreatePrompt: Aidez-moi à créer un jeu de données
-  choseType: Choisissez le type de jeu de données que vous souhaitez créer.
-  stepType: Type de jeu de données
-  stepInit: Initialisation
-  stepParams: Paramètres
-  stepAction: Confirmation
-  type_file: Fichier
-  type_desc_file: Chargez un fichier parmi les nombreux formats supportés.
-  type_rest: Éditable
-  type_desc_rest: Créez un jeu de données dont le contenu sera saisissable directement avec un formulaire en ligne.
-  type_virtual: Virtuel
-  type_desc_virtual: Créez une vue virtuelle réduite sur un ou plusieurs jeux de données.
-  type_metaOnly: Métadonnées seules
-  type_desc_metaOnly: "Créez un pseudo jeu de données sans données locales, uniquement les autres informations (description, pièces jointes, etc)."
-  optionalStep: Cette étape est optionnelle.
-  loadMainFile: Chargez un fichier de données principal.
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  selectAttachments: Pièces jointes (archive zip, optionnel)
-  title: Titre du jeu de données
-  recapType: "Type :"
-  recapTitle: "Titre :"
-  recapFile: "Fichier :"
-  recapHistory: "Historique des révisions :"
-  recapAttachments: "Pièces jointes :"
-  recapChildren: "Jeux de données sources :"
-  recapEnabled: activé
-  titleTooShort: Le titre doit contenir au moins 4 caractères
-  attachmentsAsImage: Traiter les pièces jointes comme des images
-  formats: Formats supportés
-  advancedOptions: Paramètres avancés
-  escapeKeyAlgorithm: Algorithme de normalisation des clés
-  escapeKeyAlgorithmHint: Paramètre utile uniquement pour une gestion avancée de la rétro-compatibilité d'API.
-  encoding: Encodage du fichier
-  encodingHint: Laissez vide pour utiliser un algorithme de détection automatique de l'encodage.
-  history: Conserver un historique complet des révisions des lignes du jeu de données
-  lineOwnership: Permet de donner la propriété d'une ligne à des utilisateurs (scénarios collaboratifs)
-  attachments: Accepter des pièces jointes
-  attachment: Document numérique attaché
-  children: Jeux enfants
-  virtualDatasetFill: Initialiser le schéma avec toutes les colonnes des jeux enfants
-  virtualDatasetInitFromDesc: Copier la description du 1er jeu enfant
-  virtualDatasetInitFromAttachments: Copier les pièces jointes du 1er jeu enfant
-  completed: complétés
-  continue: Continuer
-  ignore: Ignorer
-  back: Retour
-  import: Lancer l'import
-  createDataset: Créer le jeu de données
-  cancel: Annuler
-  cancelled: Chargement annulé par l'utilisateur
-  fileTooLarge: Le fichier est trop volumineux pour être importé
-  creationError: "Erreur pendant la création du jeu de données"
-  suggestArchive: Le fichier "{name}" est volumineux. Pensez à le compresser en .gz ou .zip avant l'envoi pour réduire le temps de transfert.
 en:
   home: Home
   datasets: Datasets
@@ -553,6 +495,64 @@ en:
   fileTooLarge: The file is too large to be imported
   creationError: "Error while creating the dataset"
   suggestArchive: The file "{name}" is large. Consider compressing it to .gz or .zip before uploading to reduce transfer time.
+fr:
+  home: Accueil
+  datasets: Jeux de données
+  newDataset: Créer un jeu de données
+  newFragment: Nouveau fragment
+  helpCreatePrompt: Aidez-moi à créer un jeu de données
+  choseType: Choisissez le type de jeu de données que vous souhaitez créer.
+  stepType: Type de jeu de données
+  stepInit: Initialisation
+  stepParams: Paramètres
+  stepAction: Confirmation
+  type_file: Fichier
+  type_desc_file: Chargez un fichier parmi les nombreux formats supportés.
+  type_rest: Éditable
+  type_desc_rest: Créez un jeu de données dont le contenu sera saisissable directement avec un formulaire en ligne.
+  type_virtual: Virtuel
+  type_desc_virtual: Créez une vue virtuelle réduite sur un ou plusieurs jeux de données.
+  type_metaOnly: Métadonnées seules
+  type_desc_metaOnly: "Créez un pseudo jeu de données sans données locales, uniquement les autres informations (description, pièces jointes, etc)."
+  optionalStep: Cette étape est optionnelle.
+  loadMainFile: Chargez un fichier de données principal.
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  selectAttachments: Pièces jointes (archive zip, optionnel)
+  title: Titre du jeu de données
+  recapType: "Type :"
+  recapTitle: "Titre :"
+  recapFile: "Fichier :"
+  recapHistory: "Historique des révisions :"
+  recapAttachments: "Pièces jointes :"
+  recapChildren: "Jeux de données sources :"
+  recapEnabled: activé
+  titleTooShort: Le titre doit contenir au moins 4 caractères
+  attachmentsAsImage: Traiter les pièces jointes comme des images
+  formats: Formats supportés
+  advancedOptions: Paramètres avancés
+  escapeKeyAlgorithm: Algorithme de normalisation des clés
+  escapeKeyAlgorithmHint: Paramètre utile uniquement pour une gestion avancée de la rétro-compatibilité d'API.
+  encoding: Encodage du fichier
+  encodingHint: Laissez vide pour utiliser un algorithme de détection automatique de l'encodage.
+  history: Conserver un historique complet des révisions des lignes du jeu de données
+  lineOwnership: Permet de donner la propriété d'une ligne à des utilisateurs (scénarios collaboratifs)
+  attachments: Accepter des pièces jointes
+  attachment: Document numérique attaché
+  children: Jeux enfants
+  virtualDatasetFill: Initialiser le schéma avec toutes les colonnes des jeux enfants
+  virtualDatasetInitFromDesc: Copier la description du 1er jeu enfant
+  virtualDatasetInitFromAttachments: Copier les pièces jointes du 1er jeu enfant
+  completed: complétés
+  continue: Continuer
+  ignore: Ignorer
+  back: Retour
+  import: Lancer l'import
+  createDataset: Créer le jeu de données
+  cancel: Annuler
+  cancelled: Chargement annulé par l'utilisateur
+  fileTooLarge: Le fichier est trop volumineux pour être importé
+  creationError: "Erreur pendant la création du jeu de données"
+  suggestArchive: Le fichier "{name}" est volumineux. Pensez à le compresser en .gz ou .zip avant l'envoi pour réduire le temps de transfert.
 </i18n>
 
 <script setup lang="ts">

@@ -15,10 +15,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  events: Traçabilité
 en:
   events: Traceability
+fr:
+  events: Traçabilité
 </i18n>
 
 <script setup lang="ts">

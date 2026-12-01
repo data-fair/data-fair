@@ -168,39 +168,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  bin: Corbeille
-  intro: Les éléments supprimés sont conservés {n} jours avant suppression définitive. Pendant ce délai ils sont invisibles et inaccessibles, mais restent comptés dans les consommations.
-  unavailable: La corbeille n'est pas activée pour ce compte ou vous n'avez pas le rôle administrateur.
-  search: Rechercher dans la corbeille…
-  loading: Chargement en cours...
-  empty: La corbeille est vide.
-  type: Type
-  dataset: Jeu de données
-  application: Application
-  title: Titre
-  department: Département
-  deletedBy: Supprimé par
-  deletedAt: Le
-  purgeAt: Suppression définitive
-  size: Taille
-  fragments: "+ {n} fragment | + {n} fragment | + {n} fragments"
-  fragmentOfDataset: "Fragment du jeu de données « {title} »"
-  fragmentOfApplication: "Fragment de l'application « {title} »"
-  parentShelved: (dans la corbeille, à restaurer en premier)
-  imminent: imminente
-  restore: Restaurer
-  purgeTitle: Supprimer définitivement
-  purgeText: "« {title} » sera définitivement supprimé. Cette action est irréversible."
-  restored: "« {title} » a été restauré"
-  restoredCatalogs: Ses publications sur les catalogues distants ne sont pas restaurées.
-  open: Ouvrir
-  count: "La corbeille est vide | {n} élément dans la corbeille | {n} éléments dans la corbeille"
-  results: "Aucun résultat | {n} résultat | {n} résultats"
-  selected: "{n} élément sélectionné | {n} élément sélectionné | {n} éléments sélectionnés"
-  bulkPurge: "Supprimer définitivement ({n})"
-  bulkPurgeText: "{n} élément sera définitivement supprimé. Cette action est irréversible. | {n} élément sera définitivement supprimé. Cette action est irréversible. | {n} éléments seront définitivement supprimés. Cette action est irréversible."
-  bulkPurgeErrors: "{n} élément n'a pas pu être supprimé | {n} élément n'a pas pu être supprimé | {n} éléments n'ont pas pu être supprimés"
 en:
   bin: Bin
   intro: Deleted items are kept {n} days before being permanently deleted. Meanwhile they are invisible and inaccessible, but still counted in the consumptions.
@@ -234,6 +201,39 @@ en:
   bulkPurge: "Delete permanently ({n})"
   bulkPurgeText: "{n} item will be permanently deleted. This cannot be undone. | {n} item will be permanently deleted. This cannot be undone. | {n} items will be permanently deleted. This cannot be undone."
   bulkPurgeErrors: "{n} item could not be deleted | {n} item could not be deleted | {n} items could not be deleted"
+fr:
+  bin: Corbeille
+  intro: Les éléments supprimés sont conservés {n} jours avant suppression définitive. Pendant ce délai ils sont invisibles et inaccessibles, mais restent comptés dans les consommations.
+  unavailable: La corbeille n'est pas activée pour ce compte ou vous n'avez pas le rôle administrateur.
+  search: Rechercher dans la corbeille…
+  loading: Chargement en cours...
+  empty: La corbeille est vide.
+  type: Type
+  dataset: Jeu de données
+  application: Application
+  title: Titre
+  department: Département
+  deletedBy: Supprimé par
+  deletedAt: Le
+  purgeAt: Suppression définitive
+  size: Taille
+  fragments: "+ {n} fragment | + {n} fragment | + {n} fragments"
+  fragmentOfDataset: "Fragment du jeu de données « {title} »"
+  fragmentOfApplication: "Fragment de l'application « {title} »"
+  parentShelved: (dans la corbeille, à restaurer en premier)
+  imminent: imminente
+  restore: Restaurer
+  purgeTitle: Supprimer définitivement
+  purgeText: "« {title} » sera définitivement supprimé. Cette action est irréversible."
+  restored: "« {title} » a été restauré"
+  restoredCatalogs: Ses publications sur les catalogues distants ne sont pas restaurées.
+  open: Ouvrir
+  count: "La corbeille est vide | {n} élément dans la corbeille | {n} éléments dans la corbeille"
+  results: "Aucun résultat | {n} résultat | {n} résultats"
+  selected: "{n} élément sélectionné | {n} élément sélectionné | {n} éléments sélectionnés"
+  bulkPurge: "Supprimer définitivement ({n})"
+  bulkPurgeText: "{n} élément sera définitivement supprimé. Cette action est irréversible. | {n} élément sera définitivement supprimé. Cette action est irréversible. | {n} éléments seront définitivement supprimés. Cette action est irréversible."
+  bulkPurgeErrors: "{n} élément n'a pas pu être supprimé | {n} élément n'a pas pu être supprimé | {n} éléments n'ont pas pu être supprimés"
 </i18n>
 
 <script setup lang="ts">

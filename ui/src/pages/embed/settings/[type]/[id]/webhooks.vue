@@ -23,12 +23,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  save: Enregistrer
-  saved: Les webhooks ont été mis à jour
 en:
   save: Save
   saved: Webhooks have been updated
+fr:
+  save: Enregistrer
+  saved: Les webhooks ont été mis à jour
 </i18n>
 
 <script setup lang="ts">

@@ -84,15 +84,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  defaultInfo: "La liste par défaut de la plateforme est utilisée. Ajoutez ou retirez des projections pour personnaliser la liste de votre organisation."
-  customInfo: "Votre organisation utilise sa propre liste."
-  resetDefault: "Revenir à la liste par défaut"
-  add: Ajouter une projection
-  remove: Retirer la projection
-  cancel: Annuler
-  searchLabel: Rechercher une projection
-  hint: "Un code ou un nom, par exemple 3943 ou Lambert. Les imports et conversions acceptent tout code EPSG, même absent de cette liste."
 en:
   defaultInfo: "The default list of the platform is used. Add or remove projections to customize your organization's list."
   customInfo: "Your organization uses its own list."
@@ -102,6 +93,15 @@ en:
   cancel: Cancel
   searchLabel: Search a projection
   hint: "A code or a name, for example 3943 or Lambert. Imports and conversions accept any EPSG code, even outside this list."
+fr:
+  defaultInfo: "La liste par défaut de la plateforme est utilisée. Ajoutez ou retirez des projections pour personnaliser la liste de votre organisation."
+  customInfo: "Votre organisation utilise sa propre liste."
+  resetDefault: "Revenir à la liste par défaut"
+  add: Ajouter une projection
+  remove: Retirer la projection
+  cancel: Annuler
+  searchLabel: Rechercher une projection
+  hint: "Un code ou un nom, par exemple 3943 ou Lambert. Les imports et conversions acceptent tout code EPSG, même absent de cette liste."
 </i18n>
 
 <script setup lang="ts">

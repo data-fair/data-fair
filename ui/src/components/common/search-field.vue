@@ -36,12 +36,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  search: Rechercher
-  searchSubmit: Lancer la recherche
 en:
   search: Search
   searchSubmit: Submit search
+fr:
+  search: Rechercher
+  searchSubmit: Lancer la recherche
 </i18n>
 
 <script setup lang="ts">

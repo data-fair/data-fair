@@ -86,13 +86,13 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Data Fair
-  myAccount: Informations personnelles
-  notifications: Notifications
 en:
   title: Data Fair
   myAccount: Personal info
+  notifications: Notifications
+fr:
+  title: Data Fair
+  myAccount: Informations personnelles
   notifications: Notifications
 </i18n>
 

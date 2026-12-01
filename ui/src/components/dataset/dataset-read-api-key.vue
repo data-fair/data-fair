@@ -53,14 +53,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: "Clé d'API en lecture"
-  description: "Permettez à vos utilisateurs d'utiliser l'API de ce jeu de données en dehors d'une session. Cette fonctionnalité est utile par exemple pour consommer les données dans Excel."
-  warning: "Cette fonctionnalité baisse la sécurisation de l'accès à ce jeu de données. Évitez de l'utiliser sur les données les plus sensibles. Si vous pensez que la clé a trop circulé, vous pouvez désactiver et réactiver l'accès pour forcer le renouvellement."
-  save: Enregistrer
-  key: Clé
-  expiresAt: expirera le
-  exampleUsage: "Exemple d'utilisation"
 en:
   title: Read API key
   description: Allow your users to use the API of this dataset outside of a session. This feature is useful for example to consume data in Excel.
@@ -69,6 +61,14 @@ en:
   key: Key
   expiresAt: expires on
   exampleUsage: Example usage
+fr:
+  title: "Clé d'API en lecture"
+  description: "Permettez à vos utilisateurs d'utiliser l'API de ce jeu de données en dehors d'une session. Cette fonctionnalité est utile par exemple pour consommer les données dans Excel."
+  warning: "Cette fonctionnalité baisse la sécurisation de l'accès à ce jeu de données. Évitez de l'utiliser sur les données les plus sensibles. Si vous pensez que la clé a trop circulé, vous pouvez désactiver et réactiver l'accès pour forcer le renouvellement."
+  save: Enregistrer
+  key: Clé
+  expiresAt: expirera le
+  exampleUsage: "Exemple d'utilisation"
 </i18n>
 
 <script setup lang="ts">

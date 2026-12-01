@@ -45,14 +45,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  notEditable: Ces données ne sont pas éditables
-  noPermission: Vous n'avez pas la permission de saisir ces données
-  save: Enregistrer
 en:
   notEditable: This data is not editable
   noPermission: You do not have permission to enter this data
   save: Save
+fr:
+  notEditable: Ces données ne sont pas éditables
+  noPermission: Vous n'avez pas la permission de saisir ces données
+  save: Enregistrer
 </i18n>
 
 <script setup lang="ts">

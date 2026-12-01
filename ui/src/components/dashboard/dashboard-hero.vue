@@ -116,24 +116,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  organizationSpace: Espace de l'organisation
-  userSpace: Espace personnel
-  hello: Bonjour {name}
-  roles:
-    admin: Administrateur
-    contrib: Contributeur
-    user: Utilisateur
-  createDataset: Créer un jeu de données
-  createApplication: Créer une application
-  inviteMember: Inviter un membre
-  askAssistant: Demander à l'assistant
-  collaborativeMessage: Pour travailler en {collaborativeMode} vous devez ouvrir le menu personnel (en haut à droite) et changer de compte actif. Pour créer une nouvelle organisation rendez vous sur {yourAccountLink}.
-  collaborativeMessageNoOrg: Pour travailler en {collaborativeMode} vous devez créer une organisation. Pour cela rendez vous sur {yourAccountLink}.
-  collaborativeMode: mode collaboratif
-  yourAccount: votre compte
-  readOnlyTitle: Vous consultez les données de {name}
-  readOnlyText: Votre rôle permet d'explorer, de filtrer et de télécharger les jeux de données et les applications.
 en:
   organizationSpace: Organization space
   userSpace: Personal space
@@ -152,6 +134,24 @@ en:
   yourAccount: your account
   readOnlyTitle: You are browsing the data of {name}
   readOnlyText: Your role lets you explore, filter and download the datasets and applications.
+fr:
+  organizationSpace: Espace de l'organisation
+  userSpace: Espace personnel
+  hello: Bonjour {name}
+  roles:
+    admin: Administrateur
+    contrib: Contributeur
+    user: Utilisateur
+  createDataset: Créer un jeu de données
+  createApplication: Créer une application
+  inviteMember: Inviter un membre
+  askAssistant: Demander à l'assistant
+  collaborativeMessage: Pour travailler en {collaborativeMode} vous devez ouvrir le menu personnel (en haut à droite) et changer de compte actif. Pour créer une nouvelle organisation rendez vous sur {yourAccountLink}.
+  collaborativeMessageNoOrg: Pour travailler en {collaborativeMode} vous devez créer une organisation. Pour cela rendez vous sur {yourAccountLink}.
+  collaborativeMode: mode collaboratif
+  yourAccount: votre compte
+  readOnlyTitle: Vous consultez les données de {name}
+  readOnlyText: Votre rôle permet d'explorer, de filtrer et de télécharger les jeux de données et les applications.
 </i18n>
 
 <script setup lang="ts">

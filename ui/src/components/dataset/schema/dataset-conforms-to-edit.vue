@@ -70,16 +70,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Titre du schéma de référence
-  version: Version
-  url: URL
-  fetchSuggestionsError: Erreur lors du chargement des suggestions de schémas
 en:
   title: Title of the reference schema
   version: Version
   url: URL
   fetchSuggestionsError: Failed to load schema suggestions
+fr:
+  title: Titre du schéma de référence
+  version: Version
+  url: URL
+  fetchSuggestionsError: Erreur lors du chargement des suggestions de schémas
 </i18n>
 
 <script setup lang="ts">

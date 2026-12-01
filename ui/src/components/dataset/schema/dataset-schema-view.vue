@@ -52,14 +52,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  group: Groupe
-  key: Clé
-  title: Libellé
-  type: Type
-  description: Description
-  moreInfo: Plus d'infos
-  collapse: Réduire
 en:
   group: Group
   key: Key
@@ -68,6 +60,14 @@ en:
   description: Description
   moreInfo: More info
   collapse: Collapse
+fr:
+  group: Groupe
+  key: Clé
+  title: Libellé
+  type: Type
+  description: Description
+  moreInfo: Plus d'infos
+  collapse: Réduire
 </i18n>
 
 <script setup lang="ts">

@@ -59,16 +59,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  addColumn: Ajouter une colonne
-  columnName: Nom de la colonne
-  columnType: Type
-  required: Champ requis
-  keyExistsFor: "Cette clé est déjà utilisée par la colonne \"{col}\""
-  keyHint: "Clé de la colonne : {key}"
-  noUsableKey: Le nom doit contenir au moins une lettre ou un chiffre
-  cancel: Annuler
-  add: Ajouter
 en:
   addColumn: Add a column
   columnName: Column name
@@ -79,6 +69,16 @@ en:
   noUsableKey: The name must contain at least one letter or digit
   cancel: Cancel
   add: Add
+fr:
+  addColumn: Ajouter une colonne
+  columnName: Nom de la colonne
+  columnType: Type
+  required: Champ requis
+  keyExistsFor: "Cette clé est déjà utilisée par la colonne \"{col}\""
+  keyHint: "Clé de la colonne : {key}"
+  noUsableKey: Le nom doit contenir au moins une lettre ou un chiffre
+  cancel: Annuler
+  add: Ajouter
 </i18n>
 
 <script setup lang="ts">

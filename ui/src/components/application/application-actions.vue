@@ -101,15 +101,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  navigation: Navigation
-  actions: Actions
-  editConfig: Éditer la configuration
-  capture: Capture d'écran
-  fullPage: Ouvrir en pleine page
-  viewOnPortal: "Voir sur {title}"
-  useAPI: Utiliser l'API
-  documentation: Documentation
 en:
   navigation: Navigation
   actions: Actions
@@ -118,6 +109,15 @@ en:
   fullPage: Open fullscreen
   viewOnPortal: "View on {title}"
   useAPI: Use the API
+  documentation: Documentation
+fr:
+  navigation: Navigation
+  actions: Actions
+  editConfig: Éditer la configuration
+  capture: Capture d'écran
+  fullPage: Ouvrir en pleine page
+  viewOnPortal: "Voir sur {title}"
+  useAPI: Utiliser l'API
   documentation: Documentation
 </i18n>
 

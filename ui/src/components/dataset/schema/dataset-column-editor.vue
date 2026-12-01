@@ -231,32 +231,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noColumnSelected: Cliquez sur un nom de colonne pour afficher ses informations détaillées.
-  attachmentsAsImage: Afficher les pièces jointes de lignes comme des images
-  sourceKey: Clé source
-  type: Type
-  label: Libellé
-  labelHelp: Libellé court de la colonne utilisé dans toutes les applications de données, la clé sera utilisée si vous laissez cette information vide.
-  description: Description
-  descriptionHelp: Un contenu markdown ou HTML qui sera utilisé pour décrire cette colonne aux utilisateurs des applications de données et de la documentation d'API.
-  distinctValues: Nombre de valeurs distinctes
-  distinctValuesHelp: Approximatif dans le cas de données volumineuses
-  values: Valeurs
-  sep: Séparateur
-  separatorHelp: Ne renseigner que pour les colonnes multivaluées. Ce caractère sera utilisé pour séparer les valeurs.
-  concept: Concept
-  conceptHelp: Les concepts des colonnes améliorent le traitement de la donnée et son utilisation dans une application.
-  xDisplay: Format
-  xDisplayHelp: Si vous choisissez « texte formaté » la colonne pourra contenir du markdown ou du HTML simple et les applications en tiendront compte.
-  singleline: Texte
-  textarea: Texte long
-  markdown: Texte formaté
-  group: Groupe
-  groupHelp: Les groupes aident à la sélection de colonnes. Particulièrement utile quand il y a de nombreuses colonnes.
-  deleteColumnTitle: Supprimer la colonne
-  deleteColumnText: Souhaitez-vous supprimer cette colonne ? Attention, la donnée sera effacée et définitivement perdue !
-  privateVocabulary: Vocabulaire privé
 en:
   noColumnSelected: Click on a column title to display its detailed information.
   attachmentsAsImage: Display row attachments as images
@@ -283,6 +257,32 @@ en:
   deleteColumnTitle: Delete the column
   deleteColumnText: Do you want to delete this column? Warning, data will be permanently erased!
   privateVocabulary: Private vocabulary
+fr:
+  noColumnSelected: Cliquez sur un nom de colonne pour afficher ses informations détaillées.
+  attachmentsAsImage: Afficher les pièces jointes de lignes comme des images
+  sourceKey: Clé source
+  type: Type
+  label: Libellé
+  labelHelp: Libellé court de la colonne utilisé dans toutes les applications de données, la clé sera utilisée si vous laissez cette information vide.
+  description: Description
+  descriptionHelp: Un contenu markdown ou HTML qui sera utilisé pour décrire cette colonne aux utilisateurs des applications de données et de la documentation d'API.
+  distinctValues: Nombre de valeurs distinctes
+  distinctValuesHelp: Approximatif dans le cas de données volumineuses
+  values: Valeurs
+  sep: Séparateur
+  separatorHelp: Ne renseigner que pour les colonnes multivaluées. Ce caractère sera utilisé pour séparer les valeurs.
+  concept: Concept
+  conceptHelp: Les concepts des colonnes améliorent le traitement de la donnée et son utilisation dans une application.
+  xDisplay: Format
+  xDisplayHelp: Si vous choisissez « texte formaté » la colonne pourra contenir du markdown ou du HTML simple et les applications en tiendront compte.
+  singleline: Texte
+  textarea: Texte long
+  markdown: Texte formaté
+  group: Groupe
+  groupHelp: Les groupes aident à la sélection de colonnes. Particulièrement utile quand il y a de nombreuses colonnes.
+  deleteColumnTitle: Supprimer la colonne
+  deleteColumnText: Souhaitez-vous supprimer cette colonne ? Attention, la donnée sera effacée et définitivement perdue !
+  privateVocabulary: Vocabulaire privé
 </i18n>
 
 <script setup lang="ts">

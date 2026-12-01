@@ -18,14 +18,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  thumbnails: Vignettes
-  unavailable: Ce jeu de données n'a pas de colonne d'images.
 en:
   datasets: Datasets
   thumbnails: Thumbnails
   unavailable: This dataset has no image column.
+fr:
+  datasets: Jeux de données
+  thumbnails: Vignettes
+  unavailable: Ce jeu de données n'a pas de colonne d'images.
 </i18n>
 
 <script setup lang="ts">

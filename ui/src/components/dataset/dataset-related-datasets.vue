@@ -41,12 +41,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectDataset: Choisissez un jeu de données
-  search: Rechercher
 en:
   selectDataset: Chose a dataset
   search: Search
+fr:
+  selectDataset: Choisissez un jeu de données
+  search: Rechercher
 </i18n>
 
 <script setup lang="ts">

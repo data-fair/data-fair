@@ -23,12 +23,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  expandMessage: Voir le message complet
-  collapseMessage: Réduire le message
 en:
   expandMessage: Show full message
   collapseMessage: Collapse message
+fr:
+  expandMessage: Voir le message complet
+  collapseMessage: Réduire le message
 </i18n>
 
 <script setup lang="ts">

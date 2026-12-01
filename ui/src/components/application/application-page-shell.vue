@@ -9,10 +9,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  backToApplications: Retour aux applications
 en:
   backToApplications: Back to applications
+fr:
+  backToApplications: Retour aux applications
 </i18n>
 
 <script setup lang="ts">

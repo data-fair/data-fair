@@ -47,21 +47,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: "Rattacher à « {parent} »"
-  datasets:
-    intro: "Ce jeu de données deviendra un fragment de « {parent} », le jeu de données virtuel qui l'utilise déjà comme source."
-    warning: "Les permissions propres du jeu de données seront définitivement perdues et remplacées par celles dérivées du parent : le détacher ensuite ne les restaurera pas. Il ne sera plus listé par défaut et sera supprimé avec son parent."
-    prerequisites: "Un jeu de données publié sur un portail ou un catalogue, ou configuré comme donnée de référence, ne peut pas être rattaché : retirez ces éléments au préalable."
-    successMsg: Jeu de données rattaché
-  applications:
-    intro: "Cette application deviendra un fragment de « {parent} », l'application qui l'intègre déjà."
-    warning: "Les permissions propres de l'application seront définitivement perdues et remplacées par celles dérivées du parent : qui peut consulter le parent pourra la consulter, et elle ne sera plus accessible à qui ne peut pas le consulter. La détacher ensuite ne les restaurera pas. Elle ne sera plus listée par défaut et sera supprimée avec son parent."
-    prerequisites: "Une application publiée sur un portail ou un catalogue ne peut pas être rattachée : retirez ces publications au préalable."
-    successMsg: Application rattachée
-  cancel: Annuler
-  confirm: Rattacher
-  errorMsg: "Échec du rattachement"
 en:
   title: "Attach to “{parent}”"
   datasets:
@@ -77,6 +62,21 @@ en:
   cancel: Cancel
   confirm: Attach
   errorMsg: Failed to attach
+fr:
+  title: "Rattacher à « {parent} »"
+  datasets:
+    intro: "Ce jeu de données deviendra un fragment de « {parent} », le jeu de données virtuel qui l'utilise déjà comme source."
+    warning: "Les permissions propres du jeu de données seront définitivement perdues et remplacées par celles dérivées du parent : le détacher ensuite ne les restaurera pas. Il ne sera plus listé par défaut et sera supprimé avec son parent."
+    prerequisites: "Un jeu de données publié sur un portail ou un catalogue, ou configuré comme donnée de référence, ne peut pas être rattaché : retirez ces éléments au préalable."
+    successMsg: Jeu de données rattaché
+  applications:
+    intro: "Cette application deviendra un fragment de « {parent} », l'application qui l'intègre déjà."
+    warning: "Les permissions propres de l'application seront définitivement perdues et remplacées par celles dérivées du parent : qui peut consulter le parent pourra la consulter, et elle ne sera plus accessible à qui ne peut pas le consulter. La détacher ensuite ne les restaurera pas. Elle ne sera plus listée par défaut et sera supprimée avec son parent."
+    prerequisites: "Une application publiée sur un portail ou un catalogue ne peut pas être rattachée : retirez ces publications au préalable."
+    successMsg: Application rattachée
+  cancel: Annuler
+  confirm: Rattacher
+  errorMsg: "Échec du rattachement"
 </i18n>
 
 <script setup lang="ts">

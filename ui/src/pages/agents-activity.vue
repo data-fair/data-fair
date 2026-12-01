@@ -16,9 +16,9 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  agentsActivity: Agents
 en:
+  agentsActivity: Agents
+fr:
   agentsActivity: Agents
 </i18n>
 

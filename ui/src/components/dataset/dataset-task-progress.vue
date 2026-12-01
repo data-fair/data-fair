@@ -24,18 +24,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  activity: Activité
-  tasks:
-    initialize: Initialisation
-    store: Chargement
-    index: Indexation
-    extend: Extensions
-    analyze: Analyse
-    validate: Validation
-    finalize: Finalisation
-    normalize: Conversion
-    download: Téléchargement
 en:
   activity: Activity
   tasks:
@@ -48,6 +36,18 @@ en:
     finalize: Finalization
     normalize: Conversion
     download: Download
+fr:
+  activity: Activité
+  tasks:
+    initialize: Initialisation
+    store: Chargement
+    index: Indexation
+    extend: Extensions
+    analyze: Analyse
+    validate: Validation
+    finalize: Finalisation
+    normalize: Conversion
+    download: Téléchargement
 </i18n>
 
 <script setup lang="ts">

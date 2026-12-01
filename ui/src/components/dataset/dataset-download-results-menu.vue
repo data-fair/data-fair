@@ -25,10 +25,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  downloadTitle: Télécharger les résultats
 en:
   downloadTitle: Download results
+fr:
+  downloadTitle: Télécharger les résultats
 </i18n>
 
 <script setup lang="ts">

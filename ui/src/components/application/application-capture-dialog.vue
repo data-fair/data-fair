@@ -74,15 +74,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  capture: Capture
-  captureMsg: Une image statique au format PNG va être créée à partir de cette application.
-  downloadCapture: Télécharger la capture
-  setState: Naviguez pour choisir l'état de l'application dans la capture.
-  width: Largeur
-  height: Hauteur
-  cancel: Annuler
-  captureError: La capture a échoué
 en:
   capture: Screenshot
   captureMsg: A static image with PNG format will be created based on this application.
@@ -92,6 +83,15 @@ en:
   height: Height
   cancel: Cancel
   captureError: The screenshot failed
+fr:
+  capture: Capture
+  captureMsg: Une image statique au format PNG va être créée à partir de cette application.
+  downloadCapture: Télécharger la capture
+  setState: Naviguez pour choisir l'état de l'application dans la capture.
+  width: Largeur
+  height: Hauteur
+  cancel: Annuler
+  captureError: La capture a échoué
 </i18n>
 
 <script setup lang="ts">

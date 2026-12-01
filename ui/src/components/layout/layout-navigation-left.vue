@@ -73,45 +73,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  home: Tableau de bord
-  homePortal: Accueil du portail
-  datasets: Jeux de données
-  applications: Applications
-  org: Gestion de l'organisation
-  dep: Gestion du département
-  accessAudit: Audit des accès
-  params: Paramètres
-  bin: Corbeille
-  catalogs: Catalogues distants
-  processings: Traitements périodiques
-  agents: Agents
-  portals: Portails
-  portalPages: Pages de portails
-  reuses: Réutilisations
-  storage: Stockage
-  metrics: Audience
-  metricsSub: Téléchargements, API
-  events: Traçabilité
-  agentsActivity: Agents
-  subscription: Abonnement
-  assistance: Assistance
-  services: Services distants
-  serviceInfo: Informations du service
-  owners: Propriétaires
-  errors: Erreurs
-  elasticsearch: Elasticsearch
-  baseApplications: Modèles d'application
-  accountsManagement: Gestion des comptes
-  registry: Registre
-  apiDoc: Utiliser l'API
-  group:
-    content: Contenus
-    management: Gestion
-    connect: Connecteurs
-    monitor: Suivi
-    help: Aide
-    admin: Administration
 en:
   home: Dashboard
   homePortal: Portal home
@@ -150,6 +111,45 @@ en:
     connect: Connectors
     monitor: Monitoring
     help: Help
+    admin: Administration
+fr:
+  home: Tableau de bord
+  homePortal: Accueil du portail
+  datasets: Jeux de données
+  applications: Applications
+  org: Gestion de l'organisation
+  dep: Gestion du département
+  accessAudit: Audit des accès
+  params: Paramètres
+  bin: Corbeille
+  catalogs: Catalogues distants
+  processings: Traitements périodiques
+  agents: Agents
+  portals: Portails
+  portalPages: Pages de portails
+  reuses: Réutilisations
+  storage: Stockage
+  metrics: Audience
+  metricsSub: Téléchargements, API
+  events: Traçabilité
+  agentsActivity: Agents
+  subscription: Abonnement
+  assistance: Assistance
+  services: Services distants
+  serviceInfo: Informations du service
+  owners: Propriétaires
+  errors: Erreurs
+  elasticsearch: Elasticsearch
+  baseApplications: Modèles d'application
+  accountsManagement: Gestion des comptes
+  registry: Registre
+  apiDoc: Utiliser l'API
+  group:
+    content: Contenus
+    management: Gestion
+    connect: Connecteurs
+    monitor: Suivi
+    help: Aide
     admin: Administration
 </i18n>
 

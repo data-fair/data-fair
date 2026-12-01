@@ -47,13 +47,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  newExprEval: Nouvelle colonne calculée
-  expr: Expression
-  emptyExpr: Saisissez une expression
-  confirmDeleteTooltip: Supprimer la colonne calculée
-  confirmDeleteTitle: Supprimer la colonne calculée
-  confirmDeleteText: Êtes-vous sûr de vouloir supprimer cette colonne calculée ? Les données seront perdues.
 en:
   newExprEval: New calculated column
   expr: Expression
@@ -61,6 +54,13 @@ en:
   confirmDeleteTooltip: Delete the calculated column
   confirmDeleteTitle: Delete the calculated column
   confirmDeleteText: Are you sure you want to delete this calculated column? The data will be lost.
+fr:
+  newExprEval: Nouvelle colonne calculée
+  expr: Expression
+  emptyExpr: Saisissez une expression
+  confirmDeleteTooltip: Supprimer la colonne calculée
+  confirmDeleteTitle: Supprimer la colonne calculée
+  confirmDeleteText: Êtes-vous sûr de vouloir supprimer cette colonne calculée ? Les données seront perdues.
 </i18n>
 
 <script setup lang="ts">

@@ -11,12 +11,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  home: Accueil
-  updateDataset: Mettre à jour un jeu de données
 en:
   home: Home
   updateDataset: Update a dataset
+fr:
+  home: Accueil
+  updateDataset: Mettre à jour un jeu de données
 </i18n>
 
 <script setup lang="ts">

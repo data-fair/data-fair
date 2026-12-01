@@ -141,38 +141,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  editPermission: Éditer des permissions
-  public: Public
-  organization: Organisation
-  user: Utilisateur
-  rolesLabel: Rôles (tous si aucun coché)
-  validate: Valider
-  cancel: Annuler
-  scope: Portée
-  detailedActions: Actions détaillées
-  detailedHint: Les actions cochées et grisées sont déjà accordées par les classes ci-dessus.
-  actions: Classes d'actions
-  department: Départements
-  allDeps: Tous les départements
-  noDep: Aucun département (organisation principale seulement)
-  allUsers: Tous les utilisateurs de la plateforme non anonymes
-  memberOf: Parmi les membres de {org}
-  userByEmail: Utilisateur désigné par son adresse email
-  email: Email
-  amongPartners: Parmi les organisations partenaires
-  partner: Partenaires
-  ownerOrg: Organisation propriétaire
-  otherActions: Autres actions
-  alwaysAllowedIfList: Toujours autorisé si la permission de lister est activée
-  classNames:
-    list: Lister
-    read: Lecture
-    manageOwnLines: Gestion de ses propres lignes
-    readAdvanced: Lecture informations avancées
-    write: Écriture
-    admin: Administration
-    use: Utiliser le service
 en:
   editPermission: Edit permissions
   public: Public
@@ -205,6 +173,38 @@ en:
     write: Write
     admin: Administration
     use: Use the service
+fr:
+  editPermission: Éditer des permissions
+  public: Public
+  organization: Organisation
+  user: Utilisateur
+  rolesLabel: Rôles (tous si aucun coché)
+  validate: Valider
+  cancel: Annuler
+  scope: Portée
+  detailedActions: Actions détaillées
+  detailedHint: Les actions cochées et grisées sont déjà accordées par les classes ci-dessus.
+  actions: Classes d'actions
+  department: Départements
+  allDeps: Tous les départements
+  noDep: Aucun département (organisation principale seulement)
+  allUsers: Tous les utilisateurs de la plateforme non anonymes
+  memberOf: Parmi les membres de {org}
+  userByEmail: Utilisateur désigné par son adresse email
+  email: Email
+  amongPartners: Parmi les organisations partenaires
+  partner: Partenaires
+  ownerOrg: Organisation propriétaire
+  otherActions: Autres actions
+  alwaysAllowedIfList: Toujours autorisé si la permission de lister est activée
+  classNames:
+    list: Lister
+    read: Lecture
+    manageOwnLines: Gestion de ses propres lignes
+    readAdvanced: Lecture informations avancées
+    write: Écriture
+    admin: Administration
+    use: Utiliser le service
 </i18n>
 
 <script setup lang="ts">

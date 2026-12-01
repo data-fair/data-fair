@@ -69,13 +69,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  labels: Libellés des valeurs
-  tutorialLabels: Saisissez des libellés associés à des valeurs présentes dans la donnée pour améliorer la présentation dans les applications.
-  readonlyVirtual: "Lecture seule : ces libellés viennent des jeux enfants, modifiez-les sur ces jeux. Si plusieurs enfants définissent la même valeur, le libellé du premier de la liste l'emporte."
-  readonlyExtension: "Lecture seule : ces libellés viennent de l'enrichissement."
-  value: Valeur
-  label: Libellé
 en:
   labels: Labels for values
   tutorialLabels: Enter some labels associated to values present in the data to improve the display in applications.
@@ -83,6 +76,13 @@ en:
   readonlyExtension: "Read-only view: these labels come from the extension."
   value: Value
   label: Label
+fr:
+  labels: Libellés des valeurs
+  tutorialLabels: Saisissez des libellés associés à des valeurs présentes dans la donnée pour améliorer la présentation dans les applications.
+  readonlyVirtual: "Lecture seule : ces libellés viennent des jeux enfants, modifiez-les sur ces jeux. Si plusieurs enfants définissent la même valeur, le libellé du premier de la liste l'emporte."
+  readonlyExtension: "Lecture seule : ces libellés viennent de l'enrichissement."
+  value: Valeur
+  label: Libellé
 </i18n>
 
 <script setup lang="ts">

@@ -113,17 +113,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  column: colonne | colonnes
-  primaryKey: Cle primaire
-  primaryKeyMsgData: La cle primaire ne peut pas être modifiée une fois que des données ont été insérées.
-  primaryKeyMsgNoData: Optionnel. Utilisez une ou plusieurs colonnes du schema pour construire une cle primaire qui identifiera de manière unique chaque ligne de la donnée.
-  projection: Projection cartographique
-  sortProperties: Vous pouvez changer l'ordre des colonnes par glisser-déposer.
-  helpAnnotateSchema: Aide-moi à annoter le schéma
-  helpLabelValues: Libeller les valeurs codées
-  helpReorderColumns: Réordonner les colonnes
-  helpConfigureProperties: Optimiser les types et capacités
 en:
   column: column | columns
   primaryKey: Primary key
@@ -135,6 +124,17 @@ en:
   helpLabelValues: Label coded values
   helpReorderColumns: Reorder the columns
   helpConfigureProperties: Optimize types and capabilities
+fr:
+  column: colonne | colonnes
+  primaryKey: Cle primaire
+  primaryKeyMsgData: La cle primaire ne peut pas être modifiée une fois que des données ont été insérées.
+  primaryKeyMsgNoData: Optionnel. Utilisez une ou plusieurs colonnes du schema pour construire une cle primaire qui identifiera de manière unique chaque ligne de la donnée.
+  projection: Projection cartographique
+  sortProperties: Vous pouvez changer l'ordre des colonnes par glisser-déposer.
+  helpAnnotateSchema: Aide-moi à annoter le schéma
+  helpLabelValues: Libeller les valeurs codées
+  helpReorderColumns: Réordonner les colonnes
+  helpConfigureProperties: Optimiser les types et capacités
 </i18n>
 
 <script setup lang="ts">

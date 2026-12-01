@@ -18,14 +18,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  files: Fichiers
-  unavailable: Ce jeu de données n'a pas de colonne de documents numériques.
 en:
   datasets: Datasets
   files: Files
   unavailable: This dataset has no digital document column.
+fr:
+  datasets: Jeux de données
+  files: Fichiers
+  unavailable: Ce jeu de données n'a pas de colonne de documents numériques.
 </i18n>
 
 <script setup lang="ts">

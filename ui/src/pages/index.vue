@@ -77,14 +77,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  dashboard: Tableau de bord
-  subscriptionRequired: Un abonnement est requis. Rendez-vous sur la {subscriptionLink}.
-  subscriptionPage: page d'abonnement
 en:
   dashboard: Dashboard
   subscriptionRequired: A subscription is required. Please visit the {subscriptionLink}.
   subscriptionPage: subscription page
+fr:
+  dashboard: Tableau de bord
+  subscriptionRequired: Un abonnement est requis. Rendez-vous sur la {subscriptionLink}.
+  subscriptionPage: page d'abonnement
 </i18n>
 
 <script setup lang="ts">

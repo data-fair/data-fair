@@ -87,14 +87,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon
-  error: En erreur
-  integrityBreach: Intégrité compromise
-  lines: lignes
 en:
   virtual: Virtual
   editable: Editable
@@ -103,6 +95,14 @@ en:
   error: Error status
   integrityBreach: Integrity breach
   lines: lines
+fr:
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon
+  error: En erreur
+  integrityBreach: Intégrité compromise
+  lines: lignes
 </i18n>
 
 <script setup lang="ts">

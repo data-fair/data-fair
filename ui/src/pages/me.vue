@@ -14,10 +14,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  myAccount: Informations personnelles
 en:
   myAccount: Personal info
+fr:
+  myAccount: Informations personnelles
 </i18n>
 
 <script setup lang="ts">

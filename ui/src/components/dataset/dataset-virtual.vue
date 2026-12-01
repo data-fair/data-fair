@@ -234,25 +234,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  search: Rechercher
-  children: Jeux de données agrégés
-  addChild: Ajouter un jeu de données
-  noChild: Aucun jeu de données agrégé.
-  selectedColumns: Colonnes sélectionnées
-  noColumn: Aucune colonne sélectionnée.
-  addColumn: Ajouter une colonne
-  reorder: Réordonner
-  delete: Supprimer
-  filterType: Type de filtre
-  filterValues: Valeurs
-  filterTypes:
-    in: Restreindre à des valeurs
-    nin: Exclure des valeurs
-  filters: Filtres
-  addFilter: Ajouter un filtre
-  noFilter: Aucun filtre défini.
-  filterActiveAccount: Filtrer sur les comptes actifs
 en:
   search: Search
   children: Aggregated datasets
@@ -272,6 +253,25 @@ en:
   addFilter: Add a filter
   noFilter: No filter defined.
   filterActiveAccount: Filter on active accounts
+fr:
+  search: Rechercher
+  children: Jeux de données agrégés
+  addChild: Ajouter un jeu de données
+  noChild: Aucun jeu de données agrégé.
+  selectedColumns: Colonnes sélectionnées
+  noColumn: Aucune colonne sélectionnée.
+  addColumn: Ajouter une colonne
+  reorder: Réordonner
+  delete: Supprimer
+  filterType: Type de filtre
+  filterValues: Valeurs
+  filterTypes:
+    in: Restreindre à des valeurs
+    nin: Exclure des valeurs
+  filters: Filtres
+  addFilter: Ajouter un filtre
+  noFilter: Aucun filtre défini.
+  filterActiveAccount: Filtrer sur les comptes actifs
 </i18n>
 
 <script setup lang="ts">

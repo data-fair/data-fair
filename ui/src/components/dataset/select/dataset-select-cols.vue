@@ -102,13 +102,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectColsTitle: Choisir les colonnes visibles
-  selectColsTitleHidden: "Choisir les colonnes visibles ({visible}/{total} colonne affichée) | Choisir les colonnes visibles ({visible}/{total} colonnes affichées)"
-  visibleColumns: Colonnes visibles
-  showAll: Tout afficher
-  fold: Plier
-  unfold: Déplier
 en:
   selectColsTitle: Choose visible columns
   selectColsTitleHidden: "Choose visible columns ({visible}/{total} column shown) | Choose visible columns ({visible}/{total} columns shown)"
@@ -116,6 +109,13 @@ en:
   showAll: Show all
   fold: Fold
   unfold: Unfold
+fr:
+  selectColsTitle: Choisir les colonnes visibles
+  selectColsTitleHidden: "Choisir les colonnes visibles ({visible}/{total} colonne affichée) | Choisir les colonnes visibles ({visible}/{total} colonnes affichées)"
+  visibleColumns: Colonnes visibles
+  showAll: Tout afficher
+  fold: Plier
+  unfold: Déplier
 </i18n>
 
 <script setup lang="ts">

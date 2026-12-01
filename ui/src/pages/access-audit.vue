@@ -151,19 +151,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Audit des accès
-  notAuthorized: Cette page est réservée aux administrateurs de l'organisation.
-  hints:
-    member: Ressources de {org} accessibles à ce membre, comme si {org} était son compte actif. Ses accès personnels en dehors de l'organisation ne sont pas inclus.
-    role: Ressources de {org} accessibles à tout membre ayant ce rôle, sans compter les permissions accordées nominativement.
-    partner: Ressources de {org} accessibles aux membres de cette organisation partenaire lorsqu'elle est leur compte actif.
-    email: Ressources de {org} accessibles à cet utilisateur lorsqu'il n'est pas membre de {org}.
-    connected: Ressources de {org} accessibles à n'importe quel utilisateur connecté.
-    anonymous: Ressources de {org} accessibles sans être connecté.
-  datasets: Jeux de données
-  applications: Applications
-  noResource: Aucune ressource accessible à ce visiteur avec ces filtres.
 en:
   title: Access audit
   notAuthorized: This page is only available to the organization's administrators.
@@ -177,6 +164,19 @@ en:
   datasets: Datasets
   applications: Applications
   noResource: No resource accessible to this visitor with these filters.
+fr:
+  title: Audit des accès
+  notAuthorized: Cette page est réservée aux administrateurs de l'organisation.
+  hints:
+    member: Ressources de {org} accessibles à ce membre, comme si {org} était son compte actif. Ses accès personnels en dehors de l'organisation ne sont pas inclus.
+    role: Ressources de {org} accessibles à tout membre ayant ce rôle, sans compter les permissions accordées nominativement.
+    partner: Ressources de {org} accessibles aux membres de cette organisation partenaire lorsqu'elle est leur compte actif.
+    email: Ressources de {org} accessibles à cet utilisateur lorsqu'il n'est pas membre de {org}.
+    connected: Ressources de {org} accessibles à n'importe quel utilisateur connecté.
+    anonymous: Ressources de {org} accessibles sans être connecté.
+  datasets: Jeux de données
+  applications: Applications
+  noResource: Aucune ressource accessible à ce visiteur avec ces filtres.
 </i18n>
 
 <script setup lang="ts">

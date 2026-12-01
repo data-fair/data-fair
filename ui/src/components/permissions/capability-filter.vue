@@ -13,19 +13,19 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  label: Capacité de l'utilisateur
-  classes:
-    read: Lecture
-    write: Écriture
-    manageOwnLines: Écriture de ses lignes
-    admin: Administration
 en:
   label: User capability
   classes:
     read: Read
     write: Write
     manageOwnLines: Write own lines
+    admin: Administration
+fr:
+  label: Capacité de l'utilisateur
+  classes:
+    read: Lecture
+    write: Écriture
+    manageOwnLines: Écriture de ses lignes
     admin: Administration
 </i18n>
 
