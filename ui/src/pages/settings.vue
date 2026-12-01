@@ -535,10 +535,11 @@ const settingsAccountId = computed(() => {
   return settingsAccountId
 })
 
-// Main edit fetch for settings
+// a form turns an absent array into an empty one on mount, not a change
+const isEmpty = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 0)
 const settingsEditFetch = useEditFetch<Settings>(
   () => `${$apiPath}/settings/${settingsAccount.value.type}/${settingsAccountId.value}`,
-  { patch: true }
+  { patch: true, isEqual: (a, b) => (isEmpty(a) && isEmpty(b)) || equal(a, b) }
 )
 const settings = settingsEditFetch.data
 
@@ -589,7 +590,7 @@ const privateVocabularyValid = ref(true)
 const portalsValid = ref(true)
 // only a modified tab counts: an unmounted form keeps reporting its last state
 const catalogTabs = { topics: topicsValid, datasetsMetadata: datasetsMetadataValid, licenses: licensesValid, projections: projectionsValid, privateVocabulary: privateVocabularyValid }
-const catalogValid = computed(() => Object.entries(catalogTabs).every(([key, valid]) => valid.value || !catalogEdit.keyHasDiff(key as keyof Settings).value))
+const catalogValid = computed(() => Object.entries(catalogTabs).every(([key, valid]) => valid.value || !catalogEdit.keyHasDiff(key as keyof typeof catalogTabs)))
 
 // Tab color helper: for a modified tab, red if invalid and accent otherwise
 function tabColor (hasDiff: boolean, valid: boolean): string | undefined {
@@ -621,11 +622,11 @@ const sections = computed(() => {
     result.catalog = {
       title: t('sections.catalog.title'),
       tabs: [
-        { key: 'topics', title: t('sections.catalog.tabs.topics'), icon: mdiTagMultiple, color: tabColor(catalogEdit.keyHasDiff('topics').value, topicsValid.value) },
-        { key: 'datasetsMetadata', title: t('sections.catalog.tabs.datasetsMetadata'), icon: mdiFileDocumentEdit, color: tabColor(catalogEdit.keyHasDiff('datasetsMetadata').value, datasetsMetadataValid.value) },
-        { key: 'licenses', title: t('sections.catalog.tabs.licenses'), icon: mdiCertificate, color: tabColor(catalogEdit.keyHasDiff('licenses').value, licensesValid.value) },
-        { key: 'projections', title: t('sections.catalog.tabs.projections'), icon: mdiEarth, color: tabColor(catalogEdit.keyHasDiff('projections').value, projectionsValid.value) },
-        { key: 'privateVocabulary', title: t('sections.catalog.tabs.privateVocabulary'), icon: mdiBookAlphabet, color: tabColor(catalogEdit.keyHasDiff('privateVocabulary').value, privateVocabularyValid.value) }
+        { key: 'topics', title: t('sections.catalog.tabs.topics'), icon: mdiTagMultiple, color: tabColor(catalogEdit.keyHasDiff('topics'), topicsValid.value) },
+        { key: 'datasetsMetadata', title: t('sections.catalog.tabs.datasetsMetadata'), icon: mdiFileDocumentEdit, color: tabColor(catalogEdit.keyHasDiff('datasetsMetadata'), datasetsMetadataValid.value) },
+        { key: 'licenses', title: t('sections.catalog.tabs.licenses'), icon: mdiCertificate, color: tabColor(catalogEdit.keyHasDiff('licenses'), licensesValid.value) },
+        { key: 'projections', title: t('sections.catalog.tabs.projections'), icon: mdiEarth, color: tabColor(catalogEdit.keyHasDiff('projections'), projectionsValid.value) },
+        { key: 'privateVocabulary', title: t('sections.catalog.tabs.privateVocabulary'), icon: mdiBookAlphabet, color: tabColor(catalogEdit.keyHasDiff('privateVocabulary'), privateVocabularyValid.value) }
       ]
     }
   }

@@ -18,7 +18,7 @@ en:
 </i18n>
 
 <script setup lang="ts">
-import { useEditFetch } from '~/composables/df-local/edit-fetch-local'
+import { useEditFetch } from '~/composables/use-edit-fetch'
 import type { Settings } from '#api/types'
 
 const { t } = useI18n()

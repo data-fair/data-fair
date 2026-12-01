@@ -328,7 +328,7 @@ en:
 
 <script setup lang="ts">
 import type { Settings } from '#api/types'
-import type { SubEdit } from '~/composables/df-local/edit-fetch-local'
+import type { SubEdit } from '~/composables/use-edit-fetch'
 import { mdiAlert, mdiCheck, mdiContentCopy, mdiPlus } from '@mdi/js'
 import { VDialog } from 'vuetify/components'
 
@@ -336,7 +336,7 @@ type ApiKey = NonNullable<Settings['apiKeys']>[number]
 
 const { restrictedScopes, edit, inlineForm = false } = defineProps<{
   restrictedScopes?: string[]
-  edit: SubEdit<Settings>
+  edit: SubEdit<'apiKeys'>
   /** an overlay adds no height to an iframe sized on its content, it would be cut */
   inlineForm?: boolean
 }>()
