@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'fs-extra'
 import FormData from 'form-data'
 import { axiosAuth, clean, checkPendingTasks } from '../../support/axios.ts'
-import { waitForFinalize, sendDataset, waitForDatasetError, setConfig, waitForJournalEvent } from '../../support/workers.ts'
+import { waitForFinalize, sendDataset, waitForDatasetError, setConfig, waitForJournalEvent, getRawDataset, patchRawDataset } from '../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
 
@@ -132,6 +132,37 @@ test.describe('workers', () => {
     } finally {
       await setConfig('worker.errorRetryDelay', 0)
     }
+  })
+
+  test('A due retry of the published dataset does not loop over a failed draft', async () => {
+    const ax = testUser1
+    const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<ows:ExceptionReport/>\n')
+    const send = async (url: string) => {
+      const form = new FormData()
+      form.append('file', xml, 'wfs-error.geojson')
+      return (await ax.post(url, form, { headers: { 'Content-Length': form.getLengthSync(), ...form.getHeaders() } })).data
+    }
+    const dataset = await send('/api/v1/datasets')
+    await waitForDatasetError(ax, dataset.id)
+    // a new file sent as a draft while the published dataset waits for its retry, the draft fails too
+    await send(`/api/v1/datasets/${dataset.id}?draft=true`)
+    await waitForDatasetError(ax, dataset.id, { draft: true })
+    await patchRawDataset(dataset.id, { errorRetry: new Date(Date.now() - 1000).toISOString() })
+
+    // the retry of the published dataset runs once and is consumed, the failed draft is not processed again and again
+    let raw: any
+    for (let i = 0; i < 50; i++) {
+      raw = await getRawDataset(dataset.id)
+      if (!raw.errorRetry) break
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(!raw.errorRetry, 'the retry of the published dataset was never consumed')
+    await checkPendingTasks()
+    const nbErrors = (await ax.get(`/api/v1/datasets/${dataset.id}/journal`)).data.filter((e: any) => e.type === 'error').length
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    const journal = (await ax.get(`/api/v1/datasets/${dataset.id}/journal`)).data
+    assert.equal(journal.filter((e: any) => e.type === 'error').length, nbErrors)
+    assert.ok(nbErrors <= 3, `${nbErrors} errors in the journal`)
   })
 
   test('Update dataset schema and apply only required worker tasks', async () => {

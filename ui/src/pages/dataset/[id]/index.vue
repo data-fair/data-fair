@@ -33,7 +33,7 @@
           :text="t('confirmCancelText')"
           :icon="mdiCancel"
           yes-color="warning"
-          @confirm="cancelStructure"
+          @confirm="structureEditFetch.cancel()"
         />
         <v-btn
           v-if="structureHasRealDiff"
@@ -131,7 +131,17 @@
             :adding-source="addFragmentToSources.loading.value ? addingSourceId : null"
             @load-more="loadMoreFragments"
             @add-source="(fragmentId: string) => { addingSourceId = fragmentId; addFragmentToSources.execute(fragmentId) }"
-          />
+          >
+            <template
+              v-if="canContribDep"
+              #actions
+            >
+              <dataset-fragment-attach-menu
+                :parent="dataset"
+                @attached="store.fragmentsFetch.refresh()"
+              />
+            </template>
+          </fragments-list>
         </v-tabs-window-item>
 
         <v-tabs-window-item value="virtual">
@@ -173,7 +183,7 @@
           :text="t('confirmCancelText')"
           :icon="mdiCancel"
           yes-color="warning"
-          @confirm="cancelMetadata"
+          @confirm="metadataEditFetch.cancel()"
         />
         <v-btn
           v-if="metadataEditFetch.hasDiff.value"
@@ -1107,14 +1117,6 @@ useAgentPropertyConfigTools(locale, structureEditFetch.data, (configs) => {
     }
   }
 })
-
-// Cancel functions for both editFetch instances
-const cancelStructure = () => {
-  structureEditFetch.data.value = JSON.parse(JSON.stringify(structureEditFetch.serverData.value))
-}
-const cancelMetadata = () => {
-  metadataEditFetch.data.value = JSON.parse(JSON.stringify(metadataEditFetch.serverData.value))
-}
 
 const onRefreshExtension = async (extension: any) => {
   // without the server list the patch would carry only this extension and drop the others

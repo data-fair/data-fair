@@ -93,7 +93,7 @@
     "@data-fair/lib-vuetify": "../lib/packages/vuetify"
   },
   "dependencies": {
-    "@data-fair/lib-node": "^3.0.0",
+    "@data-fair/lib-node": "^3.1.0",
     "axios": "^1.9.0"
   },
   "overrides": {

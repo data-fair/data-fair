@@ -120,7 +120,7 @@ const datasetsUrl = computed(() => {
   if (owner.value.department) ownerFilter += `:${owner.value.department}`
   // WARNING: order is important here, extraParams can overwrite the owner filter
   const query: Record<string, any> = {
-    size: 20,
+    size: 50,
     select: datasetListSelect,
     owner: ownerFilter,
     sort: sort.value,

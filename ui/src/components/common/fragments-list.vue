@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      v-if="canCreateDataset || canCreateApplication || hasFragments"
+      v-if="canCreateDataset || canCreateApplication || hasFragments || $slots.actions"
       class="d-flex align-center flex-wrap ga-2 mb-4"
     >
       <v-btn
@@ -22,6 +22,7 @@
       >
         {{ t('newApplicationFragment') }}
       </v-btn>
+      <slot name="actions" />
       <view-mode-toggle
         v-if="hasFragments"
         v-model="viewMode"

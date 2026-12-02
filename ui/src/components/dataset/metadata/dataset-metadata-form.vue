@@ -153,7 +153,7 @@ const fixedProperties = () => {
     relatedDatasets: finalized.value && {
       comp: 'autocomplete',
       getItems: {
-        url: `api/v1/datasets?owner=${ownerType.value}:${ownerId.value}&size=20&select=id,title`,
+        url: `api/v1/datasets?owner=${ownerType.value}:${ownerId.value}&size=50&select=id,title`,
         qSearchParam: 'q',
         itemsResults: 'data.results.filter(d => d.id !== context.datasetId)',
         itemKey: 'item.id',

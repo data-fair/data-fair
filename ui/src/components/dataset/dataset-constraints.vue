@@ -14,22 +14,13 @@
   />
 </template>
 
-<i18n lang="yaml">
-en:
-  dateCoherence: Date consistency (start ≤ end)
-  uniqueness: 'Uniqueness: '
-fr:
-  dateCoherence: Cohérence des dates (début ≤ fin)
-  uniqueness: 'Unicité : '
-</i18n>
-
 <script setup lang="ts">
 import type { Dataset, SchemaProperty } from '#api/types'
 import Vjsf, { type Options as VjsfOptions } from '@koumoul/vjsf'
 import datasetContractSchema from '~/../../api/types/dataset/schema.js'
 import equal from 'fast-deep-equal'
 
-const { t, locale } = useI18n()
+const { locale } = useI18n()
 
 type Constraints = NonNullable<Dataset['constraints']>
 
@@ -76,11 +67,6 @@ const schema = computed(() => {
   const uniqueBranch = constraintsSchema.items.oneOf[0]
   const columnsSchema = uniqueBranch.properties.properties
   columnsSchema.items.enum = eligibleKeys.value
-  // hide the read-only preview of the item fields in the list, the itemTitle line
-  // is enough (the "if" must be on the visible case: normalization drops the "if"
-  // of a comp:none case)
-  const hiddenInSummary = { switch: [{ if: '!summary' }, { comp: 'none' }] }
-  columnsSchema.layout = hiddenInSummary
   const offerDateCoherence = hasDateCoherenceConcepts.value ||
     (props.modelValue ?? []).some(c => c.type === 'dateCoherence')
   if (!offerDateCoherence) {
@@ -89,12 +75,10 @@ const schema = computed(() => {
     constraintsSchema.items = { ...constraintsSchema.items, ...uniqueBranch }
     delete constraintsSchema.items.oneOf
   }
-  // compact list rendering: one line per constraint, edition in a small menu
   constraintsSchema.layout = {
     title: '', // redundant with the tab name
-    listEditMode: 'menu',
-    listActions: ['add', 'edit', 'delete'],
-    itemTitle: `item.type === 'dateCoherence' ? ${JSON.stringify(t('dateCoherence'))} : (${JSON.stringify(t('uniqueness'))} + (item.properties || []).join(', '))`
+    listEditMode: 'inline',
+    listActions: ['add', 'delete']
   }
   return { type: 'object', properties: { constraints: constraintsSchema } }
 })
@@ -105,15 +89,3 @@ function apply () {
   emit('update:modelValue', editConstraints.value?.constraints ?? [])
 }
 </script>
-
-<style scoped>
-/* The constraint-type selector belongs to the edit menu only: in the compact list
-   line the itemTitle already names the constraint. It is hidden here rather than
-   through `oneOfLayout` because json-layout never compiles the `if` expressions of
-   a oneOf layout (skeleton-node.js only pushes getDefaultData/getOptions/getProps/
-   transformData), so a `switch` there throws "expression was not compiled" at
-   runtime and blanks the whole editor. Both classes land on the same node element. */
-.vjsf :deep(.vjsf-node-one-of-select.vjsf-summary) {
-  display: none;
-}
-</style>

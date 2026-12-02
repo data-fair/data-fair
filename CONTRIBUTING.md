@@ -1,7 +1,7 @@
 
 ## Development environment
 
-This project uses the following stack : Mongo, ElasticSearch, NodeJS, Express, VueJS, NUXT and Docker. The primary language used is javascript with the ES7 syntax.
+This project uses the following stack: MongoDB, Elasticsearch, Node.js, Express, Vue 3 with Vuetify and Vite, and Docker. The code is written in TypeScript (and some JavaScript), as ES modules.
 
 We use [eslint]() both as a linter an a formatter (thanks to its fix mode). It also works on .vue files thanks to [vue-eslint-plugin](https://github.com/vuejs/eslint-plugin-vue). We strongly suggest integrating these tools in your editor, this [article](https://alligator.io/vuejs/vue-eslint-plugin/) can be useful to configure vue-eslint-plugin in your editor.
 
@@ -50,29 +50,4 @@ npm -w parquet-writer run build:debug && RUST_BACKTRACE=1 npm test
 
 ## Git quality checks
 
-This project uses [husky](https://typicode.github.io/husky/) to ensure quality of contributions.
-
-The original setup was created like so:
-
-```
-npm i -D husky
-npm pkg set scripts.prepare="husky install"
-npm run prepare
-npx husky add .husky/pre-commit "npm run lint"
-
-npm i -D @commitlint/config-conventional @commitlint/cli
-echo "export default { extends: ['@commitlint/config-conventional'] }" > commitlint.config.ts
-echo 'npx --no -- commitlint --edit "$1"' > .husky/commit-msg
-```
-
-## Documentation
-
-Documentation is maintained in ./doc as a small separate nuxt project. Its content is built and pushed on gitlab-pages by the build. Run the documentation development server:
-
-```
-npm run doc
-```
-
-Then open http://localhost:3144
-
-To produce a nicer print of the domentation it is possible to use a locally run instance of @data-fair/capture. For example with this URL: http://localhost:5607/api/v1/print?target=http://localhost:3144/full/functional-presentation&footer=true
+This project uses [husky](https://typicode.github.io/husky/) to ensure quality of contributions: `npm run lint` on commit, [commitlint](https://commitlint.js.org/) (conventional commits) on the commit message, and `dev/pre-push.sh` on push (see [Quality gates](docs/architecture/testing.md#quality-gates)).
