@@ -250,6 +250,39 @@ test.describe('embed dataset table — accessibility (RGAA)', () => {
       await expect(page.locator('.dataset-table tbody tr')).toHaveCount(3)
     })
 
+    test('chips too wide for their cell keep their width and scroll, without a Tab stop of their own', async ({ page, goToWithAuth }) => {
+      const ax = await axiosAuth('test_datafair_user1@test.com')
+      const dataset = (await ax.post('/api/v1/datasets', { isRest: true, title: 'overflowing-chips', schema: [{ key: 'tags', type: 'string', separator: ',' }] })).data
+      const tags = Array.from({ length: 8 }, (_, i) => `a-rather-long-value-${i}`)
+      await ax.post(`/api/v1/datasets/${dataset.id}/_bulk_lines`, [{ tags: tags.join(',') }])
+      await waitForFinalize(ax, dataset.id)
+      await goToWithAuth(`/data-fair/embed/dataset/${dataset.id}/table`, 'test_datafair_user1')
+      await expect(page.locator('.dataset-table tbody td').first()).toBeVisible({ timeout: 15000 })
+      const col = await colOf(page, 'tags')
+      const cell = page.locator(`.dataset-table td[data-row="1"][data-col="${col}"]`)
+      const chips = cell.locator('.dataset-table-chips')
+      const widths = await chips.evaluate(el => ({
+        client: el.clientWidth,
+        scroll: el.scrollWidth,
+        cutChips: [...el.querySelectorAll('.v-chip')].filter(c => c.scrollWidth > c.clientWidth).length
+      }))
+      expect(widths.scroll).toBeGreaterThan(widths.client)
+      expect(widths.cutChips).toBe(0)
+
+      // the scroll container is no Tab stop (Chrome makes one of a scroller by default)
+      await addFocusTargetAfter(page)
+      await cell.focus()
+      await page.keyboard.press('Tab')
+      await expect(page.locator('#focus-target-after')).toBeFocused()
+
+      // the last chip reached from the keyboard is scrolled into view
+      await cell.focus()
+      await page.keyboard.press('Enter')
+      for (let i = 1; i < tags.length; i++) await page.keyboard.press('Tab')
+      await expect(cell.locator('.v-chip').last()).toBeFocused()
+      expect(await chips.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+    })
+
     test('a number filter keeps its formatted label, and the cell removes it the way it added it', async ({ page, goToWithAuth }) => {
       const ax = await axiosAuth('test_datafair_user1@test.com')
       const dataset = (await ax.post('/api/v1/datasets', { isRest: true, title: 'keyboard-numbers', schema: [{ key: 'n', type: 'integer' }] })).data

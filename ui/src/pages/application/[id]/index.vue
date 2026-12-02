@@ -76,7 +76,7 @@
           :text="t('confirmCancelText')"
           :icon="mdiCancel"
           yes-color="warning"
-          @confirm="cancelMetadata"
+          @confirm="metadataEditFetch.cancel()"
         />
         <v-btn
           v-if="metadataEditFetch.hasDiff.value"
@@ -748,10 +748,6 @@ useAgentApplicationMetadataTools(
   (s) => { if (metadataEditFetch.data.value) metadataEditFetch.data.value.summary = s },
   (d) => { if (metadataEditFetch.data.value) metadataEditFetch.data.value.description = d }
 )
-
-const cancelMetadata = () => {
-  metadataEditFetch.data.value = JSON.parse(JSON.stringify(metadataEditFetch.serverData.value))
-}
 
 const showUpgradeDialog = ref(false)
 const showOwnerDialog = ref(false)

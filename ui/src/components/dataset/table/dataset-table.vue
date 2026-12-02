@@ -893,7 +893,7 @@ const tabbableCell = computed(() => ({
 const isTabbableCell = (row: number, col: number) => tabbableCell.value.row === row && tabbableCell.value.col === col
 
 const cellPosition = (cell: HTMLElement): CellPosition => ({ row: Number(cell.dataset.row), col: Number(cell.dataset.col) })
-const cellControls = (cell: HTMLElement) => [...cell.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, [tabindex]')]
+const cellControls = (cell: HTMLElement) => [...cell.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, [tabindex]:not(.dataset-table-chips)')]
   .filter(el => el !== cell && el.getClientRects().length > 0)
 
 const focusCell = async (pos: CellPosition) => {

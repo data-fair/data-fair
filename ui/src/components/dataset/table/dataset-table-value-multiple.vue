@@ -1,14 +1,17 @@
 <template>
   <!-- not a v-chip-group: its container is a Tab stop of its own and it handles the arrow
-       keys, both against the table's keyboard navigation (RGAA 7.3) -->
+       keys, both against the table's keyboard navigation (RGAA 7.3); tabindex -1 keeps Chrome
+       from making this scroll container a Tab stop -->
   <div
     class="dataset-table-chips"
     style="max-width:500px;"
+    tabindex="-1"
   >
     <v-chip
       v-for="(value, i) in extendedValues"
       :key="i"
       :text="value.formatted"
+      :prepend-avatar="value.avatar"
       :base-color="hovered === value ? 'primary' : 'default'"
       :size="dense ? 'small' : undefined"
       :append-icon="canFilter(value) && hovered === value ? (isFiltered(value) ? mdiFilterRemove : mdiFilterVariant) : undefined"
@@ -63,7 +66,12 @@ const onChipClick = (value: ExtendedResultValue, e: MouseEvent | KeyboardEvent) 
 .dataset-table-chips {
   display: flex;
   flex-wrap: nowrap;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   min-width: 0;
+}
+.dataset-table-chips > .v-chip {
+  flex-shrink: 0;
 }
 </style>

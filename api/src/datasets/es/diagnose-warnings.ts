@@ -2,7 +2,7 @@
 // Inputs: a dataset object, the esInfos snapshot returned by manage-indices.datasetInfos(),
 // and the relevant elasticsearch config subtree. Outputs: a Warning[].
 
-import { hasManyQSearchFields, currentIndexShape, isLengthLimitedKeyword, hasCapability } from './operations.ts'
+import { hasManyQSearchFields, currentIndexShape, isLengthLimitedKeyword, hasCapability, classifyIndex, ORPHAN_INDEX_GRACE_MS, type IndexState } from './operations.ts'
 
 export type WarningSeverity = 'info' | 'warning' | 'error'
 
@@ -245,22 +245,61 @@ const realtimeChecks = (dataset: any, esInfos: any, config: DiagnoseConfig): War
     }
   }
 
-  // the production and draft indices share the dataset's prefix: an index referenced by any alias
-  // (e.g. the draft one while this is the production view) is not an orphan
-  const aliasedName = esInfos.index?.index
-  const orphans = (esInfos.indices ?? [])
-    .filter((i: any) => i.index !== aliasedName && !Object.keys(i.definition?.aliases ?? {}).length)
-    .map((i: any) => i.index)
-  if (orphans.length) {
-    warnings.push({
-      code: 'OrphanIndices',
-      severity: 'info',
-      message: `${orphans.length} orphan index(es) for this dataset, referenced by no alias; deleted automatically after 24h`,
-      details: { orphans }
+  return warnings
+}
+
+export interface OrphanContext {
+  now: number
+  graceMs: number
+  // the dataset is locked by a running task
+  locked: boolean
+}
+
+const HOUR = 60 * 60 * 1000
+
+const orphanPhrase = (s: IndexState): string => {
+  if (s.state === 'orphan') return 'deleted by the next hourly sweep'
+  if (s.state === 'pending' && s.locked) return 'kept while a task runs on the dataset'
+  if (s.state === 'pending' && s.deleteInMs !== null) return `deleted automatically in ${Math.max(1, Math.ceil(s.deleteInMs / HOUR))}h`
+  return 'kept, creation date unknown'
+}
+
+// The states of the sweep (classifyIndex) for the indices of this dataset, which exists. Checked
+// even without an aliased index: a first indexing that died leaves only an index without alias.
+const orphanChecks = (esInfos: any, ctx: OrphanContext): Warning[] => {
+  const indices = []
+  for (const i of esInfos.indices ?? []) {
+    // the production and draft indices share the dataset's prefix: an index referenced by any alias
+    // (e.g. the draft one while this is the production view) is not an orphan
+    if (i.index === esInfos.index?.index) continue
+    const rawCreatedAt = i.definition?.settings?.index?.creation_date
+    const createdAt = rawCreatedAt == null ? NaN : Number(rawCreatedAt)
+    const state = classifyIndex({ index: i.index, createdAt, aliases: Object.keys(i.definition?.aliases ?? {}) }, true, ctx.locked, ctx.now, ctx.graceMs)
+    if (state.state === 'ok') continue
+    const age = ctx.now - createdAt
+    indices.push({
+      index: i.index as string,
+      state: state.state,
+      reason: state.reason,
+      ageMs: Number.isNaN(age) ? null : age,
+      deleteInMs: state.state === 'orphan' ? 0 : state.deleteInMs,
+      locked: state.state === 'pending' && state.locked,
+      phrase: orphanPhrase(state)
     })
   }
-
-  return warnings
+  if (!indices.length) return []
+  const counts = new Map<string, number>()
+  for (const i of indices) counts.set(i.phrase, (counts.get(i.phrase) ?? 0) + 1)
+  const parts = [...counts].map(([phrase, n]) => `${n} ${phrase}`)
+  return [{
+    code: 'OrphanIndices',
+    severity: 'info',
+    message: `${indices.length} index(es) of this dataset referenced by no alias: ${parts.join(', ')}`,
+    details: {
+      orphans: indices.map(i => i.index),
+      indices: indices.map(({ phrase, ...i }) => i)
+    }
+  }]
 }
 
 export const computeFinalizeWarnings = (
@@ -276,13 +315,15 @@ export const computeFinalizeWarnings = (
 export const computeRealtimeWarnings = (
   dataset: any,
   esInfos: any,
-  config: DiagnoseConfig
+  config: DiagnoseConfig,
+  orphanContext: OrphanContext = { now: Date.now(), graceMs: ORPHAN_INDEX_GRACE_MS, locked: false }
 ): Warning[] => {
   if (skipDataset(dataset)) return []
   if (!esInfos || Object.keys(esInfos).length === 0) return []
   return sortByPriority([
     ...finalizeChecks(dataset, esInfos, config),
-    ...realtimeChecks(dataset, esInfos, config)
+    ...realtimeChecks(dataset, esInfos, config),
+    ...orphanChecks(esInfos, orphanContext)
   ])
 }
 
