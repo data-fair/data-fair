@@ -74,6 +74,7 @@ export default async function (dataset: FileDataset) {
       Object.assign(fileField, declared
         ? fieldsSniffer.sniffDeclared([...sampleValues[field]], attachments, declared)
         : fieldsSniffer.sniff([...sampleValues[field]], attachments, existingField))
+      if (declared?.['x-refersTo']) fileField['x-refersTo'] = declared['x-refersTo']
     } else {
       if (sampleValues[field].size) {
         throw httpError(400, `[noretry] Field ${field} is present in the data but missing from the initial analysis of the file`)

@@ -244,6 +244,20 @@ test.describe('Many case of special file datasets', () => {
     assert.deepEqual(dataFiles.map((f: any) => f.name), ['types.parquet', 'types.csv'])
   })
 
+  test('Process uploaded GeoParquet datasets as geometries', async () => {
+    const ax = testUser1
+    let dataset = await sendDataset('datasets/geo.parquet', ax)
+    dataset = await waitForFinalize(ax, dataset.id)
+    assert.equal(dataset.schema.find((f: any) => f.key === 'geometry')['x-refersTo'], 'https://purl.org/geojson/vocab#geometry')
+    assert.deepEqual(dataset.bbox.map((c: number) => Math.round(c * 100) / 100), [2.35, 45, 6, 48.85])
+
+    let lambert93 = await sendDataset('datasets/geo-lambert93.parquet', ax)
+    lambert93 = await waitForFinalize(ax, lambert93.id)
+    assert.equal(lambert93.projection.code, 'EPSG:2154')
+    assert.equal(lambert93.schema.find((f: any) => f.key === 'geometry')['x-refersTo'], 'http://data.ign.fr/def/geometrie#Geometry')
+    assert.ok(Math.abs(lambert93.bbox[0] - 2.35) < 0.1 && Math.abs(lambert93.bbox[1] - 48.85) < 0.1, `${lambert93.bbox}`)
+  })
+
   test('Fails when json root is not an array', async () => {
     const form = new FormData()
     form.append('file', JSON.stringify({ col1: 'val1' }), 'example.json')

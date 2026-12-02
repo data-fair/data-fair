@@ -62,6 +62,7 @@ pub struct ParquetToCsvTask {
   input_path: String,
   output_path: String,
   max_bytes: Option<i64>,
+  max_vertices: Option<u32>,
 }
 
 impl Task for ParquetToCsvTask {
@@ -70,7 +71,12 @@ impl Task for ParquetToCsvTask {
 
   fn compute(&mut self) -> Result<Self::Output> {
     catch_unwind(AssertUnwindSafe(|| {
-      parquet_reader::parquet_to_csv(&self.input_path, &self.output_path, self.max_bytes)
+      parquet_reader::parquet_to_csv(
+        &self.input_path,
+        &self.output_path,
+        self.max_bytes,
+        self.max_vertices,
+      )
     }))
     .map_err(panic_to_error)?
     .map_err(napi::Error::from_reason)
@@ -82,16 +88,19 @@ impl Task for ParquetToCsvTask {
 }
 
 // Convert a parquet file into a csv file of at most max_bytes, on the libuv thread pool.
+// A geometry of more than max_vertices fails the conversion.
 // Returns the data-fair type of each column, as declared by the parquet schema.
 #[napi(ts_return_type = "Promise<ParquetToCsvResult>")]
 pub fn parquet_to_csv(
   input_path: String,
   output_path: String,
   max_bytes: Option<i64>,
+  max_vertices: Option<u32>,
 ) -> AsyncTask<ParquetToCsvTask> {
   AsyncTask::new(ParquetToCsvTask {
     input_path,
     output_path,
     max_bytes,
+    max_vertices,
   })
 }

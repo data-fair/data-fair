@@ -48,4 +48,24 @@ test.describe('parquet to csv conversion', () => {
     ])
     assert.equal(fs.readFileSync(csvFile, 'utf8'), '\uFEFFtags,nombres\na;b;c,1;2\n')
   })
+
+  test('writes GeoParquet geometries as GeoJSON and returns their crs', async () => {
+    const csvFile = tmpCsv()
+    const result = await parquetToCsv('./tests/resources/datasets/geo.parquet', csvFile)
+    assert.equal(result.geometry, 'geometry')
+    assert.equal(result.geometryCrs, undefined)
+    assert.equal(fs.readFileSync(csvFile, 'utf8'), '\uFEFF' + `code,geometry
+75056,"{""type"": ""Point"", ""coordinates"": [2.35,48.85]}"
+01004,"{""type"": ""Polygon"", ""coordinates"": [[[5,45],[6,45],[6,46],[5,45]]]}"
+00000,
+`)
+    const lambert93 = await parquetToCsv('./tests/resources/datasets/geo-lambert93.parquet', tmpCsv())
+    assert.equal(lambert93.geometryCrs, 'EPSG:2154')
+  })
+
+  test('rejects a geometry with more than max vertices', async () => {
+    // the polygon of the second row has 4 vertices
+    assert.equal((await parquetToCsv('./tests/resources/datasets/geo.parquet', tmpCsv(), null, 4)).numRows, 3)
+    await assert.rejects(parquetToCsv('./tests/resources/datasets/geo.parquet', tmpCsv(), null, 3), { message: /column "geometry" at row 2: .*more than 3 vertices/ })
+  })
 })

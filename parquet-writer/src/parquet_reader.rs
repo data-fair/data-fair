@@ -2,8 +2,10 @@ use arrow::array::{Array, ArrayRef, AsArray, RecordBatch};
 use arrow::datatypes::{DataType, Field, Float16Type, Float32Type, Float64Type, Schema};
 use arrow::json::LineDelimitedWriter;
 use arrow::util::display::{ArrayFormatter, FormatOptions};
+use geozero::{error::GeozeroError, wkb::Wkb, GeomProcessor, GeozeroGeometry, ToJson};
 use napi_derive::napi;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use parquet::basic::LogicalType;
 use std::fs::File;
 use std::io::Write;
 use std::sync::Arc;
@@ -43,6 +45,10 @@ pub struct ParquetField {
 pub struct ParquetToCsvResult {
   pub num_rows: i64,
   pub fields: Vec<ParquetField>,
+  // primary geometry column, written as GeoJSON
+  pub geometry: Option<String>,
+  // its crs when it is not the default OGC:CRS84 (e.g. EPSG:2154)
+  pub geometry_crs: Option<String>,
 }
 
 enum ColumnKind {
@@ -51,6 +57,164 @@ enum ColumnKind {
   ScalarList,
   // any other nested value (struct, map, list of nested values), serialized as JSON
   Json,
+  // WKB geometry, serialized as GeoJSON
+  Geometry,
+}
+
+// crs of a GeoParquet column: a PROJJSON object or string, an "AUTHORITY:CODE" string, or the parquet
+// GEOMETRY logical type's "srid:CODE"; None stands for the default OGC:CRS84
+fn crs_code(crs: &serde_json::Value) -> Option<String> {
+  let code = match crs {
+    serde_json::Value::String(s) if s.trim_start().starts_with('{') => {
+      return crs_code(&serde_json::from_str(s).ok()?)
+    }
+    serde_json::Value::String(s) => match s.strip_prefix("srid:") {
+      Some(srid) => format!("EPSG:{srid}"),
+      None => s.clone(),
+    },
+    serde_json::Value::Object(o) => {
+      let id = o.get("id")?;
+      let code = match id.get("code")? {
+        serde_json::Value::String(c) => c.clone(),
+        c => c.to_string(),
+      };
+      format!("{}:{}", id.get("authority")?.as_str()?, code)
+    }
+    _ => return None,
+  };
+  match code.to_uppercase().as_str() {
+    "OGC:CRS84" | "EPSG:4326" | "SRID:0" | "EPSG:0" => None,
+    _ => Some(code),
+  }
+}
+
+struct GeoColumns {
+  // WKB columns, with their crs code
+  columns: std::collections::HashMap<String, Option<String>>,
+  primary: Option<String>,
+}
+
+// geometry columns declared by the GeoParquet "geo" metadata or the parquet GEOMETRY/GEOGRAPHY logical types
+fn geo_columns(metadata: &parquet::file::metadata::ParquetMetaData) -> Result<GeoColumns, String> {
+  let mut columns = std::collections::HashMap::new();
+  let mut primary = None;
+  let file_metadata = metadata.file_metadata();
+  let kv_value = |key: &str| {
+    file_metadata
+      .key_value_metadata()
+      .and_then(|kvs| kvs.iter().find(|kv| kv.key == key))
+      .and_then(|kv| kv.value.as_deref())
+  };
+  for field in file_metadata.schema_descr().root_schema().get_fields() {
+    if !field.is_primitive() {
+      continue;
+    }
+    let crs = match field.get_basic_info().logical_type_ref() {
+      Some(LogicalType::Geometry(t)) => t.crs.clone(),
+      Some(LogicalType::Geography(t)) => t.crs.clone(),
+      _ => continue,
+    };
+    let crs = crs.and_then(|c| match c.strip_prefix("projjson:") {
+      Some(key) => kv_value(key)
+        .and_then(|v| serde_json::from_str(v).ok())
+        .and_then(|v| crs_code(&v)),
+      None => crs_code(&serde_json::Value::String(c)),
+    });
+    columns.insert(field.name().to_string(), crs);
+  }
+  let geo = kv_value("geo");
+  if let Some(geo) = geo {
+    let geo: serde_json::Value =
+      serde_json::from_str(geo).map_err(|e| format!("invalid GeoParquet metadata: {e}"))?;
+    if let Some(declared) = geo.get("columns").and_then(|c| c.as_object()) {
+      for (name, column) in declared {
+        let encoding = column
+          .get("encoding")
+          .and_then(|e| e.as_str())
+          .unwrap_or("");
+        if encoding.eq_ignore_ascii_case("WKB") {
+          columns.insert(name.clone(), column.get("crs").and_then(crs_code));
+        } else {
+          // GeoArrow native encodings (point, polygon...) are nested columns, kept as JSON
+          columns.remove(name);
+        }
+      }
+    }
+    primary = geo
+      .get("primary_column")
+      .and_then(|p| p.as_str())
+      .map(|p| p.to_string());
+  }
+  if primary.as_ref().is_some_and(|p| !columns.contains_key(p)) {
+    primary = None;
+  }
+  if primary.is_none() && columns.len() == 1 {
+    primary = columns.keys().next().cloned();
+  }
+  Ok(GeoColumns { columns, primary })
+}
+
+fn is_binary(data_type: &DataType) -> bool {
+  matches!(
+    data_type,
+    DataType::Binary | DataType::LargeBinary | DataType::BinaryView
+  )
+}
+
+fn binary_value(array: &dyn Array, i: usize) -> &[u8] {
+  match array.data_type() {
+    DataType::LargeBinary => array.as_binary::<i64>().value(i),
+    DataType::BinaryView => array.as_binary_view().value(i),
+    _ => array.as_binary::<i32>().value(i),
+  }
+}
+
+// stops decoding a geometry once it has more than max vertices
+struct VertexCounter {
+  count: u32,
+  max: u32,
+}
+
+impl GeomProcessor for VertexCounter {
+  fn xy(&mut self, _x: f64, _y: f64, _idx: usize) -> geozero::error::Result<()> {
+    self.count += 1;
+    if self.count > self.max {
+      return Err(GeozeroError::Geometry(format!(
+        "it has more than {} vertices, it is too large to be processed",
+        self.max
+      )));
+    }
+    Ok(())
+  }
+}
+
+fn geometry_values(
+  field: &Field,
+  column: &ArrayRef,
+  first_row: i64,
+  max_vertices: Option<u32>,
+) -> Result<Vec<Option<String>>, String> {
+  (0..column.len())
+    .map(|i| {
+      if column.is_null(i) {
+        return Ok(None);
+      }
+      let wkb = Wkb(binary_value(column.as_ref(), i));
+      let error = |e: GeozeroError| {
+        format!(
+          "invalid geometry in column \"{}\" at row {}: {e}",
+          field.name(),
+          first_row + i as i64 + 1
+        )
+      };
+      if let Some(max) = max_vertices {
+        wkb
+          .process_geom(&mut VertexCounter { count: 0, max })
+          .map_err(error)?;
+      }
+      wkb.to_json().map(Some).map_err(error)
+    })
+    .collect()
 }
 
 fn is_scalar(data_type: &DataType) -> bool {
@@ -126,7 +290,7 @@ fn data_fair_field(field: &Field, separator_collision: bool) -> ParquetField {
       let (typ, format) = scalar_type(list_item_type(field.data_type()).unwrap());
       (typ, format, Some(LIST_SEPARATOR.to_string()))
     }
-    ColumnKind::Json => ("string", None, None),
+    ColumnKind::Json | ColumnKind::Geometry => ("string", None, None),
   };
   ParquetField {
     name: field.name().clone(),
@@ -208,10 +372,12 @@ pub fn parquet_to_csv(
   input_path: &str,
   output_path: &str,
   max_bytes: Option<i64>,
+  max_vertices: Option<u32>,
 ) -> Result<ParquetToCsvResult, String> {
   let file = File::open(input_path).map_err(|e| e.to_string())?;
   let builder = ParquetRecordBatchReaderBuilder::try_new(file).map_err(|e| e.to_string())?;
   let schema = builder.schema().clone();
+  let geo = geo_columns(builder.metadata())?;
   let reader = builder
     .with_batch_size(8192)
     .build()
@@ -220,8 +386,24 @@ pub fn parquet_to_csv(
   let kinds: Vec<ColumnKind> = schema
     .fields()
     .iter()
-    .map(|f| column_kind(f.data_type()))
+    .map(|f| {
+      if geo.columns.contains_key(f.name()) && is_binary(f.data_type()) {
+        ColumnKind::Geometry
+      } else {
+        column_kind(f.data_type())
+      }
+    })
     .collect();
+  let geometry = geo.primary.filter(|p| {
+    schema
+      .fields()
+      .iter()
+      .zip(&kinds)
+      .any(|(f, k)| f.name() == p && matches!(k, ColumnKind::Geometry))
+  });
+  let geometry_crs = geometry
+    .as_ref()
+    .and_then(|p| geo.columns.get(p).cloned().flatten());
   let format_options = FormatOptions::default().with_display_error(true);
 
   let mut separator_collisions = vec![false; schema.fields().len()];
@@ -282,6 +464,7 @@ pub fn parquet_to_csv(
           values
         }
         ColumnKind::Json => json_values(field, column)?,
+        ColumnKind::Geometry => geometry_values(field, column, num_rows, max_vertices)?,
       };
       columns.push(values);
     }
@@ -312,5 +495,7 @@ pub fn parquet_to_csv(
       .enumerate()
       .map(|(c, f)| data_fair_field(f, separator_collisions[c]))
       .collect(),
+    geometry,
+    geometry_crs,
   })
 }

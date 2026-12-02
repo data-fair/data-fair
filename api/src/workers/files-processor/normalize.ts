@@ -26,6 +26,8 @@ import { detectEncoding } from '../../misc/utils/detect-encoding.ts'
 import filesStorage from '#files-storage'
 import { createWriteStream } from 'node:fs'
 import { getOgrInputOptions, getOgrEnv } from '../../misc/utils/ogr.ts'
+import { findProjection } from '../../projections/registry.ts'
+import { MAX_FEATURE_VERTICES } from '../../datasets/utils/geojson-feature-size.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -197,14 +199,20 @@ export default async function (dataset: FileDataset) {
       const maxBytes = [(await limits.remaining(dataset.owner)).storage, config.defaultLimits.datasetStorage]
         .filter(limit => limit !== -1)
         .reduce<number | undefined>((min, limit) => min === undefined ? limit : Math.min(min, limit), undefined)
-      let fields: Awaited<ReturnType<typeof parquetToCsv>>['fields']
+      let result: Awaited<ReturnType<typeof parquetToCsv>>
       try {
-        fields = (await parquetToCsv(srcFile, csvFile, maxBytes)).fields
+        result = await parquetToCsv(srcFile, csvFile, maxBytes, MAX_FEATURE_VERTICES)
       } catch (err: any) {
         if (err.message?.startsWith('csv output exceeds the size limit')) {
           throw httpError(429, `[noretry] Once converted to CSV, this parquet file exceeds the remaining storage space (${displayBytes(maxBytes as number)}).`)
         }
         throw httpError(400, `[noretry] Failed to read the parquet file: ${err.message}`)
+      }
+      // a GeoParquet geometry column is written as GeoJSON, projected like the crs of a geojson file
+      if (result.geometryCrs) {
+        const projection = findProjection(result.geometryCrs)
+        if (!projection) throw httpError(400, `[noretry] The projection ${result.geometryCrs} of the geometry column "${result.geometry}" is not supported.`)
+        dataset.projection = { code: projection.code, title: projection.title }
       }
       const filePath = resolvePath(datasetUtils.dataFilesDir(dataset), baseName + '.csv')
       await filesStorage.moveFromFs(csvFile, filePath)
@@ -215,12 +223,15 @@ export default async function (dataset: FileDataset) {
         mimetype: 'text/csv',
         encoding: 'utf-8',
         // types declared by the parquet schema, applied over the sniffed ones by analyze-csv
-        schema: fields.map(f => ({
+        schema: result.fields.map(f => ({
           key: fieldsSniffer.escapeKey(f.name, dataset.analysis?.escapeKeyAlgorithm),
           'x-originalName': f.name,
           type: f.type,
           ...(f.format && { format: f.format }),
-          ...(f.separator && { separator: f.separator })
+          ...(f.separator && { separator: f.separator }),
+          ...(f.name === result.geometry && {
+            'x-refersTo': result.geometryCrs ? 'http://data.ign.fr/def/geometrie#Geometry' : 'https://purl.org/geojson/vocab#geometry'
+          })
         }))
       }
     } else if (datasetUtils.tabularTypes.has(dataset.originalFile.mimetype)) {
@@ -301,6 +312,7 @@ export default async function (dataset: FileDataset) {
 
   const patch: Partial<DatasetInternal> = { status: dataset.status, file: dataset.file, schema: dataset.schema }
   if (dataset.timeZone) patch.timeZone = dataset.timeZone
+  if (dataset.projection) patch.projection = dataset.projection
   if (dataset.analysis) patch.analysis = dataset.analysis
 
   await datasetService.applyPatch(dataset, patch)
