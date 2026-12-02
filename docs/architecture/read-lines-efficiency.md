@@ -74,7 +74,13 @@ the splitter overhead is negligible for small responses, so eligible requests al
   prefix (through `"hits":[` — located with a string/depth-aware scan that fails loudly on an unexpected
   envelope), each hit's bytes, and a tail. **The envelope is never parsed incrementally**: prefix ends `[`,
   tail starts `]`, so `JSON.parse(prefix + tail)` at end of consumption recovers the whole skeleton
-  (`hits.total`, `aggregations`, …) with an empty hits array.
+  (`hits.total`, `aggregations`, …) with an empty hits array. Inside the hits array it skips string
+  contents (an inline loop for the first 24 bytes, the native `Buffer.indexOf` beyond; a quote after an
+  odd run of backslashes is escaped) and walks only the bytes between strings: on 16 MB responses this
+  brings the scan from ~50 ms to ~1.5 ms with 25 KB rows and ~5 ms with 6 KB rows, and from ~160 ms to
+  ~48 ms on 42 MB of narrow ~1.3 KB rows. A Rust version of the same scan (memchr) measured 3× faster
+  still (16.8 / 1.6 / 0.5 ms on the same three responses); a plain byte-by-byte state machine in Rust
+  measured 54 / 22 / 21 ms, so the gain comes from the string skipping, not from the language.
 - **Batched parse** (`es/hits-stream.ts`): complete hit slices accumulate to ~20 KB, then one
   `Buffer.concat` + one `JSON.parse` yields the batch as a bulk — amortizes per-parse overhead (CPU flat
   ~4–100 KB, degrades past ~256 KB per the threshold sweep) while keeping peak at one batch of bytes.

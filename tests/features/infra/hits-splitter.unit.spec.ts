@@ -27,6 +27,42 @@ test.describe('hits-splitter', () => {
     }
   })
 
+  test('closing quotes after backslash runs, short and long strings, split at every byte', () => {
+    // a quote closes a string only after an even run of backslashes; the run, the quote and long string
+    // contents (beyond any inline scan window) may each straddle two writes
+    const values: string[] = []
+    for (let n = 0; n <= 4; n++) {
+      const run = '\\'.repeat(n)
+      values.push(`x${run}`, `${run}"}{]`, `"${run}`, `${'y'.repeat(70)}${run}"{[${'z'.repeat(70)}${run}`)
+    }
+    const hits = values.map((v, i) => ({ _id: `${i}${v}`, _source: { [`k${v}`]: v, o: { v, a: [v, '}'] } }, sort: [i, v] }))
+    const buf = envelope(hits)
+    for (let i = 0; i <= buf.length; i += 1) {
+      const got: any[] = []
+      const sp = createHitSplitter(b => got.push(JSON.parse(b.toString())))
+      sp.write(buf.subarray(0, i)); sp.write(buf.subarray(i)); sp.end()
+      assert.deepEqual(got, hits, `split at ${i}`)
+      assert.equal(sp.envelope().hits.total.value, hits.length, `envelope split at ${i}`)
+    }
+    // 1-byte writes: strings and backslash runs resumed across many writes
+    const got: any[] = []
+    const sp = createHitSplitter(b => got.push(JSON.parse(b.toString())))
+    for (let i = 0; i < buf.length; i++) sp.write(buf.subarray(i, i + 1))
+    sp.end()
+    assert.deepEqual(got, hits, '1-byte writes')
+  })
+
+  test('a malformed string directly in the hits array keeps its escape across writes', () => {
+    // not ES output: `"a\"` stays open over the split, so the envelope is unparseable, as before
+    const body = Buffer.from('{"hits":{"hits":["a\\","b",{"_id":"x"}]}}')
+    const at = body.indexOf('\\') + 1
+    const emitted: Buffer[] = []
+    const splitter = createHitSplitter(b => emitted.push(b))
+    splitter.write(body.subarray(0, at)); splitter.write(body.subarray(at)); splitter.end()
+    assert.equal(emitted.length, 0)
+    assert.throws(() => splitter.envelope(), /unexpected ES response envelope/)
+  })
+
   test('does not mis-anchor on a pre-hits key whose raw bytes contain "hits":[', () => {
     // key `weird"hits` serializes as `"weird\"hits"` — the raw bytes contain QUOTE h i t s QUOTE ':' '[',
     // which a naive needle matches. The anchor must skip it (inside a string) and find the real array.
