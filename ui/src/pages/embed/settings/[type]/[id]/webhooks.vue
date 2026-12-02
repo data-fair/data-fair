@@ -32,7 +32,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { useEditFetch } from '@data-fair/lib-vue/edit-fetch.js'
+import { useEditFetch } from '~/composables/use-edit-fetch'
 import type { Settings } from '#api/types'
 
 const { t } = useI18n()
