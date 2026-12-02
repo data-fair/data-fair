@@ -131,7 +131,17 @@
             :adding-source="addFragmentToSources.loading.value ? addingSourceId : null"
             @load-more="loadMoreFragments"
             @add-source="(fragmentId: string) => { addingSourceId = fragmentId; addFragmentToSources.execute(fragmentId) }"
-          />
+          >
+            <template
+              v-if="canContribDep"
+              #actions
+            >
+              <dataset-fragment-attach-menu
+                :parent="dataset"
+                @attached="store.fragmentsFetch.refresh()"
+              />
+            </template>
+          </fragments-list>
         </v-tabs-window-item>
 
         <v-tabs-window-item value="virtual">
