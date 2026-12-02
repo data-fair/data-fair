@@ -130,6 +130,8 @@ const props = withDefaults(defineProps<{
   showCapability?: boolean
   // the resource whose page lists this item as one of its users: flags a fragment used outside of its parent
   usedBy?: ReferencingResource
+  // why the item cannot be picked, in a picker that greys it out
+  hint?: string
 }>(), {
   showTopics: true,
   showOwner: false,
@@ -151,6 +153,7 @@ const fileInfo = computed(() => {
 
 const subtitleParts = computed(() => {
   const parts: { icon?: string, text: string }[] = []
+  if (props.hint) parts.push({ text: props.hint })
   if (props.dataset.status === 'draft') parts.push({ icon: mdiProgressWrench, text: t('draft') })
   if (props.dataset.isVirtual) parts.push({ icon: mdiPictureInPictureBottomRightOutline, text: t('virtual') })
   if (props.dataset.isRest) parts.push({ icon: mdiAllInclusive, text: t('editable') })
