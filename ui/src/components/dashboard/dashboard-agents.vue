@@ -27,7 +27,8 @@
         @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
       />
     </v-card-text>
-    <v-card-actions>
+    <!-- the agents page is for organization admins: the other members only get the embed's links to the agents they talk to -->
+    <v-card-actions v-if="canAdmin">
       <v-btn
         to="/agents-activity"
         variant="text"
@@ -52,9 +53,11 @@ en:
 <script setup lang="ts">
 import { mdiRobotOutline } from '@mdi/js'
 import { frameNotifArg } from '~/utils/frame-notif'
+import { usePermissions } from '~/composables/use-permissions'
 
 const { t } = useI18n()
 const { sendUiNotif } = useUiNotif()
+const { canAdmin } = usePermissions()
 
 const empty = ref(false)
 

@@ -29,6 +29,15 @@ test.describe('dashboard agents card', () => {
     await expect(card.getByRole('link', { name: 'Voir les agents' })).toHaveAttribute('href', /\/data-fair\/agents-activity$/)
   })
 
+  test('offers no link to the admin-only agents page to a member who is not an admin', async ({ page, goToWithAuth }) => {
+    await mockEmbed(page, false)
+    await goToWithAuth('/data-fair/', 'test_datafair_user8', { org: 'test_datafair_org1' })
+    const card = page.getByTestId('dashboard-agents')
+    await expect(card).toBeVisible({ timeout: 10000 })
+    await expect(card.frameLocator('iframe').locator('#mock-agents')).toBeAttached()
+    await expect(card.getByRole('link', { name: 'Voir les agents' })).toHaveCount(0)
+  })
+
   test('hides itself when the embed reports that it is empty', async ({ page, goToWithAuth }) => {
     await mockEmbed(page, true)
     await goToWithAuth('/data-fair/', 'test_datafair_user1', { org: 'test_datafair_org1' })
