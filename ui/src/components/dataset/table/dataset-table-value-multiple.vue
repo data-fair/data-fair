@@ -9,6 +9,7 @@
       v-for="(value, i) in extendedValues"
       :key="i"
       :text="value.formatted"
+      :prepend-avatar="value.avatar"
       :base-color="hovered === value ? 'primary' : 'default'"
       :size="dense ? 'small' : undefined"
       :append-icon="canFilter(value) && hovered === value ? (isFiltered(value) ? mdiFilterRemove : mdiFilterVariant) : undefined"

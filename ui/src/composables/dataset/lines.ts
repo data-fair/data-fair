@@ -93,7 +93,13 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
       for (const property of dataset.value?.schema ?? []) {
         if (property.separator) {
           const values = raw[property.key]?.split(property.separator).map((v: string) => v.trim()) ?? []
-          extendedResult.values[property.key] = values.map((v: string) => prepareExtendedResultValue(v, property, truncate.value, localeDayjs))
+          extendedResult.values[property.key] = values.map((v: string) => {
+            const extendedValue = prepareExtendedResultValue(v, property, truncate.value, localeDayjs)
+            if (property['x-refersTo'] === 'https://github.com/data-fair/lib/account') {
+              extendedValue.avatar = accountAvatarUrl($sdUrl, v)
+            }
+            return extendedValue
+          })
         } else {
           const extendedValue = prepareExtendedResultValue(raw[property.key], property, truncate.value, localeDayjs)
           if (property['x-refersTo'] === 'http://schema.org/DigitalDocument') {
