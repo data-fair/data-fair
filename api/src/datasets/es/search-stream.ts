@@ -59,7 +59,11 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
     const signal = options.signal
     const onAbort = () => { if (!decoded.destroyed) decoded.destroy() }
     if (signal.aborted) onAbort()
-    else signal.addEventListener('abort', onAbort, { once: true })
+    else {
+      signal.addEventListener('abort', onAbort, { once: true })
+      // the signal outlives the response (one per http request, e.g. a long ODS export)
+      decoded.once('close', () => signal.removeEventListener('abort', onAbort))
+    }
   }
 
   return decoded
@@ -67,16 +71,15 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
 
 // The chained read shared by the streamed source and the raw chunks: the request of the buffered `search`
 // (prepareQuery + applyCollapse) and the same chunk options for both.
-const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget) => {
+const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget) => {
   const esQuery = prepareQuery(dataset, query)
   applyCollapse(esQuery, dataset, query)
   const index = aliasName(dataset)
   const open: OpenChunk = (q, options) => openEsSearch(client, index, q, options)
-  const options: ChunkedOptions = {
+  const options: Omit<ChunkedOptions, 'mapError'> = {
     chunkBytes: config.elasticsearch.chunkBytes,
     timeoutMs: durationMs(config.elasticsearch.searchTimeout),
     signal: abortContext.signal,
-    mapError,
     onDone: observeLinesChunks,
     onChunk: budget?.add,
     timed: fn => timedEsCall(abortContext, fn)
@@ -90,17 +93,16 @@ const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsA
 // sends the assembled body, so chunking the source costs no observable behavior (same Link/ETag/next).
 // Opening the first chunk rejects raw (for the caller's manageESError); later errors go through mapError.
 export const chunkedSearchSource = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget): Promise<LinesSource> => {
-  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, mapError, budget)
-  return createChunkedSource(open, esQuery, options)
+  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget)
+  return createChunkedSource(open, esQuery, { ...options, mapError })
 }
 
 // The same chained read for the formats rendered by a worker from the RAW ES response bytes (geojson2pbf
 // for the neighbors/non-vtPrepared vector tiles, geojson2shp for shp and wkt, results2sheet for xlsx/ods):
 // one decoded response per chunk, transferred as is (zero-copy) to the worker, which parses them and
 // concatenates their hits (parseRawEsResponses) — no main-thread parse, no structured clone of the page.
-// Same error contract as chunkedSearchSource: opening the first chunk rejects raw, later errors go
-// through mapError.
-export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget): Promise<Buffer[]> => {
-  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, mapError, budget)
+// The chunks are read whole before the call returns: every error rejects it raw, for the caller's manageESError.
+export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget): Promise<Buffer[]> => {
+  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget)
   return collectChunks(open, esQuery, options)
 }

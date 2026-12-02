@@ -35,15 +35,9 @@ import { approxTotal } from '../es/approx-count.ts'
 import { runAdaptivePreflight } from '../es/adaptive-q.ts'
 import * as agentText from '../utils/agent-text.ts'
 
-// The raw chunk reads (searchRawChunks) map a later chunk's error inside the call through manageESError
-// (their mapError), and that call sits in a manageESError catch for the first chunk's raw error: what
-// mapError produced is remembered so that catch rethrows it as is, instead of mapping (and counting) it twice.
-// A refusal of the bytes budget (marked readBudget) is not an ES error: rethrown as is too.
-const mappedESErrors = new WeakSet<object>()
-const mapChunkESError = (req: Request, err: unknown): Promise<never> =>
-  manageESError(req, err).catch((mapped) => { mappedESErrors.add(mapped); throw mapped })
+// A refusal of the bytes budget (marked readBudget) is not an ES error: rethrown as is, never mapped
 const manageRawESError = (req: Request, err: any): Promise<never> =>
-  mappedESErrors.has(err) || err?.readBudget ? Promise.reject(err) : manageESError(req, err)
+  err?.readBudget ? Promise.reject(err) : manageESError(req, err)
 
 // Formats that consume a streamed ES source (serialize row-by-row, then send the assembled body). json/csv
 // and geojson qualify: each hit maps independently to output (geojson's bbox is a separate agg). shp still
@@ -285,7 +279,7 @@ const readLines: RequestHandler = async (req, res) => {
     try {
       observe.readLinesMode(req, 'raw-worker')
       ;[rawShpBuffers, rawShpBbox] = await Promise.all([
-        esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget),
+        esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget),
         esUtils.bboxAgg(dataset, { ...query }, undefined, undefined, esAbortContext).then((r: any) => r.bbox)
       ])
     } catch (err) {
@@ -299,7 +293,7 @@ const readLines: RequestHandler = async (req, res) => {
     budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawWktBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget)
+      rawWktBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
     } catch (err) {
       await manageRawESError(req, err)
     }
@@ -310,7 +304,7 @@ const readLines: RequestHandler = async (req, res) => {
     budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget)
+      rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
     } catch (err) {
       await manageRawESError(req, err)
     }
@@ -326,7 +320,7 @@ const readLines: RequestHandler = async (req, res) => {
     budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget)
+      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
     } catch (err) {
       await manageRawESError(req, err)
     }

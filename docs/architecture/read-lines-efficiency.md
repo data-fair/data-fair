@@ -123,9 +123,12 @@ untouched), but reads it from ES in **chunks of bounded byte size** chained behi
   cap (load-management.md §5) spend that same deadline. An expired deadline is a `504`, like a slow
   single request. Reads have `maxRetries: 0`.
 - **Errors.** The first chunk is opened before the source is returned, so its failure is an ordinary error
-  of the call, mapped by `manageESError`. Later chunks fail while the pipeline consumes hits, outside that
-  mapping, so the source maps them itself (`mapError`): an ES error keeps its status, the deadline is a
-  `504`, a client abort a quiet `499`. A refusal of the budget stops the chain and is rethrown as is. As
+  of the call, mapped by `manageESError`. Later chunks of a streamed source fail while the pipeline consumes
+  hits, outside that mapping, so the source maps them itself (`mapError`). The raw chunk reads
+  (`searchRawChunks`) are read whole before the call returns: every failure of theirs rejects the call and
+  goes through the route's single `manageESError`. Either way an ES error keeps its status, the deadline is
+  a `504` (a `TimeoutError`), a client abort a quiet `499` (an `AbortError`). A refusal of the budget stops
+  the chain and is rethrown as is, never mapped. As
   everywhere on this path, nothing is written before the body is complete, so the client sees a clean
   error, never a truncated page.
 - **Consistency without a point-in-time.** Each chunk sees the index as it is when it runs, exactly like a
@@ -138,7 +141,8 @@ untouched), but reads it from ES in **chunks of bounded byte size** chained behi
   contribute only their hits. No buffer is ever concatenated with another on the main thread.
 - **Other readers.** `iterHits` (`es/iter-hits.ts`) and the ODS export loop, which page through ES with
   `search_after` themselves, size each request the same way (`iterRequestSize`: the first at their maximum,
-  then from the previous response's bytes per row) through `searchBuffered`.
+  then from the previous response's bytes per row) through `searchBuffered` `iterHits` bills each request to the compute
+  budget (`timedEsCall`), the ODS export does not (load-management.md §4).
 
 The slow-query hint of `/lines` (`buildQueryHints`, from `esSearchDurationMs`) measures the time until the
 source is returned, so for a chunked page it covers **the opening of the first chunk only**, not the whole
@@ -149,7 +153,8 @@ read: a page slow on its later chunks does not trigger the hint.
 `es/read-budget.ts` holds one counter per process: the ES bytes read by the pages in progress, added chunk
 by chunk and released when the response closes (sent, failed or abandoned). It never waits; it refuses:
 
-- over the **process budget** (`readBytesBudget`, `READ_BYTES_BUDGET`): `503` with `Retry-After: 10`. The
+- over the **process budget** (`readBytesBudget`, `READ_BYTES_BUDGET`): `503` with `Retry-After: 10` and its
+  message as body (an exposed error: a 5xx body is otherwise empty in production). The
   check runs at admission, before the first chunk (a saturated process opens no ES request), and again as
   each chunk is counted;
 - over the **per-page cap** (`readBytesMaxPage`, `READ_BYTES_MAX_PAGE`, half the budget by default): `400`,

@@ -8,17 +8,16 @@ import { openEsSearch } from './search-stream.ts'
 import { durationMs, iterRequestSize } from './chunk-plan.ts'
 
 // One search read raw (not through the client's own deserialization) and weighed: the response is collected
-// into a buffer, parsed once, and its length in bytes is what sizes the next request of an iteration
+// into a buffer, parsed once, and its length in bytes is what sizes the next request of an iteration.
+// It does not bill the compute budget: iterHits does (timedEsCall), the ODS export does not.
 export const searchBuffered = async (client: Client, index: string, esQuery: any, abortContext?: EsAbortContext): Promise<{ body: any, bytes: number }> => {
   const searchTimeout = config.elasticsearch.searchTimeout
-  const buf = await timedEsCall(abortContext, async () => {
-    const stream = await openEsSearch(client, index, esQuery, abortContext
-      ? { signal: abortContext.signal, requestTimeout: abortContext.requestTimeout, maxRetries: abortContext.maxRetries, esTimeout: searchTimeout }
-      : { requestTimeout: durationMs(searchTimeout), esTimeout: searchTimeout })
-    const parts: Buffer[] = []
-    for await (const c of stream) parts.push(c as Buffer)
-    return Buffer.concat(parts)
-  })
+  const stream = await openEsSearch(client, index, esQuery, abortContext
+    ? { signal: abortContext.signal, requestTimeout: abortContext.requestTimeout, maxRetries: abortContext.maxRetries, esTimeout: searchTimeout }
+    : { requestTimeout: durationMs(searchTimeout), esTimeout: searchTimeout })
+  const parts: Buffer[] = []
+  for await (const c of stream) parts.push(c as Buffer)
+  const buf = Buffer.concat(parts)
   return { body: JSON.parse(buf.toString()), bytes: buf.length }
 }
 
@@ -32,7 +31,7 @@ async function * iterHits (dataset: Dataset, query: { size: number } & Record<st
   while (true) {
     const size = iterRequestSize(query.size, config.elasticsearch.chunkBytes, last)
     esQuery.size = size
-    const { body, bytes } = await searchBuffered(es.client, index, esQuery, abortContext)
+    const { body, bytes } = await timedEsCall(abortContext, () => searchBuffered(es.client, index, esQuery, abortContext))
     const hits: any[] = body.hits.hits
     last = { bytes, rows: hits.length }
     yield hits

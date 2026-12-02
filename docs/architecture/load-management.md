@@ -140,10 +140,9 @@ one and **self-adapts**: when the cluster slows down every query bills more → 
 → fewer queries admitted → the cluster recovers. Limitations (all carried over from the
 request-count limiter): per-pod / per-IP / in-memory (does nothing against a *distributed* flood);
 charged *after* the request, so it throttles a *sustained* heavy consumer rather than an
-instantaneous burst; and `master-data/bulk-searchs` bills 0 (not wired for `timedEsCall`). the
-grouped branch of ODS `/exports` and ODS `records` abort on disconnect but bill 0 (they pass the abort
-context straight to `esClient.search`, bypassing `timedEsCall`; the ungrouped export reads through
-`searchBuffered`, which bills); `/full` is a pre-computed file download with no ES
+instantaneous burst; and `master-data/bulk-searchs` bills 0 (not wired for `timedEsCall`). ODS
+`/exports` and `records` are wired for disconnect-abort but still bill 0 (they pass the abort context
+straight to `esClient.search` or `searchBuffered`, bypassing `timedEsCall`); `/full` is a pre-computed file download with no ES
 work to bill. Bypassed by `x-ignore-rate-limiting`; cleared by the test reset endpoint and the
 20-min sweep.
 
@@ -439,10 +438,10 @@ rows left under its limit), instead of a fixed row count.
 Without an abort context (workers, scripts) each of its requests now has `searchTimeout` as its request
 timeout, where it used to fall back on the client's global 4 min. **Not** wired: `master-data/bulk-searchs`
 — its handler builds no abort context and `multiSearch` runs without one. `/full` streams a
-*pre-computed file* from object storage (no ES query, nothing to abort). Note ODS `records` and the grouped
-branch of `/exports` pass the context directly to `esClient.search` rather than through `timedEsCall`, so
-they abort but do **not** bill the compute budget (§4); the ungrouped export goes through `searchBuffered`
-and does bill.
+*pre-computed file* from object storage (no ES query, nothing to abort). Note ODS `/exports` and
+`records` pass the context directly to `esClient.search` or `searchBuffered` rather than through
+`timedEsCall`, so they abort but do **not** bill the compute budget (§4); `iterHits` wraps each of its
+`searchBuffered` calls in `timedEsCall` and bills.
 
 ## 9. Unbounded-complexity read paths
 

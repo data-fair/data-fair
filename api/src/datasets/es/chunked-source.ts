@@ -11,7 +11,9 @@ import type { LinesSource } from '../routes/lines-source.ts'
 //  - the first chunk is opened before the call resolves: its opening error rejects the call raw, for
 //    read.ts's manageESError (a PageDeadlineError when the deadline caused it);
 //  - every later error (any chunk's body, a later chunk's opening, a client abort) goes through
-//    opts.mapError, because it surfaces in the pipeline's hit consumption, outside that mapping;
+//    opts.mapError, because it surfaces in the pipeline's hit consumption, outside that mapping
+//    (collectChunks is read whole within the call: it rejects them raw, as PageDeadlineError /
+//    AbortError / the ES error, for the same manageESError);
 //  - an error thrown by onChunk (a memory-budget refusal) stops the chain and propagates as is.
 
 export type OpenChunk = (esQuery: any, options: EsChunkOptions) => Promise<Readable>
@@ -129,8 +131,8 @@ export const createChunkedSource = async (open: OpenChunk, esQuery: any, opts: C
 }
 
 // The same chain for the formats served from raw ES response bytes: each chunk's decoded response, whole.
-export const collectChunks = async (open: OpenChunk, esQuery: any, opts: ChunkedOptions): Promise<Buffer[]> => {
-  const chain = await startChain(open, esQuery, opts, async function * (stream) {
+export const collectChunks = async (open: OpenChunk, esQuery: any, opts: Omit<ChunkedOptions, 'mapError'>): Promise<Buffer[]> => {
+  const chain = await startChain(open, esQuery, { ...opts, mapError: err => Promise.reject(err) }, async function * (stream) {
     const parts: Buffer[] = []
     for await (const c of stream) parts.push(c as Buffer)
     const buf = Buffer.concat(parts)

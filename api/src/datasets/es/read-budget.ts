@@ -16,7 +16,8 @@ export interface PageBudget {
   release (): void
 }
 
-const refusal = (status: number, message: string) => Object.assign(httpError(status, message), { readBudget: true })
+// the 503 is exposed: lib-express would hide the message of a 5xx in production
+const refusal = (status: number, message: string) => Object.assign(httpError(status, message, { expose: status === 503 }), { readBudget: true })
 
 export class ReadBudget {
   held = 0

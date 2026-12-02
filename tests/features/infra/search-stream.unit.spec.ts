@@ -1,7 +1,14 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
+import path from 'node:path'
+import { getEventListeners } from 'node:events'
 import { Readable } from 'node:stream'
 import { streamToSource } from '../../../api/src/datasets/es/hits-stream.ts'
+
+// search-stream.ts imports `#config` (validated at import): point node-config at the real api/config dir
+// before the dynamic import (same pattern as read-budget.unit.spec.ts)
+process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
+const { openEsSearch } = await import('../../../api/src/datasets/es/search-stream.ts')
 
 // Same envelope shape as the hits-splitter fuzz test (Task 1): a realistic ES `_search` response body.
 const envelope = (hits: any[], aggs?: any) => Buffer.from(JSON.stringify({ took: 3, timed_out: false, _shards: { total: 1, successful: 1 }, hits: { total: { value: hits.length, relation: 'eq' }, max_score: null, hits }, ...(aggs ? { aggregations: aggs } : {}) }))
@@ -87,5 +94,18 @@ test.describe('search-stream: streamToSource', () => {
     assert.equal(drained, 9)
     await src.tail()
     assert.equal(src.bytesRead(), buf.length)
+  })
+})
+
+test.describe('search-stream: openEsSearch', () => {
+  test('a response stream that closes removes its listener from the shared abort signal', async () => {
+    const client: any = { transport: { request: async () => ({ body: Readable.from([envelope(genHits(3))]), statusCode: 200, headers: {} }) } }
+    const controller = new AbortController()
+    for (let i = 0; i < 20; i++) {
+      const stream = await openEsSearch(client, 'index', {}, { signal: controller.signal, requestTimeout: 1000, esTimeout: '1s' })
+      for await (const c of stream) assert.ok(c)
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    assert.equal(getEventListeners(controller.signal, 'abort').length, 0)
   })
 })

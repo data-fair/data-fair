@@ -23,7 +23,8 @@ test.describe('bytes budget of the process', () => {
     b.admit(); b.add(40)
     c.admit()
     const before = await refused('budget')
-    assert.throws(() => c.add(40), (err: any) => err.status === 503 && err.readBudget === true)
+    // exposed: lib-express hides the message of an unexposed 5xx in production
+    assert.throws(() => c.add(40), (err: any) => err.status === 503 && err.readBudget === true && err.expose === true)
     assert.equal(await refused('budget') - before, 1)
     assert.equal(budget.held, 120)
     c.release()

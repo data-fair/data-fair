@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
 import { createChunkedSource, collectChunks, PageDeadlineError, type OpenChunk } from '../../../api/src/datasets/es/chunked-source.ts'
 import type { EsChunkOptions } from '../../../api/src/datasets/es/search-stream.ts'
+import { extractError } from '../../../api/src/datasets/es/operations.ts'
 
 // Same envelope shape as search-stream.unit.spec.ts; `total` only when the query tracks it, as ES does.
 const envelope = (hits: any[], total?: number) => Buffer.from(JSON.stringify({ took: 3, timed_out: false, _shards: { total: 1, successful: 1 }, hits: { ...(total !== undefined ? { total: { value: total, relation: 'eq' } } : {}), max_score: null, hits } }))
@@ -191,7 +192,7 @@ test.describe('chunked-source', () => {
     const { mapError, received } = mapper()
     await assert.rejects(createChunkedSource(fake.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError }), (err: any) => err === err400)
     const rawFake = fakeIndex(2500, { 0: async () => { throw err400 } })
-    await assert.rejects(collectChunks(rawFake.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError }), (err: any) => err === err400)
+    await assert.rejects(collectChunks(rawFake.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000 }), (err: any) => err === err400)
     assert.equal(received.length, 0)
   })
 
@@ -221,18 +222,28 @@ test.describe('chunked-source', () => {
     const streamed = fakeIndex(2500)
     await drain(await createChunkedSource(streamed.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError: mapper().mapError }))
     const raw = fakeIndex(2500)
-    const bufs = await collectChunks(raw.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError: mapper().mapError })
+    const bufs = await collectChunks(raw.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000 })
     assert.ok(bufs.every(b => Buffer.isBuffer(b)))
     assert.equal(bufs.length, raw.queries.length)
     assert.deepEqual(bufs.flatMap(b => JSON.parse(b.toString()).hits.hits.map((h: any) => h.sort[0])), range(0, 2500))
     assert.deepEqual(raw.queries, streamed.queries)
   })
 
-  test('collectChunks maps a later chunk error', async () => {
-    const fake = fakeIndex(2500, { 1: hanging })
-    const { mapError, received } = mapper()
-    await assert.rejects(collectChunks(fake.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 100, mapError }), Mapped)
-    assert.equal(received[0].name, 'TimeoutError')
+  // collectChunks is awaited whole inside the route's try: a later chunk's error rejects it raw, and the
+  // route's manageESError maps it (extractError gives its status) as it maps a first chunk's error
+  test('collectChunks rejects a later chunk error raw, as manageESError maps it', async () => {
+    const deadline = fakeIndex(2500, { 1: hanging })
+    await assert.rejects(collectChunks(deadline.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 100 }),
+      (err: any) => err instanceof PageDeadlineError && extractError(err).status === 504)
+    const controller = new AbortController()
+    const aborted = fakeIndex(2500)
+    await assert.rejects(collectChunks(aborted.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, signal: controller.signal, onChunk: () => controller.abort() }),
+      (err: any) => err.name === 'AbortError' && extractError(err).status === 499)
+    assert.equal(aborted.queries.length, 1)
+    const err502 = Object.assign(new Error('bad gateway'), { status: 502 })
+    const failing = fakeIndex(2500, { 1: async () => { throw err502 } })
+    await assert.rejects(collectChunks(failing.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000 }),
+      (err: any) => err === err502 && extractError(err).status === 502)
   })
 
   test('onDone reports the number of chunks', async () => {
@@ -242,7 +253,7 @@ test.describe('chunked-source', () => {
     assert.deepEqual(done, [fake.queries.length])
     const raw = fakeIndex(2500)
     const rawDone: number[] = []
-    await collectChunks(raw.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError: mapper().mapError, onDone: n => rawDone.push(n) })
+    await collectChunks(raw.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, onDone: n => rawDone.push(n) })
     assert.deepEqual(rawDone, [raw.queries.length])
   })
 
