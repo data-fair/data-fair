@@ -17,6 +17,8 @@ The home page of the back-office (`ui/src/pages/index.vue`, `ui/src/components/d
 
 - **Rich blocks.** A block with its own UI is an iframe of the service, not a shared component. The recent activity
   frames `/events/embed/events-compact`; the card around it (title, link to the traceability) stays in data-fair.
+  The agents card frames `/agents/embed/agents-compact` (organization accounts, `agentsIntegration`): the embed sends the
+  d-frame message `{ type: 'agents-compact', empty }` and the card hides on `empty: true`.
 
 - **`extraTodoItems`.** The config option is only for what sits outside of the data-fair stack (customers, or the
   equivalent in an on-premise install). A service of the stack is integrated as above, like the navigation does
@@ -25,4 +27,4 @@ The home page of the back-office (`ui/src/pages/index.vue`, `ui/src/components/d
 ## Deployment order
 
 The `*Integration` flags tell that a service is present, not its version: deploy events before a data-fair that
-frames `/events/embed/events-compact`.
+frames `/events/embed/events-compact` and `/agents/embed/agents-compact`.

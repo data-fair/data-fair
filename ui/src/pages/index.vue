@@ -66,6 +66,7 @@
         md="4"
         class="d-flex flex-column ga-6"
       >
+        <dashboard-agents v-if="side.agents" />
         <dashboard-activity v-if="side.activity" />
         <dashboard-portals
           v-if="side.portals"
@@ -125,6 +126,8 @@ const portalSites = computed(() => publicationSites.value?.filter(site => {
 
 const side = computed(() => {
   const blocks = {
+    // configured agents belong to organizations
+    agents: !!$uiConfig.agentsIntegration && account.value?.type === 'organization',
     activity: canAdmin.value && $uiConfig.eventsIntegration,
     portals: !!portalSites.value?.length
   }
