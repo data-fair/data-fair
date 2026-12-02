@@ -224,7 +224,7 @@
     },
     "elasticsearch": {
       "type": "object",
-      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "acceptYellowStatus", "diagnose"],
+      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "chunkBytes", "acceptYellowStatus", "diagnose"],
       "properties": {
         "host": { "type": "string" },
         "auth": { "type": ["object", "null"] },
@@ -248,6 +248,7 @@
         },
         "singleLineOpRefresh": { "type": "string" },
         "searchTimeout": { "type": "string" },
+        "chunkBytes": { "type": "number" },
         "acceptYellowStatus": { "type": "boolean" },
         "diagnose": {
           "type": "object",

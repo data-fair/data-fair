@@ -19,7 +19,8 @@ export default {
   elasticsearch: {
     host: `localhost:${process.env.ES_PORT}`,
     acceptYellowStatus: true,
-    singleLineOpRefresh: true
+    singleLineOpRefresh: true,
+    chunkBytes: 64 * 1024
   },
   filesStorage: 'fs',
   publicUrl: `http://${process.env.DEV_HOST}:${process.env.NGINX_PORT}/data-fair`,

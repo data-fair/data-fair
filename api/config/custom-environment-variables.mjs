@@ -178,6 +178,10 @@ export default {
       __format: 'json'
     },
     searchTimeout: 'ES_SEARCH_TIMEOUT',
+    chunkBytes: {
+      __name: 'ES_CHUNK_BYTES',
+      __format: 'json'
+    },
     acceptYellowStatus: {
       __name: 'ES_ACCEPT_YELLOW_STATUS',
       __format: 'json'
