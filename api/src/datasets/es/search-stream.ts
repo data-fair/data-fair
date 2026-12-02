@@ -8,6 +8,9 @@ import { tooLongError, extractedHttpError } from './operations.ts'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
 import { streamToSource } from './hits-stream.ts'
 import type { LinesSource } from '../routes/lines-source.ts'
+import { createChunkedSource } from './chunked-source.ts'
+import { durationMs } from './chunk-plan.ts'
+import { observeLinesChunks } from './metrics.ts'
 
 export { streamToSource }
 
@@ -71,12 +74,23 @@ const openSearchStream = async (client: Client, dataset: any, query: any, abortC
   }))
 }
 
-// Mirror the buffered `search` request but with `asStream: true`, returning a streamed `LinesSource` — the
-// hits are parsed incrementally by the splitter so the raw ES response is never held whole. The pipeline
-// then serializes rows on the fly and `res.send`s the assembled body, so streaming the source costs no
-// observable behavior (same Link/ETag/next).
-export async function searchStream (client: Client, dataset: any, query: any, abortContext?: EsAbortContext): Promise<LinesSource> {
-  return streamToSource(await openSearchStream(client, dataset, query, abortContext))
+// The streamed source of a /lines page (json/csv/geojson): the same request as the buffered `search`, read
+// with `asStream` in chunks of bounded byte size (createChunkedSource) — the hits are parsed incrementally
+// by the splitter so no ES response is ever held whole. The pipeline then serializes rows on the fly and
+// sends the assembled body, so chunking the source costs no observable behavior (same Link/ETag/next).
+// Opening the first chunk rejects raw (for the caller's manageESError); later errors go through mapError.
+export const chunkedSearchSource = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>): Promise<LinesSource> => {
+  const esQuery = prepareQuery(dataset, query)
+  applyCollapse(esQuery, dataset, query)
+  const index = aliasName(dataset)
+  return createChunkedSource((q, options) => openEsSearch(client, index, q, options), esQuery, {
+    chunkBytes: config.elasticsearch.chunkBytes,
+    timeoutMs: durationMs(config.elasticsearch.searchTimeout),
+    signal: abortContext.signal,
+    mapError,
+    onDone: observeLinesChunks,
+    timed: fn => timedEsCall(abortContext, fn)
+  })
 }
 
 // Buffered-search equivalent that keeps the RAW ES response bytes for zero-copy transfer to a render

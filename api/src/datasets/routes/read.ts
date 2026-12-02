@@ -254,7 +254,7 @@ const readLines: RequestHandler = async (req, res) => {
   if (eligible) {
     try {
       observe.readLinesMode(req, 'streamed')
-      streamedSource = await esUtils.searchStream(req.app.get('es'), dataset, query, esAbortContext)
+      streamedSource = await esUtils.chunkedSearchSource(req.app.get('es'), dataset, query, esAbortContext, err => manageESError(req, err))
     } catch (err) {
       await manageESError(req, err)
     }
@@ -483,7 +483,7 @@ const readLines: RequestHandler = async (req, res) => {
     size,
     query,
     esSearchDurationMs,
-    // eligible ⇒ source came from searchStream (raw _attachment_url) ⇒ rewrite in prepareResultItem;
+    // eligible ⇒ source came from chunkedSearchSource (raw _attachment_url) ⇒ rewrite in prepareResultItem;
     // otherwise it came from search() which already rewrote it
     rewriteAttachmentUrl: eligible,
     approxTotal: approxTotalThunk,

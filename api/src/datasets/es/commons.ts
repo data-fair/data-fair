@@ -184,7 +184,7 @@ function checkQuery (query: any, schema: any[], esFields: string[], currentField
 
 export { hasCapability, requiredCapability, getColumnFilters }
 
-// Collapse validation + query shaping shared by the buffered search(), searchStream and searchRaw — the
+// Collapse validation + query shaping shared by the buffered search(), chunkedSearchSource and searchRaw — the
 // three /lines entry points must never drift (same 400s, same cardinality agg / precision default).
 export const applyCollapse = (esQuery: any, dataset: any, query: Record<string, any>): void => {
   if (!query.collapse) return
@@ -694,7 +694,7 @@ export const prepareResultContext = (dataset: any, query: Record<string, any>) =
     skipTruncateKeys,
     geoDistanceParts,
     schema,
-    // set by the /lines pipeline when the source came from searchStream (hits still hold the raw stored
+    // set by the /lines pipeline when the source came from chunkedSearchSource (hits still hold the raw stored
     // _attachment_url) — see rewriteAttachmentUrl below and prepareResultItem
     rewriteAttachmentUrl: undefined as boolean | undefined
   }
@@ -736,7 +736,7 @@ export const prepareResultItem = (hit: any, dataset: any, query: Record<string, 
   // Rewrite the stored `_attachment_url` to the requester's URL (oldPublicUrl→publicUrl→publicBaseUrl +
   // virtual-dataset fixup) BEFORE any derived field consumes it — the thumbnail block below hashes
   // `_attachment_url` when `attachmentsAsImage`, so it must see the rewritten URL. This mirrors the buffered
-  // `search()`, which rewrites `hit._source._attachment_url` up front. Only sources from searchStream carry
+  // `search()`, which rewrites `hit._source._attachment_url` up front. Only sources from chunkedSearchSource carry
   // the raw URL (ctx.rewriteAttachmentUrl); search()'s esResponse already rewrote it (flag false → no-op).
   if (ctx.rewriteAttachmentUrl && res._attachment_url) res._attachment_url = rewriteAttachmentUrl(res._attachment_url, dataset, publicBaseUrl)
 
