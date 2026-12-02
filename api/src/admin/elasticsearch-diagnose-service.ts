@@ -9,12 +9,17 @@ import {
   mapLongTasks,
   mapUnassignedShards,
   mapIndicesSummary,
+  mapOrphanIndices,
   safeSection,
   extractIndexNames,
   type SectionError,
   type DatasetRef
 } from './elasticsearch-diagnose.ts'
 import { listDatasetsWithEsWarnings, listRestDatasetsWithoutLineBytes } from './service.ts'
+import { classifyDatasetIndices, joinIndexAliases, ORPHAN_INDEX_GRACE_MS } from '../datasets/es/operations.ts'
+import { fetchDatasetsStates, getLastSweep } from '../datasets/es/orphan-indices-worker.ts'
+
+const MAX_ORPHAN_INDICES_LISTED = 50
 
 // Watermarks rarely change; refresh once a minute.
 const DEFAULT_LOW = 85
@@ -122,7 +127,7 @@ export const getElasticsearchDiagnose = async () => {
       index: `${indicesPrefix}-*`,
       format: 'json',
       bytes: 'b',
-      h: 'index,docs.count,docs.deleted,pri.store.size'
+      h: 'index,docs.count,docs.deleted,pri.store.size,store.size,creation.date'
     }), errors, [] as any[]),
     // Default group_by is 'nodes' which produces { nodes: { <nodeId>: { name, tasks: { <taskId>: ... } } } }
     // — that's the shape both collectReferencedDatasetIds and mapLongTasks consume.
@@ -165,14 +170,31 @@ export const getElasticsearchDiagnose = async () => {
     }))
   }
 
-  const mongoIdsPresent = new Set<string>(datasetsById.keys())
+  // without the indices (their error is already listed), zero orphans would be a false reassurance
+  const catIndicesFailed = errors.some(e => e.section === 'cat.indices')
+  const orphanIndices = await safeSection('orphanIndices', async () => {
+    if (catIndicesFailed) return null
+    // after cat.indices: an index created in between is young, inside the grace period
+    const aliasRows = await es.client.cat.aliases({ format: 'json', h: 'alias,index' })
+    const candidates = joinIndexAliases(catIndices as any[], aliasRows as any[])
+    const datasetIds = [...new Set(candidates.map(c => parseIndexName(c.index, indicesPrefix)).filter((id): id is string => !!id))]
+    // the same sets as the sweep: a failed read of the datasets must not show every index as orphan
+    const { existingDatasetIds, lockedDatasetIds } = await fetchDatasetsStates(datasetIds)
+    const now = Date.now()
+    const classified = classifyDatasetIndices(candidates, indicesPrefix, existingDatasetIds, lockedDatasetIds, now, ORPHAN_INDEX_GRACE_MS)
+    return {
+      ...mapOrphanIndices(classified, datasetsById, now, MAX_ORPHAN_INDICES_LISTED),
+      lastSweep: await getLastSweep()
+    }
+  }, errors, null)
 
   return {
     cluster: health ? mapClusterHealth(health, pendingTasks as any[]) : null,
     nodes: mapNodes(nodesStats as any, allocSettings!, countShardsByNode(catShards as any)),
     longTasks: mapLongTasks(tasksResponse as any, longTaskMs, indicesPrefix, datasetsById, maxLongTasksPerCategory),
     unassignedShards: mapUnassignedShards(catShards as any[], explainByKey, indicesPrefix, datasetsById),
-    indicesSummary: mapIndicesSummary(catIndices as any[], indicesPrefix, nbDatasetsInMongo as number, mongoIdsPresent),
+    indicesSummary: mapIndicesSummary(catIndices as any[], indicesPrefix, nbDatasetsInMongo as number),
+    orphanIndices,
     datasetsWithEsWarnings,
     restDatasetsWithoutLineBytes,
     errors
