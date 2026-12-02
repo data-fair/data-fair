@@ -50,6 +50,12 @@ export function runOutcome (pages: PageResult[], node: NodeSummary, dataNodeTrip
   return 'ok'
 }
 
+// Any lost, stuck or OOM node is replaced before the next run: an OutOfMemoryError stays in the log tail
+// and would otherwise condemn every later run of a node that still answers.
+export function shouldReset (outcome: RunResult['outcome'], node: NodeSummary, dataAlive: boolean, hung: boolean): boolean {
+  return node.dead || !dataAlive || hung || outcome === 'OOM'
+}
+
 export function worstErrorType (pages: PageResult[]): string | undefined {
   const withType = pages.filter(p => p.errorType)
   return (withType.find(p => p.outcome === '429') ?? withType[0])?.errorType
@@ -81,19 +87,27 @@ export function startPoints (clients: number, rows: number, pageSize: number): n
 
 const short = (v: EsVersion) => v.replace('.', '')
 
+// `docker inspect -f '{{.State.Running}} {{.State.ExitCode}} {{.State.OOMKilled}}'`
+export function parseInspect (out: string): Pick<ContainerEvidence, 'running' | 'exitCode' | 'oomKilled'> {
+  const [running, exitCode, oomKilled] = out.trim().split(/\s+/)
+  return { running: running === 'true', exitCode: Number(exitCode), oomKilled: oomKilled === 'true' }
+}
+
+// The JVM flag -XX:+HeapDumpOnOutOfMemoryError is in the startup line of every ES log: only the exception class counts.
+export function hasOutOfMemoryError (logs: string): boolean {
+  return logs.includes('java.lang.OutOfMemoryError')
+}
+
 export async function containerEvidence (name: string): Promise<ContainerEvidence> {
   const evidence: ContainerEvidence = { running: false, exitCode: null, oomKilled: false, oomInLogs: false }
   try {
     const { stdout } = await execFileAsync('docker', ['inspect', '-f', '{{.State.Running}} {{.State.ExitCode}} {{.State.OOMKilled}}', name])
-    const [running, exitCode, oomKilled] = stdout.trim().split(' ')
-    evidence.running = running === 'true'
-    evidence.exitCode = Number(exitCode)
-    evidence.oomKilled = oomKilled === 'true'
+    Object.assign(evidence, parseInspect(stdout))
   } catch { /* absent container: not running */ }
   try {
     // the JVM writes to both streams of the container
     const { stdout, stderr } = await execFileAsync('docker', ['logs', '--tail', '200', name], { maxBuffer: 16 * 1024 * 1024 })
-    evidence.oomInLogs = (stdout + stderr).includes('OutOfMemoryError')
+    evidence.oomInLogs = hasOutOfMemoryError(stdout + stderr)
   } catch { /* no logs */ }
   return evidence
 }
@@ -177,10 +191,10 @@ export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
         const tripped = !dataAlive || (tripsBefore !== null && tripsAfter !== null && tripsAfter > tripsBefore)
         const outcome = runOutcome(pages, node, tripped, coord)
         const hung = isHung(pages)
-        const lost = node.dead || !dataAlive || hung
+        const lost = shouldReset(outcome, node, dataAlive, hung)
         let cause: string | undefined
         if (lost) {
-          const reason = coord.running ? (node.dead ? 'connection lost' : 'hung') : null
+          const reason = coord.running ? (node.dead ? 'connection lost' : hung ? 'hung' : null) : null
           cause = deathCause(coord, dataAlive ? null : await containerEvidence(`bench-lp-${short(es)}-data`), reason)
         }
         const okPages = pages.filter(p => p.outcome === 'ok')

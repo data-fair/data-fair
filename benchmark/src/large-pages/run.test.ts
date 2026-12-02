@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runOutcome, startPoints, median, deathCause, isHung, worstErrorType } from './run.ts'
+import { runOutcome, startPoints, median, deathCause, shouldReset, parseInspect, hasOutOfMemoryError, isHung, worstErrorType } from './run.ts'
 import type { PageResult } from './variants.ts'
 import type { NodeSummary } from './sampler.ts'
 
@@ -60,4 +60,25 @@ test('median', () => {
   assert.equal(median([3, 1, 2]), 2)
   assert.equal(median([1, 2, 3, 4]), 2.5)
   assert.equal(median([]), 0)
+})
+
+test('parseInspect reads a running and an exited container', () => {
+  assert.deepEqual(parseInspect('true 0 false\n'), { running: true, exitCode: 0, oomKilled: false })
+  assert.deepEqual(parseInspect('false 127 false\n'), { running: false, exitCode: 127, oomKilled: false })
+  assert.deepEqual(parseInspect('false 137 true\n'), { running: false, exitCode: 137, oomKilled: true })
+})
+
+test('hasOutOfMemoryError ignores the JVM flag of the startup line', () => {
+  const startup = '{"message":"JVM arguments [-Xms1g, -Xmx1g, -XX:+HeapDumpOnOutOfMemoryError, -XX:HeapDumpPath=data]"}'
+  assert.equal(hasOutOfMemoryError(startup), false)
+  assert.equal(hasOutOfMemoryError(startup + '\nException in thread "elasticsearch[x]" java.lang.OutOfMemoryError: Java heap space\n'), true)
+})
+
+test('shouldReset: an OOM seen only in the logs of a live node still resets', () => {
+  assert.equal(shouldReset('OOM', aliveNode, true, false), true)
+  assert.equal(shouldReset('error', { ...aliveNode, dead: true }, true, false), true)
+  assert.equal(shouldReset('error', aliveNode, true, true), true)
+  assert.equal(shouldReset('ok', aliveNode, false, false), true)
+  assert.equal(shouldReset('429', aliveNode, true, false), false)
+  assert.equal(shouldReset('ok', aliveNode, true, false), false)
 })
