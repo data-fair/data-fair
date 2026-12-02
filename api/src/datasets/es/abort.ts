@@ -9,6 +9,8 @@ export interface EsAbortContext {
   requestTimeout: string | number
   /** cumulated wall-clock ms of the ES calls made for this request (compute-budget rate limiter) */
   esElapsedMs: number
+  /** read requests are never retried by the client (a retry would double the load on a struggling ES) */
+  maxRetries: number
 }
 
 const esAbortContext = defineReqContext<EsAbortContext>('esAbortContext')
@@ -44,7 +46,8 @@ export const createEsRequestOptions = (req: ExpressRequest, res: ExpressResponse
   const abortContext: EsAbortContext = {
     signal: controller.signal,
     requestTimeout: config.elasticsearch.searchTimeout,
-    esElapsedMs: 0
+    esElapsedMs: 0,
+    maxRetries: 0
   }
 
   const onClose = () => {

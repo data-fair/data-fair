@@ -26,7 +26,13 @@ import type { LinesSource } from '../routes/lines-source.ts'
 const BATCH_BYTES = 20 * 1024
 const OPEN = Buffer.from('['); const CLOSE = Buffer.from(']'); const COMMA = Buffer.from(',')
 
-export function streamToSource (stream: Readable): LinesSource {
+export interface StreamSource extends LinesSource {
+  /** decoded bytes fed to the splitter so far */
+  bytesRead(): number
+}
+
+export function streamToSource (stream: Readable): StreamSource {
+  let bytes = 0
   const pending: Buffer[] = []
   const splitter = createHitSplitter(b => pending.push(b))
   const iter = stream[Symbol.asyncIterator]()
@@ -35,6 +41,7 @@ export function streamToSource (stream: Readable): LinesSource {
   const feedNext = async (): Promise<boolean> => {
     const { value, done } = await iter.next()
     if (done) { splitter.end(); ended = true; return false }
+    bytes += (value as Buffer).length
     splitter.write(value as Buffer)
     return true
   }
@@ -69,6 +76,7 @@ export function streamToSource (stream: Readable): LinesSource {
 
   return {
     hits: hits(),
+    bytesRead: () => bytes,
     async tail () {
       // If the caller reached tail without draining every hit (e.g. an error path), finish the stream.
       // feedNext() is a no-op once ended (iterator stays done, splitter.end() is idempotent).

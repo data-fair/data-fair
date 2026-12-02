@@ -11,27 +11,28 @@ import type { LinesSource } from '../routes/lines-source.ts'
 
 export { streamToSource }
 
-// One shared low-level opener: same prepareQuery/collapse shaping as the buffered `search`, same asStream
-// request + querystring, same >=400 error decoding, same gunzip + abort wiring — searchStream and searchRaw
-// differ ONLY in how they consume the decoded stream. Under `asStream` the client hands back the response
-// body as a Node stream and does NOT auto-decompress, so we gunzip when the response is gzip-encoded (we
-// let the client negotiate encoding exactly like the buffered path). Vector-tile (`vtXYZ`) requests are a
-// hard/collect format and never use this path, so their script_fields shaping is intentionally omitted.
-const openSearchStream = async (client: Client, dataset: any, query: any, abortContext?: EsAbortContext): Promise<Readable> => {
-  const esQuery = prepareQuery(dataset, query)
-  applyCollapse(esQuery, dataset, query)
+export type EsChunkOptions = { signal?: AbortSignal, requestTimeout: number | string, maxRetries: number, esTimeout: string }
 
-  const res = await timedEsCall(abortContext, () => client.transport.request({
+// One shared low-level opener: same asStream request + querystring, same >=400 error decoding, same gunzip
+// + abort wiring. Takes an already-built esQuery (callers do prepareQuery/applyCollapse and timedEsCall).
+// Under `asStream` the client hands back the response body as a Node stream and does NOT auto-decompress,
+// so we gunzip when the response is gzip-encoded. Vector-tile (`vtXYZ`) requests are a hard/collect format
+// and never use this path, so their script_fields shaping is intentionally omitted.
+export const openEsSearch = async (client: Client, index: string, esQuery: any, options: EsChunkOptions): Promise<Readable> => {
+  const clientOptions: Record<string, any> = { meta: true, asStream: true, requestTimeout: options.requestTimeout, maxRetries: options.maxRetries }
+  if (options.signal !== undefined) clientOptions.signal = options.signal
+
+  const res = await client.transport.request({
     method: 'POST',
-    path: `/${aliasName(dataset)}/_search`,
+    path: `/${index}/_search`,
     body: esQuery,
     querystring: {
       // never return truncated results: when `timeout` elapses ES fails the request (504) rather than
       // returning partial hits — identical to the buffered `search`.
       allow_partial_search_results: 'false',
-      timeout: config.elasticsearch.searchTimeout
+      timeout: options.esTimeout
     }
-  }, { ...abortContext, meta: true, asStream: true }))
+  }, clientOptions)
 
   // with meta:true the transport returns a TransportResult ({ body, statusCode, headers }) — typed
   // structurally here to avoid depending on @elastic/transport's types directly
@@ -50,13 +51,25 @@ const openSearchStream = async (client: Client, dataset: any, query: any, abortC
   const decoded: Readable = gzip ? body.pipe(createGunzip()) : body
 
   // Propagate client abort (socket close / request timeout) to the decoded stream.
-  if (abortContext?.signal) {
+  if (options.signal) {
+    const signal = options.signal
     const onAbort = () => { if (!decoded.destroyed) decoded.destroy() }
-    if (abortContext.signal.aborted) onAbort()
-    else abortContext.signal.addEventListener('abort', onAbort, { once: true })
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
   }
 
   return decoded
+}
+
+const openSearchStream = async (client: Client, dataset: any, query: any, abortContext?: EsAbortContext): Promise<Readable> => {
+  const esQuery = prepareQuery(dataset, query)
+  applyCollapse(esQuery, dataset, query)
+  return timedEsCall(abortContext, () => openEsSearch(client, aliasName(dataset), esQuery, {
+    signal: abortContext?.signal,
+    requestTimeout: abortContext?.requestTimeout as number | string,
+    maxRetries: abortContext?.maxRetries as number,
+    esTimeout: config.elasticsearch.searchTimeout
+  }))
 }
 
 // Mirror the buffered `search` request but with `asStream: true`, returning a streamed `LinesSource` — the

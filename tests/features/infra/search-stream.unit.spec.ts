@@ -77,4 +77,15 @@ test.describe('search-stream: streamToSource', () => {
     assert.equal(tail.hits.total, undefined) // total legitimately absent — pipeline omits it from the body
     assert.deepEqual(tail.hits.hits, [])
   })
+
+  test('bytesRead() equals the decoded response length once the hits and tail are drained', async () => {
+    const buf = envelope(genHits(9))
+    const src = streamToSource(chunked(buf, 13))
+    assert.equal(src.bytesRead(), 0)
+    let drained = 0
+    for await (const bulk of src.hits) drained += bulk.length
+    assert.equal(drained, 9)
+    await src.tail()
+    assert.equal(src.bytesRead(), buf.length)
+  })
 })
