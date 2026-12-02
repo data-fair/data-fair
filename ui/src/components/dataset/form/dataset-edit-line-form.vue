@@ -14,9 +14,9 @@
     :hint="t('ownerHint')"
     :rules="[v => !v || isAccountRef(v) || t('ownerHint')]"
     :readonly="roPrimaryKey && restDataset?.primaryKey?.includes('_owner')"
+    class="mb-4"
     persistent-hint
     clearable
-    class="mb-4"
     @update:model-value="v => model = { ...model, _owner: v }"
   >
     <template
@@ -52,16 +52,16 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    loadAttachment: Chargez un fichier en pièce jointe.
-    selectFile: Sélectionnez un fichier
-    owner: Propriétaire de ligne
-    ownerHint: "Identifiant du compte, par exemple user:abc ou organization:xyz:departement"
   en:
     loadAttachment: Load a file as an attachment
     selectFile: Select a file
     owner: Line owner
     ownerHint: "Account identifier, for example user:abc or organization:xyz:department"
+  fr:
+    loadAttachment: Chargez un fichier en pièce jointe.
+    selectFile: Sélectionnez un fichier
+    owner: Propriétaire de ligne
+    ownerHint: "Identifiant du compte, par exemple user:abc ou organization:xyz:departement"
 </i18n>
 
 <script setup lang="ts">

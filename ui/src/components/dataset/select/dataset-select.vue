@@ -6,6 +6,10 @@
     :placeholder="t('search')"
     :loading="searchDatasets.loading.value"
     :items="datasets"
+    :multiple="multiple"
+    :chips="multiple"
+    :closable-chips="multiple"
+    :clear-on-select="multiple"
     item-title="title"
     item-value="id"
     variant="outlined"
@@ -15,10 +19,6 @@
     no-filter
     hide-details
     return-object
-    :multiple="multiple"
-    :chips="multiple"
-    :closable-chips="multiple"
-    :clear-on-select="multiple"
     @update:model-value="dataset => {value = dataset}"
   >
     <template
@@ -43,16 +43,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectDataset: Choisissez un jeu de données
-  masterData: Données de référence
-  ownerDatasets: Vos jeux de données
-  search: Rechercher
 en:
   selectDataset: Chose a dataset
   masterData: Master data
   ownerDatasets: Your datasets
   search: Search
+fr:
+  selectDataset: Choisissez un jeu de données
+  masterData: Données de référence
+  ownerDatasets: Vos jeux de données
+  search: Rechercher
 </i18n>
 
 <script setup lang="ts">

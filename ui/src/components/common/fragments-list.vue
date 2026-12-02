@@ -101,16 +101,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  newDatasetFragment: Nouveau jeu de données fragment
-  newApplicationFragment: Nouvelle application fragment
-  noFragments: Aucun fragment.
-  loadMore: Voir plus de fragments
 en:
   newDatasetFragment: New dataset fragment
   newApplicationFragment: New application fragment
   noFragments: No fragment.
   loadMore: Show more fragments
+fr:
+  newDatasetFragment: Nouveau jeu de données fragment
+  newApplicationFragment: Nouvelle application fragment
+  noFragments: Aucun fragment.
+  loadMore: Voir plus de fragments
 </i18n>
 
 <script setup lang="ts">

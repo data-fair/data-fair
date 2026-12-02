@@ -14,9 +14,9 @@
         </p>
         <template #append>
           <v-btn
+            :loading="retryProcessing.loading.value"
             color="primary"
             variant="flat"
-            :loading="retryProcessing.loading.value"
             @click="retryProcessing.execute()"
           >
             {{ t('restart') }}
@@ -37,9 +37,9 @@
             v-else
             :size="20"
             :width="3"
+            color="primary"
             small
             indeterminate
-            color="primary"
           />
         </template>
         <span :class="events[lastProdEvent.type].color ? `${events[lastProdEvent.type].color}--text` : ''">
@@ -139,20 +139,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  draftNew1: Le jeu de données a été créé en mode brouillon. Cet état vous permet de travailler son paramétrage.
-  draftNew2: Vérifiez que le fichier a bien été lu, parcourez les 100 premières lignes de la donnée, ajoutez des concepts au schéma, configurez des extensions, etc...
-  draftUpdated1: Le jeu de données est passé en mode brouillon suite au chargement d'un nouveau fichier.
-  draftUpdated2: Vérifiez que le fichier a bien été lu et que le schéma est correct, parcourez les 100 premières lignes de la donnée, etc.
-  draftValidateCan: Quand vous êtes satisfait, validez le brouillon et le jeu de données sera traité intégralement.
-  draftValidateCannot: Vous n'avez pas la permission pour publier ce brouillon, peut-être devriez-vous contacter un administrateur ?
-  restart: Relancer
-  cancelDraft: Annuler le brouillon
-  validateDraft: Valider le brouillon
-  cancelDraftOk: Le brouillon a été annulé.
-  cancelDraftKo: Erreur pendant l'annulation du brouillon
-  validateDraftOk: Le brouillon a été validé, le jeu de données va être traité intégralement.
-  validateDraftKo: Erreur pendant la validation du brouillon
 en:
   draftNew1: The dataset was created in draft mode. This state allow you to work on its configuration.
   draftNew2: Check that the file was property read, browse the first 100 lines, add concepts to the schema, configure extensions, etc.
@@ -167,6 +153,20 @@ en:
   cancelDraftKo: Error while cancelling the draft
   validateDraftOk: The draft was validated, the dataset will be processed entirely.
   validateDraftKo: Error while validating the draft
+fr:
+  draftNew1: Le jeu de données a été créé en mode brouillon. Cet état vous permet de travailler son paramétrage.
+  draftNew2: Vérifiez que le fichier a bien été lu, parcourez les 100 premières lignes de la donnée, ajoutez des concepts au schéma, configurez des extensions, etc...
+  draftUpdated1: Le jeu de données est passé en mode brouillon suite au chargement d'un nouveau fichier.
+  draftUpdated2: Vérifiez que le fichier a bien été lu et que le schéma est correct, parcourez les 100 premières lignes de la donnée, etc.
+  draftValidateCan: Quand vous êtes satisfait, validez le brouillon et le jeu de données sera traité intégralement.
+  draftValidateCannot: Vous n'avez pas la permission pour publier ce brouillon, peut-être devriez-vous contacter un administrateur ?
+  restart: Relancer
+  cancelDraft: Annuler le brouillon
+  validateDraft: Valider le brouillon
+  cancelDraftOk: Le brouillon a été annulé.
+  cancelDraftKo: Erreur pendant l'annulation du brouillon
+  validateDraftOk: Le brouillon a été validé, le jeu de données va être traité intégralement.
+  validateDraftKo: Erreur pendant la validation du brouillon
 </i18n>
 
 <script setup lang="ts">

@@ -13,16 +13,16 @@
     <div
       v-for="item of items"
       :key="item.value"
-      class="dataset-map-legend--item d-flex align-center"
       :style="{
         opacity: activeValues.length && !activeValues.includes(item.value) ? 0.4 : 1,
         cursor: clickable ? 'pointer' : 'default'
       }"
+      class="dataset-map-legend--item d-flex align-center"
       @click="clickable && emit('toggle', item.value)"
     >
       <span
-        class="mr-2 flex-shrink-0"
         :style="`display:inline-block;width:14px;height:14px;border-radius:3px;background-color:${item.color};`"
+        class="mr-2 flex-shrink-0"
       />
       <span class="text-body-medium text-truncate">{{ item.label }}</span>
     </div>
@@ -32,8 +32,8 @@
       style="opacity:0.8"
     >
       <span
-        class="mr-2 flex-shrink-0"
         :style="`display:inline-block;width:14px;height:14px;border-radius:3px;background-color:${otherColor};`"
+        class="mr-2 flex-shrink-0"
       />
       <span class="text-body-medium font-italic">{{ t('other') }}</span>
     </div>
@@ -41,10 +41,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  other: Autres valeurs
 en:
   other: Other values
+fr:
+  other: Autres valeurs
 </i18n>
 
 <script setup lang="ts">

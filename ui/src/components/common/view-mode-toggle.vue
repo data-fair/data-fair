@@ -6,25 +6,25 @@
     mandatory
   >
     <v-btn
-      value="grid"
       :icon="mdiViewGrid"
       :title="t('grid')"
+      value="grid"
     />
     <v-btn
-      value="list"
       :icon="mdiViewList"
       :title="t('list')"
+      value="list"
     />
   </v-btn-toggle>
 </template>
 
 <i18n lang="yaml">
-fr:
-  grid: Vue en cartes
-  list: Vue en liste
 en:
   grid: Cards view
   list: List view
+fr:
+  grid: Vue en cartes
+  list: Vue en liste
 </i18n>
 
 <script setup lang="ts">

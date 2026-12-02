@@ -3,10 +3,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
+en:
   applications: Applications
   configuration: Configuration
-en:
+fr:
   applications: Applications
   configuration: Configuration
 </i18n>

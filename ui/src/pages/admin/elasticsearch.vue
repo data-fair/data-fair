@@ -86,8 +86,8 @@
       <v-data-table
         :headers="nodeHeaders"
         :items="data.nodes"
-        item-value="id"
         :items-per-page="-1"
+        item-value="id"
         density="compact"
         show-expand
       >
@@ -122,10 +122,10 @@
           {{ shardCellLabel(item) }}
           <v-chip
             v-if="isShardCapNear(item)"
+            :title="t('nodes.shardCap')"
             color="warning"
             size="x-small"
             class="ml-1"
-            :title="t('nodes.shardCap')"
           >
             !
           </v-chip>
@@ -223,9 +223,9 @@
       <v-data-table
         :headers="searchTaskHeaders"
         :items="data.longTasks.search.items"
-        item-value="id"
         :items-per-page="25"
         :no-data-text="t('longTasks.noneSearch')"
+        item-value="id"
         density="compact"
         show-expand
       >
@@ -312,9 +312,9 @@
       <v-data-table
         :headers="otherTaskHeaders"
         :items="data.longTasks.other.items"
-        item-value="id"
         :items-per-page="25"
         :no-data-text="t('longTasks.noneOther')"
+        item-value="id"
         density="compact"
         show-expand
       >
@@ -390,8 +390,8 @@
         v-else
         :headers="unassignedHeaders"
         :items="unassignedShardRows"
-        item-value="rowKey"
         :items-per-page="25"
+        item-value="rowKey"
         density="compact"
         show-expand
       >
@@ -541,10 +541,10 @@
               <v-btn
                 v-if="w.esWarning !== 'IgnoredKeywordValues'"
                 :icon="mdiPlay"
-                color="primary"
                 :title="t('warnings.reindex')"
-                variant="text"
                 :loading="reindex.loading.value"
+                color="primary"
+                variant="text"
                 @click="reindex.execute(w.id)"
               />
             </template>
@@ -591,10 +591,10 @@
               <template #append>
                 <v-btn
                   :icon="mdiPlay"
-                  color="primary"
                   :title="t('legacyIndex.reindex')"
-                  variant="text"
                   :loading="reindex.loading.value"
+                  color="primary"
+                  variant="text"
                   @click="reindex.execute(d.id)"
                 />
               </template>
@@ -606,72 +606,13 @@
 
     <v-progress-circular
       v-if="diagnoseFetch.loading.value && !data"
-      indeterminate
       color="admin"
+      indeterminate
     />
   </v-container>
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Elasticsearch
-  refresh: Rafraîchir
-  lastFetched: 'Dernière mise à jour : {time}'
-  partialErrors: Certaines sections n'ont pas pu être chargées
-  cluster:
-    title: Cluster
-    dataNodes: Nœuds data
-    activeShards: Shards actifs
-    unassigned: Non assignés
-    relocating: En déplacement
-    initializing: En initialisation
-    pendingTasks: Tâches en attente
-    pendingTasksAge: 'max age {age} ms'
-  nodes:
-    title: Nœuds
-    breakers: Disjoncteurs déclenchés
-    threadPools: Pools de threads (queue / rejected)
-    indexingPressure: Pression d'indexation
-    indexingRejections: Écritures refusées depuis le démarrage
-    oldGc: Collectes old GC depuis le démarrage
-    shardCap: Proche de la limite de shards par nœud
-  longTasks:
-    title: Tâches longues
-    searchTitle: Requêtes de recherche longues
-    otherTitle: Autres tâches longues
-    noneSearch: Aucune requête de recherche au-delà du seuil
-    noneOther: Aucune autre tâche au-delà du seuil
-    otherTargets: Autres cibles
-    sourceQuery: Requête source
-    sourceQueryOversized: Requête trop volumineuse pour être affichée — description brute ci-dessous
-    truncated: 'Affichage des {shown} premières sur {total} — le cluster est peut-être saturé (tâches en attente, rejets de pool de threads, requêtes bloquées).'
-    headers:
-      running: durée
-      target: cible
-      node: nœud
-      category: catégorie
-      action: action
-  unassignedShards:
-    title: Shards non assignés
-    none: Aucun shard non assigné
-  indices:
-    title: Index data-fair
-    nbDataFairIndices: Index
-    nbDatasetsWithIndex: Datasets avec index
-    totalDocs: Documents (total)
-    totalPrimary: Stockage primaire
-    deletedRatio: Documents supprimés
-    orphans: Index orphelins
-  warnings:
-    title: Jeux de données avec avertissements Elasticsearch
-    none: Aucun jeu de données avec avertissements Elasticsearch
-    reindex: Réindexer
-  legacyIndex:
-    title: Jeux de données éditables à réindexer
-    none: Aucun jeu de données éditable sur un index antérieur à la version 6.18.0
-    help: "{count} jeu(x) de données éditable(s) sur un index construit avant la version 6.18.0 : les écritures ligne à ligne y ont été perdues entre le déploiement de la 6.18.0 et son correctif, une réindexation complète reconstruit l'index à partir des données stockées."
-    subtitle: "état {status}, {count} lignes, dernière écriture {date}"
-    reindex: Réindexer
 en:
   title: Elasticsearch
   refresh: Refresh
@@ -731,6 +672,65 @@ en:
     help: "{count} editable dataset(s) on an index built before version 6.18.0: line-by-line writes were lost there between the 6.18.0 deployment and its fix, a full reindex rebuilds the index from the stored data."
     subtitle: "status {status}, {count} lines, last write {date}"
     reindex: Reindex
+fr:
+  title: Elasticsearch
+  refresh: Rafraîchir
+  lastFetched: 'Dernière mise à jour : {time}'
+  partialErrors: Certaines sections n'ont pas pu être chargées
+  cluster:
+    title: Cluster
+    dataNodes: Nœuds data
+    activeShards: Shards actifs
+    unassigned: Non assignés
+    relocating: En déplacement
+    initializing: En initialisation
+    pendingTasks: Tâches en attente
+    pendingTasksAge: 'max age {age} ms'
+  nodes:
+    title: Nœuds
+    breakers: Disjoncteurs déclenchés
+    threadPools: Pools de threads (queue / rejected)
+    indexingPressure: Pression d'indexation
+    indexingRejections: Écritures refusées depuis le démarrage
+    oldGc: Collectes old GC depuis le démarrage
+    shardCap: Proche de la limite de shards par nœud
+  longTasks:
+    title: Tâches longues
+    searchTitle: Requêtes de recherche longues
+    otherTitle: Autres tâches longues
+    noneSearch: Aucune requête de recherche au-delà du seuil
+    noneOther: Aucune autre tâche au-delà du seuil
+    otherTargets: Autres cibles
+    sourceQuery: Requête source
+    sourceQueryOversized: Requête trop volumineuse pour être affichée — description brute ci-dessous
+    truncated: 'Affichage des {shown} premières sur {total} — le cluster est peut-être saturé (tâches en attente, rejets de pool de threads, requêtes bloquées).'
+    headers:
+      running: durée
+      target: cible
+      node: nœud
+      category: catégorie
+      action: action
+  unassignedShards:
+    title: Shards non assignés
+    none: Aucun shard non assigné
+  indices:
+    title: Index data-fair
+    nbDataFairIndices: Index
+    nbDatasetsWithIndex: Datasets avec index
+    totalDocs: Documents (total)
+    totalPrimary: Stockage primaire
+    deletedRatio: Documents supprimés
+    orphans: Index orphelins
+  warnings:
+    title: Jeux de données avec avertissements Elasticsearch
+    none: Aucun jeu de données avec avertissements Elasticsearch
+    reindex: Réindexer
+  legacyIndex:
+    title: Jeux de données éditables à réindexer
+    none: Aucun jeu de données éditable sur un index antérieur à la version 6.18.0
+    help: "{count} jeu(x) de données éditable(s) sur un index construit avant la version 6.18.0 : les écritures ligne à ligne y ont été perdues entre le déploiement de la 6.18.0 et son correctif, une réindexation complète reconstruit l'index à partir des données stockées."
+    subtitle: "état {status}, {count} lignes, dernière écriture {date}"
+    reindex: Réindexer
 </i18n>
 
 <script setup lang="ts">

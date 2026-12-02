@@ -54,9 +54,9 @@
       <div class="d-flex align-center ga-2">
         <capability-chip
           v-if="showCapability"
-          resource-type="applications"
           :user-permissions="capabilityFields.userPermissions"
           :access-sources="capabilityFields.accessSources"
+          resource-type="applications"
         />
         <topic-chips
           v-if="showTopics && application.topics?.length"
@@ -71,6 +71,27 @@
     </template>
   </v-list-item>
 </template>
+
+<i18n lang="yaml">
+en:
+  error: Error status
+  status:
+    created: Created
+    running: Running
+    error: Error
+    stopped: Stopped
+    configured: Configured
+    configured-draft: Draft
+fr:
+  error: En erreur
+  status:
+    created: Créée
+    running: En cours
+    error: Erreur
+    stopped: Arrêté
+    configured: Configuré
+    configured-draft: Brouillon
+</i18n>
 
 <script setup lang="ts">
 import type { Application } from '#api/types'
@@ -121,24 +142,3 @@ const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString(locale.value)
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  error: En erreur
-  status:
-    created: Créée
-    running: En cours
-    error: Erreur
-    stopped: Arrêté
-    configured: Configuré
-    configured-draft: Brouillon
-en:
-  error: Error status
-  status:
-    created: Created
-    running: Running
-    error: Error
-    stopped: Stopped
-    configured: Configured
-    configured-draft: Draft
-</i18n>

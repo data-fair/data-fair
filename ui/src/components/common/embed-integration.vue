@@ -10,9 +10,9 @@
       :items="['iframe', 'd-frame']"
       variant="outlined"
       density="compact"
-      hide-details
       class="mb-4"
       style="max-width: 300px;"
+      hide-details
     />
 
     <template v-if="mode === 'd-frame'">
@@ -32,27 +32,27 @@
         v-model="syncParams"
         :label="t('syncParams')"
         density="compact"
-        hide-details
         class="mb-4"
+        hide-details
       />
     </template>
 
     <v-textarea
       :model-value="snippet"
-      readonly
       variant="outlined"
       rows="4"
-      auto-grow
-      hide-details
       class="mb-2"
       style="font-family: monospace;"
+      readonly
+      auto-grow
+      hide-details
     />
 
     <v-btn
+      :prepend-icon="copied ? mdiCheck : mdiContentCopy"
       color="primary"
       variant="tonal"
       size="small"
-      :prepend-icon="copied ? mdiCheck : mdiContentCopy"
       @click="copyToClipboard"
     >
       {{ copied ? t('copied') : t('copy') }}
@@ -61,14 +61,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  integrationMsgDataset: Pour intégrer une prévisualisation de ce jeu de données dans un site vous pouvez copier le code suivant dans le code source HTML.
-  integrationMsgApp: Pour intégrer cette application dans un site vous pouvez copier le code suivant dans le code source HTML.
-  integrationMode: Mode d'intégration
-  dFrameIntro: "{link} est un composant que vous pouvez intégrer à votre site pour une intégration plus riche."
-  syncParams: Synchroniser les paramètres de l'application
-  copy: Copier
-  copied: Copié !
 en:
   integrationMsgDataset: To integrate a preview of this dataset in a website you can copy the code below in your HTML source code.
   integrationMsgApp: To integrate this application in a website you can copy the code below in your HTML source code.
@@ -77,6 +69,14 @@ en:
   syncParams: Synchronize the application parameters
   copy: Copy
   copied: Copied!
+fr:
+  integrationMsgDataset: Pour intégrer une prévisualisation de ce jeu de données dans un site vous pouvez copier le code suivant dans le code source HTML.
+  integrationMsgApp: Pour intégrer cette application dans un site vous pouvez copier le code suivant dans le code source HTML.
+  integrationMode: Mode d'intégration
+  dFrameIntro: "{link} est un composant que vous pouvez intégrer à votre site pour une intégration plus riche."
+  syncParams: Synchroniser les paramètres de l'application
+  copy: Copier
+  copied: Copié !
 </i18n>
 
 <script setup lang="ts">

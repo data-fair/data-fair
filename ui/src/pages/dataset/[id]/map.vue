@@ -11,22 +11,22 @@
     />
     <v-alert
       v-else
+      :text="t('unavailable')"
       type="info"
       class="ma-4"
-      :text="t('unavailable')"
     />
   </v-container>
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  map: Carte
-  unavailable: Ce jeu de données n'a pas de données géographiques à afficher sur une carte.
 en:
   datasets: Datasets
   map: Map
   unavailable: This dataset has no geographic data to show on a map.
+fr:
+  datasets: Jeux de données
+  map: Carte
+  unavailable: Ce jeu de données n'a pas de données géographiques à afficher sur une carte.
 </i18n>
 
 <script setup lang="ts">

@@ -25,8 +25,8 @@
     </v-col>
     <template v-if="modelValue?.kind === 'role'">
       <v-col
-        cols="12"
         :md="departmentItems.length ? 3 : 6"
+        cols="12"
       >
         <v-select
           :model-value="modelValue.role ?? null"
@@ -56,11 +56,11 @@
       <v-select
         :model-value="partner"
         :items="orgDetails?.partners ?? []"
+        :label="t('partner')"
+        :no-data-text="t('noPartner')"
         item-title="name"
         item-value="id"
         return-object
-        :label="t('partner')"
-        :no-data-text="t('noPartner')"
         @update:model-value="p => emitVisitor({ partner: p ? { id: p.id, name: p.name } : undefined })"
       />
     </v-col>
@@ -72,14 +72,49 @@
       <v-text-field
         v-model="emailInput"
         :label="t('email')"
-        type="email"
         :hint="t('emailHint')"
+        type="email"
         @keyup.enter="commitEmail"
         @blur="commitEmail"
       />
     </v-col>
   </v-row>
 </template>
+
+<i18n lang="yaml">
+en:
+  visitorKind: Simulated visitor
+  kinds:
+    member: A member of {org}
+    role: The members of {org} with a role
+    partner: The members of a partner organization
+    email: A user designated by their email address
+    connected: Any authenticated user
+    anonymous: An anonymous visitor
+  role: Role
+  department: Department
+  mainOrg: Main organization
+  partner: Partner organization
+  noPartner: No partner organization
+  email: Email address
+  emailHint: Press Enter to validate
+fr:
+  visitorKind: Visiteur simulé
+  kinds:
+    member: Un membre de {org}
+    role: Les membres de {org} ayant un rôle
+    partner: Les membres d'une organisation partenaire
+    email: Un utilisateur désigné par son adresse email
+    connected: N'importe quel utilisateur connecté
+    anonymous: Un visiteur anonyme
+  role: Rôle
+  department: Département
+  mainOrg: Organisation principale
+  partner: Organisation partenaire
+  noPartner: Aucune organisation partenaire
+  email: Adresse email
+  emailHint: Validez avec Entrée
+</i18n>
 
 <script setup lang="ts">
 import { $sdUrl } from '~/context'
@@ -138,38 +173,3 @@ const commitEmail = () => {
   emitVisitor({ email: email || undefined })
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  visitorKind: Visiteur simulé
-  kinds:
-    member: Un membre de {org}
-    role: Les membres de {org} ayant un rôle
-    partner: Les membres d'une organisation partenaire
-    email: Un utilisateur désigné par son adresse email
-    connected: N'importe quel utilisateur connecté
-    anonymous: Un visiteur anonyme
-  role: Rôle
-  department: Département
-  mainOrg: Organisation principale
-  partner: Organisation partenaire
-  noPartner: Aucune organisation partenaire
-  email: Adresse email
-  emailHint: Validez avec Entrée
-en:
-  visitorKind: Simulated visitor
-  kinds:
-    member: A member of {org}
-    role: The members of {org} with a role
-    partner: The members of a partner organization
-    email: A user designated by their email address
-    connected: Any authenticated user
-    anonymous: An anonymous visitor
-  role: Role
-  department: Department
-  mainOrg: Main organization
-  partner: Partner organization
-  noPartner: No partner organization
-  email: Email address
-  emailHint: Press Enter to validate
-</i18n>

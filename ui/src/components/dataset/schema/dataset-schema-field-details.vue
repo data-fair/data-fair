@@ -139,19 +139,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Libellé
-  originalName: Identifiant d'origine
-  type: Type
-  cardinality: Cardinalité
-  concept: Concept
-  description: Description
-  display: Affichage
-  capabilities: Capacités
-  values: Valeurs
-  valuesWithLabels: Valeurs et libellés associés
-  value: Valeur
-  label: Libellé
 en:
   title: Title
   originalName: Original name
@@ -165,6 +152,19 @@ en:
   valuesWithLabels: Values and associated labels
   value: Value
   label: Label
+fr:
+  title: Libellé
+  originalName: Identifiant d'origine
+  type: Type
+  cardinality: Cardinalité
+  concept: Concept
+  description: Description
+  display: Affichage
+  capabilities: Capacités
+  values: Valeurs
+  valuesWithLabels: Valeurs et libellés associés
+  value: Valeur
+  label: Libellé
 </i18n>
 
 <script setup lang="ts">

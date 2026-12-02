@@ -10,16 +10,16 @@
         :style="`padding:1.5px; position:absolute; top:${box.y0}px; left:${box.x0 * ratio}px; bottom:${height - box.y1}px; right:${width - (box.x1 * ratio)}px;`"
       >
         <v-card
-          style="width:100%;height:100%;"
           :href="box.data.href"
-          target="_top"
           :color="box.data.color"
+          style="width:100%;height:100%;"
+          target="_top"
           dark
           flat
         >
           <v-card-title
-            class="text-title-medium py-0 px-2"
             :title="box.data.tooltip"
+            class="text-title-medium py-0 px-2"
           >
             <span style="white-space: nowrap;overflow: hidden;text-overflow: ellipsis;">
               {{ box.data.tooltip }}

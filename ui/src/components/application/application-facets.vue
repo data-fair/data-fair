@@ -69,6 +69,33 @@
   </div>
 </template>
 
+<i18n lang="yaml">
+en:
+  owner: Owner
+  noDepartment: No department
+  baseApplication: Base application
+  visibility: Visibility
+  topics: Topics
+  publicationSites: Publication sites
+  requestedPublicationSites: Requested publications
+  visibilityValues:
+    public: Public
+    private: Private
+    protected: Protected
+fr:
+  owner: Propriétaire
+  noDepartment: Aucun département
+  baseApplication: Modèle d'application
+  visibility: Visibilité
+  topics: Thématiques
+  publicationSites: Sites de publication
+  requestedPublicationSites: Publications demandées
+  visibilityValues:
+    public: Public
+    private: Privé
+    protected: Protégé
+</i18n>
+
 <script setup lang="ts">
 const { t } = useI18n()
 const { departmentLabel } = useDisplayOwner()
@@ -178,30 +205,3 @@ const publicationSitesLabelFn = (f: any) => {
 const publicationSitesItems = facetToItems('publicationSites', publicationSitesLabelFn, undefined, nonNullFilter)
 const requestedPublicationSitesItems = facetToItems('requestedPublicationSites', publicationSitesLabelFn, undefined, nonNullFilter)
 </script>
-
-<i18n lang="yaml">
-fr:
-  owner: Propriétaire
-  noDepartment: Aucun département
-  baseApplication: Modèle d'application
-  visibility: Visibilité
-  topics: Thématiques
-  publicationSites: Sites de publication
-  requestedPublicationSites: Publications demandées
-  visibilityValues:
-    public: Public
-    private: Privé
-    protected: Protégé
-en:
-  owner: Owner
-  noDepartment: No department
-  baseApplication: Base application
-  visibility: Visibility
-  topics: Topics
-  publicationSites: Publication sites
-  requestedPublicationSites: Requested publications
-  visibilityValues:
-    public: Public
-    private: Private
-    protected: Protected
-</i18n>

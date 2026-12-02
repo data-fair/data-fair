@@ -1,10 +1,10 @@
 <template>
   <v-sheet>
     <v-alert
+      :icon="false"
       type="info"
       rounded="0"
       variant="text"
-      :icon="false"
       class="mb-0"
     >
       {{ t('alert1') }}
@@ -16,8 +16,8 @@
       style="position:relative"
     >
       <v-list-item
-        target="download"
         :disabled="largeCsvLoading || total === 0"
+        target="download"
         @click="showCsvOptions = !showCsvOptions"
       >
         <template #prepend>
@@ -46,19 +46,19 @@
           v-if="largeCsvLoading"
           :buffer-value="largeCsvBufferProgress"
           :model-value="largeCsvProgress"
-          stream
           height="4"
           style="margin:0;"
+          stream
         />
       </div>
     </v-list>
     <v-alert
       v-if="total > pageSize"
+      :icon="false"
       type="warning"
       rounded="0"
       density="compact"
       variant="text"
-      :icon="false"
       class="my-0"
     >
       {{ t('alert2') }}
@@ -70,8 +70,8 @@
     >
       <template v-if="total <= pageSize">
         <v-list-item
-          target="download"
           :disabled="total === 0"
+          target="download"
           @click="showCsvOptions = !showCsvOptions"
         >
           <template #prepend>
@@ -91,8 +91,8 @@
 
       <v-list-item
         :href="downloadUrls.xlsx"
-        target="download"
         :disabled="total === 0"
+        target="download"
         @click="clickDownload('xlsx')"
       >
         <template #prepend>
@@ -104,8 +104,8 @@
       </v-list-item>
       <v-list-item
         :href="downloadUrls.ods"
-        target="download"
         :disabled="total === 0"
+        target="download"
         @click="clickDownload('ods')"
       >
         <template #prepend>
@@ -118,8 +118,8 @@
       <v-list-item
         v-if="dataset?.bbox"
         :href="downloadUrls.geojson"
-        target="download"
         :disabled="total === 0"
+        target="download"
         @click="clickDownload('geojson')"
       >
         <template #prepend>
@@ -132,8 +132,8 @@
       <v-list-item
         v-if="dataset?.bbox"
         :href="downloadUrls.shp"
-        target="download"
         :disabled="total === 0"
+        target="download"
         @click="clickDownload('shp')"
       >
         <template #prepend>
@@ -148,16 +148,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  downloadTitle: Télécharger les résultats
-  alert1: Ces téléchargements tiennent compte du tri et de la recherche.
-  alert2: Les formats suivants sont limités aux 10 000 premières lignes.
-  csv: Télécharger au format CSV
-  xlsx: Télécharger au format XLSX
-  ods: Télécharger au format ODS
-  geojson: Télécharger au format GeoJSON
-  shp: Télécharger au format Shapefile
-  cancel: Annuler
 en:
   downloadTitle: Download results
   alert1: These downloads take into consideration the current filters and sorting.
@@ -168,6 +158,16 @@ en:
   geojson: Download as GeoJSON
   shp: Download as Shapefile
   cancel: Cancel
+fr:
+  downloadTitle: Télécharger les résultats
+  alert1: Ces téléchargements tiennent compte du tri et de la recherche.
+  alert2: Les formats suivants sont limités aux 10 000 premières lignes.
+  csv: Télécharger au format CSV
+  xlsx: Télécharger au format XLSX
+  ods: Télécharger au format ODS
+  geojson: Télécharger au format GeoJSON
+  shp: Télécharger au format Shapefile
+  cancel: Annuler
 </i18n>
 
 <script setup lang="ts">

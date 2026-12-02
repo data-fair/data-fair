@@ -51,10 +51,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  addExtension: Ajouter des colonnes de données de référence
 en:
   addExtension: Add columns from master-data sources
+fr:
+  addExtension: Ajouter des colonnes de données de référence
 </i18n>
 
 <script setup lang="ts">

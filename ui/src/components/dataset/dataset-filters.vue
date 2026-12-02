@@ -3,9 +3,9 @@
        invisible one when there is no filter. A chip has no action of its own: clickable, it
        looked like it had one, and it took the Enter key away from its close button -->
   <v-slide-group
-    show-arrows
     class="dataset-filters"
     tabindex="-1"
+    show-arrows
   >
     <v-slide-group-item
       v-for="(filter,i) in filters"
@@ -14,13 +14,13 @@
       <v-chip
         v-if="!filter.hidden"
         :class="{'ml-1': i > 0}"
-        closable
-        size="small"
         :model-value="true"
+        :style="{height: '40px', borderRadius: '20px', lineHeight: '16px', maxWidth: (maxWidth - 96) + 'px'}"
+        size="small"
         color="primary"
         variant="outlined"
         style="font-weight: bold;"
-        :style="{height: '40px', borderRadius: '20px', lineHeight: '16px', maxWidth: (maxWidth - 96) + 'px'}"
+        closable
         @click:close="onClose(filter)"
       >
         <div :style="`max-width: ${maxWidth - 136}px;`">

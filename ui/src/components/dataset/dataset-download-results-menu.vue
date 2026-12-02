@@ -6,10 +6,10 @@
   >
     <template #activator="{ props }">
       <v-btn
-        color="primary"
-        icon
-        size="large"
         :title="t('downloadTitle')"
+        color="primary"
+        size="large"
+        icon
         v-bind="props"
       >
         <v-icon :icon="mdiDownload" />
@@ -25,10 +25,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  downloadTitle: Télécharger les résultats
 en:
   downloadTitle: Download results
+fr:
+  downloadTitle: Télécharger les résultats
 </i18n>
 
 <script setup lang="ts">

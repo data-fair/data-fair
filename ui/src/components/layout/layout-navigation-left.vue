@@ -13,24 +13,24 @@
       <!-- Portal home link (when the current site has a configured title) -->
       <v-list-item
         v-if="siteTitle"
-        href="/"
         :prepend-icon="mdiHome"
         :title="t('homePortal')"
         :subtitle="siteTitle"
+        href="/"
       />
       <!-- Dashboard -->
       <v-list-item
-        to="/"
         :prepend-icon="mdiMonitorDashboard"
         :title="t('home')"
+        to="/"
       />
 
       <!-- Subscription link when missing -->
       <v-list-item
         v-if="missingSubscription && canAdmin && $uiConfig.subscriptionUrl"
-        to="/subscription"
         :prepend-icon="mdiCardAccountDetails"
         :title="t('subscription')"
+        to="/subscription"
       />
 
       <template v-if="!missingSubscription">
@@ -71,6 +71,87 @@
     </template>
   </v-navigation-drawer>
 </template>
+
+<i18n lang="yaml">
+en:
+  home: Dashboard
+  homePortal: Portal home
+  datasets: Datasets
+  applications: Applications
+  org: Manage organization
+  dep: Manage department
+  accessAudit: Access audit
+  params: Parameters
+  bin: Bin
+  catalogs: Remote catalogs
+  processings: Periodic processings
+  agents: Agents
+  portals: Portals
+  portalPages: Portal pages
+  reuses: Reuses
+  storage: Storage
+  metrics: Audience
+  metricsSub: Downloads, API
+  events: Traceability
+  agentsActivity: Agents
+  subscription: Subscription
+  assistance: Support
+  services: Remote services
+  serviceInfo: Service information
+  owners: Owners
+  errors: Errors
+  elasticsearch: Elasticsearch
+  baseApplications: Application models
+  accountsManagement: Accounts management
+  registry: Registry
+  apiDoc: Use the API
+  group:
+    content: Contents
+    management: Management
+    connect: Connectors
+    monitor: Monitoring
+    help: Help
+    admin: Administration
+fr:
+  home: Tableau de bord
+  homePortal: Accueil du portail
+  datasets: Jeux de données
+  applications: Applications
+  org: Gestion de l'organisation
+  dep: Gestion du département
+  accessAudit: Audit des accès
+  params: Paramètres
+  bin: Corbeille
+  catalogs: Catalogues distants
+  processings: Traitements périodiques
+  agents: Agents
+  portals: Portails
+  portalPages: Pages de portails
+  reuses: Réutilisations
+  storage: Stockage
+  metrics: Audience
+  metricsSub: Téléchargements, API
+  events: Traçabilité
+  agentsActivity: Agents
+  subscription: Abonnement
+  assistance: Assistance
+  services: Services distants
+  serviceInfo: Informations du service
+  owners: Propriétaires
+  errors: Erreurs
+  elasticsearch: Elasticsearch
+  baseApplications: Modèles d'application
+  accountsManagement: Gestion des comptes
+  registry: Registre
+  apiDoc: Utiliser l'API
+  group:
+    content: Contenus
+    management: Gestion
+    connect: Connecteurs
+    monitor: Suivi
+    help: Aide
+    admin: Administration
+</i18n>
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
@@ -115,87 +196,6 @@ watch(activeGroup, (newGroup) => {
   }
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  home: Tableau de bord
-  homePortal: Accueil du portail
-  datasets: Jeux de données
-  applications: Applications
-  org: Gestion de l'organisation
-  dep: Gestion du département
-  accessAudit: Audit des accès
-  params: Paramètres
-  bin: Corbeille
-  catalogs: Catalogues distants
-  processings: Traitements périodiques
-  agents: Agents
-  portals: Portails
-  portalPages: Pages de portails
-  reuses: Réutilisations
-  storage: Stockage
-  metrics: Audience
-  metricsSub: Téléchargements, API
-  events: Traçabilité
-  agentsActivity: Agents
-  subscription: Abonnement
-  assistance: Assistance
-  services: Services distants
-  serviceInfo: Informations du service
-  owners: Propriétaires
-  errors: Erreurs
-  elasticsearch: Elasticsearch
-  baseApplications: Modèles d'application
-  accountsManagement: Gestion des comptes
-  registry: Registre
-  apiDoc: Utiliser l'API
-  group:
-    content: Contenus
-    management: Gestion
-    connect: Connecteurs
-    monitor: Suivi
-    help: Aide
-    admin: Administration
-en:
-  home: Dashboard
-  homePortal: Portal home
-  datasets: Datasets
-  applications: Applications
-  org: Manage organization
-  dep: Manage department
-  accessAudit: Access audit
-  params: Parameters
-  bin: Bin
-  catalogs: Remote catalogs
-  processings: Periodic processings
-  agents: Agents
-  portals: Portals
-  portalPages: Portal pages
-  reuses: Reuses
-  storage: Storage
-  metrics: Audience
-  metricsSub: Downloads, API
-  events: Traceability
-  agentsActivity: Agents
-  subscription: Subscription
-  assistance: Support
-  services: Remote services
-  serviceInfo: Service information
-  owners: Owners
-  errors: Errors
-  elasticsearch: Elasticsearch
-  baseApplications: Application models
-  accountsManagement: Accounts management
-  registry: Registry
-  apiDoc: Use the API
-  group:
-    content: Contents
-    management: Management
-    connect: Connectors
-    monitor: Monitoring
-    help: Help
-    admin: Administration
-</i18n>
 
 <style scoped>
 :deep(.v-list-group__items .v-list-item) {

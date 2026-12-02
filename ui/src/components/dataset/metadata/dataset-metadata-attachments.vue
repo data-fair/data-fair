@@ -1,6 +1,5 @@
 <template>
   <attachments-list
-    type="dataset"
     :attachments="attachments"
     :upload-url="uploadUrl"
     :can-add="canAdd"
@@ -9,6 +8,7 @@
     :can-thumbnail="canThumbnail"
     :current-image="dataset?.image"
     :on-patch="handlePatch"
+    type="dataset"
   />
 </template>
 
