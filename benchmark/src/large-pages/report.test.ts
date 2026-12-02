@@ -4,13 +4,13 @@ import { renderMarkdown, maxConcurrencyOk } from './report.ts'
 import type { Cell, RunResult } from './run.ts'
 import type { Variant } from './variants.ts'
 
-const node = { heapBase: 1, heapPeak: 300e6, requestPeak: 120e6, inflightPeak: 80e6, parentPeak: 0, trips: 0, youngGc: 3, oldGc: 0, dead: false, pollErrors: 0 }
+const node = { heapBase: 1, heapPeak: 300e6, requestPeak: 120e6, inflightPeak: 80e6, parentPeak: 0, trips: 0, youngGc: 3, oldGc: 0, dead: false, pollErrors: 0, samples: 40, maxGapMs: 120 }
 const cell = (variant: Variant, concurrency: number, outcome: RunResult['outcome']): Cell => ({
   es: '7.17',
   rowBytes: 6000,
   variant,
   concurrency,
-  runs: [{ outcome, pageMsMedian: 1200, bytes: 60e6, node, chunkBytes: [30e6, 30e6] }]
+  runs: [{ outcome, pageMsMedian: 1200, bytes: 60e6, node, chunkBytes: [30e6, 30e6], clientCpuMs: 900 }]
 })
 
 test('maxConcurrencyOk takes the highest all-ok level', () => {
@@ -36,4 +36,14 @@ test('a cell without an ok page shows no page time', () => {
   const c = cell('single', 4, '429')
   c.runs[0].pageMsMedian = 0
   assert.match(renderMarkdown([c], { commit: 'x', date: 'd', rows: { '7.17/6000': 12000 } }), /\| single \| 4 \| 429 \| - \|/)
+})
+
+test('the table shows client CPU, sampler stats and a footnote for a death cause', () => {
+  const c = cell('single', 2, 'OOM')
+  c.runs[0].errorType = 'connection'
+  c.runs[0].deathCause = 'exit 137, OutOfMemoryError in logs'
+  const md = renderMarkdown([c], { commit: 'x', date: 'd', rows: 50000 })
+  assert.match(md, /client CPU ms \| samples \| max gap ms \| notes/)
+  assert.match(md, /\| 900 \| 40 \| 120 \| \[1\] \|/)
+  assert.match(md, /\[1\] single x2: run 1: connection; exit 137, OutOfMemoryError in logs/)
 })

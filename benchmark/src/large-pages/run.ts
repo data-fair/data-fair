@@ -13,7 +13,19 @@ import { indexName } from './rows.ts'
 
 const execFileAsync = promisify(execFile)
 
-export type RunResult = { outcome: 'ok' | '429' | 'OOM' | 'data-node' | 'error', pageMsMedian: number, bytes: number, node: NodeSummary, chunkBytes: number[] }
+export type RunResult = {
+  outcome: 'ok' | '429' | 'OOM' | 'data-node' | 'error'
+  pageMsMedian: number
+  bytes: number
+  node: NodeSummary
+  chunkBytes: number[]
+  // the most severe page's error type (circuit_breaking_exception, timeout, connection...)
+  errorType?: string
+  // what the containers looked like when a node was lost or stuck, see `deathCause`
+  deathCause?: string
+  // CPU time (user + system) the benchmark client spent during the run
+  clientCpuMs: number
+}
 export type Cell = { es: EsVersion, rowBytes: number, variant: Variant, concurrency: number, runs: RunResult[] }
 
 const PAGE_SIZE = 10_000
@@ -25,12 +37,38 @@ export function median (values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-export function runOutcome (pages: PageResult[], node: NodeSummary, dataNodeTripped: boolean): RunResult['outcome'] {
+export type ContainerEvidence = { running: boolean, exitCode: number | null, oomKilled: boolean, oomInLogs: boolean }
+
+// OOM only when the coordinating container is gone or says so; a sampler that lost the connection
+// to a container that still runs and shows no OutOfMemoryError is a plain error.
+export function runOutcome (pages: PageResult[], node: NodeSummary, dataNodeTripped: boolean, coord: Pick<ContainerEvidence, 'running' | 'oomKilled' | 'oomInLogs'>): RunResult['outcome'] {
   if (dataNodeTripped) return 'data-node'
-  if (node.dead) return 'OOM'
+  if (!coord.running || coord.oomKilled || coord.oomInLogs) return 'OOM'
+  if (node.dead) return 'error'
   if (pages.some(p => p.outcome === '429')) return '429'
   if (pages.some(p => p.outcome === 'error')) return 'error'
   return 'ok'
+}
+
+export function worstErrorType (pages: PageResult[]): string | undefined {
+  const withType = pages.filter(p => p.errorType)
+  return (withType.find(p => p.outcome === '429') ?? withType[0])?.errorType
+}
+
+// A run whose pages timed out or lost their connection leaves a coordinating node that cannot be trusted
+export function isHung (pages: PageResult[]): boolean {
+  return pages.some(p => p.outcome === 'error' && (p.errorType === 'timeout' || p.errorType === 'connection'))
+}
+
+const describeContainer = (e: ContainerEvidence) =>
+  [e.running ? 'running' : `exit ${e.exitCode}`, ...(e.oomKilled ? ['OOMKilled'] : []), ...(e.oomInLogs ? ['OutOfMemoryError in logs'] : [])].join(', ')
+
+// e.g. `exit 127, OutOfMemoryError in logs` or `running, connection lost`; the data node is named only when it is the lost one
+export function deathCause (coord: ContainerEvidence, data: ContainerEvidence | null, reason: string | null): string {
+  const parts = [describeContainer(coord)]
+  if (reason) parts.push(reason)
+  if (data) parts.push(`data node: ${describeContainer(data)}`)
+  return parts.join(', ')
 }
 
 // `_i` values to search after: the page then covers the next `pageSize` rows, all inside the index.
@@ -43,13 +81,21 @@ export function startPoints (clients: number, rows: number, pageSize: number): n
 
 const short = (v: EsVersion) => v.replace('.', '')
 
-async function containerRunning (name: string): Promise<boolean> {
+export async function containerEvidence (name: string): Promise<ContainerEvidence> {
+  const evidence: ContainerEvidence = { running: false, exitCode: null, oomKilled: false, oomInLogs: false }
   try {
-    const { stdout } = await execFileAsync('docker', ['inspect', '-f', '{{.State.Running}}', name])
-    return stdout.trim() === 'true'
-  } catch {
-    return false
-  }
+    const { stdout } = await execFileAsync('docker', ['inspect', '-f', '{{.State.Running}} {{.State.ExitCode}} {{.State.OOMKilled}}', name])
+    const [running, exitCode, oomKilled] = stdout.trim().split(' ')
+    evidence.running = running === 'true'
+    evidence.exitCode = Number(exitCode)
+    evidence.oomKilled = oomKilled === 'true'
+  } catch { /* absent container: not running */ }
+  try {
+    // the JVM writes to both streams of the container
+    const { stdout, stderr } = await execFileAsync('docker', ['logs', '--tail', '200', name], { maxBuffer: 16 * 1024 * 1024 })
+    evidence.oomInLogs = (stdout + stderr).includes('OutOfMemoryError')
+  } catch { /* no logs */ }
+  return evidence
 }
 
 async function heapUsed (base: string, coordId: string): Promise<number> {
@@ -87,6 +133,8 @@ export type MatrixOptions = {
   runs: number
   dataHeap?: string
   onCell?: (cell: Cell) => void
+  // called after a cluster reset, once `loaded` holds the recomputed sizes
+  onReset?: () => Promise<void> | void
 }
 
 export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
@@ -115,26 +163,38 @@ export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
         await waitHeapBack(base, coordId, baseline)
         const starts = startPoints(level, rows, PAGE_SIZE)
         const tripsBefore = await dataNodeTrips(base, es)
+        const cpuBefore = process.cpuUsage()
         const sampler = startSampler(base, coordId)
         const pages = await Promise.all(starts.map((s, k) =>
           fetchPage(base, index, variant, level === concurrency[0] && k === 0 ? null : [s], target.storeBytesPerDoc)))
+        const cpu = process.cpuUsage(cpuBefore)
         const samples = await sampler.stop()
         const node = summarize(samples)
-        const coordRunning = await containerRunning(`bench-lp-${short(es)}-coord`)
-        node.dead = node.dead || !coordRunning
+        const coord = await containerEvidence(`bench-lp-${short(es)}-coord`)
+        node.dead = node.dead || !coord.running
         const dataAlive = await dataNodeAlive(es)
-        const tripsAfter = coordRunning ? await dataNodeTrips(base, es) : null
+        const tripsAfter = coord.running ? await dataNodeTrips(base, es) : null
         const tripped = !dataAlive || (tripsBefore !== null && tripsAfter !== null && tripsAfter > tripsBefore)
-        const outcome = runOutcome(pages, node, tripped)
+        const outcome = runOutcome(pages, node, tripped, coord)
+        const hung = isHung(pages)
+        const lost = node.dead || !dataAlive || hung
+        let cause: string | undefined
+        if (lost) {
+          const reason = coord.running ? (node.dead ? 'connection lost' : 'hung') : null
+          cause = deathCause(coord, dataAlive ? null : await containerEvidence(`bench-lp-${short(es)}-data`), reason)
+        }
         const okPages = pages.filter(p => p.outcome === 'ok')
         cell.runs.push({
           outcome,
           pageMsMedian: median(okPages.map(p => p.ms)),
           bytes: median(pages.map(p => p.bytes)),
           node,
-          chunkBytes: pages.flatMap(p => p.chunkBytes)
+          chunkBytes: pages.flatMap(p => p.chunkBytes),
+          errorType: worstErrorType(pages),
+          deathCause: cause,
+          clientCpuMs: Math.round((cpu.user + cpu.system) / 1000)
         })
-        if (node.dead || !dataAlive) { needsReset = true; break }
+        if (lost) { needsReset = true; break }
         if (outcome === 'data-node') break
       }
       cells.push(cell)
@@ -146,6 +206,7 @@ export async function runMatrix (opts: MatrixOptions): Promise<Cell[]> {
         for (const [bytes, info] of Object.entries(opts.loaded)) {
           info.storeBytesPerDoc = (await loadIndex(base, Number(bytes), info.rows)).storeBytesPerDoc
         }
+        await opts.onReset?.()
         await new Promise(resolve => setTimeout(resolve, 2000))
         baseline = await heapUsed(base, coordId)
       }

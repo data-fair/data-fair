@@ -27,6 +27,15 @@ before(async () => {
     } else if (req.url!.startsWith('/fail')) {
       res.writeHead(500, { 'content-type': 'application/json' })
       res.end('{"error":"boom"}')
+    } else if (req.url!.startsWith('/split')) {
+      // the marker cut across separate chunks
+      res.writeHead(200, { 'content-type': 'application/json' })
+      const parts = ['{"hits":{"hits":[{"_ind', 'ex":"a","t":"x"},{"_index":"b","sort":[1]}]}}']
+      for (const part of parts) {
+        res.write(part)
+        await new Promise(resolve => setTimeout(resolve, 30))
+      }
+      res.end()
     } else if (req.url!.startsWith('/ok')) {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end('{"a":1}')
@@ -87,6 +96,12 @@ test('searchBytes counts a large body without holding it', async () => {
   assert.ok(peak - start < 30_000_000, `held ${peak - start}`)
   assert.equal(lastUrl, '/idx/_search?allow_partial_search_results=false&timeout=45s')
   assert.equal(lastHeaders['accept-encoding'], 'identity')
+})
+
+test('searchBytes counts a marker split across chunks', async () => {
+  const r = await searchBytes(base + '/split', 'idx', {})
+  assert.equal(r.hits, 2)
+  assert.deepEqual(r.lastSort, [1])
 })
 
 test('searchBytes reports a 429 breaker error', async () => {

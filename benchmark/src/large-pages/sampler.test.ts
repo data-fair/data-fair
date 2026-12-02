@@ -9,7 +9,7 @@ test('summarize: peaks, baseline from the first sample, deltas of counters', () 
     { t: 50, heapUsed: 900, request: 500, inflight: 500, parent: 950, tripped: 3, youngGc: 14, oldGc: 1 },
     { t: 100, heapUsed: 300, request: 0, inflight: 0, parent: 300, tripped: 3, youngGc: 15, oldGc: 2 }
   ])
-  assert.deepEqual(s, { heapBase: 100, heapPeak: 900, requestPeak: 500, inflightPeak: 500, parentPeak: 950, trips: 1, youngGc: 5, oldGc: 1, dead: false, pollErrors: 0 })
+  assert.deepEqual(s, { heapBase: 100, heapPeak: 900, requestPeak: 500, inflightPeak: 500, parentPeak: 950, trips: 1, youngGc: 5, oldGc: 1, dead: false, pollErrors: 0, samples: 3, maxGapMs: 50 })
 })
 
 test('summarize: a dead sample marks the run dead', () => {
@@ -58,6 +58,41 @@ test('sampler: an error status or a stalled poll records an error and stop() ret
     const stalledSamples = await stalled.stop()
     assert.equal(stalledSamples.length, 1)
     assert.ok('error' in stalledSamples[0])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test('summarize: samples count and largest gap', () => {
+  const s = summarize([
+    { t: 0, heapUsed: 1, request: 0, inflight: 0, parent: 1, tripped: 0, youngGc: 0, oldGc: 0 },
+    { t: 60, error: 'x' },
+    { t: 400, heapUsed: 1, request: 0, inflight: 0, parent: 1, tripped: 0, youngGc: 0, oldGc: 0 }
+  ])
+  assert.equal(s.samples, 3)
+  assert.equal(s.maxGapMs, 340)
+})
+
+test('sampler: a missing breaker key is an error sample, not a zero', async () => {
+  const node = (id: string, breakers: Record<string, unknown>) => ({ nodes: { [id]: { jvm: { mem: { heap_used_in_bytes: 5 }, gc: { collectors: { young: { collection_count: 1 }, old: { collection_count: 0 } } } }, breakers } } })
+  const b = { estimated_size_in_bytes: 7, tripped: 0 }
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify(req.url?.includes('/n/') ? node('n', { request: b, parent: b, inflight_requests: b }) : node('n2', { request: b, parent: b })))
+  })
+  await new Promise<void>(resolve => server.listen(0, resolve))
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  try {
+    const good = startSampler(base, 'n', 10)
+    await new Promise(resolve => setTimeout(resolve, 60))
+    const goodSamples = await good.stop()
+    assert.ok(goodSamples.every(s => 'heapUsed' in s && s.inflight === 7))
+    const bad = startSampler(base, 'n2', 10)
+    await new Promise(resolve => setTimeout(resolve, 60))
+    const badSamples = await bad.stop()
+    assert.ok(badSamples.length > 0)
+    assert.ok(badSamples.every(s => 'error' in s && /inflight_requests/.test(s.error)))
   } finally {
     server.closeAllConnections()
     server.close()

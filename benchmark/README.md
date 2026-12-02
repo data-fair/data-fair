@@ -113,6 +113,9 @@ holds, on ES 7.17 and 8.19, with a page read in one request (`single`) or in `se
 - One ES version up at a time (ports 29271 for 7.17, 29281 for 8.19). Always finish with `down`:
   it removes the containers; nothing else is touched.
 - The data node needs `--data-heap` of RAM (default 8g, `up` only: `up` records it and a reset of the cluster by `run` reuses it); use a smaller one on a small host.
+- Time: the full matrix on ES 8.19 takes about 45 minutes on a laptop, ES 7.17 longer (more failed levels and cluster resets).
+- RAM: the data heap (default 8 GB) + 1 GB of coordinating heap + container overhead + the client; about 11 GB free is recommended with the defaults.
+- Each line of the console log is timestamped (UTC); a run lost to a dead or hung node records the container state and whether its logs show an `OutOfMemoryError` (the `notes` of the report).
 - `load` stores the measured size per document in `results/.large-pages-state.json` (ignored by git),
   which `run` reads back. `run` recreates and reloads the cluster after an out-of-memory, and a
   variant's ladder stops after its first failed level.

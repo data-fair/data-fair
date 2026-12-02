@@ -77,7 +77,8 @@ if (command === 'up') {
     console.log(`${index}: ${rows} rows, ${Math.round(storeBytesPerDoc)} stored bytes per doc`)
   }
 } else {
-  const state = (await readState())[es]
+  const fullState = await readState()
+  const state = fullState[es]
   if (!state) throw new Error(`nothing recorded for ${es}: run up and load first`)
   const variantList = values.variants!.split(',') as Variant[]
   for (const v of variantList) if (!allVariants.includes(v)) throw new Error(`unknown variant ${v}`)
@@ -94,9 +95,15 @@ if (command === 'up') {
         concurrency: numbers(values.concurrency!),
         runs: parseInt(values.runs!),
         dataHeap: state.dataHeap,
+        // a reset reloads the indexes: keep the recomputed sizes for the next `run`
+        onReset: async () => {
+          for (const [bytes, info] of Object.entries(loaded)) state.indexes[bytes] = { rows: info.rows, storeBytesPerDoc: info.storeBytesPerDoc }
+          await writeState(fullState)
+        },
         onCell: cell => {
           cells.push(cell)
-          console.log(`${es} ${rowBytes} ${cell.variant} x${cell.concurrency}: ${cell.runs.map(r => r.outcome).join(',')}`)
+          const runs = cell.runs.map(r => r.outcome + (r.errorType ? ` (${r.errorType})` : '') + (r.deathCause ? ` [${r.deathCause}]` : ''))
+          console.log(`${new Date().toISOString().slice(0, 19)}Z ${es} ${rowBytes} ${cell.variant} x${cell.concurrency}: ${runs.join(', ')}`)
         }
       })
     }

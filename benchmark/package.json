@@ -7,7 +7,7 @@
     "benchmark": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/index.ts",
     "benchmark-csv": "node --expose-gc --experimental-strip-types --disable-warning=ExperimentalWarning src/csv-serialize/bench.ts",
     "large-pages": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/large-pages.ts",
-    "test":"node --test --experimental-strip-types --disable-warning=ExperimentalWarning 'src/**/*.test.ts'"
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@elastic/elasticsearch": "^8.17.1",

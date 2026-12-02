@@ -61,6 +61,8 @@ async function removeContainers (v: EsVersion) {
 
 export async function clusterDown (v: EsVersion): Promise<void> {
   await removeContainers(v)
+  // one version at a time is the rule; a network still used by the other version's containers refuses removal
+  try { await docker(['network', 'rm', NETWORK]) } catch { /* absent or in use */ }
 }
 
 export async function clusterUp (v: EsVersion, opts: { dataHeap?: string } = {}): Promise<void> {

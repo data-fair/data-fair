@@ -7,7 +7,7 @@ export type Sample =
   { t: number, dead: true } |
   { t: number, error: string }
 
-export type NodeSummary = { heapBase: number, heapPeak: number, requestPeak: number, inflightPeak: number, parentPeak: number, trips: number, youngGc: number, oldGc: number, dead: boolean, pollErrors: number }
+export type NodeSummary = { heapBase: number, heapPeak: number, requestPeak: number, inflightPeak: number, parentPeak: number, trips: number, youngGc: number, oldGc: number, dead: boolean, pollErrors: number, samples: number, maxGapMs: number }
 
 type LiveSample = Exclude<Sample, { dead: true } | { error: string }>
 
@@ -15,7 +15,11 @@ export function summarize (samples: Sample[]): NodeSummary {
   const live = samples.filter((s): s is LiveSample => !('dead' in s) && !('error' in s))
   const pollErrors = samples.filter(s => 'error' in s).length
   const dead = samples.some(s => 'dead' in s)
-  if (!live.length) return { heapBase: 0, heapPeak: 0, requestPeak: 0, inflightPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead, pollErrors }
+  // the largest interval between consecutive samples: a sampler starved by a busy client shows here
+  let maxGapMs = 0
+  for (let i = 1; i < samples.length; i++) maxGapMs = Math.max(maxGapMs, samples[i].t - samples[i - 1].t)
+  const count = samples.length
+  if (!live.length) return { heapBase: 0, heapPeak: 0, requestPeak: 0, inflightPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead, pollErrors, samples: count, maxGapMs }
   const first = live[0]
   const last = live[live.length - 1]
   return {
@@ -28,7 +32,9 @@ export function summarize (samples: Sample[]): NodeSummary {
     youngGc: last.youngGc - first.youngGc,
     oldGc: last.oldGc - first.oldGc,
     dead,
-    pollErrors
+    pollErrors,
+    samples: count,
+    maxGapMs
   }
 }
 
@@ -46,12 +52,16 @@ async function poll (base: string, coordId: string, t: number): Promise<LiveSamp
   const res = await esJson(base, 'GET', `/_nodes/${coordId}/stats/jvm,breaker`, undefined, POLL_TIMEOUT_MS)
   const node = res.nodes[coordId]
   const breakers = node.breakers as Record<string, { estimated_size_in_bytes: number, tripped: number }>
+  // a renamed breaker must fail loudly, not read as 0
+  for (const key of ['request', 'parent', 'inflight_requests']) {
+    if (!breakers[key]) throw new Error(`breaker ${key} missing from the node stats`)
+  }
   const gc = node.jvm.gc.collectors
   return {
     t,
     heapUsed: node.jvm.mem.heap_used_in_bytes,
     request: breakers.request.estimated_size_in_bytes,
-    inflight: breakers.inflight_requests?.estimated_size_in_bytes ?? 0,
+    inflight: breakers.inflight_requests.estimated_size_in_bytes,
     parent: breakers.parent.estimated_size_in_bytes,
     tripped: Object.values(breakers).reduce((sum, b) => sum + b.tripped, 0),
     youngGc: gc.young.collection_count,
