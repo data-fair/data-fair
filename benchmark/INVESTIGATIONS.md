@@ -1147,6 +1147,66 @@ agg-popularity 0 ms rows are cache reads, ignore them).
 
 ---
 
+## 17. Large search responses on a coordinating node (2026-12-02)
+
+**Question.** A `/lines` page of 10,000 wide rows (tens of MB, up to 250 MB) is read from
+Elasticsearch in one response. Several of those at once exhaust the heap of a coordinating-only
+node. Does reading a page in hidden `search_after` chunks (the client still sees one page) hold
+more concurrent pages than one big request? Does an ES 7.17 to 8.19 upgrade alone change it?
+
+**Setup.** `benchmark/README.md`, section "Large pages": a throwaway two-node cluster per ES
+version (7.17 and 8.19), the coordinating node on a 1 GB heap, 50,000 synthetic rows of 6 KB
+(60 MB pages) or 25 KB (250 MB pages), pages of 10,000 rows in `_i` order, concurrency
+1/2/4/8/16, 3 runs per cell (the cell's outcome is its worst run), breakers and heap polled every
+50 ms. Variants: `single`; `chunks-500`, `chunks-1000`, `chunks-2000` (rows per chunk); `chunks-bytes`
+(chunk rows from the dataset's indexed size divided by its document count, 16 MB target). Raw
+results: `benchmark/results/large-pages-2026-12-02.md`.
+
+**Results.** Highest concurrency with all runs ok (the ladder stops at 16):
+
+| variant | 7.17, 6 KB rows (60 MB pages) | 7.17, 25 KB (250 MB) | 8.19, 6 KB | 8.19, 25 KB |
+|---|---|---|---|---|
+| single | 8 | 1 | 8 | 2 |
+| chunks-500 | 16 | 16 | 16 | 16 |
+| chunks-1000 | 16 | 16 | 16 | 16 |
+| chunks-2000 | 16 | 8 | 16 | 16 |
+| chunks-bytes | 16 | 16 | 16 | 16 |
+
+- 16 is the top of the ladder: the chunked variants were not pushed to their limit.
+- Latency: at equal concurrency chunked pages are mostly as fast or faster than `single`
+  (7.17, 6 KB: 913 to 613 ms at x1, 2950 to 1922 ms at x8; 8.19, 6 KB: 612 to 429 ms at x1).
+  Exceptions: 8.19 with 25 KB rows at x1, `chunks-bytes` 2215 ms against 1835 ms for `single`
+  (+21 %; `chunks-1000` is faster, 1770 ms), and one `chunks-bytes` cell at x8 on 7.17 with 25 KB
+  rows (13971 ms against 7867 ms for `chunks-1000`, with a poll error: likely noise).
+- On 7.17 the `request` breaker peak of `single` is about 61 MB per concurrent page (61, 122,
+  244, 487 MB): the response buffers being written, counted and never enforced. On 8.19 it stays at
+  0 (the response is written in chunks). The in-flight breaker stayed at 0 everywhere (it is held
+  only while a transport message is decoded, shorter than the 50 ms polling), so the heap peak is
+  the comparable signal.
+- ES 8.19 alone doubles what `single` holds on 250 MB pages (1 to 2) and changes nothing on 60 MB
+  pages (8 to 8). Hidden pagination holds the whole ladder on both versions.
+- Chunk size matters: 50 MB chunks (`chunks-2000` on 25 KB rows) failed at 16 on 7.17; chunks of
+  about 25 MB or less held.
+- The `chunks-bytes` estimator measured raw chunks of 22.1 and 23.7 MB on 7.17, 11.3 and 22.5 MB on
+  8.19: within a factor 1.5 of the 16 MB target, enough to hold the ladder. A dataset can have no
+  indexed size recorded: a fallback chunk size is needed.
+
+**Conclusion.** Against the decision rules set before the runs:
+the upgrade alone does not fix it (8.19 `single` holds 8 and 2, 7.17 chunks hold 16);
+hidden pagination holds clearly more than `single` at no latency cost on 7.17, and stays clearly
+better on 8.19; the rough per-dataset byte estimate is enough, no tuned fixed size is needed.
+Hidden pagination in `/lines`, targeting chunks of about 16 to 25 MB from a per-dataset estimate
+with a fallback size, is worth implementing independently of an ES upgrade. It protects ES only:
+the data-fair process still assembles the whole body, so a ceiling on response size remains an
+open question.
+
+**Caveats.** 1 GB coordinating heap (absolute levels scale with the heap of a real cluster, which
+is larger); synthetic rows; no TLS; single-shard index; 50 ms polling; 3 runs per cell. The 7.17
+phase stalled for hours for unexplained reasons (the run log has no timestamps; a host suspend is
+suspected), the 8.19 phase took 43 minutes.
+
+---
+
 ## Recording results
 
 Harness runs save JSON to `benchmark/results/` tagged with the git commit. When an
