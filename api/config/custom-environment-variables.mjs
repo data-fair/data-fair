@@ -11,6 +11,14 @@ export default {
   tmpDir: 'TMP_DIR',
   filesStorage: 'FILES_STORAGE',
   indicesPrefix: 'INDICES_PREFIX',
+  readBytesBudget: {
+    __name: 'READ_BYTES_BUDGET',
+    __format: 'json'
+  },
+  readBytesMaxPage: {
+    __name: 'READ_BYTES_MAX_PAGE',
+    __format: 'json'
+  },
   s3: {
     region: 'S3_REGION',
     endpoint: 'S3_ENDPOINT',

@@ -11,6 +11,7 @@ import type { LinesSource } from '../routes/lines-source.ts'
 import { createChunkedSource, collectChunks, type OpenChunk, type ChunkedOptions } from './chunked-source.ts'
 import { durationMs } from './chunk-plan.ts'
 import { observeLinesChunks } from './metrics.ts'
+import type { PageBudget } from './read-budget.ts'
 
 export { streamToSource }
 
@@ -65,7 +66,7 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
 
 // The chained read shared by the streamed source and the raw chunks: the request of the buffered `search`
 // (prepareQuery + applyCollapse) and the same chunk options for both.
-const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>) => {
+const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget) => {
   const esQuery = prepareQuery(dataset, query)
   applyCollapse(esQuery, dataset, query)
   const index = aliasName(dataset)
@@ -76,6 +77,7 @@ const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsA
     signal: abortContext.signal,
     mapError,
     onDone: observeLinesChunks,
+    onChunk: budget?.add,
     timed: fn => timedEsCall(abortContext, fn)
   }
   return { open, esQuery, options }
@@ -86,8 +88,8 @@ const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsA
 // by the splitter so no ES response is ever held whole. The pipeline then serializes rows on the fly and
 // sends the assembled body, so chunking the source costs no observable behavior (same Link/ETag/next).
 // Opening the first chunk rejects raw (for the caller's manageESError); later errors go through mapError.
-export const chunkedSearchSource = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>): Promise<LinesSource> => {
-  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, mapError)
+export const chunkedSearchSource = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget): Promise<LinesSource> => {
+  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, mapError, budget)
   return createChunkedSource(open, esQuery, options)
 }
 
@@ -97,7 +99,7 @@ export const chunkedSearchSource = async (client: Client, dataset: any, query: a
 // concatenates their hits (parseRawEsResponses) — no main-thread parse, no structured clone of the page.
 // Same error contract as chunkedSearchSource: opening the first chunk rejects raw, later errors go
 // through mapError.
-export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>): Promise<Buffer[]> => {
-  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, mapError)
+export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget): Promise<Buffer[]> => {
+  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, mapError, budget)
   return collectChunks(open, esQuery, options)
 }

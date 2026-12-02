@@ -1,5 +1,5 @@
 // metrics of the bounded Elasticsearch reads (no #config import: unit-testable)
-import { Counter, Histogram } from 'prom-client'
+import { Counter, Gauge, Histogram } from 'prom-client'
 
 export type EsErrorStatusLabel = '400' | '429' | '499' | '503' | '504' | 'other'
 
@@ -32,4 +32,25 @@ const linesChunksHistogram = new Histogram({
 
 export const observeLinesChunks = (chunks: number): void => {
   linesChunksHistogram.observe(chunks)
+}
+
+// the bytes budget of the process (read-budget.ts): bytes held by the /lines pages in progress, and the
+// pages it refused (not ES errors: never counted in df_es_errors_total)
+let readBytesHeld = (): number => 0
+export const collectReadBytesHeld = (held: () => number): void => { readBytesHeld = held }
+// eslint-disable-next-line no-new
+new Gauge({
+  name: 'df_read_bytes_held',
+  help: 'ES bytes held by the /lines pages in progress in this process',
+  collect () { this.set(readBytesHeld()) }
+})
+
+const readBytesRefusedCounter = new Counter({
+  name: 'df_read_bytes_refused_total',
+  help: '/lines pages refused by the bytes budget of the process (budget) or by their own cap (page)',
+  labelNames: ['reason']
+})
+
+export const countReadBytesRefused = (reason: 'budget' | 'page'): void => {
+  readBytesRefusedCounter.inc({ reason })
 }

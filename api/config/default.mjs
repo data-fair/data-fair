@@ -122,6 +122,8 @@ export default {
     }
   },
   indicesPrefix: 'dataset-' + (process.env.NODE_ENV || 'development'),
+  readBytesBudget: null, // bytes of ES responses held by the /lines pages in progress in a process, 503 beyond; null = half the memory of the container (or host)
+  readBytesMaxPage: null, // bytes of ES responses of a single /lines page, 400 beyond; null = half the readBytesBudget
   info: {
     termsOfService: '',
     contact: {

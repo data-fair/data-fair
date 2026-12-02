@@ -22,6 +22,8 @@
     "mongo",
     "elasticsearch",
     "indicesPrefix",
+    "readBytesBudget",
+    "readBytesMaxPage",
     "defaultLimits",
     "worker",
     "secretKeys",
@@ -267,6 +269,12 @@
     },
     "indicesPrefix": {
       "type": "string"
+    },
+    "readBytesBudget": {
+      "type": ["number", "null"]
+    },
+    "readBytesMaxPage": {
+      "type": ["number", "null"]
     },
     "info": {
       "type": "object",

@@ -17,6 +17,7 @@ import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
 import applicationKey from '../../misc/utils/application-key.ts'
 import * as esUtils from '../es/index.ts'
 import { reqEsAbortContext } from '../es/abort.ts'
+import { pageBudget } from '../es/read-budget.ts'
 import { getFlatten } from '../utils/flatten.ts'
 import * as geo from '../utils/geo.ts'
 import * as tiles from '../utils/tiles.ts'
@@ -37,11 +38,12 @@ import * as agentText from '../utils/agent-text.ts'
 // The raw chunk reads (searchRawChunks) map a later chunk's error inside the call through manageESError
 // (their mapError), and that call sits in a manageESError catch for the first chunk's raw error: what
 // mapError produced is remembered so that catch rethrows it as is, instead of mapping (and counting) it twice.
+// A refusal of the bytes budget (marked readBudget) is not an ES error: rethrown as is too.
 const mappedESErrors = new WeakSet<object>()
 const mapChunkESError = (req: Request, err: unknown): Promise<never> =>
   manageESError(req, err).catch((mapped) => { mappedESErrors.add(mapped); throw mapped })
 const manageRawESError = (req: Request, err: any): Promise<never> =>
-  mappedESErrors.has(err) ? Promise.reject(err) : manageESError(req, err)
+  mappedESErrors.has(err) || err?.readBudget ? Promise.reject(err) : manageESError(req, err)
 
 // Formats that consume a streamed ES source (serialize row-by-row, then send the assembled body). json/csv
 // and geojson qualify: each hit maps independently to output (geojson's bbox is a separate agg). shp still
@@ -87,6 +89,8 @@ const readLines: RequestHandler = async (req, res) => {
   // abort the underlying ES search(es) if the http client goes away + bound them with a read-side
   // requestTimeout (also stored on req.esAbortContext, picked up by countWithCache)
   const esAbortContext = esUtils.createEsRequestOptions(req, res)
+  // bytes of the chunked ES reads of this page, held in the process budget until the response closes
+  const budget = pageBudget(res)
 
   // if the output format is geo make sure geoshape is present
   // also manage a default content for geo tiles
@@ -261,9 +265,10 @@ const readLines: RequestHandler = async (req, res) => {
   let streamedSource: LinesSource | undefined
   const esSearchStart = Date.now()
   if (eligible) {
+    budget.admit()
     try {
       observe.readLinesMode(req, 'streamed')
-      streamedSource = await esUtils.chunkedSearchSource(req.app.get('es'), dataset, query, esAbortContext, err => manageESError(req, err))
+      streamedSource = await esUtils.chunkedSearchSource(req.app.get('es'), dataset, query, esAbortContext, err => manageESError(req, err), budget)
     } catch (err) {
       await manageESError(req, err)
     }
@@ -276,10 +281,11 @@ const readLines: RequestHandler = async (req, res) => {
     // so routing it here would leak the raw stored URL. It falls through to search() below, which rewrites.
     // bbox (a separate aggregation the worker appends to the geojson) is independent of the hits, so the
     // two ES round trips run concurrently.
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
       ;[rawShpBuffers, rawShpBbox] = await Promise.all([
-        esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err)),
+        esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget),
         esUtils.bboxAgg(dataset, { ...query }, undefined, undefined, esAbortContext).then((r: any) => r.bbox)
       ])
     } catch (err) {
@@ -290,9 +296,10 @@ const readLines: RequestHandler = async (req, res) => {
     // serializes the whole page to WKT off the main thread (~220ms of sync CPU for a 10k-polygon page).
     // wkt outputs only geometries (select is forced to _geoshape), so the _attachment_url rewrite that
     // forces shp's buffered fallback cannot occur — every wkt request takes this path.
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawWktBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err))
+      rawWktBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget)
     } catch (err) {
       await manageRawESError(req, err)
     }
@@ -300,9 +307,10 @@ const readLines: RequestHandler = async (req, res) => {
     // Zero-copy sheet path: the sheet worker parses the raw bytes and runs the per-hit preparation
     // in-worker (ctx.rewriteAttachmentUrl reproduces search()'s _attachment_url rewrite — the same
     // shared-function contract the streamed json/csv/geojson modes rely on), so no fallback is needed.
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err))
+      rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget)
     } catch (err) {
       await manageRawESError(req, err)
     }
@@ -315,9 +323,10 @@ const readLines: RequestHandler = async (req, res) => {
     // (publicUrl→publicBaseUrl + virtual fixup) but the raw worker path has no config/publicBaseUrl to do so,
     // so routing it here would leak the raw stored URL. The default tile select excludes `_`-prefixed keys,
     // so this only matters when a caller opts in — rare, and kept correct by falling through to search().
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err))
+      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err), budget)
     } catch (err) {
       await manageRawESError(req, err)
     }
