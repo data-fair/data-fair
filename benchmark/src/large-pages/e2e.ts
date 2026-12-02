@@ -4,6 +4,10 @@
 import type { AxiosInstance } from 'axios'
 import { esJson } from './es-http.ts'
 import { generateRow } from './rows.ts'
+import { coordNodeId } from './cluster.ts'
+import { containerEvidence, median } from './run.ts'
+import { startSampler, summarize } from './sampler.ts'
+import type { NodeSummary } from './sampler.ts'
 
 // N = coordination heap × the share given to responses / (processes × k × bytes of a chunk)
 export function modelConnections (opts: { coordHeapBytes: number, budgetShare: number, k: number, chunkBytes: number, processes: number }): number {
@@ -18,6 +22,26 @@ export function kEstimates (opts: { requestBreakerPeak: number, heapBase: number
 
 export type E2ePage = { status: number, bytes: number, ms: number, error?: string }
 export type E2eOutcome = 'ok' | 'timeouts' | 'shed' | 'refusals' | 'errors' | 'OOM' | 'df-oom'
+
+// one run of a ladder level: pages by status (0: no status), latency of the 200s, data-fair's pool and
+// chunks, the coordination node's peaks, k (below the cap only), CPU of both sides
+export type E2eRun = {
+  outcome: E2eOutcome
+  statuses: Record<string, number>
+  msMedian: number
+  msP95: number
+  runningPeak: number
+  queuedPeak: number
+  chunksPerPage: number
+  heapPeakMb: number
+  requestPeakMb: number
+  k?: { breaker: number, heap: number }
+  dfCpuS: number
+  loopLagMs: number
+  coordCpuS: number
+  note?: string
+}
+export type E2eCell = { label: string, rowBytes: number, size: number, format: string, concurrency: number, runs: E2eRun[] }
 
 // 504 (deadline), 503 (bytes budget) and 429 (ES pressure) are page outcomes, anything else an error
 export function e2eOutcome (pages: E2ePage[], coordDead: boolean, dfAlive: boolean): E2eOutcome {
@@ -84,6 +108,47 @@ export function diffMetrics (before: E2eMetrics, after: E2eMetrics): E2eMetrics 
   }
 }
 
+const MiB = 1024 ** 2
+
+// nearest rank
+export function p95 (values: number[]): number {
+  if (!values.length) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.ceil(0.95 * sorted.length) - 1]
+}
+
+export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, node: NodeSummary, coordCpuMs: number, coordDead: boolean, dfAlive: boolean, chunkBytes: number }): E2eRun {
+  const { pages, metrics, node } = opts
+  const statuses: Record<string, number> = {}
+  for (const p of pages) statuses[p.status] = (statuses[p.status] ?? 0) + 1
+  const okMs = pages.filter(p => p.status === 200).map(p => p.ms)
+  const pools = Object.values(metrics.poolPeak)
+  const runningPeak = Math.max(0, ...pools.map(p => p.running))
+  const queuedPeak = Math.max(0, ...pools.map(p => p.queued))
+  const errors: Record<string, number> = {}
+  for (const p of pages) if (p.error) errors[p.error] = (errors[p.error] ?? 0) + 1
+  const note = Object.entries(errors).map(([e, n]) => `${e} x${n}`).join(', ')
+  return {
+    outcome: e2eOutcome(pages, opts.coordDead, opts.dfAlive),
+    statuses,
+    msMedian: median(okMs),
+    msP95: p95(okMs),
+    runningPeak,
+    queuedPeak,
+    chunksPerPage: metrics.chunksCount ? metrics.chunksSum / metrics.chunksCount : 0,
+    heapPeakMb: node.heapPeak / MiB,
+    requestPeakMb: node.requestPeak / MiB,
+    // k is read where every running request had its connection: once requests queue, the pool caps it
+    k: queuedPeak === 0 && runningPeak > 0
+      ? kEstimates({ requestBreakerPeak: node.requestPeak, heapBase: node.heapBase, heapPeak: node.heapPeak, runningPeak, chunkBytes: opts.chunkBytes })
+      : undefined,
+    dfCpuS: metrics.cpuSeconds,
+    loopLagMs: metrics.eventLoopLagP99 * 1000,
+    coordCpuS: opts.coordCpuMs / 1000,
+    ...(note ? { note } : {})
+  }
+}
+
 // ---- seeding and reading through data-fair ----
 
 export function e2eDatasetId (rowBytes: number): string {
@@ -120,8 +185,16 @@ export async function seedE2e (ax: AxiosInstance, rowBytes: number, rows: number
       throw err
     }
   }
+  // the lines are read too: a recreated cluster lost the index while mongo still counts the rows
+  const indexed = async () => {
+    try {
+      return (await ax.get(`/api/v1/datasets/${id}/lines`, { params: { size: 0 } })).data.total as number
+    } catch {
+      return -1
+    }
+  }
   const existing = await count()
-  if (existing?.status === 'finalized' && existing.count === rows) {
+  if (existing?.status === 'finalized' && existing.count === rows && await indexed() === rows) {
     log(`${id} already has ${rows} rows`)
     return id
   }
@@ -177,6 +250,69 @@ export async function scrapeMetrics (observerUrl: string): Promise<E2eMetrics> {
   const res = await fetch(`${observerUrl}/metrics`, { signal: AbortSignal.timeout(10_000) })
   if (!res.ok) throw new Error(`${observerUrl}/metrics answered ${res.status}`)
   return parseMetrics(await res.text())
+}
+
+async function alive (apiBase: string): Promise<boolean> {
+  try {
+    return (await fetch(`${apiBase}/api/v1/ping`, { signal: AbortSignal.timeout(10_000) })).ok
+  } catch {
+    return false
+  }
+}
+
+export type LadderOptions = {
+  ax: any // the setup.ts instance: its interceptor re-logs on 401, its cookie jar gives the session cookie
+  apiBase: string
+  observerUrl: string
+  esUrl: string
+  coordContainer: string
+  label: string
+  rowBytes: number
+  size: number
+  format: string
+  concurrency: number[]
+  runs: number
+  chunkBytes: number
+  onCell: (cell: E2eCell) => void
+}
+
+const PAGE_TIMEOUT_MS = 90_000
+
+// The ladder of one dataset. Stops after a level where the coordination node or data-fair died:
+// a coordination OOM leaves the cluster to recreate (`down`, `up`, then `e2e-seed` again).
+export async function runE2eLadder (opts: LadderOptions): Promise<E2eCell[]> {
+  const id = e2eDatasetId(opts.rowBytes)
+  const url = `${opts.apiBase}/api/v1/datasets/${id}/lines?size=${opts.size}&format=${opts.format}`
+  const coordId = await coordNodeId(opts.esUrl)
+  const cells: E2eCell[] = []
+  for (const level of opts.concurrency) {
+    const cell: E2eCell = { label: opts.label, rowBytes: opts.rowBytes, size: opts.size, format: opts.format, concurrency: level, runs: [] }
+    let dead = false
+    for (let r = 0; r < opts.runs && !dead; r++) {
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      // a cheap authenticated call first: the setup interceptor renews an expired session
+      await opts.ax.get(`/api/v1/datasets/${id}`)
+      const cookie = opts.ax.cookieJar.getCookieStringSync(opts.apiBase)
+      // the only scrapes of this process: df_es_pool_peak resets on collect
+      const before = await scrapeMetrics(opts.observerUrl)
+      const cpuBefore = await coordCpuMillis(opts.esUrl, coordId)
+      const sampler = startSampler(opts.esUrl, coordId)
+      const pages = await Promise.all(Array.from({ length: level }, () => fetchE2ePage(url, cookie, PAGE_TIMEOUT_MS)))
+      const node = summarize(await sampler.stop())
+      const coord = await containerEvidence(opts.coordContainer)
+      const coordDead = !coord.running || coord.oomKilled || coord.oomInLogs
+      const dfAlive = await alive(opts.apiBase)
+      const after = dfAlive ? await scrapeMetrics(opts.observerUrl) : before
+      const cpuAfter = coordDead ? cpuBefore : await coordCpuMillis(opts.esUrl, coordId)
+      const run = e2eRunRecord({ pages, metrics: diffMetrics(before, after), node, coordCpuMs: cpuAfter - cpuBefore, coordDead, dfAlive, chunkBytes: opts.chunkBytes })
+      cell.runs.push(run)
+      dead = run.outcome === 'OOM' || run.outcome === 'df-oom'
+    }
+    cells.push(cell)
+    opts.onCell(cell)
+    if (dead) break
+  }
+  return cells
 }
 
 export const log = (line: string) => console.log(`${new Date().toISOString().slice(0, 19)}Z ${line}`)

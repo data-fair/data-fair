@@ -121,6 +121,29 @@ holds, on ES 7.17 and 8.19, with a page read in one request (`single`) or in `se
   variant's ladder stops after its first failed level.
 - Results are appended to `results/large-pages-<date>.md`.
 
+### End to end
+
+The same pages read through data-fair itself (hidden pagination, connection cap, bytes budget): a
+dedicated data-fair process (`NODE_ENV=benchmark`, its own mongo db, its own api and observer ports)
+pointed at the benchmark cluster with `ES_NODES=["http://localhost:29271"]`, `ES_OPTIONS` (the
+connection cap), `ES_CHUNK_BYTES` and `READ_BYTES_BUDGET`. Start it with `npm run dev-benchmark-prof`
+(no nodemon) next to the dev environment, which keeps running; it is ready when `/api/v1/ping` answers.
+
+    BENCHMARK_URL=http://<DEV_HOST>:<api port> npm --prefix benchmark run large-pages -- e2e-seed --es=7.17 --row-bytes=25000 --rows=20000
+    BENCHMARK_URL=http://<DEV_HOST>:<api port> E2E_OBSERVER_URL=http://localhost:<observer port> \
+      npm --prefix benchmark run large-pages -- e2e-run --es=7.17 --row-bytes=25000 --concurrency=16,32,64,128 --runs=3 \
+      [--size=10000] [--format=json] --label=<connections> --budget=<READ_BYTES_BUDGET>
+
+- `e2e-seed` creates the REST datasets `lp-e2e-<size>` (history off) from the same rows, without their
+  `_` keys; it skips a dataset that already has its rows indexed.
+- Each run scrapes the process's `/metrics` just before and just after (nothing else may scrape it:
+  `df_es_pool_peak` resets on collect), samples the coordination node, reads N identical pages, then
+  checks the coordination container and the process. Outcomes: `ok`, `timeouts` (504), `shed` (503,
+  the bytes budget), `refusals` (429), `errors`, `OOM` (coordination node), `df-oom` (the process died).
+  The ladder stops after `OOM` or `df-oom`; after an `OOM`, recreate the cluster (`down`, `up`) and seed again.
+- RAM: the cluster's (above) plus the process's baseline (~1 GB) plus `READ_BYTES_BUDGET`.
+- Results are appended to `results/large-pages-e2e-<date>.md`, and the raw cells to `.jsonl` beside it.
+
 ## Results
 
 Experiment and throughput results print to the console and are saved as JSON in

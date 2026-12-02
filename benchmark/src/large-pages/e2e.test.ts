@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { diffMetrics, e2eDatasetId, e2eOutcome, e2eSchema, fetchE2ePage, kEstimates, modelConnections, parseMetrics, stripInternal } from './e2e.ts'
+import { diffMetrics, e2eDatasetId, e2eOutcome, e2eRunRecord, e2eSchema, fetchE2ePage, kEstimates, modelConnections, parseMetrics, stripInternal } from './e2e.ts'
 import type { E2ePage } from './e2e.ts'
 import { generateRow } from './rows.ts'
 
@@ -122,6 +122,26 @@ test('fetchE2ePage counts the body, keeps the status, sends the cookie, reports 
   const refused = await fetchE2ePage(`${base}/ok`, '', 2000)
   assert.equal(refused.status, 0)
   assert.equal(refused.error, 'ECONNREFUSED')
+})
+
+const node = { heapBase: 200 * MB, heapPeak: 840 * MB, requestPeak: 320 * MB, inflightPeak: 0, parentPeak: 0, trips: 0, youngGc: 0, oldGc: 0, dead: false, pollErrors: 0, samples: 40, maxGapMs: 60 }
+const metrics = (running: number, queued: number) => ({ ...parseMetrics(''), poolPeak: { 'http://localhost:29271/': { running, queued } }, chunksSum: 32, chunksCount: 2, cpuSeconds: 9.4, eventLoopLagP99: 0.035 })
+
+test('e2eRunRecord summarizes the pages, the pool, the chunks, the node and k below the cap', () => {
+  const pages: E2ePage[] = [...Array.from({ length: 18 }, (_, i) => ({ status: 200, bytes: 1, ms: 1000 + i * 100 })), t504, { status: 0, bytes: 0, ms: 5, error: 'ECONNRESET' }]
+  const r = e2eRunRecord({ pages, metrics: metrics(10, 0), node, coordCpuMs: 4200, coordDead: false, dfAlive: true, chunkBytes: 16 * MB })
+  assert.equal(r.outcome, 'errors')
+  assert.deepEqual(r.statuses, { 200: 18, 504: 1, 0: 1 })
+  assert.equal(r.msMedian, 1850)
+  assert.equal(r.msP95, 2700)
+  assert.deepEqual([r.runningPeak, r.queuedPeak, r.chunksPerPage, r.heapPeakMb, r.requestPeakMb], [10, 0, 16, 840, 320])
+  assert.deepEqual(r.k, { breaker: 2, heap: 4 })
+  assert.deepEqual([r.dfCpuS, r.loopLagMs, r.coordCpuS], [9.4, 35, 4.2])
+  assert.equal(r.note, 'ECONNRESET x1')
+})
+
+test('e2eRunRecord gives no k once requests queue', () => {
+  assert.equal(e2eRunRecord({ pages: [ok], metrics: metrics(18, 4), node, coordCpuMs: 0, coordDead: false, dfAlive: true, chunkBytes: 16 * MB }).k, undefined)
 })
 
 test('e2eDatasetId names the datasets by row size', () => {

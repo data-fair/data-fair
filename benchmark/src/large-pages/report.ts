@@ -2,6 +2,7 @@
 
 import type { Cell, RunResult } from './run.ts'
 import { median } from './run.ts'
+import type { E2eCell } from './e2e.ts'
 
 const SEVERITY: RunResult['outcome'][] = ['ok', 'error', '429', 'OOM', 'data-node']
 
@@ -70,5 +71,34 @@ export function renderMarkdown (cells: Cell[], meta: { commit: string, date: str
     const max = maxConcurrencyOk(group)
     out.push('Max concurrency with all runs ok: ' + (Object.keys(max).length ? Object.entries(max).map(([k, v]) => `${k.split('/').pop()} ${v}`).join(', ') : 'none'), '')
   }
+  return out.join('\n')
+}
+
+// End to end: one row per ladder level; statuses are summed over the runs, peaks are maxima, the rest medians
+export function renderE2eMarkdown (cells: E2eCell[], meta: { commit: string, date: string, budgetBytes: number }): string {
+  const out: string[] = [
+    `# Large pages end to end, ${meta.date} (data-fair ${meta.commit}, READ_BYTES_BUDGET ${mb(meta.budgetBytes)} MB)`,
+    '',
+    'Pages read through data-fair. Outcomes per run; pages by status (other: any other status or no answer); latency of the 200s; `df_es_pool_peak` running/queued; ES requests per page (`df_lines_chunks`); coordination heap and `request` breaker peaks; `k` only where nothing queued; data-fair CPU (`process_cpu_seconds_total` delta), its event-loop lag p99, the coordination node CPU delta.',
+    '',
+    '| label | row KB | size | format | concurrency | outcomes | 200/504/503/429/other | ms median | ms p95 | pool running/queued | chunks per page | coord heap peak MB | request breaker peak MB | k breaker/heap | df CPU s | loop lag p99 ms | coord CPU s |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'
+  ]
+  const notes: string[] = []
+  for (const c of cells) {
+    const runs = c.runs
+    const sum = (s: string) => runs.reduce((n, r) => n + (r.statuses[s] ?? 0), 0)
+    const known = ['200', '504', '503', '429']
+    const other = runs.reduce((n, r) => n + Object.entries(r.statuses).filter(([s]) => !known.includes(s)).reduce((m, [, v]) => m + v, 0), 0)
+    const max = (f: (r: typeof runs[number]) => number) => Math.max(0, ...runs.map(f))
+    const med = (f: (r: typeof runs[number]) => number) => median(runs.map(f))
+    const withK = runs.filter(r => r.k)
+    const k = withK.length ? `${median(withK.map(r => r.k!.breaker)).toFixed(1)}/${median(withK.map(r => r.k!.heap)).toFixed(1)}` : '-'
+    const ms = (v: number) => v ? String(Math.round(v)) : '-'
+    for (const [i, r] of runs.entries()) if (r.note) notes.push(`${c.label} ${c.rowBytes} x${c.concurrency} run ${i + 1}: ${r.note}`)
+    out.push(`| ${c.label} | ${Math.round(c.rowBytes / 1000)} | ${c.size} | ${c.format} | ${c.concurrency} | ${runs.map(r => r.outcome).join(', ')} | ${known.map(sum).join('/')}/${other} | ${ms(med(r => r.msMedian))} | ${ms(max(r => r.msP95))} | ${max(r => r.runningPeak)}/${max(r => r.queuedPeak)} | ${med(r => r.chunksPerPage).toFixed(1)} | ${Math.round(max(r => r.heapPeakMb))} | ${Math.round(max(r => r.requestPeakMb))} | ${k} | ${med(r => r.dfCpuS).toFixed(1)} | ${Math.round(max(r => r.loopLagMs))} | ${med(r => r.coordCpuS).toFixed(1)} |`)
+  }
+  out.push('')
+  for (const n of notes) out.push(`- ${n}`)
   return out.join('\n')
 }

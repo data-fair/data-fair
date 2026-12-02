@@ -1,8 +1,39 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderMarkdown, maxConcurrencyOk } from './report.ts'
+import { renderE2eMarkdown, renderMarkdown, maxConcurrencyOk } from './report.ts'
 import type { Cell, RunResult } from './run.ts'
 import type { Variant } from './variants.ts'
+import type { E2eCell, E2eRun } from './e2e.ts'
+
+const e2eRun = (over: Partial<E2eRun>): E2eRun => ({
+  outcome: 'ok',
+  statuses: { 200: 16 },
+  msMedian: 2400,
+  msP95: 3100,
+  runningPeak: 16,
+  queuedPeak: 0,
+  chunksPerPage: 15.6,
+  heapPeakMb: 700,
+  requestPeakMb: 512,
+  k: { breaker: 2, heap: 2.6 },
+  dfCpuS: 9.4,
+  loopLagMs: 35,
+  coordCpuS: 4.2,
+  ...over
+})
+
+test('renderE2eMarkdown shows the page outcomes, pool, chunks, node peaks and k below the cap only', () => {
+  const cells: E2eCell[] = [
+    { label: '18', rowBytes: 25000, size: 10000, format: 'json', concurrency: 16, runs: [e2eRun({})] },
+    { label: '18', rowBytes: 25000, size: 10000, format: 'json', concurrency: 32, runs: [e2eRun({ outcome: 'timeouts', statuses: { 200: 20, 504: 12 }, runningPeak: 18, queuedPeak: 12, k: undefined })] }
+  ]
+  const md = renderE2eMarkdown(cells, { commit: 'abc1234', date: '2026-12-02', budgetBytes: 4e9 })
+  assert.match(md, /abc1234/)
+  assert.match(md, /READ_BYTES_BUDGET 4000 MB/)
+  assert.match(md, /\| label \| row KB \| size \| format \| concurrency \| outcomes \| 200\/504\/503\/429\/other \| ms median \| ms p95 \| pool running\/queued \| chunks per page \| coord heap peak MB \| request breaker peak MB \| k breaker\/heap \| df CPU s \| loop lag p99 ms \| coord CPU s \|/)
+  assert.match(md, /\| 18 \| 25 \| 10000 \| json \| 16 \| ok \| 16\/0\/0\/0\/0 \| 2400 \| 3100 \| 16\/0 \| 15\.6 \| 700 \| 512 \| 2\.0\/2\.6 \| 9\.4 \| 35 \| 4\.2 \|/)
+  assert.match(md, /\| 18 \| 25 \| 10000 \| json \| 32 \| timeouts \| 20\/12\/0\/0\/0 \| 2400 \| 3100 \| 18\/12 \| 15\.6 \| 700 \| 512 \| - \|/)
+})
 
 const node = { heapBase: 1, heapPeak: 300e6, requestPeak: 120e6, inflightPeak: 80e6, parentPeak: 0, trips: 0, youngGc: 3, oldGc: 0, dead: false, pollErrors: 0, samples: 40, maxGapMs: 120 }
 const cell = (variant: Variant, concurrency: number, outcome: RunResult['outcome']): Cell => ({
