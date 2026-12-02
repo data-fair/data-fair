@@ -54,9 +54,13 @@ queue-full guard tore down every later response. `res.endParts` therefore drops 
 the slot) on any residual synchronous throw (e.g. the queue-full teardown returns an already-destroyed
 stream). Pinned by `rate-limiting-end-parts.unit.spec.ts`, which drives the real middleware.
 
-Peak drops to ~1× the payload at assembly time (bounded per request by `maxPageSize`), decaying during
-the send. Going lower would require true output streaming, i.e. giving up the response contract — the
-deliberate trade is to stop at ~1×.
+Peak drops to ~1× the payload at assembly time, decaying during the send. Going lower would require true
+output streaming, i.e. giving up the response contract — the deliberate trade is to stop at ~1×. That ~1×
+is not left to `maxPageSize` alone: the ES bytes of the pages in progress are counted against a per-process
+budget (see "The bytes budget" below), so the sum over concurrent requests is bounded too. The budget counts
+the **ES response bytes read** (what the hits cost on the wire, the unit the chunks are planned in), not the
+heap those bytes become once parsed and serialized, nor the assembled output parts: it is a proportional
+guard calibrated against the process memory, not an exact accounting.
 
 Because the buffered↔streamed choice cannot change any client-visible output, it was first shipped behind a
 flag (`experimental.streamReadLines`, with a non-prod `?_stream=true` opt-in for tests) so the rollout could
@@ -93,6 +97,71 @@ caught a real bug static review missed — `_attachment_url` must be rewritten a
 `prepareResultItem`, before derived fields (thumbnails) consume it — and was removed with the flag once
 streaming became the only mode.
 
+## Hidden pagination
+
+A page of 10000 rows of a wide dataset can weigh hundreds of MB as one ES response, held by the
+coordinating node, the transport and the process at once, and a few such concurrent requests were enough to
+saturate memory. The API still serves one page per request (same `Link`, `next`, ETag: the contract above is
+untouched), but reads it from ES in **chunks of bounded byte size** chained behind the scenes
+(`es/chunked-source.ts`, planning in the config-free `es/chunk-plan.ts`):
+
+- **The chunk rule.** The first chunk is `min(1000, size)` rows, which is also the whole read for any page
+  of 1000 rows or fewer: those take exactly one request, as before. Each next chunk is sized from the bytes
+  per row measured on the previous one, to weigh about `elasticsearch.chunkBytes` (`ES_CHUNK_BYTES`, 16 MiB
+  by default), never fewer than 100 rows nor more than the rows left. Chunks chain with `search_after` (the
+  last hit's `sort`). They stop when the page is complete or a chunk returns fewer rows than asked.
+- **Only the first chunk carries the envelope.** Later chunks are sent with `track_total_hits: false` and
+  without `aggs`; `total`, aggregations and the rest of the envelope come from the first one.
+- **Collapse is the exception.** ES 7.17 refuses `collapse` with `search_after` unless the sort is the
+  collapse field alone ("Cannot use [collapse] in conjunction with [search_after] unless the search is sorted
+  on the same field"), and `/lines` always adds a tie-breaker to the sort. A collapsed query therefore chains
+  by offset from the start of the page (`from = pageFrom + rowsRead`), which stays within `maxPageSize`
+  because `from + size` already does for the page.
+- **One deadline per page.** `searchTimeout` bounds the whole page, not each chunk: a timer aborts the chunk
+  in progress (its response stream is destroyed, body read included), and each chunk request gets what
+  remains of the deadline as its ES `timeout` and `requestTimeout`. Requests queued behind the connection
+  cap (load-management.md §5) spend that same deadline. An expired deadline is a `504`, like a slow
+  single request. Reads have `maxRetries: 0`.
+- **Errors.** The first chunk is opened before the source is returned, so its failure is an ordinary error
+  of the call, mapped by `manageESError`. Later chunks fail while the pipeline consumes hits, outside that
+  mapping, so the source maps them itself (`mapError`): an ES error keeps its status, the deadline is a
+  `504`, a client abort a quiet `499`. A refusal of the budget stops the chain and is rethrown as is. As
+  everywhere on this path, nothing is written before the body is complete, so the client sees a clean
+  error, never a truncated page.
+- **Consistency without a point-in-time.** Each chunk sees the index as it is when it runs, exactly like a
+  client following `next` today: a write between two chunks can shift rows (one shown twice or missed).
+  Accepted rather than holding a point-in-time search context per request.
+- **The workers get chunk lists.** The formats rendered by a worker from raw bytes (tiles, shp, wkt,
+  xlsx/ods) read through `searchRawChunks`, which returns one decoded response per chunk; each buffer is
+  transferred as is and the worker parses them and concatenates their hits (`parseRawEsResponses`). The
+  first response is kept whole for `hits.total`, aggregations and the pagination values, the next ones
+  contribute only their hits. No buffer is ever concatenated with another on the main thread.
+- **Other readers.** `iterHits` (`es/iter-hits.ts`) and the ODS export loop, which page through ES with
+  `search_after` themselves, size each request the same way (`iterRequestSize`: the first at their maximum,
+  then from the previous response's bytes per row) through `searchBuffered`.
+
+The slow-query hint of `/lines` (`buildQueryHints`, from `esSearchDurationMs`) measures the time until the
+source is returned, so for a chunked page it covers **the opening of the first chunk only**, not the whole
+read: a page slow on its later chunks does not trigger the hint.
+
+### The bytes budget
+
+`es/read-budget.ts` holds one counter per process: the ES bytes read by the pages in progress, added chunk
+by chunk and released when the response closes (sent, failed or abandoned). It never waits; it refuses:
+
+- over the **process budget** (`readBytesBudget`, `READ_BYTES_BUDGET`): `503` with `Retry-After: 10`. The
+  check runs at admission, before the first chunk (a saturated process opens no ES request), and again as
+  each chunk is counted;
+- over the **per-page cap** (`readBytesMaxPage`, `READ_BYTES_MAX_PAGE`, half the budget by default): `400`,
+  since a retry of the same request would fail identically; the message tells the client to ask fewer
+  lines or fewer columns.
+
+By default the budget is half of the memory the process may use: the cgroup limit when there is one, else the
+host's memory (`process.constrainedMemory()` reports 0 or a huge value when unconstrained, so it is capped by
+`os.totalmem()`). The refusals are not ES errors: they are marked `readBudget`, bypass `manageESError` and
+are counted by `df_read_bytes_refused_total{reason="budget"|"page"}`, not by `df_es_errors_total`. The right
+values for a deployment come from its capacity model, not from this document.
+
 ## Per-format routing
 
 - **json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
@@ -102,7 +171,7 @@ streaming became the only mode.
   on, byte-identical). These render/serialize whole pages, so the main thread used to parse ES and either
   run the serialization itself (wkt: one monolithic `geojsonToWKT`, ~220ms at 10k polygons) or
   structured-clone a big object graph across the thread boundary (tiles/shp: the geojson; sheets: the
-  prepared rows array, 38–234ms at 10k rows). Now `searchRaw` keeps the raw bytes and transfers the
+  prepared rows array, 38–234ms at 10k rows). Now `searchRawChunks` keeps the raw bytes (one buffer per chunk, see below) and transfers the
   Buffer's own ArrayBuffer (`utils/worker-transfer.ts`; copy only for small pooled buffers), and the worker
   wraps the transferred bytes without copying — the main thread does no parse, no per-row prep and no
   clone. Two flavors of the `_attachment_url` question: shp/tiles are *gated off* requests selecting it
@@ -141,19 +210,22 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 
 ## Key modules
 
-`es/hits-splitter.ts` · `es/hits-stream.ts` · `es/search-stream.ts` (one `openSearchStream` shared by
-`searchStream`/`searchRaw`) · `routes/lines-source.ts` · `routes/lines-pipeline.ts` ·
+`es/hits-splitter.ts` · `es/hits-stream.ts` · `es/search-stream.ts` (`openEsSearch`, the one low-level opener, shared by
+`chunkedSearchSource`, `searchRawChunks` and `iterHits`'s `searchBuffered`) · `es/chunked-source.ts` ·
+`es/chunk-plan.ts` · `es/read-budget.ts` · `es/iter-hits.ts` · `es/metrics.ts` · `es/pool-metrics.ts` · `routes/lines-source.ts` · `routes/lines-pipeline.ts` ·
 `routes/lines-body.ts` · `utils/worker-transfer.ts` · `routes/read.ts` (`readLines` mode selection).
 
 ## Monitoring
 
-Two Prometheus metrics (`misc/utils/observe.ts`) track detailed `/lines` usage — how much traffic actually
+Two Prometheus metrics (`misc/utils/observe.ts`), plus the chunk and budget signals listed after them and in load-management.md §7, track detailed `/lines` usage — how much traffic actually
 goes through an optimized path, per format, in requests and in bytes:
 
 - `df_read_lines_total{format, mode, status}` — request counter. `format` is normalized to a bounded set
   (`json`/`csv`/`geojson`/`xlsx`/`ods`/`wkt`/`shp`/`pbf`/`other`); `mode` is the **outcome** of mode
   selection: `streamed` (asStream source), `raw-worker` (zero-copy tile/shp), `cache` (vt-cache hit, no ES
   query), `buffered` (the non-optimized baseline); `status` is the class (`2xx`…`5xx`).
+- `df_lines_chunks` — histogram of the number of ES chunks read per chunked page (1 for any page of 1000 rows
+  or fewer, observed when the chain completes), the direct view of how many pages are actually large.
 - `df_read_lines_bytes{format, mode}` — histogram of successful response body sizes (Content-Length set by
   `res.send`), buckets 10 KB → 50 MB with a 500 KB edge (the once-considered streaming threshold), so the
   share of large reads — the population the streamed source exists for — is directly visible.

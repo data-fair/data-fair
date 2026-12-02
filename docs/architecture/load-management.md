@@ -163,7 +163,7 @@ so a throttled client is told what to change, not just that it was throttled.
 - **Worker concurrency** (`api/src/workers/index.ts`): `WORKER_CONCURRENCY` × thread count, with a
   per-owner fairness cap of 50 % of the slots; tasks beyond that stay queued in MongoDB. Bulk
   indexing is bounded by `maxBulkLines` (2000) / `maxBulkChars` (200 kB). **Read endpoints have no
-  concurrency cap of any kind.**
+  concurrency cap of any kind** beyond the ES connection pool and the bytes budget below.
 - **HTTP keep-alive agent** (`api/src/misc/utils/http-agents.js`): `maxSockets: 128`,
   `maxFreeSockets: 128`, socket timeout 60 s, free-socket timeout 30 s; DNS results cached.
 - **Elasticsearch client** (`api/src/es.ts`): a single `@elastic/elasticsearch` v8 client,
@@ -174,6 +174,26 @@ so a throttled client is told what to change, not just that it was throttled.
   parses the `"45s"` duration string) — the http request can't outlive the ES-side `timeout`
   parameter because it's literally the same value; the `AbortSignal` fires when the http client goes
   away. Either way the socket closes → Elasticsearch cancels the running search task.
+- **No retries on reads.** The transport retries a 502/503/504 from ES up to 3 times (each retry with a
+  fresh timer) and marks the node dead, which multiplies the load exactly when ES is overloaded and turns
+  a bounded wait into an unbounded one. Read calls therefore pass `maxRetries: 0` (`abort.js`, and the
+  chunk requests of `/lines`); the worker and bulk indexing keep the default (bulk has its own retry,
+  `es/bulk-retry.ts`). A refusal is better visible than hidden behind a long latency.
+- **Connection cap.** The client opens one undici pool per coordination node in each process (256
+  connections by default). The cap is the client's own `agent` option, set per deployment through
+  `ES_OPTIONS` (`{"agent":{"connections":<N>}}`, merged into the client options in `es.ts`), on the API
+  processes only; `N` comes from the deployment's capacity model (the smallest node bounds it, since one
+  value applies to every pool). Requests beyond `N` per node and per process wait in the pool's queue,
+  and that wait is **counted in the read deadline** (`requestTimeout`, or the one deadline of a chunked
+  page), so saturation shows up as `504`, not as an unbounded queue. A chunked page queues again for each
+  of its chunks, within its single deadline: under saturation **large pages fail first**, small reads wait
+  once. That is intended, the heaviest reads absorb the saturation.
+- **Bounded response bytes.** A large `/lines` page is read in chunks of about `elasticsearch.chunkBytes`
+  (`ES_CHUNK_BYTES`, default 16 MiB; dev 64 KiB so that the tests chain chunks) and the bytes of the pages
+  in progress are held under a per-process budget (`READ_BYTES_BUDGET`, `READ_BYTES_MAX_PAGE`), refusing
+  with `503` + `Retry-After` or `400` beyond it. Both are described in
+  [read-lines-efficiency.md](./read-lines-efficiency.md), "Hidden pagination". Together with the connection
+  cap they bound the worst-case memory of a coordination node (connections × chunk size) and of a process.
 
 ## 6. Elasticsearch query controls (`api/src/datasets/es/`)
 
@@ -323,7 +343,7 @@ there is no ES slow-query log to identify offenders.
 `504` *"Cette requête est trop longue, son traitement a été interrompu."*. `circuit_breaking_exception`
 → `429`, surfaced verbatim. `RequestAbortedError`/`AbortError` → a quiet `499` ("client closed
 request" — on a read path the only thing that aborts the ES request is the http client going away).
-`TimeoutError` → `504`. Other ES errors pass through with their status. **No retries.** `manageESError`
+`TimeoutError` → `504`. Other ES errors pass through with their status. **No retries** (§5). `manageESError`
 (router) skips `log.error` for `499`/`504` (a flood of those is the overload symptom, not a bug);
 the ODS `records` catch skips its error log for `499`.
 
@@ -369,6 +389,24 @@ on default safeguards.
 per-dataset query-rate / query-cost metrics and **no** ES slowlog, so the practical signal for
 "which dataset is being hammered" is the reverse-proxy access log.
 
+Load signals of the bounded reads (`api/src/datasets/es/metrics.ts`, `pool-metrics.ts`), exposed on the
+observer port with the other metrics:
+
+- `df_es_errors_total{status}` — ES read errors by status (`400`, `429`, `499`, `503`, `504`, `other`): a
+  rise of `504` is saturation or heavy queries, a rise of `429` the ES circuit breakers. The refusals of the
+  bytes budget are **not** counted here.
+- `df_es_pool{node, state}` — the connection pool per coordination node, sampled at scrape time: requests
+  `running`, `pending` and `queued`, connections `connected` and `free`, and the configured cap as
+  `state="limit"`.
+- `df_es_pool_peak{node, state}` — the highest `running` and `queued` seen since the previous scrape (the
+  pool is sampled every second), because a gauge read once per scrape misses the bursts that matter. A
+  non-zero `queued` means the connection cap is reached: the process is at its configured capacity.
+- `df_lines_chunks` — chunks read per chunked `/lines` page; `df_read_bytes_held` — ES bytes held by the
+  pages in progress in the process; `df_read_bytes_refused_total{reason}` — pages refused by the process
+  budget (`budget`, `503`) or by their own cap (`page`, `400`).
+
+Alert thresholds and capacity values belong to the deployment (its capacity model), not to this repository.
+
 ## 8. Client-disconnect cancellation (`api/src/datasets/es/abort.js`)
 
 `createEsRequestOptions(req, res)` returns an `EsAbortContext` `{ signal, requestTimeout, esElapsedMs }`
@@ -380,7 +418,8 @@ ES `timeout` query parameter, so the http request can't outlive the ES-side coll
 (slightly tighter in wall-clock terms since it also spans rewrite/reduce; a query right at that edge
 fails rather than completing — intentional). `timedEsCall(abortContext, fn)` runs an ES client call
 and adds its wall-clock duration to `abortContext.esElapsedMs` (no-op without a context — worker /
-bulk-indexing callers), feeding the compute-budget limiter (§4).
+bulk-indexing callers), feeding the compute-budget limiter (§4). Each chunk of a chunked `/lines` page goes
+through `timedEsCall`, so the budget is billed the sum, as for one request.
 
 The abort context is threaded through `search.ts`, `values-agg.js`, `metric-agg.js`, `geo-agg.js`,
 `words-agg.js`, `values.js`, `bbox-agg.js`, `small-aggs.js`, `count.js`, `iter-hits.ts`,
@@ -390,7 +429,11 @@ vector-tile / geojson paths and the neighbor-count `countWithCache`, `/values_ag
 `master-data/single-searchs`) and into `api-compat/ods` `records` and `/exports`. ODS `/exports`
 applies the abort context per streamed chunk — each `iterHits` page passes `signal` +
 `requestTimeout` to `esClient.search` — so a long export is not killed by one fixed deadline; the
-per-chunk `requestTimeout` only bounds each ~1000-hit page. **Not** wired: `master-data/bulk-searchs`
+per-chunk `requestTimeout` only bounds each ~1000-hit page. `iterHits` (and the ODS export loop, which uses the same `searchBuffered`) size each request after the
+first from the bytes per row measured on the previous response, so that each response weighs about
+`chunkBytes` (never more than the caller's maximum size nor the rows left), instead of a fixed row count.
+Without an abort context (workers, scripts) each of its requests now has `searchTimeout` as its request
+timeout, where it used to fall back on the client's global 4 min. **Not** wired: `master-data/bulk-searchs`
 — its handler builds no abort context and `multiSearch` runs without one. `/full` streams a
 *pre-computed file* from object storage (no ES query, nothing to abort). Note ODS `/exports` and
 `records` pass the context directly to `esClient.search` rather than through `timedEsCall`, so they
