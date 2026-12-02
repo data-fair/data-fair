@@ -447,7 +447,7 @@ const appSearchResults = ref<any[]>([])
 const copyAppsUrl = computed(() => {
   if (creationType.value !== 'copy') return null
   const query: Record<string, any> = {
-    size: 20,
+    size: 50,
     select: 'id,title,url,status,updatedAt,topics,-userPermissions,-links',
     owner: ownerFilter.value
   }
