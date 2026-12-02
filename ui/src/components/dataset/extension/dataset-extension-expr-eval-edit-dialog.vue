@@ -1,15 +1,15 @@
 <template>
   <v-dialog
     v-model="dialog"
-    fullscreen
     transition="dialog-bottom-transition"
+    fullscreen
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
         :icon="mdiPencil"
-        color="primary"
         :title="t('edit')"
+        color="primary"
       />
     </template>
     <v-card>
@@ -41,14 +41,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  edit: Éditer l'expression
-  dialogTitle: "Édition de la colonne calculée {title}"
-  newExprEval: Nouvelle colonne calculée
 en:
   edit: Edit the expression
   dialogTitle: "Editing calculated column {title}"
   newExprEval: New calculated column
+fr:
+  edit: Éditer l'expression
+  dialogTitle: "Édition de la colonne calculée {title}"
+  newExprEval: Nouvelle colonne calculée
 </i18n>
 
 <script setup lang="ts">

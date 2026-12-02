@@ -8,6 +8,7 @@ import debugLib from 'debug'
 import es, { attachmentPipelineId } from '#es'
 import log from '@data-fair/lib-node/log.js'
 import type { Dataset } from '#types'
+import { bulkWithRetry } from './bulk-retry.ts'
 import { bulkIndexingError, lineBytes, lineBytesSpec, type LineBytesSpec } from './operations.ts'
 
 const debug = debugLib('index-stream')
@@ -40,10 +41,11 @@ const maxErroredItems = 3
 
 class IndexStream extends Transform {
   options: IndexStreamOptions
-  // pre-serialized ndjson lines for the ES bulk request. Serializing here (instead of
-  // letting the ES client serialize the objects) means each line is stringified exactly
-  // once: the string is used both for the maxBulkChars accounting and for the request
-  // (the transport's ndserialize passes strings through untouched).
+  // pre-serialized ndjson for the ES bulk request, one string per operation (its action line,
+  // then its source line if any), so that the operations refused for overload can be sent again.
+  // Serializing here (instead of letting the ES client serialize the objects) means each line is
+  // stringified exactly once: the string is used both for the maxBulkChars accounting and for the
+  // request (the transport's ndserialize passes strings through untouched).
   body: string[]
   // the line objects of the current batch, one entry per bulk operation, kept for
   // error reporting and (REST only) re-emitting on the readable side
@@ -83,9 +85,8 @@ class IndexStream extends Transform {
       warning = await this.applyCalculations(item.doc)
       const keys = Object.keys(item.doc)
       if (keys.length === 0 || (keys.length === 1 && keys[0] === '_i')) return
-      this.body.push(JSON.stringify({ update: { _index: this.options.indexName, _id: item.id, retry_on_conflict: 3 } }))
       const docStr = JSON.stringify({ doc: cleanItem(item.doc) })
-      this.body.push(docStr)
+      this.body.push(JSON.stringify({ update: { _index: this.options.indexName, _id: item.id, retry_on_conflict: 3 } }) + '\n' + docStr)
       this.items.push(item.doc)
       this.bulkChars += docStr.length
     } else if (item._deleted) {
@@ -101,9 +102,8 @@ class IndexStream extends Transform {
       // after applyCalculations so extension/calculated fields are present; calculated
       // fields and _file_raw are excluded by the spec (not CSV-export columns)
       if (this.options.stampBytes) item._bytes = lineBytes(item, this.lineBytesSpec)
-      this.body.push(JSON.stringify(params))
       const itemStr = JSON.stringify(item)
-      this.body.push(itemStr)
+      this.body.push(JSON.stringify(params) + '\n' + itemStr)
       this.items.push(item)
       this.bulkChars += itemStr.length
     }
@@ -149,14 +149,15 @@ class IndexStream extends Transform {
     if (this.items.length === 0) return
     debug(`Send ${this.items.length} lines to bulk indexing`)
     const bulkOpts: any = {
-      body: this.body,
       timeout: '4m',
       refresh: this.options.refresh
     }
     try {
       // Use the ingest plugin to parse attached files
       if (this.options.attachments) bulkOpts.pipeline = attachmentPipelineId
-      const res: any = await es.client.bulk(bulkOpts)
+      const res: any = await bulkWithRetry(this.body, (operations) => es.client.bulk({ ...bulkOpts, body: operations }), {
+        onRetry: (reason, attempt, nbOperations) => log.warn('elasticsearch is overloaded, bulk indexing paused before sending again', { code: 'es-bulk-retry', indexName: this.options.indexName, reason, attempt, nbOperations })
+      })
       debug('Bulk sent OK')
       const rejected = new Set<number>()
       if (res.errors) {

@@ -3,18 +3,18 @@
     <component :is="subtitle ? VListItemSubtitle : VListItemTitle">
       <div
         ref="message"
-        class="journal-message"
         :class="{ 'journal-message-expanded': expanded }"
+        class="journal-message"
       >
         {{ text }}
       </div>
     </component>
     <v-btn
       v-if="truncated"
-      variant="text"
-      size="small"
       :color="color"
       :append-icon="expanded ? mdiChevronUp : mdiChevronDown"
+      variant="text"
+      size="small"
       @click="expanded = !expanded"
     >
       {{ expanded ? t('collapseMessage') : t('expandMessage') }}
@@ -23,12 +23,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  expandMessage: Voir le message complet
-  collapseMessage: Réduire le message
 en:
   expandMessage: Show full message
   collapseMessage: Collapse message
+fr:
+  expandMessage: Voir le message complet
+  collapseMessage: Réduire le message
 </i18n>
 
 <script setup lang="ts">

@@ -1,3 +1,4 @@
+import { notShelved } from '../bin/operations.ts'
 import config from '#config'
 import mongo from '#mongo'
 import debugLib from 'debug'
@@ -11,10 +12,11 @@ import * as permissions from '../misc/utils/permissions.ts'
 import * as datasetUtils from './utils/index.ts'
 import * as restDatasetsUtils from './utils/rest.ts'
 import { validateDraftAlias, deleteIndex, updateDatasetMapping } from './es/manage-indices.ts'
+import { assertKnownProjection } from '../projections/registry.ts'
 import * as webhooks from '../misc/utils/webhooks.ts'
 import { send as sendNotification, sendResourceEvent, propagateDataUpdatedToVirtualParents } from '../misc/utils/notifications.ts'
 import catalogsPublicationQueue from '../misc/utils/catalogs-publication-queue.ts'
-import { updateStorage } from './utils/storage.ts'
+import { updateStorage, updateTotalStorage } from './utils/storage.ts'
 import { dir, filePath, fullFilePath, originalFilePath, attachmentsDir, metadataAttachmentsDir, cancelledDraftDiagnosticFilePath } from './utils/files.ts'
 import { fixConcepts, getSchemaBreakingChanges, checkSchemaKeys } from './utils/data-schema.ts'
 import { checkConstraints, dateCoherenceProps, dateCoherenceViolation } from './utils/constraints.ts'
@@ -89,7 +91,8 @@ export const findDatasets = async (db: Db, locale: string, publicationSite: any,
   const explain: Record<string, number> | false | undefined = reqQuery.explain === 'true' && sessionState.user && (sessionState.user.isAdmin || sessionState.user.asAdmin) && {}
   const datasets = db.collection('datasets')
 
-  const extraFilters: any[] = []
+  // shelved datasets (bin) are absent from every listing, results, count, facets and sums
+  const extraFilters: any[] = [notShelved]
   if (options.extraFilters) extraFilters.push(...options.extraFilters)
   if (reqQuery.bbox === 'true') {
     extraFilters.push({ bbox: { $ne: null } })
@@ -290,14 +293,14 @@ export const getDatasetFresh = async (datasetId: string, publicationSite: string
   const cached = await memoizedGetDataset(datasetId, publicationSite, mainPublicationSite, useDraft, fillDescendants, acceptInitialDraft, db, _acceptedStatuses, reqBody)
   if (!cached.dataset) {
     // cache says not found — but is the cache stale? Do a lightweight check
-    const fresh = await db.collection('datasets').findOne({ _uniqueRefs: datasetId }, { projection: { updatedAt: 1, _id: 0 } })
+    const fresh = await db.collection('datasets').findOne({ _uniqueRefs: datasetId, ...notShelved }, { projection: { updatedAt: 1, _id: 0 } })
     if (!fresh) return cached // dataset really doesn't exist
     // dataset exists but cache missed it — do a full read
     return getDataset(datasetId, publicationSite, mainPublicationSite, useDraft, fillDescendants, acceptInitialDraft, db, _acceptedStatuses, reqBody)
   }
 
   // cache has a result — check if it's still fresh via a lightweight query
-  const fresh = await db.collection('datasets').findOne({ id: cached.dataset.id }, { projection: datasetFreshnessProjection(useDraft) })
+  const fresh = await db.collection('datasets').findOne({ id: cached.dataset.id, ...notShelved }, { projection: datasetFreshnessProjection(useDraft) })
   if (!fresh) return {} // dataset was deleted
 
   if (!isCachedDatasetFresh(cached.datasetFull, fresh, useDraft)) {
@@ -315,6 +318,8 @@ export const createDataset = async (db: Db, es: Client, locale: string, sessionS
   if ([!!datasetFile, body.isVirtual, body.isRest, body.isMetaOnly].filter(b => b).length > 1) {
     throw i18nHttpError(400, 'errors.datasets.multipleTypes')
   }
+
+  if (body.projection) assertKnownProjection(body.projection)
 
   const dataset = { ...body }
   dataset.owner = owner
@@ -484,6 +489,30 @@ export const deleteDataset = async (app: any, dataset: any) => {
       await updateStorage(dataset, { deleted: true })
     }
   }
+}
+
+/**
+ * The full deletion of a dataset (the DELETE route without bin, and the bin purge): its fragments
+ * first (a failed fragment deletion leaves a still-consistent parent), the dataset itself (and
+ * its draft), the remote service sync and the owner's storage totals.
+ * `dataset` may be a draft view, `datasetFull` is the stored document. The purge runs without a
+ * session and with `notify: false` (the deletion was notified at shelving time).
+ */
+export const deleteDatasetAndFragments = async (ctx: { sessionState?: SessionStateAuthenticated }, dataset: any, datasetFull: any, opts: { notify?: boolean } = {}) => {
+  await fragmentsService.deleteFragments(null, ctx, 'dataset', dataset.id, dataset.owner, opts)
+
+  await deleteDataset(null, dataset)
+  if (dataset.draftReason && datasetFull.status !== 'draft') {
+    await deleteDataset(null, datasetFull)
+  }
+
+  log.info(`dataset deleted ${dataset.slug} (${dataset.id})`, { code: 'df.datasets.delete', ...resourceLogFields('datasets', dataset) })
+  if (opts.notify !== false && ctx.sessionState) {
+    await sendResourceEvent('datasets', datasetFull, ctx.sessionState, 'delete')
+  }
+
+  await syncRemoteService({ ...datasetFull, masterData: null })
+  await updateTotalStorage(datasetFull.owner)
 }
 
 /**
@@ -746,7 +775,8 @@ export const applyPatch = async (dataset: any, patch: any, removedRestProps?: an
 
   if (!dataset.draftReason && !patch.status && patch.schema) {
     // if the schema changed without triggering a worker we might need to actualize virtual datasets schemas too
-    for await (const virtualDataset of db.collection('datasets').find({ 'virtual.children': dataset.id })) {
+    // a shelved parent is left alone: no patch, hence no catalog update, for a deleted dataset
+    for await (const virtualDataset of db.collection('datasets').find({ 'virtual.children': dataset.id, ...notShelved })) {
       try {
         const virtualPatch = await virtualDatasetsUtils.prepareVirtualDatasetPatch(virtualDataset as unknown as VirtualDataset)
         if ('attachmentsAsImage' in virtualPatch || !equal(virtualPatch.schema, virtualDataset.schema)) {
@@ -771,6 +801,7 @@ export const syncApplications = async (datasetId: string) => {
     .find({
       'owner.type': dataset.owner.type,
       'owner.id': dataset.owner.id,
+      ...notShelved,
       // deprecated href based relation
       // 'configuration.datasets.href': config.publicUrl + '/api/v1/datasets/' + datasetId
       'configuration.datasets.id': datasetId

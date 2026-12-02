@@ -118,8 +118,8 @@
             :model-value="permissionsEdit"
             :server-data="permissionsServer"
             :resource="(datasetEdit as any)"
-            resource-type="datasets"
             :disabled="!datasetEdit.userPermissions?.includes('setPermissions')"
+            resource-type="datasets"
             simple
             @save="onUpdatePermissions"
           />
@@ -174,10 +174,10 @@
               @confirm="cancelCurrentTab"
             />
             <v-btn
-              color="primary"
-              variant="flat"
               :disabled="!isNextEnabled"
               :loading="doPublish.loading.value"
+              color="primary"
+              variant="flat"
               @click="goToNext"
             >
               {{ nextButtonText }}
@@ -196,30 +196,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  shareDataset: Publier un jeu de données
-  selectPortal: "Choisissez un portail :"
-  stepDataset: Jeu de données
-  stepPortal: Portail
-  stepPermissions: Permissions
-  stepMetadata: Métadonnées
-  stepAction: Confirmation
-  continue: Continuer
-  publish: Publier le jeu de données
-  requestPublication: Demander la publication de ce jeu de données à un administrateur
-  publicationRequested: La publication sera soumise à un administrateur pour validation.
-  alreadyPublished: Ce jeu de données est déjà publié sur ce portail.
-  noPublicationSite: Aucun portail n'est configuré sur ce compte.
-  pendingChanges: Les modifications seront enregistrées à la publication
-  cancel: Annuler
-  cancelPermissionsTitle: Annulation des modifications des permissions
-  cancelMetadataTitle: Annulation des modifications des métadonnées
-  confirmCancelText: Souhaitez-vous annuler vos modifications ?
-  back: Retour
-  summary: Résumé
-  description: Description
-  missingMetadata: "Métadonnées requises par ce portail et non renseignées : {fields}. Celles absentes de ce formulaire se renseignent sur la page du jeu de données."
 en:
   datasets: Datasets
   shareDataset: Share a dataset
@@ -244,6 +220,30 @@ en:
   summary: Summary
   description: Description
   missingMetadata: "Metadata required by this portal and not filled: {fields}. Those missing from this form are filled on the dataset page."
+fr:
+  datasets: Jeux de données
+  shareDataset: Publier un jeu de données
+  selectPortal: "Choisissez un portail :"
+  stepDataset: Jeu de données
+  stepPortal: Portail
+  stepPermissions: Permissions
+  stepMetadata: Métadonnées
+  stepAction: Confirmation
+  continue: Continuer
+  publish: Publier le jeu de données
+  requestPublication: Demander la publication de ce jeu de données à un administrateur
+  publicationRequested: La publication sera soumise à un administrateur pour validation.
+  alreadyPublished: Ce jeu de données est déjà publié sur ce portail.
+  noPublicationSite: Aucun portail n'est configuré sur ce compte.
+  pendingChanges: Les modifications seront enregistrées à la publication
+  cancel: Annuler
+  cancelPermissionsTitle: Annulation des modifications des permissions
+  cancelMetadataTitle: Annulation des modifications des métadonnées
+  confirmCancelText: Souhaitez-vous annuler vos modifications ?
+  back: Retour
+  summary: Résumé
+  description: Description
+  missingMetadata: "Métadonnées requises par ce portail et non renseignées : {fields}. Celles absentes de ce formulaire se renseignent sur la page du jeu de données."
 </i18n>
 
 <script setup lang="ts">

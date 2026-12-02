@@ -44,6 +44,7 @@
     "dateFormats",
     "dateTimeFormats",
     "defaultTimeZone",
+    "defaultProjections",
     "i18n",
     "observer",
     "agentkeepaliveOptions",
@@ -53,7 +54,9 @@
     "extensionUpdateDelay",
     "extensionsBatchSize",
     "apiKeysMaxDuration",
-    "apiKeysExpirationCron"
+    "apiKeysExpirationCron",
+    "binPurgeCron",
+    "orphanIndicesCron"
   ],
   "properties": {
     "mode": {
@@ -182,6 +185,9 @@
     "privatePortalsManagerUrl": {
       "type": ["string", "null"]
     },
+    "privatePortalUrl": {
+      "type": ["string", "null"]
+    },
     "privateProcessingsUrl": {
       "type": ["string", "null"]
     },
@@ -221,7 +227,7 @@
     },
     "elasticsearch": {
       "type": "object",
-      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "acceptYellowStatus", "diagnose"],
+      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "diagnose"],
       "properties": {
         "host": { "type": "string" },
         "auth": { "type": ["object", "null"] },
@@ -245,7 +251,6 @@
         },
         "singleLineOpRefresh": { "type": "string" },
         "searchTimeout": { "type": "string" },
-        "acceptYellowStatus": { "type": "boolean" },
         "diagnose": {
           "type": "object",
           "required": ["segmentsPerShardWarn", "deletedRatioWarn", "mappingFieldsLimitWarn", "minShardSize", "longTaskMs", "unassignedExplainCap", "maxLongTasksPerCategory"],
@@ -488,6 +493,10 @@
     "defaultTimeZone": {
       "type": "string"
     },
+    "defaultProjections": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "i18n": {
       "type": "object",
       "required": ["locales", "defaultLocale"],
@@ -549,6 +558,12 @@
       "type": "number"
     },
     "apiKeysExpirationCron": {
+      "type": "string"
+    },
+    "binPurgeCron": {
+      "type": "string"
+    },
+    "orphanIndicesCron": {
       "type": "string"
     }
   },

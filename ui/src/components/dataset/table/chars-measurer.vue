@@ -3,9 +3,9 @@
     <span
       v-for="(char, i) of chars"
       :key="i"
+      :data-char="i"
       style="width:auto;"
       class="char"
-      :data-char="i"
       v-text="char"
     />
     <br>

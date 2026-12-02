@@ -6,8 +6,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <v-card
@@ -18,9 +18,9 @@
         <v-select
           v-model="permission.type"
           :items="permissionTypes"
+          :label="t('scope')"
           item-title="title"
           item-value="value"
-          :label="t('scope')"
           required
           @update:model-value="setPermissionType"
         />
@@ -53,11 +53,11 @@
             <v-select
               v-model="partners"
               :items="partnerItems"
+              :label="t('partner')"
               item-title="name"
               item-value="id"
               return-object
               multiple
-              :label="t('partner')"
             />
           </template>
         </template>
@@ -83,19 +83,19 @@
         <v-select
           v-model="permission.classes"
           :items="classItems"
+          :label="t('actions')"
           item-title="title"
           item-value="class"
-          :label="t('actions')"
           multiple
         />
 
         <v-select
           v-model="detailedModel"
           :items="detailedItems"
-          item-title="title"
-          item-value="id"
           :label="t('detailedActions')"
           :hint="t('detailedHint')"
+          item-title="title"
+          item-value="id"
           persistent-hint
           multiple
         >
@@ -141,38 +141,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  editPermission: Éditer des permissions
-  public: Public
-  organization: Organisation
-  user: Utilisateur
-  rolesLabel: Rôles (tous si aucun coché)
-  validate: Valider
-  cancel: Annuler
-  scope: Portée
-  detailedActions: Actions détaillées
-  detailedHint: Les actions cochées et grisées sont déjà accordées par les classes ci-dessus.
-  actions: Classes d'actions
-  department: Départements
-  allDeps: Tous les départements
-  noDep: Aucun département (organisation principale seulement)
-  allUsers: Tous les utilisateurs de la plateforme non anonymes
-  memberOf: Parmi les membres de {org}
-  userByEmail: Utilisateur désigné par son adresse email
-  email: Email
-  amongPartners: Parmi les organisations partenaires
-  partner: Partenaires
-  ownerOrg: Organisation propriétaire
-  otherActions: Autres actions
-  alwaysAllowedIfList: Toujours autorisé si la permission de lister est activée
-  classNames:
-    list: Lister
-    read: Lecture
-    manageOwnLines: Gestion de ses propres lignes
-    readAdvanced: Lecture informations avancées
-    write: Écriture
-    admin: Administration
-    use: Utiliser le service
 en:
   editPermission: Edit permissions
   public: Public
@@ -205,6 +173,38 @@ en:
     write: Write
     admin: Administration
     use: Use the service
+fr:
+  editPermission: Éditer des permissions
+  public: Public
+  organization: Organisation
+  user: Utilisateur
+  rolesLabel: Rôles (tous si aucun coché)
+  validate: Valider
+  cancel: Annuler
+  scope: Portée
+  detailedActions: Actions détaillées
+  detailedHint: Les actions cochées et grisées sont déjà accordées par les classes ci-dessus.
+  actions: Classes d'actions
+  department: Départements
+  allDeps: Tous les départements
+  noDep: Aucun département (organisation principale seulement)
+  allUsers: Tous les utilisateurs de la plateforme non anonymes
+  memberOf: Parmi les membres de {org}
+  userByEmail: Utilisateur désigné par son adresse email
+  email: Email
+  amongPartners: Parmi les organisations partenaires
+  partner: Partenaires
+  ownerOrg: Organisation propriétaire
+  otherActions: Autres actions
+  alwaysAllowedIfList: Toujours autorisé si la permission de lister est activée
+  classNames:
+    list: Lister
+    read: Lecture
+    manageOwnLines: Gestion de ses propres lignes
+    readAdvanced: Lecture informations avancées
+    write: Écriture
+    admin: Administration
+    use: Utiliser le service
 </i18n>
 
 <script setup lang="ts">

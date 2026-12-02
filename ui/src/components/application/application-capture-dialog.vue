@@ -5,8 +5,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <template #default="{ isActive }">
@@ -45,9 +45,9 @@
             >
               <d-frame
                 :src="applicationLink"
-                state-change-events
                 resize="no"
                 height="400px"
+                state-change-events
                 @state-change="onStateChange"
               />
             </v-card>
@@ -59,10 +59,10 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="primary"
-            variant="flat"
             :loading="downloading"
             :prepend-icon="mdiCamera"
+            color="primary"
+            variant="flat"
             @click="download"
           >
             {{ t('downloadCapture') }}
@@ -74,15 +74,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  capture: Capture
-  captureMsg: Une image statique au format PNG va être créée à partir de cette application.
-  downloadCapture: Télécharger la capture
-  setState: Naviguez pour choisir l'état de l'application dans la capture.
-  width: Largeur
-  height: Hauteur
-  cancel: Annuler
-  captureError: La capture a échoué
 en:
   capture: Screenshot
   captureMsg: A static image with PNG format will be created based on this application.
@@ -92,6 +83,15 @@ en:
   height: Height
   cancel: Cancel
   captureError: The screenshot failed
+fr:
+  capture: Capture
+  captureMsg: Une image statique au format PNG va être créée à partir de cette application.
+  downloadCapture: Télécharger la capture
+  setState: Naviguez pour choisir l'état de l'application dans la capture.
+  width: Largeur
+  height: Hauteur
+  cancel: Annuler
+  captureError: La capture a échoué
 </i18n>
 
 <script setup lang="ts">

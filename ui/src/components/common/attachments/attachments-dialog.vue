@@ -7,20 +7,20 @@
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-if="index === -1"
+        :prepend-icon="mdiPlus"
         variant="flat"
         color="primary"
-        :prepend-icon="mdiPlus"
         v-bind="activatorProps"
       >
         {{ t('addAttachment') }}
       </v-btn>
       <v-btn
         v-else
-        color="primary"
         :icon="mdiPencil"
+        :title="t('editAttachment')"
+        color="primary"
         variant="text"
         size="small"
-        :title="t('editAttachment')"
         v-bind="activatorProps"
       />
     </template>
@@ -135,10 +135,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="primary"
-          variant="flat"
           :loading="saving"
           :disabled="!isValid"
+          color="primary"
+          variant="flat"
           @click="save"
         >
           {{ index === -1 ? t('add') : t('save') }}
@@ -149,29 +149,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  addAttachment: Ajouter une pièce jointe
-  editAttachment: Modifier la pièce jointe
-  title: Titre
-  type: Type
-  typeFile: Fichier
-  typeUrl: Lien
-  typeRemoteFile: Fichier récupéré depuis une URL
-  selectFile: Sélectionnez un fichier
-  url: URL
-  fileName: Nom du fichier
-  fileNameHelp: Ce nom doit contenir l'extension qui doit correspondre au format du fichier téléchargé.
-  targetUrl: URL de téléchargement
-  targetUrlHelp: Cette URL n'est pas consultable après écriture. Elle est utilisée pour télécharger le fichier depuis un service distant et peut contenir un secret. Vous pouvez la laisser vide quand vous modifiez les autres informations, mais vous devez la renseigner de nouveau si vous changez le nom de fichier.
-  description: Description
-  includeInCatalog: Inclure dans les publications sur catalogue
-  attachmentNameWarning: "Il existe déjà une pièce jointe avec le nom de fichier \"{name}\"."
-  cancel: Annuler
-  add: Ajouter
-  save: Enregistrer
-  fileTooLarge: Le fichier est trop volumineux pour être importé
-  noSpace: Le propriétaire n'a pas assez d'espace disponible pour ce fichier
-  uploadError: Erreur pendant l'import du fichier
 en:
   addAttachment: Add an attachment
   editAttachment: Edit the attachment
@@ -195,6 +172,29 @@ en:
   fileTooLarge: The file is too large to be uploaded
   noSpace: The owner does not have enough space for this file
   uploadError: Error while uploading the file
+fr:
+  addAttachment: Ajouter une pièce jointe
+  editAttachment: Modifier la pièce jointe
+  title: Titre
+  type: Type
+  typeFile: Fichier
+  typeUrl: Lien
+  typeRemoteFile: Fichier récupéré depuis une URL
+  selectFile: Sélectionnez un fichier
+  url: URL
+  fileName: Nom du fichier
+  fileNameHelp: Ce nom doit contenir l'extension qui doit correspondre au format du fichier téléchargé.
+  targetUrl: URL de téléchargement
+  targetUrlHelp: Cette URL n'est pas consultable après écriture. Elle est utilisée pour télécharger le fichier depuis un service distant et peut contenir un secret. Vous pouvez la laisser vide quand vous modifiez les autres informations, mais vous devez la renseigner de nouveau si vous changez le nom de fichier.
+  description: Description
+  includeInCatalog: Inclure dans les publications sur catalogue
+  attachmentNameWarning: "Il existe déjà une pièce jointe avec le nom de fichier \"{name}\"."
+  cancel: Annuler
+  add: Ajouter
+  save: Enregistrer
+  fileTooLarge: Le fichier est trop volumineux pour être importé
+  noSpace: Le propriétaire n'a pas assez d'espace disponible pour ce fichier
+  uploadError: Erreur pendant l'import du fichier
 </i18n>
 
 <script setup lang="ts">

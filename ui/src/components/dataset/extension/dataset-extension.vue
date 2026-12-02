@@ -57,16 +57,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  intro: Enrichissez ce jeu de données en définissant des colonnes supplémentaires issues de données de référence ou calculées à partir des colonnes existantes.
-  addExprEvalExtension: Ajouter une colonne calculée
-  extensionExists: Cette extension a déjà été configurée
-  missingConcepts: "Il faut associer au moins l'un des concepts suivants à vos colonnes : {concepts}"
 en:
   intro: Enrich this dataset by defining additional columns from master data sources or calculated from existing columns.
   addExprEvalExtension: Add a calculated column
   extensionExists: This extension was already configured
   missingConcepts: "You must tag your columns with at least one of these concepts: {concepts}"
+fr:
+  intro: Enrichissez ce jeu de données en définissant des colonnes supplémentaires issues de données de référence ou calculées à partir des colonnes existantes.
+  addExprEvalExtension: Ajouter une colonne calculée
+  extensionExists: Cette extension a déjà été configurée
+  missingConcepts: "Il faut associer au moins l'un des concepts suivants à vos colonnes : {concepts}"
 </i18n>
 
 <script setup lang="ts">

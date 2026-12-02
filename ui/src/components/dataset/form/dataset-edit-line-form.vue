@@ -12,11 +12,11 @@
     :model-value="model._owner"
     :label="t('owner')"
     :hint="t('ownerHint')"
-    :rules="[v => !v || ownerPattern.test(v) || t('ownerHint')]"
+    :rules="[v => !v || isAccountRef(v) || t('ownerHint')]"
     :readonly="roPrimaryKey && restDataset?.primaryKey?.includes('_owner')"
+    class="mb-4"
     persistent-hint
     clearable
-    class="mb-4"
     @update:model-value="v => model = { ...model, _owner: v }"
   >
     <template
@@ -52,16 +52,16 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    loadAttachment: Chargez un fichier en pièce jointe.
-    selectFile: Sélectionnez un fichier
-    owner: Propriétaire de ligne
-    ownerHint: "Identifiant du compte, par exemple user:abc ou organization:xyz:departement"
   en:
     loadAttachment: Load a file as an attachment
     selectFile: Select a file
     owner: Line owner
     ownerHint: "Account identifier, for example user:abc or organization:xyz:department"
+  fr:
+    loadAttachment: Chargez un fichier en pièce jointe.
+    selectFile: Sélectionnez un fichier
+    owner: Propriétaire de ligne
+    ownerHint: "Identifiant du compte, par exemple user:abc ou organization:xyz:departement"
 </i18n>
 
 <script setup lang="ts">
@@ -71,6 +71,7 @@ import Vjsf from '@koumoul/vjsf/webmcp'
 import type { Options as VjsfOptions } from '@koumoul/vjsf'
 import VjsfMarkdown from '@koumoul/vjsf-markdown'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
+import { accountAvatarUrl, isAccountRef } from '~/utils/account-avatar'
 
 const { readonlyCols, selectedCols, extension, loading, roPrimaryKey, prefixName, dataTitle, owner } = defineProps({
   readonlyCols: { type: Array as PropType<string[] | null>, default: null },
@@ -108,12 +109,7 @@ if (prefixName) {
 }
 
 const showOwner = computed(() => owner && !!restDataset.value?.rest?.lineOwnership)
-const ownerPattern = /^(user|organization):[^:\s]+(:[^:\s]+)?$/
-const ownerAvatar = computed(() => {
-  const owner = model.value?._owner
-  if (!owner || !ownerPattern.test(owner)) return
-  return `${$sdUrl}/api/avatars/${owner.split(':').join('/')}/avatar.png`
-})
+const ownerAvatar = computed(() => accountAvatarUrl($sdUrl, model.value?._owner))
 
 const digitalDocumentField = computed(() => {
   return restDataset.value?.schema.find(f => f['x-refersTo'] === 'http://schema.org/DigitalDocument')

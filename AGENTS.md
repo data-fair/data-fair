@@ -39,6 +39,12 @@ The dataset table (`ui/src/components/dataset/table/`) is a critical, optimized
 component. When a change touches it, or what it relies on
 (`ui/src/composables/dataset/lines.ts`, the filters composables, `use-headers.ts`):
 
+A back-office need (edition, extension previews…) enters the table as an opt-in prop whose
+default keeps the current render path unchanged, since the same table serves the public embed
+view on low-end machines. In the per-row and per-cell templates, add a `v-if` only when it costs a
+single property read (like `header.synthetic`), and never move inline template code into a child
+component there: each extra component boundary is paid on every rendered cell.
+
 1. Run `npm run benchmark -- ui-table --dataset=<id> --base=master` (plus the account
    options), on a dev dataset with the shape described in `benchmark/README.md`, "UI table
    harness". It takes about 10 minutes, so run it in the background. Put the verdict and
@@ -90,7 +96,16 @@ In-depth documentation for complex subsystems lives in `docs/architecture/`:
 - [Storage accounting](docs/architecture/storage-accounting.md) — the `store_bytes` / `indexed_bytes` metrics: physical vs CSV-equivalent accounting, the per-line `_bytes` field and sum aggregation, and the organic `_esLineBytes` migration. **Read before touching storage computation or quota enforcement.**
 - [OAuth scopes](docs/architecture/scopes.md) — the `scope` claim of NHI sessions: vocabulary and tiers, the three enforcement layers (gate at mount, `list()`/`canDoForOwner()`, websocket channels), any-scope routes, what stays refused, the OpenAPI `oauth2` scheme. **Read before touching `permissions.ts`, `scopes.ts`, router mounts in `app.js` or `canSubscribe`.**
 - [Dashboard](docs/architecture/dashboard.md) — how the home page composes the services of the stack: the endpoints it reads from processings and portals (a cross-service contract), iframe blocks, what `extraTodoItems` is for. **Read before changing one of those endpoints.**
+- [DCAT catalog export](docs/architecture/dcat-catalog.md) — the DCAT-AP 3 export of a publication site on `/catalog/dcat`: why it replaced DCAT-US in place, the mapping, SHACL conformance, known gaps
+- [Bin](docs/architecture/bin.md) — the dataset / application bin (corbeille): the `shelved` marker, the `notShelved` filter contract and its exceptions, workers and virtual parents, fragments cascade, 409 on shelved refs, catalogs exception, purge. **Read before adding a datasets/applications query.**
 - [Catalog search](docs/architecture/catalog-search.md) — how `q=` ranks datasets and applications: the owned term index, dis_max BM25 scored in the aggregation, the `markStale` contract for bulk writers. **Read before touching `q=`, `find.ts`, or anything writing dataset/application metadata.**
+- [Dataset processing flow](docs/architecture/dataset-processing.md) — the worker pipeline a dataset goes through on creation or update, status by status, for file-based and other datasets
+- [Data integrity & traceability](docs/architecture/integrity.md) — the joint anchor per dataset (revision sequence, SHA-256 hashes, verdict), per-line revisions of editable datasets, full payloads (diff, audit download, restore), trail coherence. Large (about 16k words): read its table of contents, then the section you need. **Read before touching revisions, hashes, the integrity passes or restore.**
+- [Agent rate limiting](docs/architecture/agent-rate-limiting.md) — rate limits for agents and other relaying services reaching data-fair through `mcp`: the problem, what ships today and the target
+- [AI agent integration gaps](docs/architecture/agent-integration-gaps.md) — areas where AI assistance would help but is not implemented yet, complementing [AI Agent Integration](docs/architecture/agent-integration.md)
+- [Catalog exploitability and discoverability](docs/architecture/data-catalog-exploration.md) — (in French) what data-fair implements to make the catalog usable and discoverable, and the perspectives
+- [Text search evaluation](docs/architecture/text-search-evaluation.md) — design discussion and empirical evaluation for a future text-search redesign: the current shape, the options, the evidence, the open questions. Not a description of shipped behaviour
+- [Projections](docs/architecture/projections.md) — the generated EPSG registry, its exclusion rules and how to regenerate it, the deployment default and the per-organization selection.
 
 ## Common Development Tasks
 

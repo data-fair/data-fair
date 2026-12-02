@@ -1,3 +1,4 @@
+import { notShelved } from '../../bin/operations.ts'
 import config from '#config'
 import mongo from '#mongo'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
@@ -402,7 +403,7 @@ class ExtensionsStream extends Transform {
         if (localMasterData) {
           const masterDatasetId = extension.remoteService.server.replace(`${config.publicUrl}/api/v1/datasets/`, '')
           const pseudoSessionState = getPseudoSessionState(this.dataset.owner, 'extension', '_master-data', 'admin')
-          const masterDataset = await mongo.datasets.findOne({ id: masterDatasetId })
+          const masterDataset = await mongo.datasets.findOne({ id: masterDatasetId, ...notShelved })
           if (!masterDataset) throw new Error('unknown master dataset ' + masterDatasetId)
           if (!(permissionsUtils.list('datasets', masterDataset, pseudoSessionState) as string[]).includes('readLines')) {
             throw new Error(`[noretry] missing permission on the master dataset "${masterDataset.slug}" (${masterDataset.id})`)

@@ -6,8 +6,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <v-card :title="t('title')">
@@ -15,13 +15,13 @@
         <v-file-input
           v-model="fileInputValue"
           :label="t('selectFile')"
+          :prepend-inner-icon="mdiPaperclip"
+          :accept="accepted.join(', ')"
           variant="outlined"
           density="compact"
           class="mb-4"
           prepend-icon=""
           hide-details
-          :prepend-inner-icon="mdiPaperclip"
-          :accept="accepted.join(', ')"
           @update:model-value="onFileChange"
         />
 
@@ -32,13 +32,13 @@
           <v-file-input
             v-model="attachmentsInputValue"
             :label="t('selectAttachments')"
+            :prepend-inner-icon="mdiZipBox"
             variant="outlined"
             density="compact"
-            hide-details
             accept=".zip"
             class="mb-4"
             prepend-icon=""
-            :prepend-inner-icon="mdiZipBox"
+            hide-details
             clearable
           />
         </template>
@@ -67,10 +67,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="primary"
-          variant="flat"
           :disabled="!file || upload.loading.value"
           :loading="upload.loading.value"
+          color="primary"
+          variant="flat"
           @click="upload.execute()"
         >
           {{ t('upload') }}
@@ -81,19 +81,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Mettre à jour le fichier de données
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  selectAttachments: Pièces jointes (archive zip, optionnel)
-  attachmentsMsg: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces jointes.
-  encoding: Encodage du fichier
-  encodingAuto: Détection automatique
-  cancel: Annuler
-  cancelled: Chargement annulé par l'utilisateur
-  upload: Charger
-  close: Fermer
-  uploadSuccess: Fichier chargé avec succès
-  fileTooLarge: Le fichier est trop volumineux pour être importé
 en:
   title: Update data file
   selectFile: Select or drag and drop a file
@@ -107,13 +94,26 @@ en:
   close: Close
   uploadSuccess: File uploaded successfully
   fileTooLarge: The file is too large to be imported
+fr:
+  title: Mettre à jour le fichier de données
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  selectAttachments: Pièces jointes (archive zip, optionnel)
+  attachmentsMsg: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces jointes.
+  encoding: Encodage du fichier
+  encodingAuto: Détection automatique
+  cancel: Annuler
+  cancelled: Chargement annulé par l'utilisateur
+  upload: Charger
+  close: Fermer
+  uploadSuccess: Fichier chargé avec succès
+  fileTooLarge: Le fichier est trop volumineux pour être importé
 </i18n>
 
 <script setup lang="ts">
 import { mdiPaperclip, mdiZipBox } from '@mdi/js'
 import axios, { type AxiosRequestConfig, type CancelTokenSource } from 'axios'
 import useDatasetStore from '~/composables/dataset/dataset-store'
-import { accepted } from '~/utils/dataset'
+import { accepted, isTextFileName } from '~/utils/dataset'
 import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
 
 const { t, locale } = useI18n()
@@ -134,11 +134,7 @@ const encodingOptions = [
   { title: 'Windows-1252', value: 'Windows-1252' }
 ]
 
-const isTextFile = computed(() => {
-  if (!file.value) return false
-  const name = file.value.name.toLowerCase()
-  return name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')
-})
+const isTextFile = computed(() => !!file.value && isTextFileName(file.value.name))
 
 function onFileChange (val: File | File[]) {
   if (Array.isArray(val)) {

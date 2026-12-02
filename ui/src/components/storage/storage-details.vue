@@ -63,22 +63,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noInfo: (pas d'information de stockage)
-  indexedData: indexés
-  storedData: stockés
-  original-file: fichier original
-  normalized-file: fichier converti
-  full-file: fichier enrichi
-  lines: lignes indexées (équivalent CSV)
-  export-csv-file: fichier exporté
-  attachments: de pièces jointes
-  metadata-attachments: pièces jointes aux méta-données
-  collection: lignes en base de données
-  revisions: révisions historisées
-  master-data: d'équivalence en données de référence
-  indexed: indexé
-  legacyIndexed: Le volume de ce jeu de données est encore calculé par une ancienne méthode (taille physique du fichier ou de la collection). Il sera remplacé par l'équivalent CSV des lignes indexées lors du prochain traitement complet du jeu de données.
 en:
   noInfo: (no storage information)
   indexedData: indexed
@@ -95,6 +79,22 @@ en:
   master-data: equivalence in master data
   indexed: indexed
   legacyIndexed: This dataset's volume is still computed by a deprecated method (physical size of the file or database collection). It will be replaced by the CSV equivalent of the indexed lines after the next full processing of the dataset.
+fr:
+  noInfo: (pas d'information de stockage)
+  indexedData: indexés
+  storedData: stockés
+  original-file: fichier original
+  normalized-file: fichier converti
+  full-file: fichier enrichi
+  lines: lignes indexées (équivalent CSV)
+  export-csv-file: fichier exporté
+  attachments: de pièces jointes
+  metadata-attachments: pièces jointes aux méta-données
+  collection: lignes en base de données
+  revisions: révisions historisées
+  master-data: d'équivalence en données de référence
+  indexed: indexé
+  legacyIndexed: Le volume de ce jeu de données est encore calculé par une ancienne méthode (taille physique du fichier ou de la collection). Il sera remplacé par l'équivalent CSV des lignes indexées lors du prochain traitement complet du jeu de données.
 
 </i18n>
 

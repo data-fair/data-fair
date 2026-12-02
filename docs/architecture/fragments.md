@@ -460,6 +460,13 @@ fragment) after all fragment datasets are gone. This is deliberately noted in a 
 site: **do not remove it as apparent dead weight on the dataset path** — doing so would silently
 leave the owner's cached storage total stale whenever fragments are deleted through an application.
 
+**Bin cascade.** When the owner organization's bin is active, `DELETE` shelves instead
+(`api/src/bin/service.ts`, `shelveDataset` / `shelveApplication`): the parent gets a `shelved`
+marker and each of its live owned fragments the same marker with `cascade: true`. A fragment
+already shelved on its own keeps its marker. `restore` unsets the marker on the parent and on the
+fragments with `cascade` only (restoring a fragment shelved on its own while its parent is shelved answers 409); `purgeItem` runs the full delete cascade above
+(`deleteDatasetAndFragments`, or `deleteFragments` + `deleteApplication`) without notifications.
+
 **Owner change cascade.** `PUT /:id/owner` on a fragment itself is refused (403, "détachez-le
 d'abord"); on a parent it moves every fragment along, so the same-owner invariant (§1) holds after the
 transfer as it did before. Both owner-change routes (`datasets/routes/metadata.ts`,
@@ -573,6 +580,8 @@ permission model on the client, it is purely presentational.
   application it also warns that read access now follows the parent's (rule B, §4), so a public
   application embedded in a private dashboard stops being public. Attaching a dataset to an
   application has no UI for now; the API (`PATCH .../partOf`) still accepts any valid parent.
+  Nor does an existing dataset get an attach action towards a meta-only parent: the children of a
+  meta-only are created from its Fragments tab.
 - **Fragments used outside of their parent.** `foreignReferences` (`ui/src/utils/fragments.ts`)
   keeps the users of a fragment that are neither its parent nor one of its siblings. On the
   fragment's own page, `fragment-foreign-references.vue` (in the Informations section) lists them

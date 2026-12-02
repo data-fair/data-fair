@@ -5,8 +5,8 @@
   >
     <template #activator="{ props: activatorProps }">
       <slot
-        name="activator"
         :props="activatorProps"
+        name="activator"
       />
     </template>
     <v-card
@@ -56,10 +56,10 @@
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          color="warning"
-          variant="flat"
           :disabled="!newOwner"
           :loading="changeOwner.loading.value"
+          color="warning"
+          variant="flat"
           @click="changeOwner.execute()"
         >
           {{ t('confirm') }}
@@ -70,21 +70,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  changeOwnerTitle: Changer le propriétaire
-  warningIntro: "Le changement de propriétaire peut avoir de nombreux effets. Avant de confirmer l'opération, effectuez ces vérifications :"
-  warningPermissions: quelles personnes ont les permissions nécessaires pour contribuer ou pour utiliser la ressource ?
-  warningApps: quelles applications utilisent la ressource ?
-  warningPortals: sur quels portails la ressource est-elle publiée ?
-  warningCatalogs: sur quels catalogues la ressource est-elle publiée ?
-  warningApiKeys: la ressource est-elle utilisée par des programmes qui utilisent une clé d'API du compte propriétaire ?
-  warningProcessings: la ressource est-elle associée à un traitement automatisé ?
-  warningOutro: Après la confirmation vérifiez de nouveau tous ces aspects et effectuez les corrections nécessaires.
-  fragmentsFollow: "Cette ressource a {count} fragment(s) qui changeront de propriétaire avec elle."
-  cancel: Annuler
-  confirm: Confirmer
-  successMsg: Propriétaire modifié avec succès
-  errorMsg: Échec du changement de propriétaire
 en:
   changeOwnerTitle: Change owner
   warningIntro: "Changing the owner can have many effects. Before confirming, check the following:"
@@ -100,6 +85,21 @@ en:
   confirm: Confirm
   successMsg: Owner successfully changed
   errorMsg: Failed to change owner
+fr:
+  changeOwnerTitle: Changer le propriétaire
+  warningIntro: "Le changement de propriétaire peut avoir de nombreux effets. Avant de confirmer l'opération, effectuez ces vérifications :"
+  warningPermissions: quelles personnes ont les permissions nécessaires pour contribuer ou pour utiliser la ressource ?
+  warningApps: quelles applications utilisent la ressource ?
+  warningPortals: sur quels portails la ressource est-elle publiée ?
+  warningCatalogs: sur quels catalogues la ressource est-elle publiée ?
+  warningApiKeys: la ressource est-elle utilisée par des programmes qui utilisent une clé d'API du compte propriétaire ?
+  warningProcessings: la ressource est-elle associée à un traitement automatisé ?
+  warningOutro: Après la confirmation vérifiez de nouveau tous ces aspects et effectuez les corrections nécessaires.
+  fragmentsFollow: "Cette ressource a {count} fragment(s) qui changeront de propriétaire avec elle."
+  cancel: Annuler
+  confirm: Confirmer
+  successMsg: Propriétaire modifié avec succès
+  errorMsg: Échec du changement de propriétaire
 </i18n>
 
 <script setup lang="ts">

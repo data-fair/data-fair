@@ -54,13 +54,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  search: Rechercher
-  searchSubmit: Lancer la recherche
-  noGeoData: Aucune donnée géographique valide.
-  noData: Aucune donnée à afficher
-  mapError: "Erreur pendant le rendu de la carte :"
-  categoryInvalid: La colonne "{field}" ne permet pas de catégoriser la carte
 en:
   search: Search
   searchSubmit: Submit search
@@ -68,6 +61,13 @@ en:
   noData: No data to display
   mapError: "Error while rendering the map:"
   categoryInvalid: Column "{field}" cannot be used to categorize the map
+fr:
+  search: Rechercher
+  searchSubmit: Lancer la recherche
+  noGeoData: Aucune donnée géographique valide.
+  noData: Aucune donnée à afficher
+  mapError: "Erreur pendant le rendu de la carte :"
+  categoryInvalid: La colonne "{field}" ne permet pas de catégoriser la carte
 </i18n>
 
 <script setup lang="ts">

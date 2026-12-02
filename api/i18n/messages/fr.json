@@ -12,6 +12,7 @@
 		"exceedLimitIndexed": "Vous avez atteint la limite de volume de jeux de données.",
 		"exceedLimitNbDatasets": "Vous avez atteint votre nombre maximal de jeux de données autorisés.",
 		"exceedLimitNbApplications": "Vous avez atteint votre nombre maximal d'applications autorisées.",
+		"shelvedRef": "Un jeu de données ou une application portant cet identifiant est dans la corbeille. Un administrateur doit la vider ou le restaurer d'abord.",
 		"missingPermission": "Vous n'avez pas la permission d'effectuer cette opération.",
 		"exceedRateLimiting": "Trop de traffic dans un interval restreint sur cette API.",
 		"exceedComputeBudget": "Le temps de traitement cumulé de vos requêtes dépasse le budget alloué sur cette API. Veuillez patienter avant d'essayer de nouveau, ou réduire le coût de vos requêtes.",
@@ -130,6 +131,7 @@
 		},
 		"settings": {
 			"duplicateTopicId": "Les thématiques \"{{{first}}}\" et \"{{{second}}}\" ont le même identifiant",
+			"duplicateLicenseHref": "Les licences \"{{{first}}}\" et \"{{{second}}}\" ont la même URL",
 			"reservedGroupKey": "La catégorie \"{{{title}}}\" utilise un identifiant réservé",
 			"duplicateGroupKey": "Les catégories \"{{{first}}}\" et \"{{{second}}}\" ont le même identifiant"
 		},
@@ -263,6 +265,15 @@
 		},
 		"customMetadata": {
 			"unknown": "métadonnée personnalisée inconnue : {{{key}}}"
+		},
+		"bin": {
+			"notActive": "La corbeille n'est pas activée pour ce compte",
+			"adminOnlyList": "Seuls les administrateurs peuvent consulter la corbeille",
+			"adminOnlyRestore": "Seuls les administrateurs peuvent restaurer depuis la corbeille",
+			"adminOnlyPurge": "Seuls les administrateurs peuvent supprimer définitivement depuis la corbeille",
+			"unknownItem": "Ressource inconnue dans la corbeille",
+			"purging": "Cette ressource est en cours de suppression définitive, elle ne peut plus être restaurée",
+			"parentShelved": "Cette ressource est un fragment d'une ressource qui est elle-même dans la corbeille, restaurez d'abord la ressource parente"
 		}
 	},
 	"appRequire": {
@@ -448,6 +459,14 @@
 			"delete": {
 				"title": "Jeu de données {{{label}}} supprimé",
 				"body": "Le jeu de données {{{label}}} a été supprimé."
+			},
+			"shelve": {
+				"title": "Jeu de données {{{label}}} placé dans la corbeille",
+				"body": "Le jeu de données {{{label}}} a été placé dans la corbeille."
+			},
+			"restore": {
+				"title": "Jeu de données {{{label}}} restauré depuis la corbeille",
+				"body": "Le jeu de données {{{label}}} a été restauré depuis la corbeille."
 			}
 		},
 		"applications": {
@@ -490,6 +509,14 @@
 			"write-keys": {
 				"title": "Clé de protection de l'application {{{label}}} définie",
 				"body": "Une clé de protection a été définie sur l'application {{{label}}}."
+			},
+			"shelve": {
+				"title": "Application {{{label}}} placée dans la corbeille",
+				"body": "L'application {{{label}}} a été placée dans la corbeille."
+			},
+			"restore": {
+				"title": "Application {{{label}}} restaurée depuis la corbeille",
+				"body": "L'application {{{label}}} a été restaurée depuis la corbeille."
 			}
 		},
 		"settings": {

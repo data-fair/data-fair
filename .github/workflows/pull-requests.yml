@@ -1,15 +1,26 @@
-# for pull requests we do not build a docker image, we simply run quality checks
+# for pull requests we do not build a docker image, we simply run quality checks.
+# A draft pull request, or one labeled "staging" (iterated on the staging environment, see
+# staging.yml), only runs the smoke set: builds + the @smoke api/e2e tests, the same set as the
+# pre-push hook. The full gate runs once it is marked ready for review and the "staging" label is
+# removed, and stays required before merging.
 
 name: Check pull requests
 
-on: pull_request
-
-# a new push on the pull request cancels its running checks; only here, so runs on master,
-# release tags and the nightly are never cancelled
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled]
 
 jobs:
   quality:
+    # a label other than "staging" changes nothing to the checks
+    if: >-
+      !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) || github.event.label.name == 'staging'
+    # a new push (or a switch between smoke and full) cancels the running checks of the pull request;
+    # only here, so runs on master, release tags and the nightly are never cancelled. Set on the job,
+    # not the workflow, so that a run skipped by the condition above cancels nothing
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     uses: ./.github/workflows/reuse-quality.yml
+    with:
+      smoke: ${{ github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'staging') }}

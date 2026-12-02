@@ -51,8 +51,8 @@
             #prepend
           >
             <v-avatar
-              rounded="0"
               :src="baseApp.thumbnail"
+              rounded="0"
             />
           </template>
 
@@ -106,9 +106,9 @@
 
           <template #append>
             <v-btn
+              :icon="mdiPencil"
               color="primary"
               variant="text"
-              :icon="mdiPencil"
               @click="currentBaseApp = baseApp; patch = newPatch(baseApp); showEditDialog = true;"
             />
           </template>
@@ -141,8 +141,8 @@
               />
               <v-text-field
                 v-model="patch.version"
-                name="version"
                 :label="t('version')"
+                name="version"
                 class="mb-2"
               />
               <v-text-field
@@ -203,25 +203,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  baseApps: Modèles d'application
-  search: Rechercher
-  add: Ajouter
-  addPlaceholder: Saisissez l'URL d'une nouvelle application
-  other: autre
-  nbApplications: "{count} application | {count} application | {count} applications"
-  datasets: Jeux de données
-  editTitle: Édition de {title}
-  deprecated: Dépréciée
-  applicationName: Identifiant d'application
-  version: Version d'application
-  title: Titre
-  description: Description
-  image: Image
-  category: Catégorie
-  documentation: Documentation
-  cancel: Annuler
-  save: Enregistrer
 en:
   baseApps: Application templates
   search: Search
@@ -241,6 +222,25 @@ en:
   documentation: Documentation
   cancel: Cancel
   save: Save
+fr:
+  baseApps: Modèles d'application
+  search: Rechercher
+  add: Ajouter
+  addPlaceholder: Saisissez l'URL d'une nouvelle application
+  other: autre
+  nbApplications: "{count} application | {count} application | {count} applications"
+  datasets: Jeux de données
+  editTitle: Édition de {title}
+  deprecated: Dépréciée
+  applicationName: Identifiant d'application
+  version: Version d'application
+  title: Titre
+  description: Description
+  image: Image
+  category: Catégorie
+  documentation: Documentation
+  cancel: Annuler
+  save: Enregistrer
 </i18n>
 
 <script setup lang="ts">
