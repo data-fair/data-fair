@@ -223,3 +223,33 @@ the warning's reindex, since the previous index still counts in the rebuild. The
   the same latency the rest of the read/index pipeline already has.
 - No dataset is ever double-counted or under-quota-enforced by this: on any read of the sum-based
   value, the underlying data is what's actually in Elasticsearch right now.
+
+## Virtual datasets
+
+A virtual dataset stores nothing: `store_bytes` is 0 and it counts 1 in `nb_datasets` like any
+dataset. Its `indexed_bytes` bills the data of other accounts it exposes, computed by `storage()`
+from the physical descendants resolved by `descendants()` (`api/src/datasets/utils/virtual.ts`):
+
+| Source of the virtual dataset | Indexed volume counted |
+|---|---|
+| A dataset of the same account (`owner.type` + `owner.id`, departments ignored) | 0 |
+| Another account's dataset, the virtual dataset's owner in its free share | 0 |
+| Another account's dataset, no free share | the exposed part of its indexed size |
+
+- The exposed part is `indexed.size * exposed lines / lines of the descendant`, the exposed lines
+  being counted in ES with the filters of the virtual dataset and of the intermediate virtual
+  datasets on the paths reaching the descendant (union of the billed paths). A descendant without
+  `count` (never indexed, or empty) bills 0.
+- The "Virtual datasets creation" box (`masterData.virtualDatasets.active`) and the free share
+  (`masterData.virtualDatasets.freeOrgs`, partners of the owner organization) are read on the
+  **entry** of each path: its first dataset owned by another account than the virtual dataset. An
+  account can thus open a filtered virtual dataset of its own data, with the box, on top of a
+  dataset without it: consumers are billed the exposed part of the physical dataset below, or
+  nothing when they are in the entry's free share.
+- The box is only enforced when a child is added (`assertAddedChildrenOpen`): unchecking it later
+  keeps the existing virtual datasets working and billed.
+- A change of the box or of the free share (dataset write, identities webhook withdrawing a
+  partner) sets the direct virtual parents back to `indexed`: their finalization recomputes the
+  storage and cascades to their own parents.
+- `api/scripts/virtual-datasets-storage.ts` recomputes every virtual dataset (dry run by default)
+  and lists the direct children of another account without the box.

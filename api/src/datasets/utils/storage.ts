@@ -76,11 +76,16 @@ export const storage = async (dataset: Dataset & Pick<DatasetInternal, '_esLineB
   if (isVirtualDataset(dataset)) {
     const descendants = await virtualDatasetsUtils.descendants(dataset, ['storage', 'owner', 'masterData', 'count'], false)
     // the traversal is arrival-based: the same descendant appears once per path reaching it, with
-    // the filters of that path. Group the arrivals by id so a master-data child is billed once,
-    // and count against ALL of its arrivals at once — that way the union of the paths is measured
-    // (an unfiltered arrival makes every row of the child visible again)
+    // the filters of that path. Group the billed arrivals by id so a foreign child is billed once,
+    // and count against ALL of them at once — that way the union of the paths is measured
+    // (an unfiltered arrival makes every row of the child visible again).
+    // An arrival is billed when its path enters another account's data (see `entry` in
+    // virtual.ts) and that entry does not list the owner in its free share; the descendant's own
+    // data is never billed. See docs/architecture/storage-accounting.md
     const arrivalsById = new Map<string, typeof descendants>()
     for (const descendant of descendants) {
+      if (!descendant.entry || virtualDatasetsUtils.sameAccount(descendant.owner, dataset.owner)) continue
+      if (dataset.owner.type === 'organization' && descendant.entry.freeOrgs?.some((o: { id: string }) => o.id === dataset.owner.id)) continue
       const arrivals = arrivalsById.get(descendant.id)
       if (arrivals) arrivals.push(descendant)
       else arrivalsById.set(descendant.id, [descendant])
@@ -89,23 +94,17 @@ export const storage = async (dataset: Dataset & Pick<DatasetInternal, '_esLineB
     const masterDataCount = 0
     for (const arrivals of arrivalsById.values()) {
       const descendant = arrivals[0]
-      if (!descendant?.masterData?.virtualDatasets?.active) continue
-      if (descendant.owner.type === dataset.owner.type && descendant.owner.id === dataset.owner.id) continue
-      const remoteService = await mongo.remoteServices.findOne({ id: 'dataset:' + descendant.id })
-      if (!remoteService) throw new Error(`missing remote service dataset:${descendant.id}`)
-      let storageRatio = remoteService.virtualDatasets?.storageRatio || 0
       const queryableDataset: VirtualDataset = { ...dataset }
       queryableDataset.descendants = arrivals
-      // the ratio measures the fraction of this master-data child's rows that this virtual dataset
-      // actually exposes — its own top-level `virtual.filters` and the filters of the intermediate
-      // virtual children on the paths reaching the child both apply — and prorates the share of the
-      // child's indexed storage billed to this virtual dataset accordingly
+      // the share of the child's indexed storage billed to this virtual dataset is the fraction of
+      // its rows actually exposed: its own top-level `virtual.filters` and the filters of the
+      // intermediate virtual children on the billed paths both apply
       const count = await esUtils.count(queryableDataset, {})
       // descendant.count is the child's own row count, read from its mongo doc — it is 0 for an
       // empty child and undefined for one not yet finalized (see finalize.ts). Either way there are
-      // no rows to prorate a share of, so the ratio (and the billed share) is 0 rather than NaN.
-      storageRatio *= descendant.count ? count / descendant.count : 0
-      masterDataSize += Math.round(descendant.storage.indexed.size * storageRatio)
+      // no rows to prorate a share of, so the billed share is 0 rather than NaN.
+      const ratio = descendant.count ? count / descendant.count : 0
+      masterDataSize += Math.round((descendant.storage?.indexed?.size ?? 0) * ratio)
     }
     storage.indexed.size = masterDataSize
     storage.indexed.parts.push('master-data')

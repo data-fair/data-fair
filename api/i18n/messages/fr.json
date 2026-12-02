@@ -179,6 +179,7 @@
 			"datasetIndexedLimit": "Vous dépassez le volume autorisé pour ce jeu de données."
 		},
 		"virtual": {
+			"childNotOpen": "le jeu de données \"{{{title}}}\" ({{{id}}}) appartient à un autre compte et n'autorise pas la création de jeux virtuels",
 			"childDeleted": "le jeu de données \"{{{id}}}\" n'existe plus",
 			"childNotReadable": "le jeu de données \"{{{title}}}\" ({{{id}}}, propriété de {{{owner}}}) n'est pas accessible en lecture par le compte propriétaire du jeu de données virtuel",
 			"ownerUser": "utilisateur \"{{{name}}}\"",
@@ -259,6 +260,8 @@
 			"invalidCalculatedColumn": "erreur de validation de la colonne calculée \"{{{key}}}\", {{{error}}}"
 		},
 		"masterData": {
+			"freeOrgsNotPartner": "l'organisation {{{id}}} n'est pas partenaire du propriétaire du jeu de données, elle ne peut pas être ajoutée au partage gratuit",
+			"freeOrgsUnverifiable": "les partenaires de l'organisation propriétaire n'ont pas pu être vérifiés : l'ajout au partage gratuit demande la session d'un administrateur de cette organisation",
 			"inputRequired": "la propriété en entrée {{{property}}} est obligatoire",
 			"unknownBulkSearch": "Recherche en masse \"{{{id}}}\" inconnue",
 			"unknownSingleSearch": "Recherche unitaire \"{{{id}}}\" inconnue"

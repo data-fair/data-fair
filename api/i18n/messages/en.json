@@ -179,6 +179,7 @@
 			"datasetIndexedLimit": "You exceed the volume allowed for this dataset."
 		},
 		"virtual": {
+			"childNotOpen": "the dataset \"{{{title}}}\" ({{{id}}}) belongs to another account and does not allow the creation of virtual datasets",
 			"childDeleted": "the dataset \"{{{id}}}\" does not exist anymore",
 			"childNotReadable": "the dataset \"{{{title}}}\" ({{{id}}}, owned by {{{owner}}}) cannot be read by the owner account of the virtual dataset",
 			"ownerUser": "user \"{{{name}}}\"",
@@ -259,6 +260,8 @@
 			"invalidCalculatedColumn": "validation error of the calculated column \"{{{key}}}\", {{{error}}}"
 		},
 		"masterData": {
+			"freeOrgsNotPartner": "the organization {{{id}}} is not a partner of the owner of the dataset, it cannot be added to the free share",
+			"freeOrgsUnverifiable": "the partners of the owner organization could not be verified: adding to the free share requires the session of an administrator of this organization",
 			"inputRequired": "the input property {{{property}}} is required",
 			"unknownBulkSearch": "Unknown bulk search \"{{{id}}}\"",
 			"unknownSingleSearch": "Unknown single search \"{{{id}}}\""

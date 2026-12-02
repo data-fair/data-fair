@@ -2,14 +2,17 @@ import mongo from '#mongo'
 import config from '#config'
 import * as datasetUtils from '../../datasets/utils/index.ts'
 import capabilitiesSchema from '../../../contract/capabilities.js'
-import type { Account } from '@data-fair/lib-express'
+import type { Account, AccountKeys } from '@data-fair/lib-express'
 import type { VirtualDataset } from '#types'
 import { getPseudoSessionState } from '../../misc/utils/users.ts'
 import { filterCan } from '../../misc/utils/permissions.ts'
 import type { FindOptions } from 'mongodb'
+import type { IncomingHttpHeaders } from 'node:http'
 import type { VirtualFilter, QueryableDescendant } from '../es/operations.ts'
 import { i18nHttpError, i18nMessage, localized, noRetryError, locales, type I18nParams } from '../../misc/utils/i18n-errors.ts'
 import { notShelved, onlyShelved } from '../../bin/operations.ts'
+// simple-directory is part of our own infrastructure (configured url, not user input)
+import { privateAxios } from '../../misc/utils/axios.ts'
 
 // distinguish "the dataset does not exist anymore" from "it exists but is not readable by the
 // account owning the virtual dataset" — and report exactly which child is at fault
@@ -38,6 +41,60 @@ const shelvedIds = async (childrenIds: string[]) => {
   if (!childrenIds.length) return new Set<string>()
   const shelved = await mongo.datasets.find({ id: { $in: childrenIds }, ...onlyShelved }, { projection: { id: 1 } }).toArray()
   return new Set(shelved.map(d => d.id))
+}
+
+export const sameAccount = (a: AccountKeys, b: AccountKeys) => a.type === b.type && a.id === b.id
+
+// a child owned by another account must have opted in to virtual datasets ("Virtual datasets
+// creation" box). Checked on the children being added only: existing virtual datasets keep working
+// when the box is unchecked later
+export const assertAddedChildrenOpen = async (owner: AccountKeys, children: string[] | undefined, previousChildren: string[] = []) => {
+  const addedIds = (children ?? []).filter(id => !previousChildren.includes(id))
+  if (!addedIds.length) return
+  const closed = await mongo.datasets.findOne({
+    id: { $in: addedIds },
+    $nor: [{ 'owner.type': owner.type, 'owner.id': owner.id }],
+    'masterData.virtualDatasets.active': { $ne: true }
+  }, { projection: { id: 1, title: 1 } })
+  if (closed) throw i18nHttpError(400, 'errors.virtual.childNotOpen', { id: closed.id, title: closed.title ?? closed.id })
+}
+
+type FreeOrg = { id: string, name?: string }
+type VirtualDatasetsSettings = { active?: boolean, freeOrgs?: FreeOrg[] } | undefined
+
+// the organizations added to the free share must be partners of the owner. Simple-directory only
+// lets a member of the organization (or a superadmin) read its partners, so the caller's own
+// session is forwarded: only an organization admin or a superadmin can write masterData anyway.
+// The client ip goes along, simple-directory checks it for a superadmin session
+const forwardedHeaders = ['cookie', 'x-forwarded-for']
+export const assertFreeOrgsArePartners = async (reqHeaders: IncomingHttpHeaders, owner: AccountKeys, freeOrgs: FreeOrg[] | undefined, previousFreeOrgs: FreeOrg[] = []) => {
+  const addedIds = (freeOrgs ?? []).map(o => o.id).filter(id => !previousFreeOrgs.some(o => o.id === id))
+  if (!addedIds.length) return
+  if (owner.type !== 'organization') throw i18nHttpError(400, 'errors.masterData.freeOrgsNotPartner', { id: addedIds[0] })
+  let partners: { id?: string }[]
+  try {
+    const directoryUrl = config.privateDirectoryUrl || config.directoryUrl
+    const headers = Object.fromEntries(forwardedHeaders.filter(h => reqHeaders[h]).map(h => [h, reqHeaders[h]]))
+    const res = await privateAxios.get(`${directoryUrl}/api/organizations/${encodeURIComponent(owner.id)}`, { headers })
+    partners = res.data.partners ?? []
+  } catch (err: any) {
+    if (err.status === 401 || err.status === 403) throw i18nHttpError(400, 'errors.masterData.freeOrgsUnverifiable')
+    throw err
+  }
+  const notPartner = addedIds.find(id => !partners.some(p => p.id === id))
+  if (notPartner) throw i18nHttpError(400, 'errors.masterData.freeOrgsNotPartner', { id: notPartner })
+}
+
+const freeOrgIds = (settings: VirtualDatasetsSettings) => (settings?.freeOrgs ?? []).map(o => o.id).sort().join(',')
+
+export const virtualDatasetsSettingsChanged = (before: VirtualDatasetsSettings, after: VirtualDatasetsSettings) =>
+  !!before?.active !== !!after?.active || freeOrgIds(before) !== freeOrgIds(after)
+
+// the box and the free share of a dataset decide what its virtual parents are billed: re-finalize
+// them, finalization recomputes their storage and cascades to their own parents
+export const refreshVirtualParents = async (datasetIds: string[]) => {
+  if (!datasetIds.length) return
+  await mongo.datasets.updateMany({ 'virtual.children': { $in: datasetIds }, ...notShelved }, { $set: { status: 'indexed' } })
 }
 
 // blacklisted fields are fields that are present in a grandchild but not re-exposed
@@ -221,7 +278,11 @@ export const prepareVirtualDatasetPatch = async (dataset: VirtualDataset): Promi
 // noRetry tells the worker loop not to retry (structured equivalent of the [noretry] message prefix)
 const cannotQueryError = (key: string, params: I18nParams = {}) => Object.assign(i18nHttpError(501, key, params), { expose: true, noRetry: true })
 
-const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDataset, 'id' | 'owner' | 'virtual'>, mongoOptions: any, inheritedFilters: VirtualFilter[] = []) => {
+// the entry of a path is its first dataset owned by another account than the root virtual dataset:
+// the one whose "Virtual datasets creation" box and free share apply to the whole path below it
+type PathEntry = { id: string, freeOrgs?: { id: string }[] }
+
+const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDataset, 'id' | 'owner' | 'virtual'>, mongoOptions: any, inheritedFilters: VirtualFilter[] = [], rootOwner: AccountKeys = dataset.owner, entry?: PathEntry) => {
   const pseudoSessionState = getPseudoSessionState(dataset.owner, 'virtual-dataset', '_virtual-dataset', 'admin')
   const permissionsFilter = filterCan(pseudoSessionState, 'datasets', 'read')
   // dedupe in case the same child is referenced twice, otherwise the count
@@ -247,10 +308,12 @@ const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDatas
     if (child.isVirtual && child.virtual?.filterActiveAccount) {
       throw cannotQueryError('errors.virtual.activeAccountChild', { id: dataset.id, child: child.id })
     }
+    const childEntry = entry ?? (sameAccount(child.owner, rootOwner) ? undefined : { id: child.id, freeOrgs: child.masterData?.virtualDatasets?.freeOrgs })
     if (child.isVirtual) {
       const childFilters = (child.virtual?.filters ?? []).filter((f: any) => f.values?.length)
-      await recurseDescendants(descendants, child as VirtualDataset, mongoOptions, inheritedFilters.concat(childFilters))
+      await recurseDescendants(descendants, child as VirtualDataset, mongoOptions, inheritedFilters.concat(childFilters), rootOwner, childEntry)
     } else {
+      if (childEntry) (child as any)._entry = childEntry
       // scoped filters inherited from the virtual ancestors on this path (AND semantics);
       // the same dataset may be pushed several times with different stacks (union of paths)
       // this exact array reference is shared across every sibling stamped in this loop (and later
@@ -307,6 +370,9 @@ export const descendants = async (dataset: VirtualDataset, extraProperties: stri
     const descendant: Descendant = { ...doc, index: `${config.indicesPrefix}-${doc.id}` }
     if (doc._inheritedFilters?.length) descendant.filters = doc._inheritedFilters
     delete descendant._inheritedFilters
+    // the free share of an entry is only known when masterData is requested (storage computation)
+    if (doc._entry) descendant.entry = doc._entry
+    delete descendant._entry
     // isVirtual/virtual are only fetched to drive the recursion, and owner/permissions to check
     // readability — none of them is part of the result unless explicitly requested
     delete descendant.isVirtual

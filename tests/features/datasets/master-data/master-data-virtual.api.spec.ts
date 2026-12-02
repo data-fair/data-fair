@@ -1,5 +1,5 @@
-// the API exposed by a dataset can be referenced as a remote service
-// by another (or the same) data-fair instance
+// virtual datasets built on the master data of another account: the "Virtual datasets creation"
+// box opens a dataset to them, their indexed volume is billed unless the consumer is in the free share
 
 import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
@@ -7,30 +7,29 @@ import { axiosAuth, clean, checkPendingTasks } from '../../../support/axios.ts'
 import { waitForFinalize, doAndWaitForFinalize } from '../../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
+// owner of the master data, admin of test_datafair_org1 whose partners are test_datafair_org2 and test_datafair_org3
+const org1 = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
+// admin of test_datafair_org2
+const org2 = await axiosAuth('test_datafair_user5@test.com', 'test_datafair_org2')
+// a personal account, neither the owner nor a partner
+const user2 = await axiosAuth('test_datafair_user2@test.com')
 const testSuperadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
 
-const initVirtualMaster = async (ax: any, schema: any, id = 'master') => {
-  await ax.put('/api/v1/datasets/' + id, {
-    isRest: true,
-    title: id,
-    schema,
-    masterData: {
-      virtualDatasets: { active: true }
-    }
-  })
-  const master = (await ax.get('/api/v1/datasets/' + id)).data
+const lines = [{ str1: 'LINE1' }, { str1: 'LINE2' }, { str1: 'LINE3' }, { str1: 'LINE4' }]
 
-  await ax.put(`/api/v1/datasets/${master.id}/permissions`, [{ classes: ['read'] }])
-
-  const apiDocUrl = master.href + '/api-docs.json'
-  const apiDoc = (await ax.get(apiDocUrl)).data
-
-  const remoteService = (await testSuperadmin.get('/api/v1/remote-services/dataset:' + id, { params: { showAll: true } })).data
-
-  return { master, remoteService, apiDoc }
+const initMaster = async (masterData: any, id = 'master', ax = org1) => {
+  await ax.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'str1', type: 'string' }], masterData })
+  await ax.put(`/api/v1/datasets/${id}/permissions`, [{ classes: ['read', 'list'] }])
+  await ax.post(`/api/v1/datasets/${id}/_bulk_lines`, lines)
+  return await waitForFinalize(ax, id)
 }
 
-test.describe('master data - Master-data interaction with virtual datasets', () => {
+const createVirtual = async (ax: any, children: string[], filters?: any[]) => {
+  const res = await ax.post('/api/v1/datasets', { isVirtual: true, title: 'virtual', virtual: { children, filters }, schema: [{ key: 'str1' }] })
+  return await waitForFinalize(ax, res.data.id)
+}
+
+test.describe('master data - virtual datasets on the master data of another account', () => {
   test.beforeEach(async () => {
     // chains of dataset finalizations on a single worker slot: 90 s per test, hooks included
     test.slow()
@@ -41,118 +40,128 @@ test.describe('master data - Master-data interaction with virtual datasets', () 
     if (testInfo.status === 'passed') await checkPendingTasks()
   })
 
-  test('virtual master-data management should define and use a dataset as master-data child for virtual dataset', async () => {
-    const ax = testSuperadmin
+  test('the indexed volume is billed to other accounts unless they are in the free share', async () => {
+    const master = await initMaster({ virtualDatasets: { active: true } })
+    const size = master.storage.indexed.size
+    assert.ok(size > 0)
 
-    const { remoteService } = await initVirtualMaster(
-      ax,
-      [{ key: 'str1', type: 'string' }]
-    )
-    assert.equal(remoteService.virtualDatasets.parent.id, 'master')
+    // the superadmin sets the free share (the UI is superadmin only)
+    await testSuperadmin.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] } } })
 
-    await testSuperadmin.patch(`/api/v1/remote-services/${remoteService.id}`, { virtualDatasets: { ...remoteService.virtualDatasets, storageRatio: 0.5 } })
+    // same account: free
+    assert.equal((await createVirtual(org1, ['master'])).storage.indexed.size, 0)
+    // partner in the free share: free
+    const partnerVirtual = await createVirtual(org2, ['master'])
+    assert.equal(partnerVirtual.storage.indexed.size, 0)
+    // another account: 100 % of the exposed part
+    const full = await createVirtual(user2, ['master'])
+    assert.equal(full.storage.size, 0)
+    assert.equal(full.storage.indexed.size, size)
+    const half = await createVirtual(user2, ['master'], [{ key: 'str1', values: ['LINE1', 'LINE2'] }])
+    assert.equal(half.storage.indexed.size, Math.round(size / 2))
 
-    const remoteServices = (await testSuperadmin.get('/api/v1/remote-services', { params: { showAll: true, 'virtual-datasets': true } })).data
-    assert.equal(remoteServices.count, 1)
-    assert.equal(remoteServices.results[0].virtualDatasets.parent.id, 'master')
+    // the virtual datasets count in the indexed volume of their owner, and 1 each in nb_datasets
+    const limits = (await user2.get('/api/v1/limits/user/test_datafair_user2')).data
+    assert.equal(limits.indexed_bytes.consumption, size + Math.round(size / 2))
+    assert.equal(limits.nb_datasets.consumption, 2)
 
-    await ax.post('/api/v1/datasets/master/_bulk_lines', [
-      { str1: 'LINE1' },
-      { str1: 'LINE2' },
-      { str1: 'LINE3' },
-      { str1: 'LINE4' }
-    ])
-    const master = await waitForFinalize(ax, 'master')
-
-    const res = await testUser1.post('/api/v1/datasets', {
-      isVirtual: true,
-      virtual: {
-        children: ['master']
-      },
-      title: 'a virtual dataset'
-    })
-    const virtualDataset = await waitForFinalize(testUser1, res.data.id)
-    assert.equal(virtualDataset.storage.size, 0)
-    assert.ok(virtualDataset.storage.indexed.size > 0)
-    assert.equal(virtualDataset.storage.indexed.size, Math.round(master.storage.indexed.size / 2))
+    // removing the partner from the free share bills its virtual dataset
+    const billedPartnerVirtual = await doAndWaitForFinalize(org2, partnerVirtual.id, () =>
+      org1.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true } } }))
+    assert.equal(billedPartnerVirtual.storage.indexed.size, size)
   })
 
-  // Regression test: a master-data child with no rows has `count` unset (a REST dataset created
-  // with no data is finalized synchronously by the API, without ever going through the indexing
-  // worker that would set `count`), so the prorated ratio (count of exposed rows /
-  // descendant.count) used to be a division by zero, poisoning storage.indexed.size with NaN. It
-  // must resolve to a 0 ratio, i.e. 0 billed storage, instead.
-  test('a master-data child with no rows does not poison the virtual dataset storage with NaN', async () => {
-    const ax = testSuperadmin
+  test('a dataset of another account without the box is refused as a new child', async () => {
+    await initMaster({}, 'closed')
+    await initMaster({ virtualDatasets: { active: true } }, 'open')
 
-    // no lines posted: the master-data child finalizes synchronously with no `count` set at all.
-    // Creation is wrapped in doAndWaitForFinalize (pre-subscribes before the action) because the
-    // synchronous finalization can complete (and emit its journal event) before a plain
-    // waitForFinalize call afterwards would start listening, which would then time out.
-    const master = await doAndWaitForFinalize(ax, 'master', () => ax.put('/api/v1/datasets/master', {
+    await assert.rejects(user2.post('/api/v1/datasets', { isVirtual: true, title: 'virtual', virtual: { children: ['closed'] } }),
+      (err: any) => err.status === 400 && err.data.includes('closed'))
+    const virtual = await createVirtual(user2, ['open'])
+    await assert.rejects(user2.patch(`/api/v1/datasets/${virtual.id}`, { virtual: { children: ['open', 'closed'] } }),
+      (err: any) => err.status === 400)
+
+    // the owner's own datasets need no box
+    await createVirtual(org1, ['closed'])
+
+    // unchecking the box later does not break the existing virtual datasets, still billed
+    const refreshed = await doAndWaitForFinalize(user2, virtual.id, () => org1.patch('/api/v1/datasets/open', { masterData: {} }))
+    assert.equal(refreshed.storage.indexed.size, (await org1.get('/api/v1/datasets/open')).data.storage.indexed.size)
+    assert.equal((await user2.get(`/api/v1/datasets/${virtual.id}/lines`)).data.total, 4)
+    // but it cannot be added as a new source any more
+    await initMaster({}, 'own', user2)
+    const other = await createVirtual(user2, ['own'])
+    await assert.rejects(user2.patch(`/api/v1/datasets/${other.id}`, { virtual: { children: ['own', 'open'] } }),
+      (err: any) => err.status === 400)
+  })
+
+  test('the free share only accepts partners of the owner organization', async () => {
+    await org1.put('/api/v1/datasets/master', { isRest: true, title: 'master', schema: [{ key: 'str1', type: 'string' }] })
+    await assert.rejects(org1.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org4' }] } } }),
+      (err: any) => err.status === 400 && err.data.includes('test_datafair_org4'))
+    await org1.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org3', name: 'Test Org 3' }] } } })
+
+    // a user account has no partners
+    await testUser1.put('/api/v1/datasets/user-master', { isRest: true, title: 'user master', schema: [{ key: 'str1', type: 'string' }] })
+    await assert.rejects(testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org3' }] } } }),
+      (err: any) => err.status === 400)
+  })
+
+  test('the box and the free share are read on the first dataset of another account on the path', async () => {
+    // a physical dataset without the box, exposed through a virtual dataset of the same owner that has it
+    await initMaster({}, 'physical')
+    const entry = (await org1.post('/api/v1/datasets', {
+      isVirtual: true,
+      title: 'entry',
+      virtual: { children: ['physical'], filters: [{ key: 'str1', values: ['LINE1', 'LINE2'] }] },
+      schema: [{ key: 'str1' }],
+      masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] } }
+    })).data
+    await waitForFinalize(org1, entry.id)
+    await org1.put(`/api/v1/datasets/${entry.id}/permissions`, [{ classes: ['read', 'list'] }])
+    const physicalSize = (await org1.get('/api/v1/datasets/physical')).data.storage.indexed.size
+
+    assert.equal((await createVirtual(org2, [entry.id])).storage.indexed.size, 0)
+    assert.equal((await createVirtual(user2, [entry.id])).storage.indexed.size, Math.round(physicalSize / 2))
+  })
+
+  test('the filters of an intermediate virtual child prorate the billed share', async () => {
+    const master = await initMaster({ virtualDatasets: { active: true } })
+    const child = await createVirtual(user2, ['master'], [{ key: 'str1', values: ['LINE1', 'LINE2'] }])
+    assert.equal(child.count, 2)
+    const parent = await createVirtual(user2, [child.id])
+    assert.equal(parent.count, 2)
+    assert.equal(parent.storage.indexed.size, Math.round(master.storage.indexed.size / 2))
+    assert.equal(child.storage.indexed.size, Math.round(master.storage.indexed.size / 2))
+  })
+
+  // a REST dataset created with no data is finalized synchronously, without `count`: the exposed
+  // fraction must resolve to 0, not NaN (null once serialized)
+  test('a master-data child with no rows does not poison the virtual dataset storage with NaN', async () => {
+    const master = await doAndWaitForFinalize(org1, 'master', () => org1.put('/api/v1/datasets/master', {
       isRest: true,
       title: 'master',
       schema: [{ key: 'str1', type: 'string' }],
       masterData: { virtualDatasets: { active: true } }
     }))
     assert.equal(master.count, undefined)
-
-    await ax.put('/api/v1/datasets/master/permissions', [{ classes: ['read'] }])
-    const remoteService = (await testSuperadmin.get('/api/v1/remote-services/dataset:master', { params: { showAll: true } })).data
-    await testSuperadmin.patch(`/api/v1/remote-services/${remoteService.id}`, { virtualDatasets: { ...remoteService.virtualDatasets, storageRatio: 0.5 } })
-
-    const res = await testUser1.post('/api/v1/datasets', {
-      isVirtual: true,
-      virtual: {
-        children: ['master']
-      },
-      title: 'a virtual dataset over an empty master-data child'
-    })
-    const virtualDataset = await waitForFinalize(testUser1, res.data.id)
-    // without the fix this used to come back as `null` (NaN does not survive JSON serialization)
-    // instead of 0
-    assert.equal(virtualDataset.storage.indexed.size, 0)
+    await org1.put('/api/v1/datasets/master/permissions', [{ classes: ['read'] }])
+    assert.equal((await createVirtual(user2, ['master'])).storage.indexed.size, 0)
   })
 
-  // the billed share of a master-data child is prorated by the fraction of its rows the virtual
-  // dataset actually exposes. Filters carried by an INTERMEDIATE virtual child count too: two
-  // virtual datasets exposing the same rows must be billed the same whether the filter sits at the
-  // top level or in a child.
-  test('the storage share of a master-data child is prorated by the filters of an intermediate virtual child', async () => {
-    const ax = testSuperadmin
+  test('the sources of virtual datasets and of editable datasets are listed from the datasets', async () => {
+    await initMaster({ virtualDatasets: { active: true } }, 'virtual-source')
+    await initMaster({ standardSchema: { active: true } }, 'standard-source')
+    await initMaster({}, 'neither')
+    const ids = async (masterData: string) => (await user2.get('/api/v1/datasets', { params: { masterData, select: 'id' } })).data.results.map((d: any) => d.id).sort()
+    assert.deepEqual(await ids('virtualDatasets'), ['virtual-source'])
+    assert.deepEqual(await ids('standardSchema'), ['standard-source'])
+    await assert.rejects(user2.get('/api/v1/datasets', { params: { masterData: 'other' } }), (err: any) => err.status === 400)
 
-    const { remoteService } = await initVirtualMaster(ax, [{ key: 'str1', type: 'string' }])
-    await testSuperadmin.patch(`/api/v1/remote-services/${remoteService.id}`, { virtualDatasets: { ...remoteService.virtualDatasets, storageRatio: 0.5 } })
-
-    await ax.post('/api/v1/datasets/master/_bulk_lines', [
-      { str1: 'LINE1' },
-      { str1: 'LINE2' },
-      { str1: 'LINE3' },
-      { str1: 'LINE4' }
-    ])
-    const master = await waitForFinalize(ax, 'master')
-
-    // intermediate virtual child exposing only half of the master's rows
-    const child = await waitForFinalize(testUser1, (await testUser1.post('/api/v1/datasets', {
-      isVirtual: true,
-      title: 'filtered child',
-      virtual: { children: ['master'], filters: [{ key: 'str1', values: ['LINE1', 'LINE2'] }] },
-      schema: [{ key: 'str1' }]
-    })).data.id)
-    assert.equal(child.count, 2)
-
-    const parent = await waitForFinalize(testUser1, (await testUser1.post('/api/v1/datasets', {
-      isVirtual: true,
-      title: 'a virtual grandparent',
-      virtual: { children: [child.id] },
-      schema: [{ key: 'str1' }]
-    })).data.id)
-    assert.equal(parent.count, 2)
-
-    // storageRatio (0.5) * visible fraction (2/4) — the intermediate child's filters are counted
-    assert.equal(parent.storage.indexed.size, Math.round(master.storage.indexed.size * 0.25))
-    // the child itself is billed the same way
-    assert.equal(child.storage.indexed.size, Math.round(master.storage.indexed.size * 0.25))
+    // only the datasets with enrichment actions or the standard schema box keep a remote service
+    const remoteServices = (await testSuperadmin.get('/api/v1/remote-services', { params: { showAll: true, select: 'id' } })).data.results.map((r: any) => r.id)
+    assert.ok(remoteServices.includes('dataset:standard-source'))
+    assert.ok(!remoteServices.includes('dataset:virtual-source'))
   })
 
   // Regression test for a row leak through the local master-data bulk-search path

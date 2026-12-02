@@ -120,6 +120,10 @@ export const coveredMetadata = (dataset: Record<string, any>): Record<string, an
   if (Array.isArray(covered.masterData?.shareOrgs)) {
     covered.masterData = { ...covered.masterData, shareOrgs: covered.masterData.shareOrgs.map(({ id }: any) => ({ id })) }
   }
+  if (Array.isArray(covered.masterData?.virtualDatasets?.freeOrgs)) {
+    const virtualDatasets = { ...covered.masterData.virtualDatasets, freeOrgs: covered.masterData.virtualDatasets.freeOrgs.map(({ id }: any) => ({ id })) }
+    covered.masterData = { ...covered.masterData, virtualDatasets }
+  }
   return covered
 }
 

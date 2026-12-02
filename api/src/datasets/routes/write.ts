@@ -37,6 +37,7 @@ import * as uploadUtils from '../utils/upload.ts'
 import { updateStorage } from '../utils/storage.ts'
 import { clearTaskProgress } from '../utils/task-progress.ts'
 import * as datasetUtils from '../utils/index.ts'
+import * as virtualDatasetsUtils from '../utils/virtual.ts'
 import { prepareCustomMetadata } from '../utils/custom-metadata.ts'
 
 const clean = datasetUtils.clean
@@ -93,6 +94,7 @@ const createDatasetRoute = async (req: DfRequest, res: Response) => {
     res.setMaxListeners(100)
 
     debugCreateDataset('call createDataset')
+    await virtualDatasetsUtils.assertFreeOrgsArePartners(req.headers, owner, body.masterData?.virtualDatasets?.freeOrgs)
     const dataset = await createDataset(db, es, locale, sessionState, owner, body, files, draft, onClose)
 
     if (dataset.isRest && dataset.status === 'finalized') {
@@ -211,6 +213,8 @@ const updateDatasetRoute = async (req: DfRequest, res: Response) => {
     if (!['never', 'always', 'compatible', 'compatibleOrCancel'].includes(draftValidationMode)) throw httpError(400, `unknown value for draft validation mode ${draftValidationMode}`)
     if (!canBreak && draftValidationMode === 'always') throw httpError(403, 'draft mode "always" is not permitted')
 
+    const previousVirtualDatasets = dataset.masterData?.virtualDatasets
+    if (patch.masterData) await virtualDatasetsUtils.assertFreeOrgsArePartners(req.headers, dataset.owner, patch.masterData.virtualDatasets?.freeOrgs, previousVirtualDatasets?.freeOrgs)
     const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale, draftValidationMode, files)
       .catch(err => {
         if (err.code !== 11000) throw err
@@ -242,6 +246,9 @@ const updateDatasetRoute = async (req: DfRequest, res: Response) => {
         await notifications.sendResourceEvent('datasets', dataset, sessionState, 'data-updated', { i18nKey })
       }
       await syncRemoteService(dataset)
+      if (patch.masterData && virtualDatasetsUtils.virtualDatasetsSettingsChanged(previousVirtualDatasets, patch.masterData.virtualDatasets)) {
+        await virtualDatasetsUtils.refreshVirtualParents([dataset.id])
+      }
     }
   } catch (err) {
     if (files) {
