@@ -129,7 +129,7 @@ never locks an authenticated client out; `0`/absent = disabled, the dev/test def
 entry alongside the request-count check (→ `429` `errors.exceedComputeBudget` +
 `df_compute_budget_exceeded_total{limitType}` if the bucket is empty) and, on the response's
 `'close'` event, debits the request's measured ES wall-clock time — `req.esAbortContext.esElapsedMs`,
-accumulated by `timedEsCall` (`es/abort.js`) wrapped around every ES call on the read paths
+accumulated by `timedEsCall` (`es/abort.ts`) wrapped around every ES call on the read paths
 (`search.ts`, `values-agg.js`, `metric-agg.js`, `geo-agg.js`, `words-agg.js`, `values.js`,
 `bbox-agg.js`, `small-aggs.js`, `count.js`, `iter-hits.ts`, `multi-search.js`). An aborted request
 is still billed for the partial work it kicked off. The bucket refills continuously and may go
@@ -140,9 +140,10 @@ one and **self-adapts**: when the cluster slows down every query bills more → 
 → fewer queries admitted → the cluster recovers. Limitations (all carried over from the
 request-count limiter): per-pod / per-IP / in-memory (does nothing against a *distributed* flood);
 charged *after* the request, so it throttles a *sustained* heavy consumer rather than an
-instantaneous burst; and `master-data/bulk-searchs` bills 0 (not wired for `timedEsCall`). ODS
-`/exports` is wired for disconnect-abort but still bills 0 (it passes the abort context straight to
-`esClient.search`, bypassing `timedEsCall`); `/full` is a pre-computed file download with no ES
+instantaneous burst; and `master-data/bulk-searchs` bills 0 (not wired for `timedEsCall`). the
+grouped branch of ODS `/exports` and ODS `records` abort on disconnect but bill 0 (they pass the abort
+context straight to `esClient.search`, bypassing `timedEsCall`; the ungrouped export reads through
+`searchBuffered`, which bills); `/full` is a pre-computed file download with no ES
 work to bill. Bypassed by `x-ignore-rate-limiting`; cleared by the test reset endpoint and the
 20-min sweep.
 
@@ -169,20 +170,21 @@ so a throttled client is told what to change, not just that it was throttled.
 - **Elasticsearch client** (`api/src/es.ts`): a single `@elastic/elasticsearch` v8 client,
   `requestTimeout: 240000` (4 min — chosen to match bulk-indexing requests), pointed at the
   `ES_NODES` list, no sniffing. Worker/bulk-indexing calls rely on that global 4 min timeout. Read
-  endpoints pass per-request options `{ signal, requestTimeout }` (`api/src/datasets/es/abort.js`):
+  endpoints pass per-request options `{ signal, requestTimeout }` (`api/src/datasets/es/abort.ts`):
   `requestTimeout` is `config.elasticsearch.searchTimeout` verbatim (the `@elastic/transport` client
   parses the `"45s"` duration string) — the http request can't outlive the ES-side `timeout`
   parameter because it's literally the same value; the `AbortSignal` fires when the http client goes
   away. Either way the socket closes → Elasticsearch cancels the running search task.
 - **No retries on reads.** The transport retries a 502/503/504 from ES up to 3 times (each retry with a
   fresh timer) and marks the node dead, which multiplies the load exactly when ES is overloaded and turns
-  a bounded wait into an unbounded one. Read calls therefore pass `maxRetries: 0` (`abort.js`, and the
-  chunk requests of `/lines`); the worker and bulk indexing keep the default (bulk has its own retry,
-  `es/bulk-retry.ts`). A refusal is better visible than hidden behind a long latency.
+  a bounded wait into an unbounded one. Read calls therefore pass `maxRetries: 0` (`abort.ts`, and the
+  chunk requests of `/lines`); the worker and bulk indexing pass no `maxRetries` and keep the client's default transport retries (bulk
+  indexing additionally pauses and resends on a `429`, `es/bulk-retry.ts`). A refusal is better visible than hidden behind a long latency.
 - **Connection cap.** The client opens one undici pool per coordination node in each process (256
   connections by default). The cap is the client's own `agent` option, set per deployment through
-  `ES_OPTIONS` (`{"agent":{"connections":<N>}}`, merged into the client options in `es.ts`), on the API
-  processes only; `N` comes from the deployment's capacity model (the smallest node bounds it, since one
+  `ES_OPTIONS` (`{"agent":{"connections":<N>}}`, merged into the client options by `connect()` in `es.ts`,
+  which every process using the ES client runs, workers included: the variable applies wherever it is set,
+  so a deployment sets it on the API processes, where the read load is); `N` comes from the deployment's capacity model (the smallest node bounds it, since one
   value applies to every pool). Requests beyond `N` per node and per process wait in the pool's queue,
   and that wait is **counted in the read deadline** (`requestTimeout`, or the one deadline of a chunked
   page), so saturation shows up as `504`, not as an unbounded queue. A chunked page queues again for each
@@ -229,7 +231,7 @@ returning truncated hits; also `if (res.timed_out)` → `504` belt-and-suspender
 <searchTimeout>` (= **45 s**). No `terminate_after`, no `max_concurrent_shard_requests`, no
 `batched_reduce_size`, no `pre_filter_shard_size` — all ES defaults. The 45 s `timeout` mostly
 bounds the per-shard *collection* phase (not the coordinating-node reduce phase or query rewrite —
-the per-request `requestTimeout` from `es/abort.js` is the wall-clock backstop for those).
+the per-request `requestTimeout` from `es/abort.ts` is the wall-clock backstop for those).
 
 ### Wide-dataset `q` catch-all (the `_search` field)
 
@@ -407,7 +409,7 @@ observer port with the other metrics:
 
 Alert thresholds and capacity values belong to the deployment (its capacity model), not to this repository.
 
-## 8. Client-disconnect cancellation (`api/src/datasets/es/abort.js`)
+## 8. Client-disconnect cancellation (`api/src/datasets/es/abort.ts`)
 
 `createEsRequestOptions(req, res)` returns an `EsAbortContext` `{ signal, requestTimeout, esElapsedMs }`
 (also stored on `req.esAbortContext`). The `AbortSignal` fires on `res` `'close'` unless
@@ -427,17 +429,20 @@ The abort context is threaded through `search.ts`, `values-agg.js`, `metric-agg.
 vector-tile / geojson paths and the neighbor-count `countWithCache`, `/values_agg`, `/geo_agg`,
 `/values`, `/values-labels`, `/metric_agg`, `/simple_metrics_agg`, `/words_agg`, `/max`, `/min`,
 `master-data/single-searchs`) and into `api-compat/ods` `records` and `/exports`. ODS `/exports`
-applies the abort context per streamed chunk — each `iterHits` page passes `signal` +
-`requestTimeout` to `esClient.search` — so a long export is not killed by one fixed deadline; the
-per-chunk `requestTimeout` only bounds each ~1000-hit page. `iterHits` (and the ODS export loop, which uses the same `searchBuffered`) size each request after the
+applies the abort context per streamed chunk — each hits page is read by `searchBuffered`, which passes
+`signal` + `requestTimeout` to `openEsSearch` (the grouped branch still calls `esClient.search` with the
+context) — so a long export is not killed by one fixed deadline; the per-chunk `requestTimeout` only
+bounds each page. `iterHits` (and the ODS export loop, which uses the same `searchBuffered`) size each request after the
 first from the bytes per row measured on the previous response, so that each response weighs about
-`chunkBytes` (never more than the caller's maximum size nor the rows left), instead of a fixed row count.
+`chunkBytes` (never more than the caller's maximum size; the ODS export also never asks for more than the
+rows left under its limit), instead of a fixed row count.
 Without an abort context (workers, scripts) each of its requests now has `searchTimeout` as its request
 timeout, where it used to fall back on the client's global 4 min. **Not** wired: `master-data/bulk-searchs`
 — its handler builds no abort context and `multiSearch` runs without one. `/full` streams a
-*pre-computed file* from object storage (no ES query, nothing to abort). Note ODS `/exports` and
-`records` pass the context directly to `esClient.search` rather than through `timedEsCall`, so they
-abort but do **not** bill the compute budget (§4).
+*pre-computed file* from object storage (no ES query, nothing to abort). Note ODS `records` and the grouped
+branch of `/exports` pass the context directly to `esClient.search` rather than through `timedEsCall`, so
+they abort but do **not** bill the compute budget (§4); the ungrouped export goes through `searchBuffered`
+and does bill.
 
 ## 9. Unbounded-complexity read paths
 

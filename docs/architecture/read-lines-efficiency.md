@@ -184,7 +184,7 @@ values for a deployment come from its capacity model, not from this document.
   `after` cursor comes from the *parsed* last hit of the previous page — a raw-buffer path would have to
   parse on the main thread anyway. Bounded: the concat is capped at 10 MB of ES content (~47ms worst-case
   clone, measured). vtPrepared rides the same path (`max` is its default sampling) and additionally needs
-  `script_fields` shaping that `searchRaw` deliberately omits.
+  `script_fields` shaping that the raw chunk reads (`searchRawChunks`) deliberately omit.
 
 ## Errors and limits
 
