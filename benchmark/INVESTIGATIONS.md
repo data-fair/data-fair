@@ -1173,20 +1173,29 @@ results: `benchmark/results/large-pages-2026-12-02.md`.
 | chunks-bytes | 16 | 16 | 16 | 16 |
 
 - 16 is the top of the ladder: the chunked variants were not pushed to their limit.
-- Latency: at equal concurrency chunked pages are mostly as fast or faster than `single`
-  (7.17, 6 KB: 913 to 613 ms at x1, 2950 to 1922 ms at x8; 8.19, 6 KB: 612 to 429 ms at x1).
-  Exceptions: 8.19 with 25 KB rows at x1, `chunks-bytes` 2215 ms against 1835 ms for `single`
-  (+21 %; `chunks-1000` is faster, 1770 ms), and one `chunks-bytes` cell at x8 on 7.17 with 25 KB
-  rows (13971 ms against 7867 ms for `chunks-1000`, with a poll error: likely noise).
+- Latency, compared at x1 to x4: chunked pages are mostly as fast or faster than `single`
+  (7.17, 6 KB: 913 to 613 ms at x1; 8.19, 6 KB: 612 to 429 ms at x1). Exception: 8.19 with 25 KB
+  rows at x1, `chunks-bytes` 2215 ms against 1835 ms for `single` (+21 %; `chunks-1000` is
+  faster, 1770 ms). One cell is unexplained: 7.17, 25 KB, `chunks-bytes` at x8 took 13971 ms
+  against 7867 ms for `chunks-1000`, with one poll error (the 7.17 phase also had an unexplained
+  overnight stall).
+- Latency at x8 and x16 must not be quoted: the aggregate throughput sits at about 250 to 270 MB/s
+  across variants and row sizes, a ceiling that is likely the benchmark client (one Node thread
+  decoding every chunk at the time of the run), so latencies there compare client throughput more
+  than ES. The client was made cheaper afterwards (raw byte counting, no text decoding): latency
+  must be re-measured before it is quoted.
 - On 7.17 the `request` breaker peak of `single` is about 61 MB per concurrent page (61, 122,
   244, 487 MB): the response buffers being written, counted and never enforced. On 8.19 it stays at
-  0 (the response is written in chunks). The in-flight breaker stayed at 0 everywhere (it is held
-  only while a transport message is decoded, shorter than the 50 ms polling), so the heap peak is
-  the comparable signal.
+  0 (the response is written in chunks). The in-flight breaker stayed at 0 everywhere; it does not
+  appear to account for the fetch results the coordinating node receives (unverified). The heap peak
+  is not a comparable signal (x1 peaks range from 186 to 830 MB within the same family: it depends
+  on when the garbage collector ran). The comparable signals are the outcome (OOM or not) and, on
+  7.17, the `request` breaker (N times the page size for `single`).
 - ES 8.19 alone doubles what `single` holds on 250 MB pages (1 to 2) and changes nothing on 60 MB
   pages (8 to 8). Hidden pagination holds the whole ladder on both versions.
 - Chunk size matters: 50 MB chunks (`chunks-2000` on 25 KB rows) failed at 16 on 7.17; chunks of
-  about 25 MB or less held.
+  about 25 MB or less held. On 8.19, 50 MB chunks held x16 but at a 1046 MB heap peak with 3 old
+  GCs, close to the 1 GB limit: this supports keeping chunks around 16 to 25 MB on both versions.
 - The `chunks-bytes` estimator measured raw chunks of 22.1 and 23.7 MB on 7.17, 11.3 and 22.5 MB on
   8.19: within a factor 1.5 of the 16 MB target, enough to hold the ladder. A dataset can have no
   indexed size recorded: a fallback chunk size is needed.
@@ -1202,8 +1211,10 @@ open question.
 
 **Caveats.** 1 GB coordinating heap (absolute levels scale with the heap of a real cluster, which
 is larger); synthetic rows; no TLS; single-shard index; 50 ms polling; 3 runs per cell. The 7.17
-phase stalled for hours for unexplained reasons (the run log has no timestamps; a host suspend is
-suspected), the 8.19 phase took 43 minutes.
+phase stalled for hours for unexplained reasons (the run log had no timestamps; a host suspend is
+suspected), the 8.19 phase took 43 minutes. The throughput ceiling of the client (see Results) limits
+what x8 and x16 latencies mean. The harness was fixed after the run (hung nodes reset, OOM evidence
+recorded, cheaper client, timestamps): the committed results predate it.
 
 ---
 
