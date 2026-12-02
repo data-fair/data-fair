@@ -95,16 +95,11 @@ test.describe('master data - virtual datasets on the master data of another acco
       (err: any) => err.status === 400)
   })
 
-  test('the free share only accepts partners of the owner organization', async () => {
-    await org1.put('/api/v1/datasets/master', { isRest: true, title: 'master', schema: [{ key: 'str1', type: 'string' }] })
-    await assert.rejects(org1.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org4' }] } } }),
-      (err: any) => err.status === 400 && err.data.includes('test_datafair_org4'))
-    await org1.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org3', name: 'Test Org 3' }] } } })
-
-    // a user account has no partners
+  test('the free share accepts any organization, whatever the owner', async () => {
+    const freeOrgs = [{ id: 'test_datafair_org4', name: 'Test Org 4' }]
     await testUser1.put('/api/v1/datasets/user-master', { isRest: true, title: 'user master', schema: [{ key: 'str1', type: 'string' }] })
-    await assert.rejects(testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org3' }] } } }),
-      (err: any) => err.status === 400)
+    await testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs } } })
+    assert.deepEqual((await testUser1.get('/api/v1/datasets/user-master')).data.masterData.virtualDatasets.freeOrgs, freeOrgs)
   })
 
   test('the box and the free share are read on the first dataset of another account on the path', async () => {
@@ -123,6 +118,14 @@ test.describe('master data - virtual datasets on the master data of another acco
 
     assert.equal((await createVirtual(org2, [entry.id])).storage.indexed.size, 0)
     assert.equal((await createVirtual(user2, [entry.id])).storage.indexed.size, Math.round(physicalSize / 2))
+
+    // test_datafair_org2 opens its own free virtual dataset to others: they are billed, its free share is not theirs
+    const org2Virtual = (await org2.post('/api/v1/datasets', {
+      isVirtual: true, title: 'org2 virtual', virtual: { children: [entry.id] }, schema: [{ key: 'str1' }], masterData: { virtualDatasets: { active: true } }
+    })).data
+    await waitForFinalize(org2, org2Virtual.id)
+    await org2.put(`/api/v1/datasets/${org2Virtual.id}/permissions`, [{ classes: ['read', 'list'] }])
+    assert.equal((await createVirtual(user2, [org2Virtual.id])).storage.indexed.size, Math.round(physicalSize / 2))
   })
 
   test('the filters of an intermediate virtual child prorate the billed share', async () => {
@@ -158,9 +161,9 @@ test.describe('master data - virtual datasets on the master data of another acco
     assert.deepEqual(await ids('standardSchema'), ['standard-source'])
     await assert.rejects(user2.get('/api/v1/datasets', { params: { masterData: 'other' } }), (err: any) => err.status === 400)
 
-    // only the datasets with enrichment actions or the standard schema box keep a remote service
+    // only the datasets with enrichment searches keep a remote service
     const remoteServices = (await testSuperadmin.get('/api/v1/remote-services', { params: { showAll: true, select: 'id' } })).data.results.map((r: any) => r.id)
-    assert.ok(remoteServices.includes('dataset:standard-source'))
+    assert.ok(!remoteServices.includes('dataset:standard-source'))
     assert.ok(!remoteServices.includes('dataset:virtual-source'))
   })
 

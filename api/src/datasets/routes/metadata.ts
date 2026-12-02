@@ -255,7 +255,6 @@ export const registerMetadataRoutes = (router: Router) => {
       // to diff it below
       const previousSchema = dataset.schema
       const previousVirtualDatasets = dataset.masterData?.virtualDatasets
-      if (patch.masterData) await virtualDatasetsUtils.assertFreeOrgsArePartners(req.headers, dataset.owner, patch.masterData.virtualDatasets?.freeOrgs, previousVirtualDatasets?.freeOrgs)
       const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale)
 
       if (!isEmpty) {

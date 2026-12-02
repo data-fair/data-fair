@@ -241,15 +241,14 @@ from the physical descendants resolved by `descendants()` (`api/src/datasets/uti
   datasets on the paths reaching the descendant (union of the billed paths). A descendant without
   `count` (never indexed, or empty) bills 0.
 - The "Virtual datasets creation" box (`masterData.virtualDatasets.active`) and the free share
-  (`masterData.virtualDatasets.freeOrgs`, partners of the owner organization) are read on the
+  (`masterData.virtualDatasets.freeOrgs`, any organization, set by a superadmin in the UI) are read on the
   **entry** of each path: its first dataset owned by another account than the virtual dataset. An
   account can thus open a filtered virtual dataset of its own data, with the box, on top of a
   dataset without it: consumers are billed the exposed part of the physical dataset below, or
   nothing when they are in the entry's free share.
 - The box is only enforced when a child is added (`assertAddedChildrenOpen`): unchecking it later
   keeps the existing virtual datasets working and billed.
-- A change of the box or of the free share (dataset write, identities webhook withdrawing a
-  partner) sets the direct virtual parents back to `indexed`: their finalization recomputes the
-  storage and cascades to their own parents.
+- A change of the box or of the free share sets the direct virtual parents back to `indexed`:
+  their finalization recomputes the storage and cascades to their own parents.
 - `api/scripts/virtual-datasets-storage.ts` recomputes every virtual dataset (dry run by default)
   and lists the direct children of another account without the box.

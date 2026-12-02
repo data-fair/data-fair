@@ -1,7 +1,7 @@
 import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import { axiosAuth, anonymousAx, clean, checkPendingTasks, config, apiUrl } from '../../support/axios.ts'
-import { clearDatasetCache, waitForFinalize, doAndWaitForFinalize } from '../../support/workers.ts'
+import { clearDatasetCache } from '../../support/workers.ts'
 
 // identity webhooks are internal calls, simple-directory reaches the API directly and not through the public proxy
 const identitiesUrl = `${apiUrl}/api/v1/identities`
@@ -9,7 +9,6 @@ const identitiesHeaders = { headers: { 'x-secret-key': config.secretKeys.identit
 
 const u1 = await axiosAuth('test_datafair_user1@test.com')
 const u1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
-const u2Org3 = await axiosAuth('test_datafair_user2@test.com', 'test_datafair_org3')
 const superadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
 
 test.describe('personal information storage cleanup', () => {
@@ -101,15 +100,9 @@ test.describe('personal information storage cleanup', () => {
   test('organization rename, partnership end and delete are reflected in master data shares', async () => {
     const id = 'identities-cleanup-7'
     // a master data dataset: its shares are mirrored in the privateAccess of a remote service
-    await u1Org.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'code', type: 'string' }], masterData: { standardSchema: { active: true } } })
+    await u1Org.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'code', type: 'string' }], masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }] } })
     const orgs = [{ id: 'test_datafair_org2', name: 'Test Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }]
-    await u1Org.patch('/api/v1/datasets/' + id, { masterData: { standardSchema: { active: true }, virtualDatasets: { active: true, freeOrgs: orgs }, shareOrgs: orgs } })
-    await u1Org.put(`/api/v1/datasets/${id}/permissions`, [{ classes: ['read'] }])
-    await u1Org.post(`/api/v1/datasets/${id}/_bulk_lines`, [{ code: 'A' }, { code: 'B' }])
-    await waitForFinalize(u1Org, id)
-    // a virtual dataset of test_datafair_org3, free while it is in the free share
-    const virtual = await waitForFinalize(u2Org3, (await u2Org3.post('/api/v1/datasets', { isVirtual: true, title: 'virtual', virtual: { children: [id] }, schema: [{ key: 'code' }] })).data.id)
-    assert.equal(virtual.storage.indexed.size, 0)
+    await u1Org.patch('/api/v1/datasets/' + id, { masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }], virtualDatasets: { active: true, freeOrgs: orgs }, shareOrgs: orgs } })
     // identity webhooks do not bump updatedAt, the memoized dataset must be dropped to read the change
     const masterData = async () => {
       await clearDatasetCache()
@@ -127,17 +120,16 @@ test.describe('personal information storage cleanup', () => {
     assert.deepEqual(await shareOrgs(), [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }])
     assert.deepEqual(await freeOrgs(), [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }])
 
-    // test_datafair_org3 is no longer a partner of test_datafair_org1, it loses the share and the access to the remote service,
-    // and its virtual dataset is billed
-    const billed = await doAndWaitForFinalize(u2Org3, virtual.id, () => anonymousAx.post(`${identitiesUrl}/organization/test_datafair_org1`, { name: 'Test Org 1', partners: [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }] }, identitiesHeaders))
-    assert.ok(billed.storage.indexed.size > 0)
+    // test_datafair_org3 is no longer a partner of test_datafair_org1, it loses the share and the access to the
+    // remote service; the free share does not depend on partnerships
+    await anonymousAx.post(`${identitiesUrl}/organization/test_datafair_org1`, { name: 'Test Org 1', partners: [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }] }, identitiesHeaders)
     assert.deepEqual(await shareOrgs(), [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }])
-    assert.deepEqual(await freeOrgs(), [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }])
+    assert.deepEqual(await freeOrgs(), [{ id: 'test_datafair_org2', name: 'Renamed Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }])
     assert.deepEqual(await privateAccess(), ['test_datafair_org1', 'test_datafair_org2'])
 
     await anonymousAx.delete(`${identitiesUrl}/organization/test_datafair_org2`, identitiesHeaders)
     assert.deepEqual(await shareOrgs(), [])
-    assert.deepEqual(await freeOrgs(), [])
+    assert.deepEqual(await freeOrgs(), [{ id: 'test_datafair_org3', name: 'Test Org 3' }])
     assert.deepEqual(await privateAccess(), ['test_datafair_org1'])
   })
 

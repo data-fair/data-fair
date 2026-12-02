@@ -7,12 +7,9 @@ import type { VirtualDataset } from '#types'
 import { getPseudoSessionState } from '../../misc/utils/users.ts'
 import { filterCan } from '../../misc/utils/permissions.ts'
 import type { FindOptions } from 'mongodb'
-import type { IncomingHttpHeaders } from 'node:http'
 import type { VirtualFilter, QueryableDescendant } from '../es/operations.ts'
 import { i18nHttpError, i18nMessage, localized, noRetryError, locales, type I18nParams } from '../../misc/utils/i18n-errors.ts'
 import { notShelved, onlyShelved } from '../../bin/operations.ts'
-// simple-directory is part of our own infrastructure (configured url, not user input)
-import { privateAxios } from '../../misc/utils/axios.ts'
 
 // distinguish "the dataset does not exist anymore" from "it exists but is not readable by the
 // account owning the virtual dataset" — and report exactly which child is at fault
@@ -61,29 +58,6 @@ export const assertAddedChildrenOpen = async (owner: AccountKeys, children: stri
 
 type FreeOrg = { id: string, name?: string }
 type VirtualDatasetsSettings = { active?: boolean, freeOrgs?: FreeOrg[] } | undefined
-
-// the organizations added to the free share must be partners of the owner. Simple-directory only
-// lets a member of the organization (or a superadmin) read its partners, so the caller's own
-// session is forwarded: only an organization admin or a superadmin can write masterData anyway.
-// The client ip goes along, simple-directory checks it for a superadmin session
-const forwardedHeaders = ['cookie', 'x-forwarded-for']
-export const assertFreeOrgsArePartners = async (reqHeaders: IncomingHttpHeaders, owner: AccountKeys, freeOrgs: FreeOrg[] | undefined, previousFreeOrgs: FreeOrg[] = []) => {
-  const addedIds = (freeOrgs ?? []).map(o => o.id).filter(id => !previousFreeOrgs.some(o => o.id === id))
-  if (!addedIds.length) return
-  if (owner.type !== 'organization') throw i18nHttpError(400, 'errors.masterData.freeOrgsNotPartner', { id: addedIds[0] })
-  let partners: { id?: string }[]
-  try {
-    const directoryUrl = config.privateDirectoryUrl || config.directoryUrl
-    const headers = Object.fromEntries(forwardedHeaders.filter(h => reqHeaders[h]).map(h => [h, reqHeaders[h]]))
-    const res = await privateAxios.get(`${directoryUrl}/api/organizations/${encodeURIComponent(owner.id)}`, { headers })
-    partners = res.data.partners ?? []
-  } catch (err: any) {
-    if (err.status === 401 || err.status === 403) throw i18nHttpError(400, 'errors.masterData.freeOrgsUnverifiable')
-    throw err
-  }
-  const notPartner = addedIds.find(id => !partners.some(p => p.id === id))
-  if (notPartner) throw i18nHttpError(400, 'errors.masterData.freeOrgsNotPartner', { id: notPartner })
-}
 
 const freeOrgIds = (settings: VirtualDatasetsSettings) => (settings?.freeOrgs ?? []).map(o => o.id).sort().join(',')
 

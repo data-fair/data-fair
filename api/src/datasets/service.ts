@@ -49,7 +49,6 @@ import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
 // thin re-export: fragments/service.ts targets this module rather than datasets/utils/index.ts
 // directly (cross-module imports target service.ts/operations.ts/types.ts, see code-conventions.md §2)
 export { mergeDraft } from './utils/index.ts'
-export { refreshVirtualParents } from './utils/virtual.ts'
 
 const debugMasterData = debugLib('master-data')
 

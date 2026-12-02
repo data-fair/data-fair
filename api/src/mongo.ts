@@ -87,7 +87,7 @@ export class DfMongo {
         fulltext: [{ title: 'text', description: 'text' }, { weights: { title: 2 } }],
         'virtualDatasets-active': null,
         'virtualDatasets-parent': null,
-        'standardSchema-active': { 'standardSchema.active': 1 }
+        'standardSchema-active': null
       },
       'base-applications': {
         url_1: [{ url: 1 }, { unique: true }],

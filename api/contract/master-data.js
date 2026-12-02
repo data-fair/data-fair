@@ -313,8 +313,8 @@ Exemple : ma_colonne,-ma_colonne2`
           type: 'array',
           title: 'Free share',
           'x-i18n-title': { fr: 'Partage gratuit' },
-          description: 'Partners whose virtual datasets built on this dataset do not count in their indexed data volume.',
-          'x-i18n-description': { fr: 'Partenaires dont les jeux virtuels construits sur ce jeu de données ne comptent pas dans leur volume de données indexées.' },
+          description: 'Organizations whose virtual datasets built on this dataset do not count in their indexed data volume.',
+          'x-i18n-description': { fr: 'Organisations dont les jeux virtuels construits sur ce jeu de données ne comptent pas dans leur volume de données indexées.' },
           items: {
             type: 'object',
             required: ['id'],
@@ -324,17 +324,13 @@ Exemple : ma_colonne,-ma_colonne2`
             }
           },
           layout: {
-            if: { type: 'js-eval', expr: 'context.ownerOrg && context.adminMode && parent.data?.active', pure: false },
-            props: {
-              noDataText: 'This organization has no partners.',
-              'x-i18n-noDataText': { fr: 'Cette organisation n\'a pas de partenaires.' }
-            },
+            if: { type: 'js-eval', expr: 'context.adminMode && parent.data?.active', pure: false },
             getItems: {
               // eslint-disable-next-line no-template-curly-in-string
-              url: { type: 'js-tpl', expr: '${context.directoryUrl}/api/${context.dataset.owner.type}s/${context.dataset.owner.id}', pure: true },
+              url: { type: 'js-tpl', expr: '${context.directoryUrl}/api/organizations?q={q}', pure: true },
               itemKey: 'data["id"]',
               itemTitle: 'data["name"]',
-              itemsResults: 'data["partners"].filter(p => p.id)'
+              itemsResults: 'data["results"]'
             }
           }
         }

@@ -115,22 +115,11 @@ export const renameIdentity = async (identity: Identity, departments?: Departmen
       }
     }
 
-    // dataset.masterData.virtualDatasets.freeOrgs: same rules as shareOrgs, a withdrawn free share
-    // changes what the virtual parents of the dataset are billed
     await mongo.datasets.updateMany(
       { 'masterData.virtualDatasets.freeOrgs.id': identity.id },
       { $set: { 'masterData.virtualDatasets.freeOrgs.$[o].name': identity.name } },
       { arrayFilters: [{ 'o.id': identity.id }] }
     )
-    if (partners) {
-      const partnerIds = partners.map(p => p.id)
-      const filter = { 'owner.type': 'organization', 'owner.id': identity.id, 'masterData.virtualDatasets.freeOrgs': { $elemMatch: { id: { $nin: partnerIds } } } }
-      const freeDatasetIds = await mongo.datasets.distinct('id', filter)
-      // freeOrgs ids are covered by the integrity hash, stamp before the $pull invalidates the filter
-      await stampHistorizeMany(filter)
-      await mongo.datasets.updateMany(filter, { $pull: { 'masterData.virtualDatasets.freeOrgs': { id: { $nin: partnerIds } } } } as any)
-      await datasetsService.refreshVirtualParents(freeDatasetIds)
-    }
   }
 }
 
