@@ -18,8 +18,8 @@
           {{ organization ? t('organizationSpace') : t('userSpace') }}
         </div>
         <h1
-          class="text-headline-medium font-weight-bold"
           :class="{ 'mb-1': organization }"
+          class="text-headline-medium font-weight-bold"
         >
           {{ t('hello', { name: user.name }) }}
         </h1>
@@ -44,8 +44,8 @@
           <!-- the creation buttons of the datasets and applications lists -->
           <v-btn
             v-if="canContribDep"
-            to="/new-dataset"
             :prepend-icon="mdiPlusCircle"
+            to="/new-dataset"
             color="accent"
             variant="flat"
             height="40"
@@ -54,8 +54,8 @@
           </v-btn>
           <v-btn
             v-if="canContribDep && !$uiConfig.disableApplications"
-            to="/new-application"
             :prepend-icon="mdiPlusCircle"
+            to="/new-application"
             color="accent"
             variant="outlined"
             height="40"
@@ -89,8 +89,8 @@
 
     <v-alert
       v-if="!organization"
-      color="primary"
       :icon="mdiInformation"
+      color="primary"
       variant="outlined"
     >
       <i18n-t :keypath="user.organizations.length ? 'collaborativeMessage' : 'collaborativeMessageNoOrg'">
@@ -106,34 +106,16 @@
     </v-alert>
     <v-alert
       v-else-if="!canContribDep"
-      color="primary"
       :icon="mdiEyeOutline"
-      variant="outlined"
       :title="t('readOnlyTitle', { name: organization.name })"
       :text="t('readOnlyText')"
+      color="primary"
+      variant="outlined"
     />
   </div>
 </template>
 
 <i18n lang="yaml">
-fr:
-  organizationSpace: Espace de l'organisation
-  userSpace: Espace personnel
-  hello: Bonjour {name}
-  roles:
-    admin: Administrateur
-    contrib: Contributeur
-    user: Utilisateur
-  createDataset: Créer un jeu de données
-  createApplication: Créer une application
-  inviteMember: Inviter un membre
-  askAssistant: Demander à l'assistant
-  collaborativeMessage: Pour travailler en {collaborativeMode} vous devez ouvrir le menu personnel (en haut à droite) et changer de compte actif. Pour créer une nouvelle organisation rendez vous sur {yourAccountLink}.
-  collaborativeMessageNoOrg: Pour travailler en {collaborativeMode} vous devez créer une organisation. Pour cela rendez vous sur {yourAccountLink}.
-  collaborativeMode: mode collaboratif
-  yourAccount: votre compte
-  readOnlyTitle: Vous consultez les données de {name}
-  readOnlyText: Votre rôle permet d'explorer, de filtrer et de télécharger les jeux de données et les applications.
 en:
   organizationSpace: Organization space
   userSpace: Personal space
@@ -152,6 +134,24 @@ en:
   yourAccount: your account
   readOnlyTitle: You are browsing the data of {name}
   readOnlyText: Your role lets you explore, filter and download the datasets and applications.
+fr:
+  organizationSpace: Espace de l'organisation
+  userSpace: Espace personnel
+  hello: Bonjour {name}
+  roles:
+    admin: Administrateur
+    contrib: Contributeur
+    user: Utilisateur
+  createDataset: Créer un jeu de données
+  createApplication: Créer une application
+  inviteMember: Inviter un membre
+  askAssistant: Demander à l'assistant
+  collaborativeMessage: Pour travailler en {collaborativeMode} vous devez ouvrir le menu personnel (en haut à droite) et changer de compte actif. Pour créer une nouvelle organisation rendez vous sur {yourAccountLink}.
+  collaborativeMessageNoOrg: Pour travailler en {collaborativeMode} vous devez créer une organisation. Pour cela rendez vous sur {yourAccountLink}.
+  collaborativeMode: mode collaboratif
+  yourAccount: votre compte
+  readOnlyTitle: Vous consultez les données de {name}
+  readOnlyText: Votre rôle permet d'explorer, de filtrer et de télécharger les jeux de données et les applications.
 </i18n>
 
 <script setup lang="ts">

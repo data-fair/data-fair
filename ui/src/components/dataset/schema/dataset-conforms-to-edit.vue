@@ -17,10 +17,10 @@
         :base-color="fieldColor('title')"
         :color="fieldColor('title')"
         :loading="fetchSuggestions.loading.value"
-        clearable
         hide-details="auto"
         density="comfortable"
         variant="outlined"
+        clearable
         @update:focused="onAnyFocus"
         @update:model-value="emitChange"
       />
@@ -57,11 +57,11 @@
         :base-color="fieldColor('url')"
         :color="fieldColor('url')"
         :loading="fetchSuggestions.loading.value"
-        clearable
         hide-details="auto"
         density="comfortable"
         variant="outlined"
         type="url"
+        clearable
         @update:focused="onAnyFocus"
         @update:model-value="emitChange"
       />
@@ -70,16 +70,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Titre du schéma de référence
-  version: Version
-  url: URL
-  fetchSuggestionsError: Erreur lors du chargement des suggestions de schémas
 en:
   title: Title of the reference schema
   version: Version
   url: URL
   fetchSuggestionsError: Failed to load schema suggestions
+fr:
+  title: Titre du schéma de référence
+  version: Version
+  url: URL
+  fetchSuggestionsError: Erreur lors du chargement des suggestions de schémas
 </i18n>
 
 <script setup lang="ts">

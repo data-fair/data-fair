@@ -28,14 +28,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  downloadSchema: Télécharger le schéma
-  downloadAsJsonSchema: Télécharger au format JSON Schema
-  downloadAsTableSchema: Télécharger au format Table Schema
 en:
   downloadSchema: Download the schema
   downloadAsJsonSchema: Download as JSON Schema
   downloadAsTableSchema: Download as Table Schema
+fr:
+  downloadSchema: Télécharger le schéma
+  downloadAsJsonSchema: Télécharger au format JSON Schema
+  downloadAsTableSchema: Télécharger au format Table Schema
 </i18n>
 
 <script setup lang="ts">

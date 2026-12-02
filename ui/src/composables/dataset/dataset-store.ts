@@ -1,7 +1,7 @@
 import { provide, inject } from 'vue'
 import type { Event, Dataset, Application, Permission } from '#api/types'
 import { isRestDataset } from '#shared/types-utils'
-import type { PatchDatasetReq } from '#api-doc/datasets/patch-req/index.js'
+import type { PatchDatasetReq } from '#api/doc/datasets/patch-req/index.js'
 
 export type ExtendedDataset = Dataset & { userPermissions: string[] }
 export type TaskProgress = { task: string, progress: number, error?: string }

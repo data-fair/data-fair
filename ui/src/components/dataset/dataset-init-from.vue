@@ -56,13 +56,13 @@
       v-model="metadataModel"
       :items="metadataItems"
       :label="t('initFromMetadata')"
-      multiple
-      chips
-      clearable
       variant="outlined"
       density="compact"
       max-width="800"
       class="mt-2"
+      multiple
+      chips
+      clearable
     >
       <!-- custom chip: a locked item's chip must stay closable, closing it leaves "copy all" -->
       <template #chip="{ item }">
@@ -77,8 +77,8 @@
         <v-list-item
           :title="t('initFromAllMetadata')"
           :disabled="!copyableMetadata.length"
-          role="option"
           :aria-selected="copyAllMetadata"
+          role="option"
           @click="setCopyAllMetadata(!copyAllMetadata)"
         >
           <template #prepend>
@@ -96,6 +96,65 @@
     </v-select>
   </div>
 </template>
+
+<i18n lang="yaml">
+en:
+  initFromDataset: Use an existing dataset as a model
+  initFromData: Copy data
+  initFromExtensions: Copy extensions
+  initFromAttachments: Copy attachments
+  initFromAllMetadata: Copy all metadata
+  initFromMetadata: Metadata to copy
+  metadata:
+    summary: Summary
+    description: Description
+    license: License
+    origin: Origin
+    image: Image
+    topics: Topics
+    keywords: Keywords
+    searchTerms: Search terms
+    spatial: Geographic coverage
+    temporal: Temporal coverage
+    frequency: Update frequency
+    creator: Producer
+    modified: Date of modification of the source
+    customMetadata: Custom metadata
+    relatedDatasets: Related datasets
+  notCopyable:
+    topics: None of these topics exist in your account
+    customMetadata: None of these custom metadata exist in your account
+  sourceHasNoData: The selected dataset contains no rows, copying data is not possible.
+  sourceNotFinalized: The selected dataset is not finalized, copying data is not possible.
+fr:
+  initFromDataset: Utiliser un jeu de données existant comme modèle
+  initFromData: Copier la donnée
+  initFromExtensions: Copier les extensions
+  initFromAttachments: Copier les pièces jointes
+  initFromAllMetadata: Copier toutes les métadonnées
+  initFromMetadata: Métadonnées à copier
+  metadata:
+    summary: Résumé
+    description: Description
+    license: Licence
+    origin: Provenance
+    image: Image
+    topics: Thématiques
+    keywords: Mots-clés
+    searchTerms: Termes de recherche
+    spatial: Couverture géographique
+    temporal: Couverture temporelle
+    frequency: Fréquence de mise à jour
+    creator: Producteur
+    modified: Date de modification de la source
+    customMetadata: Métadonnées personnalisées
+    relatedDatasets: Jeux de données liés
+  notCopyable:
+    topics: Aucune de ces thématiques n'existe dans votre compte
+    customMetadata: Aucune de ces métadonnées personnalisées n'existe dans votre compte
+  sourceHasNoData: Le jeu de données sélectionné ne contient aucune ligne, la copie des données n'est pas possible.
+  sourceNotFinalized: Le jeu de données sélectionné n'est pas finalisé, la copie des données n'est pas possible.
+</i18n>
 
 <script setup lang="ts">
 import type { AccountKeys } from '@data-fair/lib-vue/session'
@@ -222,62 +281,3 @@ const togglePart = (part: string) => {
   modelValue.value = { ...modelValue.value, parts: parts.includes(part) ? parts.filter(p => p !== part) : [...parts, part] }
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  initFromDataset: Utiliser un jeu de données existant comme modèle
-  initFromData: Copier la donnée
-  initFromExtensions: Copier les extensions
-  initFromAttachments: Copier les pièces jointes
-  initFromAllMetadata: Copier toutes les métadonnées
-  initFromMetadata: Métadonnées à copier
-  metadata:
-    summary: Résumé
-    description: Description
-    license: Licence
-    origin: Provenance
-    image: Image
-    topics: Thématiques
-    keywords: Mots-clés
-    searchTerms: Termes de recherche
-    spatial: Couverture géographique
-    temporal: Couverture temporelle
-    frequency: Fréquence de mise à jour
-    creator: Producteur
-    modified: Date de modification de la source
-    customMetadata: Métadonnées personnalisées
-    relatedDatasets: Jeux de données liés
-  notCopyable:
-    topics: Aucune de ces thématiques n'existe dans votre compte
-    customMetadata: Aucune de ces métadonnées personnalisées n'existe dans votre compte
-  sourceHasNoData: Le jeu de données sélectionné ne contient aucune ligne, la copie des données n'est pas possible.
-  sourceNotFinalized: Le jeu de données sélectionné n'est pas finalisé, la copie des données n'est pas possible.
-en:
-  initFromDataset: Use an existing dataset as a model
-  initFromData: Copy data
-  initFromExtensions: Copy extensions
-  initFromAttachments: Copy attachments
-  initFromAllMetadata: Copy all metadata
-  initFromMetadata: Metadata to copy
-  metadata:
-    summary: Summary
-    description: Description
-    license: License
-    origin: Origin
-    image: Image
-    topics: Topics
-    keywords: Keywords
-    searchTerms: Search terms
-    spatial: Geographic coverage
-    temporal: Temporal coverage
-    frequency: Update frequency
-    creator: Producer
-    modified: Date of modification of the source
-    customMetadata: Custom metadata
-    relatedDatasets: Related datasets
-  notCopyable:
-    topics: None of these topics exist in your account
-    customMetadata: None of these custom metadata exist in your account
-  sourceHasNoData: The selected dataset contains no rows, copying data is not possible.
-  sourceNotFinalized: The selected dataset is not finalized, copying data is not possible.
-</i18n>

@@ -42,8 +42,8 @@
     v-if="showAgentChat && session.account.value"
     :account-type="session.account.value.type"
     :account-id="session.account.value.id"
-    agent-id="back-office-assistant"
     :drawer-props="agentChatDrawerProps"
+    agent-id="back-office-assistant"
   />
 </template>
 

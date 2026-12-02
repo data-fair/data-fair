@@ -2,8 +2,8 @@
   <v-data-table
     :headers="headers"
     :items="formats"
-    density="compact"
     :items-per-page="-1"
+    density="compact"
   >
     <template #item.description="{ item }">
       {{ t(item.type.replace('/', '').replace(' ', '')) }}
@@ -19,23 +19,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  type: Type
-  description: Description
-  format: Format
-  formatsInArchive: Format archivé
-  CSV: Format de fichier textuel pour données tabulaires dans lequel les valeurs sont séparées par des virgules
-  TSV: Format de fichier textuel pour données tabulaires dans lequel les valeurs sont séparées par des tabulations
-  OpenDocument: Format de fichier ouvert pour les applications bureautique de type tableur
-  XLSX: Format de fichier tableur Office Open XML
-  XLS: Format de fichier tableur Excel
-  JSON: Données tabulaires au format JSON
-  GeoJSON: Format de données géospatiales simples utilisant la norme JSON
-  KMLKMZ: Format de données géospatiales basé sur le formalisme XML
-  GPX: Format de fichier permettant l'échange de coordonnées GPS
-  ESRIShapefile: Format de fichier pour les systèmes d'informations géographiques
-  Mapinfo: Archive ZIP de fichiers Mapinfo
-  iCalendar: Format de données pour les échanges de données de calendrier
 en:
   type: Type
   description: Description
@@ -53,6 +36,23 @@ en:
   ESRIShapefile: File format for geographic information systems
   Mapinfo: MapInfo ZIP archive files
   iCalendar: File format for exchanging calendar contents
+fr:
+  type: Type
+  description: Description
+  format: Format
+  formatsInArchive: Format archivé
+  CSV: Format de fichier textuel pour données tabulaires dans lequel les valeurs sont séparées par des virgules
+  TSV: Format de fichier textuel pour données tabulaires dans lequel les valeurs sont séparées par des tabulations
+  OpenDocument: Format de fichier ouvert pour les applications bureautique de type tableur
+  XLSX: Format de fichier tableur Office Open XML
+  XLS: Format de fichier tableur Excel
+  JSON: Données tabulaires au format JSON
+  GeoJSON: Format de données géospatiales simples utilisant la norme JSON
+  KMLKMZ: Format de données géospatiales basé sur le formalisme XML
+  GPX: Format de fichier permettant l'échange de coordonnées GPS
+  ESRIShapefile: Format de fichier pour les systèmes d'informations géographiques
+  Mapinfo: Archive ZIP de fichiers Mapinfo
+  iCalendar: Format de données pour les échanges de données de calendrier
 </i18n>
 
 <script setup lang="ts">

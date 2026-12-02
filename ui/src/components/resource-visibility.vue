@@ -31,15 +31,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  public: Public
-  private: Privé
-  protected: Protégé
-  fragmentOf:
-    dataset: "Fragment du jeu de données « {title} »"
-    application: "Fragment de l'application « {title} »"
-  visibility: "Visibilité : {visibility}"
-  foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
 en:
   public: Public
   private: Private
@@ -49,6 +40,15 @@ en:
     application: "Fragment of the application \"{title}\""
   visibility: "Visibility: {visibility}"
   foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
+fr:
+  public: Public
+  private: Privé
+  protected: Protégé
+  fragmentOf:
+    dataset: "Fragment du jeu de données « {title} »"
+    application: "Fragment de l'application « {title} »"
+  visibility: "Visibilité : {visibility}"
+  foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
 </i18n>
 
 <script setup lang="ts">

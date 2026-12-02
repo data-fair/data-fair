@@ -10,8 +10,8 @@
         :color="taskProgress.error ? 'error' : 'primary'"
         :title="compact && taskProgress.progress !== -1 ? `${taskProgress.progress}%` : undefined"
         class="flex-grow-1"
-        rounded
         height="6"
+        rounded
       />
       <span
         v-if="!compact && taskProgress.progress !== -1"
@@ -24,18 +24,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  activity: Activité
-  tasks:
-    initialize: Initialisation
-    store: Chargement
-    index: Indexation
-    extend: Extensions
-    analyze: Analyse
-    validate: Validation
-    finalize: Finalisation
-    normalize: Conversion
-    download: Téléchargement
 en:
   activity: Activity
   tasks:
@@ -48,6 +36,18 @@ en:
     finalize: Finalization
     normalize: Conversion
     download: Download
+fr:
+  activity: Activité
+  tasks:
+    initialize: Initialisation
+    store: Chargement
+    index: Indexation
+    extend: Extensions
+    analyze: Analyse
+    validate: Validation
+    finalize: Finalisation
+    normalize: Conversion
+    download: Téléchargement
 </i18n>
 
 <script setup lang="ts">

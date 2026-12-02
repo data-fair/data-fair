@@ -1,6 +1,7 @@
 // Pure shape mappers + small async wrapper. No ES / Mongo / node-config imports here.
 
 import { parseIndexName } from '../datasets/es/index-name.ts'
+import type { IndexState, OrphanIndexCandidate, OrphanReason } from '../datasets/es/operations.ts'
 
 export type Watermark = 'ok' | 'low' | 'high' | 'flood' | null
 
@@ -109,7 +110,67 @@ export type IndicesSummary = {
   totalPrimaryBytes: number
   totalDeletedDocs: number
   deletedRatio: number
-  orphanIndicesCount: number
+}
+
+type StateVolume = { count: number, storeBytes: number }
+type ReasonVolumes = Record<OrphanReason, StateVolume>
+
+export type OrphanIndexItem = {
+  index: string
+  datasetId: string
+  datasetTitle: string | null
+  datasetOwner: { type: string, id: string, name: string } | null
+  state: 'orphan' | 'pending'
+  reason: OrphanReason
+  ageMs: number | null
+  // 0 for an orphan (the next hourly sweep), null when kept for a running task or an unknown age
+  deleteInMs: number | null
+  locked: boolean
+  storeBytes: number
+}
+
+export type OrphanIndices = {
+  // count and store size (replicas included) of the orphan and pending indices, by reason
+  byState: { orphan: ReasonVolumes, pending: ReasonVolumes }
+  largest: { items: OrphanIndexItem[], totalCount: number, truncated: boolean }
+}
+
+type ClassifiedIndex = OrphanIndexCandidate & { datasetId: string, storeBytes: number } & IndexState
+
+export const mapOrphanIndices = (
+  classified: ClassifiedIndex[],
+  datasetsById: Map<string, DatasetRef>,
+  now: number,
+  maxItems: number
+): OrphanIndices => {
+  const volumes = (): ReasonVolumes => ({ 'no-alias': { count: 0, storeBytes: 0 }, 'dataset-deleted': { count: 0, storeBytes: 0 } })
+  const byState = { orphan: volumes(), pending: volumes() }
+  const items: OrphanIndexItem[] = []
+  for (const c of classified) {
+    if (c.state === 'ok') continue
+    const volume = byState[c.state][c.reason]
+    volume.count += 1
+    volume.storeBytes += c.storeBytes
+    const ref = datasetsById.get(c.datasetId) ?? null
+    const age = now - c.createdAt
+    items.push({
+      index: c.index,
+      datasetId: c.datasetId,
+      datasetTitle: ref?.title ?? null,
+      datasetOwner: ref?.owner ?? null,
+      state: c.state,
+      reason: c.reason,
+      ageMs: Number.isNaN(age) ? null : age,
+      deleteInMs: c.state === 'orphan' ? 0 : c.deleteInMs,
+      locked: c.state === 'pending' && c.locked,
+      storeBytes: c.storeBytes
+    })
+  }
+  items.sort((a, b) => b.storeBytes - a.storeBytes)
+  return {
+    byState,
+    largest: { items: items.slice(0, maxItems), totalCount: items.length, truncated: items.length > maxItems }
+  }
 }
 
 export const resolveWatermark = (
@@ -413,23 +474,18 @@ export const mapUnassignedShards = (
 export const mapIndicesSummary = (
   catRows: any[],
   indicesPrefix: string,
-  nbDatasetsInMongo: number,
-  mongoDatasetIds: Set<string>
+  nbDatasetsInMongo: number
 ): IndicesSummary => {
   let totalDocs = 0
   let totalDeletedDocs = 0
   let totalPrimaryBytes = 0
   const datasetIds = new Set<string>()
-  let orphanIndicesCount = 0
   for (const row of catRows ?? []) {
     totalDocs += Number(row['docs.count'] ?? 0)
     totalDeletedDocs += Number(row['docs.deleted'] ?? 0)
     totalPrimaryBytes += Number(row['pri.store.size'] ?? 0)
     const datasetId = parseIndexName(row.index, indicesPrefix)
-    if (datasetId) {
-      datasetIds.add(datasetId)
-      if (!mongoDatasetIds.has(datasetId)) orphanIndicesCount += 1
-    }
+    if (datasetId) datasetIds.add(datasetId)
   }
   const denom = totalDocs + totalDeletedDocs
   return {
@@ -439,8 +495,7 @@ export const mapIndicesSummary = (
     totalDocs,
     totalPrimaryBytes,
     totalDeletedDocs,
-    deletedRatio: denom > 0 ? totalDeletedDocs / denom : 0,
-    orphanIndicesCount
+    deletedRatio: denom > 0 ? totalDeletedDocs / denom : 0
   }
 }
 

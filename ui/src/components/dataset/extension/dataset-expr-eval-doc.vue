@@ -42,12 +42,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  example: Exemple
-  examples: Exemples
 en:
   example: Example
   examples: Examples
+fr:
+  example: Exemple
+  examples: Exemples
 </i18n>
 
 <script setup lang="ts">

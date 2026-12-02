@@ -60,8 +60,8 @@
       >
         <template #prepend>
           <v-icon
-            color="primary"
             :icon="mdiWeb"
+            color="primary"
           />
         </template>
         {{ t('viewOnPortal', { title: portalUrl.title }) }}
@@ -123,23 +123,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  navigation: Navigation
-  viewOnPortal: "Voir sur {title}"
-  updateData: Mettre à jour les données
-  downloads: Téléchargements
-  downloadRawRest: Export brut
-  actions: Actions
-  useAPI: Utiliser l'API
-  draftSuffix: Brouillon
-  originalLabel: Fichier d'origine
-  convertedLabel: Fichier converti
-  fullCsvLabel: Fichier enrichi
-  originalLow: le fichier d'origine
-  convertedLow: le fichier converti
-  fullCsvLow: le fichier enrichi
-  downloadFileTooltip: "Télécharger {label} {name} ({size})"
-  downloadFileTooltipNoSize: "Télécharger {label} {name}"
 en:
   navigation: Navigation
   viewOnPortal: "View on {title}"
@@ -157,6 +140,23 @@ en:
   fullCsvLow: the enriched file
   downloadFileTooltip: "Download {label} {name} ({size})"
   downloadFileTooltipNoSize: "Download {label} {name}"
+fr:
+  navigation: Navigation
+  viewOnPortal: "Voir sur {title}"
+  updateData: Mettre à jour les données
+  downloads: Téléchargements
+  downloadRawRest: Export brut
+  actions: Actions
+  useAPI: Utiliser l'API
+  draftSuffix: Brouillon
+  originalLabel: Fichier d'origine
+  convertedLabel: Fichier converti
+  fullCsvLabel: Fichier enrichi
+  originalLow: le fichier d'origine
+  convertedLow: le fichier converti
+  fullCsvLow: le fichier enrichi
+  downloadFileTooltip: "Télécharger {label} {name} ({size})"
+  downloadFileTooltipNoSize: "Télécharger {label} {name}"
 </i18n>
 
 <script setup lang="ts">

@@ -14,6 +14,7 @@ import privateDatasetAPIDocs from '../../../contract/dataset-private-api-docs.ts
 import * as esUtils from '../es/index.ts'
 import { datasetInfos } from '../es/manage-indices.ts'
 import { computeRealtimeWarnings } from '../es/diagnose-warnings.ts'
+import { ORPHAN_INDEX_GRACE_MS } from '../es/operations.ts'
 import * as permissions from '../../misc/utils/permissions.ts'
 import * as datasetUtils from '../utils/index.ts'
 import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
@@ -194,7 +195,7 @@ export const registerMiscRoutes = (router: Router) => {
       await mongo.db.collection<{ _id: string }>('locks').findOne({ _id: `datasets:${dataset.id}` }),
       await mongo.db.collection<{ _id: string }>('locks').findOne({ _id: `datasets:slug:${dataset.owner.type}:${dataset.owner.id}:${dataset.slug}` })
     ]
-    const warnings = computeRealtimeWarnings(dataset, esInfos, config.elasticsearch)
+    const warnings = computeRealtimeWarnings(dataset, esInfos, config.elasticsearch, { now: Date.now(), graceMs: ORPHAN_INDEX_GRACE_MS, locked: !!locks[0] })
     // _indexShape is stripped from all public dataset representations (clean());
     // surfaced here for admins — null = legacy-shaped index awaiting its organic reindex
     res.json({ filesInfos, esInfos, locks, warnings, _indexShape: dataset._indexShape ?? null })

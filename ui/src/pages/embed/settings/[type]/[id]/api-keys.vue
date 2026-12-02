@@ -11,10 +11,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  saved: Les clés API ont été mises à jour
 en:
   saved: API keys have been updated
+fr:
+  saved: Les clés API ont été mises à jour
 </i18n>
 
 <script setup lang="ts">

@@ -56,13 +56,13 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  termsOfService: Conditions d'utilisation
-  title: Titre
-  description: Description
 en:
   termsOfService: Terms of service
   title: Title
+  description: Description
+fr:
+  termsOfService: Conditions d'utilisation
+  title: Titre
   description: Description
 </i18n>
 
