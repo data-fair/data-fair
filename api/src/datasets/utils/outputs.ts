@@ -4,7 +4,7 @@ import { Piscina } from 'piscina'
 import mongo from '#mongo'
 import { getCsvSerializer } from './csv-jit.ts'
 import { tmpDir } from './files.ts'
-import { transferableRawBuffer, slimDatasetForFlatten } from './worker-transfer.ts'
+import { transferableRawBuffers, slimDatasetForFlatten } from './worker-transfer.ts'
 import { reqPublicBaseUrl } from '../../misc/utils/public-base-url.ts'
 import { reqDataset } from '../../misc/utils/req-context.ts'
 import type { Request } from 'express'
@@ -103,14 +103,14 @@ export const csvStreams = (dataset: Dataset, query: Record<string, string> = {},
 // shared ctx.rewriteAttachmentUrl contract) before building the workbook — both the structured clone of
 // the prepared rows array (~40-230ms at 10k rows) and the per-row prep leave the main thread entirely.
 // count + lastHitSort let read.ts reproduce the exact Link header the buffered path built from esResponse.
-export const results2sheetFromBuffer = async (req: ReqWithDataset, rawBuffer: Buffer, bookType: string = 'xlsx'): Promise<{ sheet: Buffer, count: number, lastHitSort?: any[] }> => {
+export const results2sheetFromBuffer = async (req: ReqWithDataset, rawBuffers: Buffer[], bookType: string = 'xlsx'): Promise<{ sheet: Buffer, count: number, lastHitSort?: any[] }> => {
   const rawDataset = reqDataset(req) as Dataset & { __isProxy?: boolean, __proxyTarget?: Dataset }
   const dataset = rawDataset.__isProxy ? rawDataset.__proxyTarget as Dataset : rawDataset
   const settings = await mongo.db.collection('settings')
     .findOne({ type: dataset.owner.type, id: dataset.owner.id }, { projection: { datasetsMetadata: 1 } })
-  const { payload, transferList } = transferableRawBuffer(rawBuffer)
+  const { payload, transferList } = transferableRawBuffers(rawBuffers)
   const res = await results2sheetPiscina.run({
-    rawBuffer: payload,
+    rawBuffers: payload,
     bookType,
     query: req.query,
     dataset,
@@ -130,9 +130,9 @@ export const geojson2shp = async (geojson: any, baseName: string): Promise<any> 
 // worker (named `wkt` export sharing the shp pool) which parses + builds the GeometryCollection +
 // geojsonToWKTs — the monolithic WKT serialize leaves the main thread entirely. count + lastHitSort let
 // read.ts reproduce the exact Link header the buffered path built from esResponse.
-export const result2wktFromBuffer = async (rawBuffer: Buffer): Promise<{ wkt: Buffer, count: number, lastHitSort?: any[] }> => {
-  const { payload, transferList } = transferableRawBuffer(rawBuffer)
-  const res = await geojson2shpPiscina.run({ rawBuffer: payload }, { name: 'wkt', transferList })
+export const result2wktFromBuffer = async (rawBuffers: Buffer[]): Promise<{ wkt: Buffer, count: number, lastHitSort?: any[] }> => {
+  const { payload, transferList } = transferableRawBuffers(rawBuffers)
+  const res = await geojson2shpPiscina.run({ rawBuffers: payload }, { name: 'wkt', transferList })
   return { wkt: Buffer.from(res.wkt), count: res.count, lastHitSort: res.lastHitSort }
 }
 
@@ -140,7 +140,7 @@ export const result2wktFromBuffer = async (rawBuffer: Buffer): Promise<{ wkt: Bu
 // response buffer to the worker (which parses + builds geojson + JSON.stringifies + feeds ogr2ogr), rather
 // than parsing/structured-cloning a geojson object graph on the main thread. bbox is a separate agg computed
 // by the caller and appended to the geojson LAST (matching the old read.ts key order type/total/features/bbox).
-export const geojson2shpFromBuffer = async (rawBuffer: Buffer, bbox: any, baseName: string, dataset: any): Promise<any> => {
-  const { payload, transferList } = transferableRawBuffer(rawBuffer)
-  return geojson2shpPiscina.run({ rawBuffer: payload, bbox, baseName, tmpDir, dataset: slimDatasetForFlatten(dataset) }, { transferList })
+export const geojson2shpFromBuffer = async (rawBuffers: Buffer[], bbox: any, baseName: string, dataset: any): Promise<any> => {
+  const { payload, transferList } = transferableRawBuffers(rawBuffers)
+  return geojson2shpPiscina.run({ rawBuffers: payload, bbox, baseName, tmpDir, dataset: slimDatasetForFlatten(dataset) }, { transferList })
 }

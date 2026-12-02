@@ -34,6 +34,15 @@ import { approxTotal } from '../es/approx-count.ts'
 import { runAdaptivePreflight } from '../es/adaptive-q.ts'
 import * as agentText from '../utils/agent-text.ts'
 
+// The raw chunk reads (searchRawChunks) map a later chunk's error inside the call through manageESError
+// (their mapError), and that call sits in a manageESError catch for the first chunk's raw error: what
+// mapError produced is remembered so that catch rethrows it as is, instead of mapping (and counting) it twice.
+const mappedESErrors = new WeakSet<object>()
+const mapChunkESError = (req: Request, err: unknown): Promise<never> =>
+  manageESError(req, err).catch((mapped) => { mappedESErrors.add(mapped); throw mapped })
+const manageRawESError = (req: Request, err: any): Promise<never> =>
+  mappedESErrors.has(err) ? Promise.reject(err) : manageESError(req, err)
+
 // Formats that consume a streamed ES source (serialize row-by-row, then send the assembled body). json/csv
 // and geojson qualify: each hit maps independently to output (geojson's bbox is a separate agg). shp still
 // needs the whole geojson materialized for the zip, vector tiles need all features spatially indexed, and
@@ -244,11 +253,11 @@ const readLines: RequestHandler = async (req, res) => {
   const eligible = streamEligible(query)
 
   let esResponse: any
-  let rawTileBuffer: Buffer | undefined
-  let rawShpBuffer: Buffer | undefined
+  let rawTileBuffers: Buffer[] | undefined
+  let rawShpBuffers: Buffer[] | undefined
   let rawShpBbox: any
-  let rawWktBuffer: Buffer | undefined
-  let rawSheetBuffer: Buffer | undefined
+  let rawWktBuffers: Buffer[] | undefined
+  let rawSheetBuffers: Buffer[] | undefined
   let streamedSource: LinesSource | undefined
   const esSearchStart = Date.now()
   if (eligible) {
@@ -269,12 +278,12 @@ const readLines: RequestHandler = async (req, res) => {
     // two ES round trips run concurrently.
     try {
       observe.readLinesMode(req, 'raw-worker')
-      ;[rawShpBuffer, rawShpBbox] = await Promise.all([
-        esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext),
+      ;[rawShpBuffers, rawShpBbox] = await Promise.all([
+        esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err)),
         esUtils.bboxAgg(dataset, { ...query }, undefined, undefined, esAbortContext).then((r: any) => r.bbox)
       ])
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
   } else if (query.format === 'wkt') {
     // Zero-copy wkt path (mirror of the shp path above): the render worker parses the raw bytes and
@@ -283,9 +292,9 @@ const readLines: RequestHandler = async (req, res) => {
     // forces shp's buffered fallback cannot occur — every wkt request takes this path.
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawWktBuffer = await esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext)
+      rawWktBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err))
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
   } else if (query.format === 'xlsx' || query.format === 'ods') {
     // Zero-copy sheet path: the sheet worker parses the raw bytes and runs the per-hit preparation
@@ -293,9 +302,9 @@ const readLines: RequestHandler = async (req, res) => {
     // shared-function contract the streamed json/csv/geojson modes rely on), so no fallback is needed.
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawSheetBuffer = await esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext)
+      rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err))
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
   } else if (vectorTileRequested && !vtPrepared && sampling !== 'max' && !query.collapse &&
     !(query.select && query.select.split(',').includes('_attachment_url'))) {
@@ -308,9 +317,9 @@ const readLines: RequestHandler = async (req, res) => {
     // so this only matters when a caller opts in — rare, and kept correct by falling through to search().
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawTileBuffer = await esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext)
+      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, err => mapChunkESError(req, err))
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
   } else if (vectorTileRequested && sampling === 'max' && !query.collapse) {
     // size is a page size here (up to 4 pages), not a cap: map apps send size=10000 to mean "fill the tile"
@@ -383,9 +392,9 @@ const readLines: RequestHandler = async (req, res) => {
     // Zero-copy path: the raw ES bytes were transferred to the worker, which parses + builds geojson +
     // appends bbox + JSON.stringifies + feeds ogr2ogr. bbox is a separate agg (independent of the hits) so
     // it's computed here and passed through; the worker appends it LAST, matching the old key order below.
-    if (rawShpBuffer) {
-      observe.reqStep(req, 'bboxAgg') // ran concurrently with searchRaw in the mode-selection block
-      const shpZip = await outputs.geojson2shpFromBuffer(rawShpBuffer, rawShpBbox, dataset.slug as string, dataset)
+    if (rawShpBuffers) {
+      observe.reqStep(req, 'bboxAgg') // ran concurrently with searchRawChunks in the mode-selection block
+      const shpZip = await outputs.geojson2shpFromBuffer(rawShpBuffers, rawShpBbox, dataset.slug as string, dataset)
       observe.reqStep(req, 'geojson2shp')
       res.setHeader('content-disposition', contentDisposition(dataset.slug + '.zip'))
       res.type('zip')
@@ -407,7 +416,7 @@ const readLines: RequestHandler = async (req, res) => {
   }
 
   if (query.format === 'wkt') {
-    const { wkt, count, lastHitSort } = await outputs.result2wktFromBuffer(rawWktBuffer!)
+    const { wkt, count, lastHitSort } = await outputs.result2wktFromBuffer(rawWktBuffers!)
     observe.reqStep(req, 'result2wkt')
     // reproduce the Link header the buffered path set from esResponse (the shared block above is skipped
     // because esResponse is undefined on this path)
@@ -424,8 +433,8 @@ const readLines: RequestHandler = async (req, res) => {
     // Zero-copy path: the raw ES bytes were transferred to the worker, which parsed + built geojson +
     // rendered and returned count/total so we can reproduce the exact same 204/headers/cache behavior the
     // esResponse path had.
-    if (rawTileBuffer) {
-      const { tile, count, total } = await tiles.geojson2pbfFromBuffer(rawTileBuffer, xyz, dataset)
+    if (rawTileBuffers) {
+      const { tile, count, total } = await tiles.geojson2pbfFromBuffer(rawTileBuffers, xyz, dataset)
       observe.reqStep(req, 'geojson2pbf')
       // 204 = no-content, better than 404
       if (!count) return res.status(204).send()
@@ -463,7 +472,7 @@ const readLines: RequestHandler = async (req, res) => {
   // ctx.rewriteAttachmentUrl contract) and builds the workbook — the per-row prep AND the structured
   // clone of the prepared rows array both leave the main thread.
   if (query.format === 'xlsx' || query.format === 'ods') {
-    const { sheet, count, lastHitSort } = await outputs.results2sheetFromBuffer(req as outputs.ReqWithDataset, rawSheetBuffer!, query.format)
+    const { sheet, count, lastHitSort } = await outputs.results2sheetFromBuffer(req as outputs.ReqWithDataset, rawSheetBuffers!, query.format)
     observe.reqStep(req, query.format === 'xlsx' ? 'results2xlsx' : 'results2ods')
     // reproduce the Link header the buffered path set from esResponse (the shared block above is skipped
     // because esResponse is undefined on this path)

@@ -1,5 +1,5 @@
 // Shared plumbing for handing a raw ES response Buffer to a Piscina render worker with a transferList
-// (used by tiles.geojson2pbfFromBuffer and outputs.geojson2shpFromBuffer — keep it in ONE place: the
+// (used by tiles.geojson2pbfFromBuffer and outputs' …FromBuffer helpers — keep it in ONE place: the
 // pooled-Buffer reasoning and the compileFlatten field contract below are subtle and must not drift).
 
 // Transfer the Buffer's own ArrayBuffer when the Buffer owns it exclusively (Buffer.concat results larger
@@ -16,6 +16,18 @@ export const transferableRawBuffer = (rawBuffer: Buffer): { payload: Uint8Array,
   const view = new Uint8Array(standalone)
   view.set(rawBuffer)
   return { payload: view, transferList: [standalone] }
+}
+
+// A large page read in chunks (searchRawChunks) gives one raw response per chunk: the same rule per buffer.
+export const transferableRawBuffers = (rawBuffers: Buffer[]): { payload: Uint8Array[], transferList: ArrayBuffer[] } => {
+  const payload: Uint8Array[] = []
+  const transferList: ArrayBuffer[] = []
+  for (const rawBuffer of rawBuffers) {
+    const t = transferableRawBuffer(rawBuffer)
+    payload.push(t.payload)
+    transferList.push(...t.transferList)
+  }
+  return { payload, transferList }
 }
 
 // Pass only what getFlatten needs: id/finalizedAt (memoize key) + a minimal schema. compileFlatten reads

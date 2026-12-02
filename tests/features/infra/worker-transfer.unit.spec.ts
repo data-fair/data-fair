@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { transferableRawBuffer, slimDatasetForFlatten } from '../../../api/src/datasets/utils/worker-transfer.ts'
+import { transferableRawBuffer, transferableRawBuffers, slimDatasetForFlatten } from '../../../api/src/datasets/utils/worker-transfer.ts'
 
 test.describe('worker-transfer (pure, config-free)', () => {
   test('buffer owning an exclusive, offset-0, exact-size ArrayBuffer: transferred without copying', () => {
@@ -21,6 +21,18 @@ test.describe('worker-transfer (pure, config-free)', () => {
     assert.notEqual(transferList[0], raw.buffer) // must NOT transfer the shared pool
     assert.equal(payload.byteLength, raw.length)
     assert.equal(Buffer.from(payload).toString(), '0123456789')
+  })
+
+  test('a list of buffers: the own-or-copy rule applies to each one', () => {
+    const owned = Buffer.from(new ArrayBuffer(16 * 1024))
+    const pooled = Buffer.from('0123456789')
+    const { payload, transferList } = transferableRawBuffers([owned, pooled])
+    assert.equal(payload.length, 2)
+    assert.equal(payload[0], owned)
+    assert.equal(transferList[0], owned.buffer)
+    assert.notEqual(transferList[1], pooled.buffer)
+    assert.equal(Buffer.from(payload[1]).toString(), '0123456789')
+    assert.equal(transferList.length, 2)
   })
 
   test('slimDatasetForFlatten keeps only what compileFlatten reads', () => {

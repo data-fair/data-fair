@@ -53,6 +53,14 @@ const makeEsResponse = () => ({
 
 const bbox = [103.5, 0.5, 105.0, 1.2]
 
+// A large page read in chunks: the first response keeps the envelope, a later one (track_total_hits:false)
+// has no hits.total — the hits only are concatenated.
+const splitInTwo = (esResponse: any): Uint8Array[] => {
+  const first = { ...esResponse, hits: { ...esResponse.hits, hits: esResponse.hits.hits.slice(0, 1) } }
+  const second = { took: 1, timed_out: false, hits: { max_score: null, hits: esResponse.hits.hits.slice(1) } }
+  return [first, second].map(r => new Uint8Array(Buffer.from(JSON.stringify(r))))
+}
+
 test.describe('zero-copy shp export geojson-string equivalence', () => {
   test('worker string (slim dataset, JSON.parse(rawBuffer)) equals the old main-thread string (full dataset)', async () => {
     const { result2geojson, rawEsBuffer2geojson } = await import('../../../api/src/datasets/utils/geo-features.ts') as any
@@ -63,7 +71,7 @@ test.describe('zero-copy shp export geojson-string equivalence', () => {
 
     // NEW worker path: serialize to a raw buffer, transfer, JSON.parse, slim dataset flatten, bbox appended last.
     const rawBuffer = Buffer.from(JSON.stringify(makeEsResponse()))
-    const { geojson } = rawEsBuffer2geojson(new Uint8Array(rawBuffer), slimDataset, false)
+    const { geojson } = rawEsBuffer2geojson([new Uint8Array(rawBuffer)], slimDataset, false)
     const newStr = JSON.stringify({ ...geojson, bbox })
 
     assert.ok(oldStr.length > 0, 'geojson string should be non-empty')
@@ -72,5 +80,13 @@ test.describe('zero-copy shp export geojson-string equivalence', () => {
     // shapefile has no list field type: separator columns must reach ogr2ogr joined
     assert.equal(JSON.parse(newStr).features[0].properties.tags, 'x,y')
     assert.ok(oldStr.endsWith(`"bbox":${JSON.stringify(bbox)}}`), 'bbox must be the trailing key')
+  })
+
+  test('a response split in two raw chunks renders the same bytes as the single response', async () => {
+    const { rawEsBuffer2geojson } = await import('../../../api/src/datasets/utils/geo-features.ts') as any
+    const single = rawEsBuffer2geojson([new Uint8Array(Buffer.from(JSON.stringify(makeEsResponse())))], slimDataset, false)
+    const split = rawEsBuffer2geojson(splitInTwo(makeEsResponse()), slimDataset, false)
+    assert.equal(JSON.stringify({ ...split.geojson, bbox }), JSON.stringify({ ...single.geojson, bbox }))
+    assert.equal(split.esResponse.hits.total.value, 3)
   })
 })

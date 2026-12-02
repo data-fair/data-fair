@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { result2wkt, rawEsBuffer2wkt } from '../../../api/src/datasets/utils/geo-features.ts'
+import { result2wkt, rawEsBuffer2wkt, parseRawEsResponses } from '../../../api/src/datasets/utils/geo-features.ts'
 
 // Byte-identity gate for the zero-copy format=wkt path (mirror of tile-zero-copy.unit.spec.ts). The NEW
 // path parses the RAW ES response buffer in the render worker (threads/geojson2shp.ts `wkt` export, a
@@ -23,24 +23,48 @@ const makeEsResponse = () => ({
   }
 })
 
+// A large page read in chunks: the first response keeps the envelope, a later one (track_total_hits:false)
+// has no hits.total — the hits only are concatenated.
+const splitInTwo = (esResponse: any): Uint8Array[] => {
+  const first = { ...esResponse, hits: { ...esResponse.hits, hits: esResponse.hits.hits.slice(0, 1) } }
+  const second = { took: 1, timed_out: false, hits: { max_score: null, hits: esResponse.hits.hits.slice(1) } }
+  return [first, second].map(r => new Uint8Array(Buffer.from(JSON.stringify(r))))
+}
+
 test.describe('zero-copy format=wkt byte-identity', () => {
+  test('a response split in two raw chunks renders the same bytes as the single response', () => {
+    const single = rawEsBuffer2wkt([Buffer.from(JSON.stringify(makeEsResponse()))])
+    const split = rawEsBuffer2wkt(splitInTwo(makeEsResponse()))
+    assert.ok(split.wkt.equals(single.wkt))
+    assert.equal(split.count, single.count)
+    assert.deepEqual(split.lastHitSort, single.lastHitSort)
+  })
+
+  test('parseRawEsResponses keeps the first envelope\'s total and aggregations', () => {
+    const first = { took: 3, hits: { total: { value: 7, relation: 'eq' }, hits: [{ _id: 'a' }] }, aggregations: { bbox: { value: 1 } } }
+    const second = { took: 1, hits: { hits: [{ _id: 'b' }, { _id: 'c' }] } }
+    const third = { took: 1, hits: { hits: [] } }
+    const parsed = parseRawEsResponses([first, second, third].map(r => new Uint8Array(Buffer.from(JSON.stringify(r)))))
+    assert.deepEqual(parsed, { took: 3, hits: { total: { value: 7, relation: 'eq' }, hits: [{ _id: 'a' }, { _id: 'b' }, { _id: 'c' }] }, aggregations: { bbox: { value: 1 } } })
+  })
+
   test('worker raw-buffer path produces WKT identical to the main-thread result2wkt', () => {
     const oldWkt = result2wkt(makeEsResponse())
     const rawBuffer = Buffer.from(JSON.stringify(makeEsResponse()))
-    const res = rawEsBuffer2wkt(rawBuffer)
+    const res = rawEsBuffer2wkt([rawBuffer])
     assert.ok(oldWkt.startsWith('GEOMETRYCOLLECTION'))
     assert.equal(res.wkt.toString(), oldWkt)
   })
 
   test('count and lastHitSort reproduce what the buffered Link-header block read from esResponse', () => {
     const esResponse = makeEsResponse()
-    const res = rawEsBuffer2wkt(Buffer.from(JSON.stringify(esResponse)))
+    const res = rawEsBuffer2wkt([Buffer.from(JSON.stringify(esResponse))])
     assert.equal(res.count, esResponse.hits.hits.length)
     assert.deepEqual(res.lastHitSort, esResponse.hits.hits[esResponse.hits.hits.length - 1].sort)
   })
 
   test('empty page: empty collection, no lastHitSort', () => {
-    const res = rawEsBuffer2wkt(Buffer.from(JSON.stringify({ hits: { total: { value: 0 }, hits: [] } })))
+    const res = rawEsBuffer2wkt([Buffer.from(JSON.stringify({ hits: { total: { value: 0 }, hits: [] } }))])
     assert.equal(res.wkt.toString(), result2wkt({ hits: { hits: [] } }))
     assert.equal(res.count, 0)
     assert.equal(res.lastHitSort, undefined)

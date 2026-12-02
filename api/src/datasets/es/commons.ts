@@ -184,7 +184,7 @@ function checkQuery (query: any, schema: any[], esFields: string[], currentField
 
 export { hasCapability, requiredCapability, getColumnFilters }
 
-// Collapse validation + query shaping shared by the buffered search(), chunkedSearchSource and searchRaw — the
+// Collapse validation + query shaping shared by the buffered search(), chunkedSearchSource and searchRawChunks — the
 // three /lines entry points must never drift (same 400s, same cardinality agg / precision default).
 export const applyCollapse = (esQuery: any, dataset: any, query: Record<string, any>): void => {
   if (!query.collapse) return

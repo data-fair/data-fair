@@ -1,5 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
+import path from 'node:path'
 import GeoJSONVT from 'geojson-vt'
 import vtpbf from 'vt-pbf'
 import { result2geojson } from '../../../api/src/datasets/utils/geo-features.ts'
@@ -10,6 +11,17 @@ import { getFlatten } from '../../../api/src/datasets/utils/flatten.ts'
 // same render over the esResponse object produced by search(). Both MUST yield byte-identical tiles. Uses a
 // config-free inline render (fixed tolerance) so the test needs no config/Piscina wiring — the point is that
 // the JSON round-trip through the raw buffer does not change a single output byte.
+
+// the worker itself reads node-config (tiles.geojsonvtTolerance): dynamic-imported after pointing at api/config
+process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
+
+// A large page read in chunks: the first response keeps the envelope, a later one (track_total_hits:false)
+// has no hits.total — the hits only are concatenated.
+const splitInTwo = (esResponse: any): Uint8Array[] => {
+  const first = { ...esResponse, hits: { ...esResponse.hits, hits: esResponse.hits.hits.slice(0, 1) } }
+  const second = { took: 1, timed_out: false, hits: { max_score: null, hits: esResponse.hits.hits.slice(1) } }
+  return [first, second].map(r => new Uint8Array(Buffer.from(JSON.stringify(r))))
+}
 
 const dataset: any = {
   id: 'ds-tile',
@@ -70,5 +82,18 @@ test.describe('zero-copy vector tile byte-identity', () => {
     const fc = result2geojson(esResponse, flatten)
     assert.equal(fc.features.length, 3)
     assert.equal(esResponse.hits.total?.value, 3)
+  })
+
+  test('a response split in two raw chunks renders the same bytes as the single response', async () => {
+    const geojson2pbf = (await import('../../../api/src/datasets/threads/geojson2pbf.ts')).default as any
+    const xyz = [0, 0, 0]
+    const single = geojson2pbf({ rawBuffers: [new Uint8Array(Buffer.from(JSON.stringify(makeEsResponse())))], xyz, dataset })
+    const split = geojson2pbf({ rawBuffers: splitInTwo(makeEsResponse()), xyz, dataset })
+    assert.ok(single.pbf.length > 0)
+    assert.ok(split.pbf.equals(single.pbf), 'tiles must be byte-identical')
+    assert.equal(split.count, 3)
+    assert.equal(split.count, single.count)
+    assert.equal(split.total, 3)
+    assert.equal(split.total, single.total)
   })
 })
