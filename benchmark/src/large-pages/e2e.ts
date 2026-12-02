@@ -1,5 +1,9 @@
 // End to end large pages: pages read through a data-fair process pointed at the benchmark cluster.
-// Pure helpers: the connection model, `k`, page outcomes, data-fair's /metrics.
+// Pure helpers: the connection model, `k`, page outcomes, data-fair's /metrics; then the seeding and reading.
+
+import type { AxiosInstance } from 'axios'
+import { esJson } from './es-http.ts'
+import { generateRow } from './rows.ts'
 
 // N = coordination heap × the share given to responses / (processes × k × bytes of a chunk)
 export function modelConnections (opts: { coordHeapBytes: number, budgetShare: number, k: number, chunkBytes: number, processes: number }): number {
@@ -79,3 +83,100 @@ export function diffMetrics (before: E2eMetrics, after: E2eMetrics): E2eMetrics 
     cpuSeconds: after.cpuSeconds - before.cpuSeconds
   }
 }
+
+// ---- seeding and reading through data-fair ----
+
+export function e2eDatasetId (rowBytes: number): string {
+  return `lp-e2e-${rowBytes >= 1000 ? `${Math.round(rowBytes / 1000)}k` : rowBytes}`
+}
+
+// the row without its `_`-prefixed keys: data-fair computes its own
+export function stripInternal (row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !k.startsWith('_')))
+}
+
+// the columns of `generateRow`, typed by their prefix (num0, num2… are decimals, num1, num3… integers)
+export function e2eSchema (rowBytes: number): any[] {
+  return Object.keys(stripInternal(generateRow(0, rowBytes))).map(key => {
+    if (key === 'geometry') return { key, type: 'string', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' }
+    if (key.startsWith('num')) return { key, type: Number(key.slice(3)) % 2 ? 'integer' : 'number' }
+    if (key.startsWith('date')) return { key, type: 'string', format: 'date' }
+    return { key, type: 'string' }
+  })
+}
+
+const SEED_BATCH = 200
+const FINALIZE_TIMEOUT_S = 1800
+
+// a REST dataset `lp-e2e-<size>` of `rows` rows, history off; skipped when it already has them
+export async function seedE2e (ax: AxiosInstance, rowBytes: number, rows: number): Promise<string> {
+  const id = e2eDatasetId(rowBytes)
+  const count = async () => {
+    try {
+      const { data } = await ax.get(`/api/v1/datasets/${id}`)
+      return { status: data.status as string, count: (data.count ?? 0) as number }
+    } catch (err: any) {
+      if ((err.response?.status ?? err.status) === 404) return null
+      throw err
+    }
+  }
+  const existing = await count()
+  if (existing?.status === 'finalized' && existing.count === rows) {
+    log(`${id} already has ${rows} rows`)
+    return id
+  }
+  if (existing) await ax.delete(`/api/v1/datasets/${id}`)
+  await ax.put(`/api/v1/datasets/${id}`, { isRest: true, title: id, rest: { history: false }, schema: e2eSchema(rowBytes) })
+  for (let start = 0; start < rows; start += SEED_BATCH) {
+    const batch = []
+    for (let i = start; i < Math.min(rows, start + SEED_BATCH); i++) batch.push(stripInternal(generateRow(i, rowBytes)))
+    await ax.post(`/api/v1/datasets/${id}/_bulk_lines`, batch, { maxBodyLength: Infinity, maxContentLength: Infinity })
+    if ((start / SEED_BATCH) % 20 === 0) log(`${id}: ${start + batch.length}/${rows} rows sent`)
+  }
+  for (let s = 0; s < FINALIZE_TIMEOUT_S; s++) {
+    const state = await count()
+    // the status flips to finalized while the worker still indexes the bulk backlog: wait for the count too
+    if (state?.status === 'finalized' && state.count >= rows) {
+      log(`${id} ready (${state.count} rows)`)
+      return id
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000))
+  }
+  throw new Error(`${id} did not finalize within ${FINALIZE_TIMEOUT_S}s`)
+}
+
+// one page: the body is counted while read, never kept; any failure to get a status is a page error
+export async function fetchE2ePage (url: string, cookie: string, timeoutMs: number): Promise<E2ePage> {
+  const t0 = performance.now()
+  let status = 0
+  let bytes = 0
+  try {
+    const res = await fetch(url, { headers: { cookie, 'x-cache-bypass': '1' }, signal: AbortSignal.timeout(timeoutMs) })
+    status = res.status
+    if (res.body) {
+      const reader = res.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        bytes += value.byteLength
+      }
+    }
+    return { status, bytes, ms: Math.round(performance.now() - t0) }
+  } catch (err: any) {
+    const error = err.name === 'TimeoutError' ? 'timeout' : (err.cause?.code ?? err.code ?? err.message)
+    return { status: 0, bytes, ms: Math.round(performance.now() - t0), error }
+  }
+}
+
+export async function coordCpuMillis (esUrl: string, nodeId: string): Promise<number> {
+  const res = await esJson(esUrl, 'GET', `/_nodes/${nodeId}/stats/process`, undefined, 5000)
+  return res.nodes[nodeId].process.cpu.total_in_millis
+}
+
+export async function scrapeMetrics (observerUrl: string): Promise<E2eMetrics> {
+  const res = await fetch(`${observerUrl}/metrics`, { signal: AbortSignal.timeout(10_000) })
+  if (!res.ok) throw new Error(`${observerUrl}/metrics answered ${res.status}`)
+  return parseMetrics(await res.text())
+}
+
+export const log = (line: string) => console.log(`${new Date().toISOString().slice(0, 19)}Z ${line}`)

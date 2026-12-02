@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { diffMetrics, e2eOutcome, kEstimates, modelConnections, parseMetrics } from './e2e.ts'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { diffMetrics, e2eDatasetId, e2eOutcome, e2eSchema, fetchE2ePage, kEstimates, modelConnections, parseMetrics, stripInternal } from './e2e.ts'
 import type { E2ePage } from './e2e.ts'
+import { generateRow } from './rows.ts'
 
 const MB = 1024 ** 2
 const ok: E2ePage = { status: 200, bytes: 250e6, ms: 3000 }
@@ -72,4 +75,57 @@ test('diffMetrics subtracts the counters and keeps the pool peak and gauges of a
   const before = parseMetrics('df_es_errors_total{status="504"} 1\ndf_lines_chunks_sum 10\ndf_lines_chunks_count 2\nprocess_cpu_seconds_total 2\ndf_read_bytes_refused_total{reason="budget"} 1\n')
   const after = parseMetrics(fixture)
   assert.deepEqual(diffMetrics(before, after), { ...after, errors: { 504: 2, other: 1 }, chunksSum: 30, chunksCount: 2, cpuSeconds: 10.5, bytesRefused: 2 })
+})
+
+test('e2eSchema has the 33 columns of a row, one geometry, no internal key', () => {
+  const schema = e2eSchema(25000)
+  assert.equal(schema.length, 33)
+  assert.equal(schema.filter(p => p['x-refersTo'] === 'https://purl.org/geojson/vocab#geometry').length, 1)
+  assert.equal(schema.filter(p => p.key.startsWith('_')).length, 0)
+  assert.deepEqual(schema.find(p => p.key === 'num1'), { key: 'num1', type: 'integer' })
+  assert.deepEqual(schema.find(p => p.key === 'num0'), { key: 'num0', type: 'number' })
+  assert.deepEqual(schema.find(p => p.key === 'date0'), { key: 'date0', type: 'string', format: 'date' })
+})
+
+test('stripInternal drops the _ keys and keeps the geometry', () => {
+  const row = stripInternal(generateRow(3, 6000))
+  assert.equal(Object.keys(row).filter(k => k.startsWith('_')).length, 0)
+  assert.equal(typeof row.geometry, 'string')
+  assert.equal(Object.keys(row).length, 33)
+})
+
+test('fetchE2ePage counts the body, keeps the status, sends the cookie, reports timeouts and refusals', async () => {
+  const seen: string[] = []
+  const server = createServer((req, res) => {
+    seen.push(req.headers.cookie ?? '')
+    if (req.url === '/slow') return setTimeout(() => res.end('late'), 2000)
+    res.statusCode = req.url === '/busy' ? 503 : 200
+    res.end(Buffer.alloc(req.url === '/busy' ? 10 : 300_000))
+  })
+  await new Promise<void>(resolve => server.listen(0, resolve))
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`
+  try {
+    const page = await fetchE2ePage(`${base}/ok`, 'id_token=abc', 5000)
+    assert.equal(page.status, 200)
+    assert.equal(page.bytes, 300_000)
+    assert.equal(page.error, undefined)
+    assert.equal(seen[0], 'id_token=abc')
+    assert.deepEqual({ ...(await fetchE2ePage(`${base}/busy`, '', 5000)), ms: 0 }, { status: 503, bytes: 10, ms: 0 })
+    const slow = await fetchE2ePage(`${base}/slow`, '', 200)
+    assert.equal(slow.status, 0)
+    assert.equal(slow.error, 'timeout')
+  } finally {
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+  }
+  // the port of the closed server refuses connections
+  const refused = await fetchE2ePage(`${base}/ok`, '', 2000)
+  assert.equal(refused.status, 0)
+  assert.equal(refused.error, 'ECONNREFUSED')
+})
+
+test('e2eDatasetId names the datasets by row size', () => {
+  assert.equal(e2eDatasetId(25000), 'lp-e2e-25k')
+  assert.equal(e2eDatasetId(6000), 'lp-e2e-6k')
+  assert.equal(e2eDatasetId(500), 'lp-e2e-500')
 })
