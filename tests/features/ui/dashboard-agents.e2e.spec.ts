@@ -26,6 +26,7 @@ test.describe('dashboard agents card', () => {
     await expect(card).toBeVisible({ timeout: 10000 })
     await expect(card.getByRole('heading', { name: 'Agents' })).toBeVisible()
     await expect(card.frameLocator('iframe').locator('#mock-agents')).toBeAttached()
+    await expect(card.getByRole('link', { name: 'Voir les agents' })).toHaveAttribute('href', /\/data-fair\/agents-activity$/)
   })
 
   test('hides itself when the embed reports that it is empty', async ({ page, goToWithAuth }) => {

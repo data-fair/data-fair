@@ -27,14 +27,26 @@
         @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
       />
     </v-card-text>
+    <v-card-actions>
+      <v-btn
+        to="/agents-activity"
+        variant="text"
+        color="primary"
+        block
+      >
+        {{ t('seeAll') }}
+      </v-btn>
+    </v-card-actions>
   </v-card>
 </template>
 
 <i18n lang="yaml">
 fr:
   title: Agents
+  seeAll: Voir les agents
 en:
   title: Agents
+  seeAll: See the agents
 </i18n>
 
 <script setup lang="ts">
