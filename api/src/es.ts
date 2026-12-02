@@ -2,6 +2,7 @@ import log from '@data-fair/lib-node/log.js'
 import config from '#config'
 import elasticsearch, { type ClientOptions, type Client } from '@elastic/elasticsearch'
 import { GuardedUndiciConnection } from './es-connection.ts'
+import { startEsPoolMetrics } from './datasets/es/pool-metrics.ts'
 
 // the ingest pipeline is cluster-wide: one per indices prefix so that several data-fair instances can share an ES
 export const attachmentPipelineId = `attachment-${config.indicesPrefix}`
@@ -50,6 +51,7 @@ export class DfEs {
       await client.cluster.putSettings(clusterSettings)
     }
     this._client = client
+    startEsPoolMetrics(client, (config.elasticsearch.options as any)?.agent?.connections ?? 256)
   }
 
   async init () {
