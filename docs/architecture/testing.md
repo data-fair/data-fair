@@ -80,7 +80,8 @@ tests/
 - `goToWithAuth(url, user, { org, dep, adminMode })` logs in through simple-directory's API, once per
   user and account per worker (again after 10 min, the id_token lasts 15). Pages never send the
   session keepalive (a future `sd-keepalive` in localStorage), so the single-use exchange token is
-  never rotated and every test can share the session
+  never rotated and every test can share the session. It comes from the shared helper
+  `@data-fair/lib-node/playwright-login.js`
 
 ### On a failure
 
