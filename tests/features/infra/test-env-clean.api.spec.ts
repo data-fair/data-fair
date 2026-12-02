@@ -66,7 +66,7 @@ test.describe('test-env cleanup', () => {
       // a remote service declared by a superadmin under the prefix of the sub-space
       await superadmin.post('/api/v1/remote-services', { id: `${prefix}service`, apiDoc: { ...geocoderApi, info: { ...geocoderApi.info, 'x-api-id': `${prefix}service` } } })
       // a remote service mirroring a master data dataset of the sub-space
-      await doAndWaitForFinalize(ax, datasetId, () => ax.put('/api/v1/datasets/' + datasetId, { isRest: true, title: datasetId, schema: [{ key: 'code', type: 'string' }], masterData: { virtualDatasets: { active: true } } }))
+      await doAndWaitForFinalize(ax, datasetId, () => ax.put('/api/v1/datasets/' + datasetId, { isRest: true, title: datasetId, schema: [{ key: 'code', type: 'string' }], masterData: { standardSchema: { active: true } } }))
       // a base application served under the prefix of the sub-space
       await setupMockRoute({ path: `/${prefix}app/index.html`, contentType: 'text/html', body: `<html><head><meta name="application-name" content="${prefix}app"></head><body></body></html>` })
       await setupMockRoute({ path: `/${prefix}app/config-schema.json`, body: {} })

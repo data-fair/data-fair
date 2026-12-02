@@ -12,11 +12,10 @@ test.describe('new-dataset wizard — virtual dataset from master-data on a seco
   })
 
   test('initializes virtual dataset schema from a master-data child of the main domain', async ({ page, goToWithAuth }) => {
-    // 1) main-domain master-data dataset, owned by another org (test_datafair_org3) but
-    //    explicitly shared with test_datafair_org1 so the corresponding remote-service is
-    //    surfaced by /api/v1/remote-services?privateAccess=organization:test_datafair_org1.
-    //    This mirrors the production scenario: a master-data published as a
-    //    cross-domain reference for another organization.
+    // 1) main-domain master-data dataset, owned by another org (test_datafair_org3), opened to
+    //    virtual datasets and readable by everyone: the selector lists it with
+    //    /api/v1/datasets?masterData=virtualDatasets. This mirrors the production scenario: a
+    //    master-data published as a cross-domain reference for other organizations.
     const axOtherOrg = await axiosAuth('test_datafair_user2@test.com', 'test_datafair_org3')
     await axOtherOrg.put('/api/v1/datasets/master-products', {
       isRest: true,
@@ -26,8 +25,7 @@ test.describe('new-dataset wizard — virtual dataset from master-data on a seco
         { key: 'product_label', type: 'string' }
       ],
       masterData: {
-        virtualDatasets: { active: true },
-        shareOrgs: [{ id: 'test_datafair_org1', name: 'Test Org 1' }]
+        virtualDatasets: { active: true }
       }
     })
     // grant public read+list so test_datafair_org1 can find it via the bulk listing

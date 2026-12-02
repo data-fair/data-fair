@@ -155,6 +155,7 @@ export const operations = {
       rest: { exclude: true },
       bbox: { exclude: true },
       queryable: { exclude: true },
+      masterData: { exclude: true },
       visibility: { exclude: true }
     },
     // isRest: the API sets editPage from it

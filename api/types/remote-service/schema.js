@@ -105,32 +105,6 @@ export default {
         }
       }
     },
-    virtualDatasets: {
-      type: 'object',
-      properties: {
-        active: {
-          type: 'boolean',
-          title: 'Virtual dataset creation enabled'
-        },
-        parent: {
-          type: 'object',
-          properties: {
-            id: {
-              type: 'string'
-            },
-            title: {
-              type: 'string'
-            }
-          }
-        },
-        storageRatio: {
-          type: 'number',
-          default: 0,
-          minimum: 0,
-          maximum: 1
-        }
-      }
-    },
     standardSchema: {
       type: 'object',
       properties: {
