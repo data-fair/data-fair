@@ -1,18 +1,11 @@
 // metrics of the bounded Elasticsearch reads (no #config import: unit-testable)
 import { Counter, Gauge, Histogram } from 'prom-client'
 
-export type EsErrorStatusLabel = '400' | '429' | '499' | '503' | '504' | 'other'
+const alertingStatuses = ['400', '429', '499', '503', '504'] as const
+export type EsErrorStatusLabel = typeof alertingStatuses[number] | 'other'
 
-export const esErrorStatusLabel = (status: number): EsErrorStatusLabel => {
-  switch (status) {
-    case 400: return '400'
-    case 429: return '429'
-    case 499: return '499'
-    case 503: return '503'
-    case 504: return '504'
-    default: return 'other'
-  }
-}
+export const esErrorStatusLabel = (status: number): EsErrorStatusLabel =>
+  alertingStatuses.find(s => s === String(status)) ?? 'other'
 
 const esErrorsCounter = new Counter({
   name: 'df_es_errors_total',

@@ -46,7 +46,6 @@ const tracker = new PeakTracker()
 let currentClient: Client | undefined
 let currentLimit = 256
 let started = false
-const gauges: Gauge[] = [] // keeps the registered gauges referenced
 
 export const startEsPoolMetrics = (client: Client, limit: number): void => {
   currentClient = client
@@ -54,23 +53,25 @@ export const startEsPoolMetrics = (client: Client, limit: number): void => {
   if (started) return
   started = true
 
-  gauges.push(new Gauge({
+  // eslint-disable-next-line no-new
+  new Gauge({
     name: 'df_es_pool',
     help: 'Elasticsearch connection pool state per coordination node',
     labelNames: ['node', 'state'],
     collect () {
       this.reset()
       if (!currentClient) return
-      for (const entry of poolSnapshot(currentClient as any)) {
+      for (const entry of poolSnapshot(currentClient)) {
         for (const state of ['running', 'pending', 'queued', 'connected', 'free'] as const) {
           this.set({ node: entry.node, state }, entry[state])
         }
         this.set({ node: entry.node, state: 'limit' }, currentLimit)
       }
     }
-  }))
+  })
 
-  gauges.push(new Gauge({
+  // eslint-disable-next-line no-new
+  new Gauge({
     name: 'df_es_pool_peak',
     help: 'Elasticsearch connection pool peaks per coordination node since the previous scrape',
     labelNames: ['node', 'state'],
@@ -81,9 +82,9 @@ export const startEsPoolMetrics = (client: Client, limit: number): void => {
         this.set({ node, state: 'queued' }, peak.queued)
       }
     }
-  }))
+  })
 
   setInterval(() => {
-    if (currentClient) tracker.sample(poolSnapshot(currentClient as any))
+    if (currentClient) tracker.sample(poolSnapshot(currentClient))
   }, 1000).unref()
 }
