@@ -32,11 +32,10 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
       allow_partial_search_results: 'false',
       timeout: options.esTimeout
     }
-  }, clientOptions)
-
+  }, clientOptions) as unknown as { body: Readable, statusCode: number, headers?: Record<string, any> }
   // with meta:true the transport returns a TransportResult ({ body, statusCode, headers }) — typed
-  // structurally here to avoid depending on @elastic/transport's types directly
-  const { body, statusCode } = res as unknown as { body: Readable, statusCode: number }
+  // structurally above to avoid depending on @elastic/transport's types directly
+  const { body, statusCode } = res
   if (statusCode >= 400) {
     // asStream skips body deserialization, so surface a clean error before the first byte is written
     let raw = ''
