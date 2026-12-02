@@ -4,6 +4,7 @@ import * as permissions from '../../misc/utils/permissions.ts'
 import { readDataset, reqDataset } from '../../datasets/middlewares.ts'
 import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
 import * as esUtils from '../../datasets/es/index.ts'
+import { countEsError } from '../../datasets/es/metrics.ts'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { i18nHttpError, i18nMessage } from '../../misc/utils/i18n-errors.ts'
 import { getFlatten } from '../../datasets/utils/flatten.ts'
@@ -24,6 +25,7 @@ import { rootSettingsFilter } from '../../settings/operations.ts'
 // the message of an elasticsearch error in the language of the request, the advice appended to it is too
 const localizedESError = (err: any, req: any) => {
   const { message, status, i18n } = esUtils.extractError(err)
+  countEsError(status)
   return { status, message: i18n ? i18nMessage(i18n.key, i18n.params, req.getLocale()) : message }
 }
 
