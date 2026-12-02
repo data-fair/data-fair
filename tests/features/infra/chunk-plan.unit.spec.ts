@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { firstChunkRows, nextChunkRows, firstChunkQuery, nextChunkQuery, chunkDone, durationMs } from '../../../api/src/datasets/es/chunk-plan.ts'
+import { firstChunkRows, nextChunkRows, firstChunkQuery, nextChunkQuery, chunkDone, durationMs, iterRequestSize } from '../../../api/src/datasets/es/chunk-plan.ts'
 
 test.describe('chunk-plan', () => {
   test('first chunk is min(1000, size)', () => {
@@ -35,6 +35,13 @@ test.describe('chunk-plan', () => {
     assert.equal(chunkDone({ rowsRead: 1300, pageSize: 10000, lastRequested: 655, lastReturned: 300 }), true)
     assert.equal(chunkDone({ rowsRead: 1655, pageSize: 10000, lastRequested: 655, lastReturned: 655 }), false)
     assert.equal(chunkDone({ rowsRead: 0, pageSize: 0, lastRequested: 0, lastReturned: 0 }), true)
+  })
+  test('iterRequestSize sizes the next iterHits request from the last measured one', () => {
+    assert.equal(iterRequestSize(1000, 64 * 1024), 1000)
+    assert.equal(iterRequestSize(1000, 64 * 1024, { bytes: 25 * 1024 * 1000, rows: 1000 }), 100)
+    assert.equal(iterRequestSize(1000, 64 * 1024, { bytes: 100 * 1000, rows: 1000 }), 655)
+    assert.equal(iterRequestSize(1000, 16 * 1024 * 1024, { bytes: 100 * 1000, rows: 1000 }), 1000)
+    assert.equal(iterRequestSize(50, 64 * 1024, { bytes: 25 * 1024 * 50, rows: 50 }), 50)
   })
   test('durationMs', () => {
     assert.equal(durationMs('45s'), 45000); assert.equal(durationMs('500ms'), 500); assert.equal(durationMs('2m'), 120000); assert.equal(durationMs(1234), 1234)

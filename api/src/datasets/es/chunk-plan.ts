@@ -13,6 +13,10 @@ export const nextChunkRows = (chunkBytes: number, rowsLeft: number, last: { byte
   return Math.min(rowsLeft, Math.max(Math.min(MIN_CHUNK_ROWS, rowsLeft), target))
 }
 
+// size of the next iterHits request: maxSize at first, then about chunkBytes judging from the last response
+export const iterRequestSize = (maxSize: number, chunkBytes: number, last?: { bytes: number, rows: number }): number =>
+  last ? Math.min(maxSize, nextChunkRows(chunkBytes, Infinity, last)) : maxSize
+
 export const firstChunkQuery = (esQuery: any): any => ({ ...esQuery, size: firstChunkRows(esQuery.size) })
 
 // next chunks never compute the total nor the aggregations; plain queries chain with search_after,
