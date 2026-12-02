@@ -11,12 +11,12 @@ crate-type = ["cdylib"]
 [dependencies]
 napi = "3.0.0"
 napi-derive = "3.0.0"
-parquet = "56.2.0"
-arrow = {version = "56.2.0", features = ["json", "chrono-tz"]}
+parquet = "60.2.0"
+arrow = {version = "60.2.0", features = ["json", "chrono-tz"]}
 csv = "1"
 serde_json = "1"
-arrow-schema = "56.2.0"
-arrow-array = "56.2.0"
+arrow-schema = "60.2.0"
+arrow-array = "60.2.0"
 
 [build-dependencies]
 napi-build = "2"

@@ -1,7 +1,6 @@
 use napi_derive::napi;
 use parquet::{
   basic::{LogicalType, Repetition, TimeUnit, Type as PhysicalType},
-  format::MilliSeconds,
   schema::types::Type,
 };
 use std::sync::Arc;
@@ -35,10 +34,7 @@ pub fn create_parquet_schema(properties: &Vec<BasicSchemaProperty>) -> Type {
         logical_type = Some(LogicalType::Date);
       } else if prop.format.as_deref() == Some("date-time") {
         physical_type = PhysicalType::INT64;
-        logical_type = Some(LogicalType::Timestamp {
-          is_adjusted_to_u_t_c: false,
-          unit: TimeUnit::MILLIS(MilliSeconds::default()),
-        })
+        logical_type = Some(LogicalType::timestamp(false, TimeUnit::MILLIS))
       } else {
         logical_type = Some(LogicalType::String);
       }
