@@ -5,11 +5,11 @@
       :label="t('worksheetIndex')"
       variant="outlined"
       density="compact"
-      clearable
       placeholder="1"
       type="number"
       max-width="500"
       class="mb-2"
+      clearable
       @update:model-value="update('spreadsheetWorksheetIndex', $event)"
     />
     <v-text-field
@@ -17,11 +17,11 @@
       :label="t('headerLine')"
       variant="outlined"
       density="compact"
-      clearable
       placeholder="1"
       type="number"
       max-width="500"
       class="mb-2"
+      clearable
       @update:model-value="update('spreadsheetHeaderLine', $event)"
     />
     <v-text-field
@@ -29,24 +29,24 @@
       :label="t('startCol')"
       variant="outlined"
       density="compact"
-      clearable
       placeholder="1"
       type="number"
       max-width="500"
+      clearable
       @update:model-value="update('spreadsheetStartCol', $event)"
     />
   </div>
 </template>
 
 <i18n lang="yaml">
-fr:
-  worksheetIndex: Numéro de la feuille
-  headerLine: Numéro de ligne de l'entête
-  startCol: Numéro de la 1ère colonne de données
 en:
   worksheetIndex: Worksheet number
   headerLine: Header row number
   startCol: First data column number
+fr:
+  worksheetIndex: Numéro de la feuille
+  headerLine: Numéro de ligne de l'entête
+  startCol: Numéro de la 1ère colonne de données
 </i18n>
 
 <script setup lang="ts">

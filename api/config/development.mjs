@@ -18,7 +18,6 @@ export default {
   },
   elasticsearch: {
     host: `localhost:${process.env.ES_PORT}`,
-    acceptYellowStatus: true,
     singleLineOpRefresh: true
   },
   filesStorage: 'fs',

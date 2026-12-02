@@ -34,12 +34,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Activité récente
-  seeAll: Voir la traçabilité
 en:
   title: Recent activity
   seeAll: See the traceability
+fr:
+  title: Activité récente
+  seeAll: Voir la traçabilité
 </i18n>
 
 <script setup lang="ts">

@@ -31,9 +31,9 @@
       <v-card-text class="px-3">
         <df-tutorial-alert
           id="transform-type"
-          persistent
           :initial="true"
           class="mb-2"
+          persistent
         >
           <p>{{ t('typeOverrideHelp1') }}</p>
           <p class="mb-0">
@@ -46,20 +46,20 @@
           :items="rawPropertyTypes"
           :item-title="propTypeTitle"
           :item-value="(item) => `${item.type}${item.format || ''}`"
-          return-object
           :label="t('overrideType')"
-          variant="outlined"
-          density="compact"
-          persistent-placeholder
-          clearable
           :placeholder="t('detectedType') + ': ' + (detectedTypeTitle?.toLowerCase() || '')"
           :disabled="!editable"
+          variant="outlined"
+          density="compact"
+          return-object
+          persistent-placeholder
+          clearable
         />
 
         <df-tutorial-alert
           id="expr-eval-transform"
-          persistent
           :initial="true"
+          persistent
         >
           <i18n-t
             keypath="exprEvalHelp"
@@ -77,11 +77,11 @@
 
         <v-text-field
           v-model="property['x-transform'].expr"
-          class="mt-2"
           :label="t('expr')"
+          :disabled="!editable"
+          class="mt-2"
           variant="outlined"
           density="compact"
-          :disabled="!editable"
         />
       </v-card-text>
     </v-card>
@@ -89,14 +89,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  transform: Transformation
-  overrideType: Surcharger le type
-  detectedType: Type détecté
-  expr: Expression
-  typeOverrideHelp1: Vous pouvez surcharger le type de cette colonne. De cette manière vous pouvez définir un type différent de celui détecté automatiquement depuis l'analyse du fichier.
-  typeOverrideHelp2: Si le type choisi ne peut pas être obtenu à partir des données brutes vous pouvez saisir une expression de transformation ci-dessous.
-  exprEvalHelp: 'Appliquez une transformation aux données de cette colonne quand elles sont chargées. Une expression (ou formule) est utilisée pour transformer chaque valeur. Elle doit suivre la syntaxe du module {link}. La valeur à transformer est passée en paramètre avec le nom "value".'
 en:
   transform: Transformation
   overrideType: Override type
@@ -105,6 +97,14 @@ en:
   typeOverrideHelp1: You can override the type of this column. This way you can define a type different from the one automatically detected from the file analysis.
   typeOverrideHelp2: If the chosen type cannot be obtained from the raw data you can enter a transformation expression below.
   exprEvalHelp: 'Apply a transformation to the data in this column when it is loaded. An expression (or formula) is used to transform each value. It must follow the syntax of the {link} module. The value to transform is passed as a parameter with the name "value".'
+fr:
+  transform: Transformation
+  overrideType: Surcharger le type
+  detectedType: Type détecté
+  expr: Expression
+  typeOverrideHelp1: Vous pouvez surcharger le type de cette colonne. De cette manière vous pouvez définir un type différent de celui détecté automatiquement depuis l'analyse du fichier.
+  typeOverrideHelp2: Si le type choisi ne peut pas être obtenu à partir des données brutes vous pouvez saisir une expression de transformation ci-dessous.
+  exprEvalHelp: 'Appliquez une transformation aux données de cette colonne quand elles sont chargées. Une expression (ou formule) est utilisée pour transformer chaque valeur. Elle doit suivre la syntaxe du module {link}. La valeur à transformer est passée en paramètre avec le nom "value".'
 </i18n>
 
 <script setup lang="ts">

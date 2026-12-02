@@ -3,14 +3,31 @@
     v-model="model"
     :items="items"
     :label="t('label')"
-    multiple
-    clearable
     density="compact"
     variant="outlined"
-    hide-details
     rounded="md"
+    multiple
+    clearable
+    hide-details
   />
 </template>
+
+<i18n lang="yaml">
+en:
+  label: User capability
+  classes:
+    read: Read
+    write: Write
+    manageOwnLines: Write own lines
+    admin: Administration
+fr:
+  label: Capacité de l'utilisateur
+  classes:
+    read: Lecture
+    write: Écriture
+    manageOwnLines: Écriture de ses lignes
+    admin: Administration
+</i18n>
 
 <script setup lang="ts">
 const props = defineProps<{
@@ -28,20 +45,3 @@ const filterClasses: Record<string, string[]> = {
 
 const items = computed(() => filterClasses[props.resourceType].map(value => ({ title: t('classes.' + value), value })))
 </script>
-
-<i18n lang="yaml">
-fr:
-  label: Capacité de l'utilisateur
-  classes:
-    read: Lecture
-    write: Écriture
-    manageOwnLines: Écriture de ses lignes
-    admin: Administration
-en:
-  label: User capability
-  classes:
-    read: Read
-    write: Write
-    manageOwnLines: Write own lines
-    admin: Administration
-</i18n>

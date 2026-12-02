@@ -79,6 +79,37 @@
   </v-container>
 </template>
 
+<i18n lang="yaml">
+en:
+  notifications: Notifications
+  devices: Devices configured to receive your notifications
+  datasetsOrgEvents: "Dataset events for organization {name}"
+  datasetsUserEvents: Dataset events for your personal account
+  appsOrgEvents: "Application events for organization {name}"
+  appsUserEvents: Application events for your personal account
+  datasetPublished: "A dataset was published on {title}"
+  datasetPublishedTopic: "A dataset was published in topic {topic} on {title}"
+  datasetPublicationRequested: "A contributor requests to publish a dataset on {title}"
+  applicationPublicationRequested: "A contributor requests to publish an application on {title}"
+  userCreated: "A user registered on {title}"
+  sites: "Events related to a portal of organization {name}"
+  selectSite: "Select a portal"
+fr:
+  notifications: Notifications
+  devices: Appareils configurés pour recevoir vos notifications
+  datasetsOrgEvents: "Événements des jeux de données de l'organisation {name}"
+  datasetsUserEvents: Événements des jeux de données de votre compte personnel
+  appsOrgEvents: "Événements des applications de l'organisation {name}"
+  appsUserEvents: Événements des applications de votre compte personnel
+  datasetPublished: "Un jeu de données a été publié sur {title}"
+  datasetPublishedTopic: "Un jeu de données a été publié dans la thématique {topic} sur {title}"
+  datasetPublicationRequested: "Un contributeur demande de publier un jeu de données sur {title}"
+  applicationPublicationRequested: "Un contributeur demande de publier une application sur {title}"
+  userCreated: "Un utilisateur s'est enregistré sur {title}"
+  sites: "Événements liés à un portail de l'organisation {name}"
+  selectSite: "Sélectionnez un portail"
+</i18n>
+
 <script setup lang="ts">
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 import settingsSchema from '../../../api/types/settings/schema.js'
@@ -234,34 +265,3 @@ const userCreationPublicationSiteUrl = computed(() => {
   return `${$sitePath}/events/embed/subscribe?${searchParams}`
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  notifications: Notifications
-  devices: Appareils configurés pour recevoir vos notifications
-  datasetsOrgEvents: "Événements des jeux de données de l'organisation {name}"
-  datasetsUserEvents: Événements des jeux de données de votre compte personnel
-  appsOrgEvents: "Événements des applications de l'organisation {name}"
-  appsUserEvents: Événements des applications de votre compte personnel
-  datasetPublished: "Un jeu de données a été publié sur {title}"
-  datasetPublishedTopic: "Un jeu de données a été publié dans la thématique {topic} sur {title}"
-  datasetPublicationRequested: "Un contributeur demande de publier un jeu de données sur {title}"
-  applicationPublicationRequested: "Un contributeur demande de publier une application sur {title}"
-  userCreated: "Un utilisateur s'est enregistré sur {title}"
-  sites: "Événements liés à un portail de l'organisation {name}"
-  selectSite: "Sélectionnez un portail"
-en:
-  notifications: Notifications
-  devices: Devices configured to receive your notifications
-  datasetsOrgEvents: "Dataset events for organization {name}"
-  datasetsUserEvents: Dataset events for your personal account
-  appsOrgEvents: "Application events for organization {name}"
-  appsUserEvents: Application events for your personal account
-  datasetPublished: "A dataset was published on {title}"
-  datasetPublishedTopic: "A dataset was published in topic {topic} on {title}"
-  datasetPublicationRequested: "A contributor requests to publish a dataset on {title}"
-  applicationPublicationRequested: "A contributor requests to publish an application on {title}"
-  userCreated: "A user registered on {title}"
-  sites: "Events related to a portal of organization {name}"
-  selectSite: "Select a portal"
-</i18n>

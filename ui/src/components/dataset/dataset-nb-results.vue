@@ -12,8 +12,8 @@
           <span v-bind="tooltipProps">
             {{ t('estimated', {total: n(total)}) }}
             <v-icon
-              size="x-small"
               :icon="mdiInformationOutline"
+              size="x-small"
             />
           </span>
         </template>
@@ -34,13 +34,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  lines: "Aucune ligne | 1 ligne | {total} lignes"
-  files: "Aucun fichier | 1 fichier | {total} fichiers"
-  firstLines: "{lines} premières lignes ({total} au total)"
-  estimated: "~ {total} lignes"
-  estimateTooltip: "Nombre approximatif (± {pct} %) obtenu par échantillonnage — le tri des résultats reste exact. L'API permet un décompte exact avec count=exact."
-  ignoredWordsTooltip: "Mots très fréquents ignorés pour le filtrage : {words} (ils comptent toujours pour le classement)."
 en:
   lines: "No line | 1 line | {count} lines"
   files: "No file | 1 file | {count} files"
@@ -48,6 +41,13 @@ en:
   estimated: "~ {total} lines"
   estimateTooltip: "Approximate count (± {pct} %) obtained by sampling — the ranking of results stays exact. The API returns an exact count with count=exact."
   ignoredWordsTooltip: "Very frequent words ignored for filtering: {words} (they still count for ranking)."
+fr:
+  lines: "Aucune ligne | 1 ligne | {total} lignes"
+  files: "Aucun fichier | 1 fichier | {total} fichiers"
+  firstLines: "{lines} premières lignes ({total} au total)"
+  estimated: "~ {total} lignes"
+  estimateTooltip: "Nombre approximatif (± {pct} %) obtenu par échantillonnage — le tri des résultats reste exact. L'API permet un décompte exact avec count=exact."
+  ignoredWordsTooltip: "Mots très fréquents ignorés pour le filtrage : {words} (ils comptent toujours pour le classement)."
 
 </i18n>
 

@@ -27,8 +27,8 @@
         >
           <v-card
             v-intersect:quiet="(intersect: boolean) => intersect && onScrollItem((rowIndex * rowSize) + i)"
-            variant="outlined"
             :style="`max-width:${maxThumbnailWidth}px;`"
+            variant="outlined"
           >
             <v-img
               :src="item.raw._thumbnail"

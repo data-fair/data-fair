@@ -15,12 +15,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  dateCoherence: Cohérence des dates (début ≤ fin)
-  uniqueness: 'Unicité : '
 en:
   dateCoherence: Date consistency (start ≤ end)
   uniqueness: 'Uniqueness: '
+fr:
+  dateCoherence: Cohérence des dates (début ≤ fin)
+  uniqueness: 'Unicité : '
 </i18n>
 
 <script setup lang="ts">

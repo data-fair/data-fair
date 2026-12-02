@@ -32,14 +32,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noPortal: Aucun portail.
-  portalsIntegration: "Les portails sont ajoutés automatiquement lorsque vous les créez dans la {link}."
-  portalsLink: gestion des portails
 en:
   noPortal: No portal.
   portalsIntegration: "Portals are added automatically when you create them in the {link}."
   portalsLink: portals management
+fr:
+  noPortal: Aucun portail.
+  portalsIntegration: "Les portails sont ajoutés automatiquement lorsque vous les créez dans la {link}."
+  portalsLink: gestion des portails
 </i18n>
 
 <script setup lang="ts">

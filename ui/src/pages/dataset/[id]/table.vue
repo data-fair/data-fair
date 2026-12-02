@@ -17,12 +17,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  table: Tableau
 en:
   datasets: Datasets
   table: Table
+fr:
+  datasets: Jeux de données
+  table: Tableau
 </i18n>
 
 <script setup lang="ts">

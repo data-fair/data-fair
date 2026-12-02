@@ -12,11 +12,11 @@
           :label="label || t('selectDataset')"
           :placeholder="t('search')"
           :append-inner-icon="mdiMagnify"
-          return-object
           variant="outlined"
           density="compact"
-          hide-details
           max-width="600"
+          return-object
+          hide-details
           clearable
           @keyup.enter="search = editSearch"
           @click:append-inner="search = editSearch"
@@ -66,14 +66,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectDataset: Choisissez un jeu de données
-  search: Rechercher
-  sortBy: Trier par
-  sortDataUpdatedAtAsc: Données plus ancienne
-  sortDataUpdatedAtDesc: Données plus récente
-  sortTitleAsc: Ordre alphabétique
-  sortTitleDesc: Ordre alphabétique inversé
 en:
   selectDataset: Chose a dataset
   search: Search
@@ -82,6 +74,14 @@ en:
   sortDataUpdatedAtDesc: Data newer
   sortTitleAsc: Alphabetic order
   sortTitleDesc: Reverse alphabetic order
+fr:
+  selectDataset: Choisissez un jeu de données
+  search: Rechercher
+  sortBy: Trier par
+  sortDataUpdatedAtAsc: Données plus ancienne
+  sortDataUpdatedAtDesc: Données plus récente
+  sortTitleAsc: Ordre alphabétique
+  sortTitleDesc: Ordre alphabétique inversé
 </i18n>
 
 <script setup lang="ts">

@@ -1,10 +1,10 @@
 import express from 'express'
 import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
-import { reqAdminMode } from '@data-fair/lib-express'
+import { reqAdminMode, createStatusHandler } from '@data-fair/lib-express'
+import { ownChecks } from './health.ts'
 import * as cacheHeaders from '../misc/utils/cache-headers.ts'
 import {
-  getStatus,
   findDatasetsErrors,
   findDatasetsEsWarnings,
   findApplicationsErrors,
@@ -39,9 +39,7 @@ router.get('/info', async (req, res) => {
   res.json(info)
 })
 
-router.get('/status', async (req, res) => {
-  res.send(await getStatus(req))
-})
+router.get('/status', createStatusHandler(ownChecks))
 
 router.get('/datasets-errors', async (req, res) => {
   res.send(await findDatasetsErrors(req.query))

@@ -80,18 +80,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  storage: Stockage
-  nbDatasets: Nombre de jeux de données
-  storedBytes: Espace disque
-  indexedBytes: Volume des jeux de données
-  nbApplications: Nombre d'applications
-  statistics: Statistiques
-  details: Détail par jeu de données
-  loading: Chargement en cours...
-  allowed: autorisés
-  allowedApplications: autorisées
-  storageType: Trier par catégorie de stockage
 en:
   storage: Storage
   nbDatasets: Number of datasets
@@ -104,6 +92,18 @@ en:
   allowed: allowed
   allowedApplications: allowed
   storageType: Sort by storage type
+fr:
+  storage: Stockage
+  nbDatasets: Nombre de jeux de données
+  storedBytes: Espace disque
+  indexedBytes: Volume des jeux de données
+  nbApplications: Nombre d'applications
+  statistics: Statistiques
+  details: Détail par jeu de données
+  loading: Chargement en cours...
+  allowed: autorisés
+  allowedApplications: autorisées
+  storageType: Trier par catégorie de stockage
 </i18n>
 
 <script setup lang="ts">

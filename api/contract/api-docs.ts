@@ -220,6 +220,19 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
           }
         }
       },
+      '/platform/ping': {
+        get: {
+          summary: "Obtenir l'état de diffusion de la plateforme",
+          description: 'Vérifier que la diffusion des données fonctionne : lectures de ce service, service d\'authentification et portails. Résultat mis en cache 5 secondes.',
+          operationId: 'pingPlatform',
+          tags: ['Administration'],
+          'x-operationType': 'http://schema.org/CheckAction',
+          responses: {
+            200: textPlainResponse('Plateforme ok.'),
+            500: textPlainResponse('Plateforme ko.')
+          }
+        }
+      },
       '/api-docs.json': {
         get: {
           summary: 'Obtenir la documentation OpenAPI',

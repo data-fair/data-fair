@@ -23,14 +23,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  public: Public
-  privateAccess: Vue restreinte à des comptes
-  searchName: Saisissez un nom d'organisation
 en:
   public: Public
   privateAccess: Restricted access to some accounts
   searchName: Search an organization name
+fr:
+  public: Public
+  privateAccess: Vue restreinte à des comptes
+  searchName: Saisissez un nom d'organisation
 </i18n>
 
 <script setup lang="ts">

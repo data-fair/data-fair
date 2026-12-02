@@ -26,8 +26,8 @@
           :aria-label="t(kind + '.title')"
           :color="percent >= 80 ? 'warning' : 'primary'"
           height="8"
-          rounded
           class="mt-4"
+          rounded
         />
         <div class="text-body-small text-medium-emphasis mt-2">
           {{ t($uiConfig.subscriptionUrl ? 'limitSubscription' : 'limit', { consumption: limit.consumption.toLocaleString(locale), limit: limit.limit.toLocaleString(locale) }) }}
@@ -38,17 +38,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets:
-    title: Jeux de données
-    seeAll: Voir tous les jeux de données
-  applications:
-    title: Applications
-    seeAll: Voir toutes les applications
-  created: +{n} ces 30 derniers jours
-  createdMany: Plus de 50 ces 30 derniers jours
-  limit: '{consumption} sur les {limit} autorisés'
-  limitSubscription: '{consumption} sur les {limit} autorisés par votre abonnement'
 en:
   datasets:
     title: Datasets
@@ -60,6 +49,17 @@ en:
   createdMany: More than 50 over the last 30 days
   limit: '{consumption} of the {limit} allowed'
   limitSubscription: '{consumption} of the {limit} allowed by your subscription'
+fr:
+  datasets:
+    title: Jeux de données
+    seeAll: Voir tous les jeux de données
+  applications:
+    title: Applications
+    seeAll: Voir toutes les applications
+  created: +{n} ces 30 derniers jours
+  createdMany: Plus de 50 ces 30 derniers jours
+  limit: '{consumption} sur les {limit} autorisés'
+  limitSubscription: '{consumption} sur les {limit} autorisés par votre abonnement'
 </i18n>
 
 <script setup lang="ts">

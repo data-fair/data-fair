@@ -68,9 +68,9 @@
       <div class="d-flex align-center ga-2">
         <capability-chip
           v-if="showCapability"
-          resource-type="datasets"
           :user-permissions="capabilityFields.userPermissions"
           :access-sources="capabilityFields.accessSources"
+          resource-type="datasets"
         />
         <topic-chips
           v-if="showTopics && dataset.topics?.length"
@@ -85,6 +85,25 @@
     </template>
   </v-list-item>
 </template>
+
+<i18n lang="yaml">
+en:
+  virtual: Virtual
+  editable: Editable
+  metaOnly: Metadata only
+  draft: Draft
+  error: Error status
+  integrityBreach: Integrity breach
+  lines: lines
+fr:
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon
+  error: En erreur
+  integrityBreach: Intégrité compromise
+  lines: lignes
+</i18n>
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
@@ -152,22 +171,3 @@ const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString(locale.value)
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon
-  error: En erreur
-  integrityBreach: Intégrité compromise
-  lines: lignes
-en:
-  virtual: Virtual
-  editable: Editable
-  metaOnly: Metadata only
-  draft: Draft
-  error: Error status
-  integrityBreach: Integrity breach
-  lines: lines
-</i18n>

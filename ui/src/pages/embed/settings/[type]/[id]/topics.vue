@@ -9,10 +9,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  saved: Les thématiques ont été mises à jour
 en:
   saved: Topics have been updated
+fr:
+  saved: Les thématiques ont été mises à jour
 </i18n>
 
 <script setup lang="ts">

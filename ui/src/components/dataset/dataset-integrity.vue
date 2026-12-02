@@ -46,8 +46,8 @@
           :loading="toggle.loading.value"
           color="primary"
           density="compact"
-          hide-details
           class="mb-4"
+          hide-details
           @update:model-value="(v) => v ? toggle.execute(true) : disableDialog = true"
         />
       </template>
@@ -57,18 +57,18 @@
            the panel emptied rather than showing a blank tab -->
       <v-alert
         v-if="!state.active && !adminMode"
+        :text="t('disabledInfo')"
         type="info"
         variant="tonal"
-        :text="t('disabledInfo')"
       />
 
       <template v-if="state.active">
         <v-alert
           v-if="state.lastCheck?.status === 'breach'"
+          :title="t('breachTitle')"
           type="error"
           variant="outlined"
           density="compact"
-          :title="t('breachTitle')"
         >
           {{ (state.lastCheck.breach ?? []).map(p => t('part_' + p)).join(', ') }} — {{ t('breachBody') }}
           <!-- owner admins read this panel without any of the remedies below: say who acts -->
@@ -81,20 +81,20 @@
         </v-alert>
         <v-alert
           v-else-if="state.lastCheck?.status === 'ok'"
+          :text="t('okBody')"
           type="success"
           variant="outlined"
           density="compact"
-          :text="t('okBody')"
         />
         <!-- neither ok nor breach: either no check has run yet, or one ran and could not
              conclude ('unknown'). These read very differently to an operator, and the missing
              anchor case is its own story — see below -->
         <v-alert
           v-else-if="!state.lastCheck"
+          :text="t('notCheckedBody')"
           type="warning"
           variant="tonal"
           density="compact"
-          :text="t('notCheckedBody')"
         />
         <!-- a check ran but the store holds NO revision for this dataset: there is nothing to
              compare against, so the guarantee is not effective. The verdict is trustworthy on
@@ -103,39 +103,39 @@
              (initial anchor write failed at enable time, or the objects are gone/elsewhere) -->
         <v-alert
           v-else-if="missingAnchor"
+          :title="t('noAnchorTitle')"
+          :text="t('noAnchorBody')"
           type="warning"
           variant="outlined"
           density="compact"
-          :title="t('noAnchorTitle')"
-          :text="t('noAnchorBody')"
         />
         <v-alert
           v-else
+          :title="t('inconclusiveTitle')"
+          :text="t('inconclusiveBody')"
           type="warning"
           variant="tonal"
           density="compact"
-          :title="t('inconclusiveTitle')"
-          :text="t('inconclusiveBody')"
         />
         <v-alert
           v-if="state.lastRenewal?.status === 'failed'"
+          :title="t('renewalFailedTitle')"
+          :text="state.lastRevision?.retainUntil ? t('renewalFailedBodyDate', { date: formatDate(state.lastRevision.retainUntil) }) : t('renewalFailedBody')"
           type="warning"
           variant="tonal"
           density="compact"
           class="mt-1"
-          :title="t('renewalFailedTitle')"
-          :text="state.lastRevision?.retainUntil ? t('renewalFailedBodyDate', { date: formatDate(state.lastRevision.retainUntil) }) : t('renewalFailedBody')"
         />
         <!-- an 'ok' reads the same at 6 hours and at 3 weeks: the nightly sweep checks a bounded
              batch oldest-first and a failing sweep leaves the old verdict in place, so its age is
              part of the verdict -->
         <v-alert
           v-if="staleVerdict"
+          :text="t('staleVerdict', { age: dayjs(state.lastCheck!.date).fromNow(true) })"
           type="warning"
           variant="tonal"
           density="compact"
           class="mt-1"
-          :text="t('staleVerdict', { age: dayjs(state.lastCheck!.date).fromNow(true) })"
         />
         <div
           v-if="state.lastCheck"
@@ -191,9 +191,9 @@
             <div class="d-flex align-center flex-wrap ga-2 mb-2">
               <span class="text-body-medium">{{ t('part_' + part.key) }}</span>
               <v-chip
+                :color="part.status === 'ok' ? 'success' : (part.status === 'unknown' ? 'warning' : 'error')"
                 size="small"
                 label
-                :color="part.status === 'ok' ? 'success' : (part.status === 'unknown' ? 'warning' : 'error')"
               >
                 {{ t('partStatus_' + part.status) }}
               </v-chip>
@@ -207,11 +207,11 @@
           <!-- lines: the diverging ids, with a per-line history shortcut and the bulk restore -->
           <v-alert
             v-if="part.key === 'lines' && (state.lastCheck?.lines?.diverged ?? 0) > 0"
+            :title="`${state.lastCheck!.lines!.diverged} ${t('linesDivergedTitle')}`"
             type="error"
             variant="outlined"
             density="compact"
             class="mt-2 mb-3"
-            :title="`${state.lastCheck!.lines!.diverged} ${t('linesDivergedTitle')}`"
           >
             <div class="d-flex flex-wrap align-center ga-2 mt-2">
               <div
@@ -227,9 +227,9 @@
                 </v-chip>
                 <v-btn
                   :icon="mdiHistory"
+                  :title="t('viewLineRevisions')"
                   variant="text"
                   size="x-small"
-                  :title="t('viewLineRevisions')"
                   @click="openLineRevisions(lineId)"
                 />
               </div>
@@ -259,11 +259,11 @@
           <!-- search index: what diverges between the served index and the verified source -->
           <v-alert
             v-if="part.key === 'index' && state.lastCheck?.index?.status === 'diverged'"
+            :title="t('indexDivergedTitle', { diverged: state.lastCheck.index.diverged ?? 0 })"
             type="error"
             variant="outlined"
             density="compact"
             class="mt-2 mb-3"
-            :title="t('indexDivergedTitle', { diverged: state.lastCheck.index.diverged ?? 0 })"
           >
             <div
               v-if="state.lastCheck.index.count && state.lastCheck.index.count.expected !== state.lastCheck.index.count.actual"
@@ -307,11 +307,11 @@
           <!-- revision trail: which anomalies were seen in the locked history, and the ack action -->
           <v-alert
             v-if="part.key === 'trail' && state.lastCheck?.trail?.status === 'altered'"
+            :title="t('trailAlteredTitle')"
             type="error"
             variant="outlined"
             density="compact"
             class="mt-2 mb-3"
-            :title="t('trailAlteredTitle')"
           >
             <div class="text-body-medium">
               {{ t('trailAlteredBody') }}
@@ -322,9 +322,9 @@
               class="d-flex align-center ga-2 mt-1"
             >
               <v-chip
+                :color="anomaly.confidence === 'confirmed' ? 'error' : 'warning'"
                 size="x-small"
                 label
-                :color="anomaly.confidence === 'confirmed' ? 'error' : 'warning'"
               >
                 {{ t('anomaly_' + anomaly.kind) }}
               </v-chip>
@@ -340,10 +340,10 @@
             >
               <v-btn
                 :prepend-icon="mdiCheckDecagram"
+                :title="t('ackHelp')"
                 color="warning"
                 variant="text"
                 size="small"
-                :title="t('ackHelp')"
                 @click="ackDialog = true; ackReason = ''"
               >
                 {{ t('ackTrail') }}
@@ -358,8 +358,8 @@
       <template v-if="state.active && dataset?.isRest">
         <help-tooltip
           :text="t('linesAnchoredHelp')"
-          small
           class="mt-4"
+          small
         >
           <div class="text-body-medium mt-4">
             {{ state.lines?.anchored ?? 0 }} {{ t('linesAnchored') }}
@@ -370,18 +370,18 @@
             {{ state.lines!.pending }} {{ t('linesPending') }}
           </div>
           <v-progress-linear
-            indeterminate
             color="primary"
             class="mt-1"
+            indeterminate
           />
         </template>
         <v-alert
           v-if="state.lines?.overGate"
+          :text="t('linesOverGate')"
           type="warning"
           variant="tonal"
           density="compact"
           class="mt-2"
-          :text="t('linesOverGate')"
         />
       </template>
 
@@ -391,10 +391,10 @@
           v-if="state.active"
           :prepend-icon="mdiRefresh"
           :loading="refresh.loading.value"
+          :title="t('refreshHelp')"
           color="primary"
           variant="text"
           size="small"
-          :title="t('refreshHelp')"
           @click="refresh.execute()"
         >
           {{ t('refresh') }}
@@ -407,10 +407,10 @@
           class="ml-2"
         >
           <v-progress-circular
-            indeterminate
             size="14"
             width="2"
             class="mr-2"
+            indeterminate
           />
           {{ t('running') }}
         </v-chip>
@@ -429,10 +429,10 @@
           v-if="adminMode && state.active && (anyBreach || missingAnchor)"
           :prepend-icon="mdiWrench"
           :loading="fix.loading.value"
+          :title="t('fixHelp')"
           color="warning"
           variant="text"
           size="small"
-          :title="t('fixHelp')"
           @click="fixDialog = true; fixReason = ''"
         >
           {{ t('fix') }}
@@ -442,8 +442,8 @@
       <template v-if="state.active">
         <help-tooltip
           :text="historyHelp"
-          small
           class="mt-6"
+          small
         >
           <h4 class="text-title-medium mb-2 mt-6">
             {{ t('historyTitle') }}
@@ -494,28 +494,28 @@
             <template v-if="item.hasPayload">
               <v-btn
                 :icon="mdiFileCompare"
-                variant="text"
-                size="x-small"
                 :loading="openDiff.loading.value"
                 :title="t('viewDiff')"
+                variant="text"
+                size="x-small"
                 @click="openDiff.execute(item.i)"
               />
               <v-btn
                 v-if="item.fileSize"
                 :icon="mdiDownload"
+                :title="t('downloadPayload')"
+                :href="`${$apiPath}/datasets/${dataset!.id}/_integrity/revisions/${item.i}/file`"
                 variant="text"
                 size="x-small"
-                :title="t('downloadPayload')"
                 download
-                :href="`${$apiPath}/datasets/${dataset!.id}/_integrity/revisions/${item.i}/file`"
               />
               <v-btn
                 v-if="adminMode"
                 :icon="mdiBackupRestore"
+                :title="t('restore')"
                 variant="text"
                 size="x-small"
                 color="warning"
-                :title="t('restore')"
                 @click="restoreTarget = item.i; restoreReason = ''"
               />
             </template>
@@ -533,9 +533,9 @@
     />
     <v-alert
       v-else
+      :text="t('loadError')"
       type="error"
       variant="tonal"
-      :text="t('loadError')"
     />
 
     <v-dialog
@@ -598,8 +598,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="restore.loading.value"
+            color="warning"
             @click="restore.execute()"
           >
             {{ t('restore') }}
@@ -629,8 +629,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="fix.loading.value"
+            color="warning"
             @click="fix.execute()"
           >
             {{ t('fix') }}
@@ -660,8 +660,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="ackTrail.loading.value"
+            color="warning"
             @click="ackTrail.execute()"
           >
             {{ t('ackTrail') }}
@@ -684,8 +684,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="toggle.loading.value"
+            color="warning"
             @click="toggle.execute(false)"
           >
             {{ t('disableConfirm') }}
@@ -715,8 +715,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="linesRestore.loading.value"
+            color="warning"
             @click="linesRestore.execute()"
           >
             {{ t('linesRestore') }}
@@ -746,8 +746,8 @@
             {{ t('cancel') }}
           </v-btn>
           <v-btn
-            color="warning"
             :loading="indexReindex.loading.value"
+            color="warning"
             @click="indexReindex.execute()"
           >
             {{ t('indexReindex') }}
@@ -801,10 +801,10 @@
               <v-btn
                 v-if="item.hasPayload"
                 :icon="mdiFileCompare"
-                variant="text"
-                size="x-small"
                 :loading="openLineDiff.loading.value"
                 :title="t('viewDiff')"
+                variant="text"
+                size="x-small"
                 @click="openLineDiff.execute(item.i)"
               />
               <span
@@ -870,147 +870,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  disabledInfo: Le contrôle d'intégrité n'est pas activé pour ce jeu de données.
-  guaranteeIntro: "Chaque écriture légitime de ce jeu de données est scellée sous forme de révision dans un entrepôt verrouillé. Une révision ne peut être ni modifiée ni supprimée avant son échéance, par personne, administrateurs de la plateforme compris. Le contrôle compare l'état courant à la dernière révision scellée."
-  guaranteeDetectTitle: Détection.
-  guaranteeDetect: Une modification faite hors de la plateforme (accès direct au fichier, à la base de données ou à l'index de recherche) apparaît comme une divergence au contrôle suivant, et les administrateurs de la plateforme sont alertés. Une manipulation de l'historique lui-même est aussi détectée.
-  guaranteeRepairTitle: Réparation.
-  guaranteeRepair: L'état vérifié peut être restauré depuis n'importe quelle révision des {days} derniers jours. L'état courant, lui, reste protégé tant que le contrôle est actif.
-  guaranteeLimitsTitle: Limites.
-  guaranteeLimits: "Le contrôle n'empêche pas une altération, il la rend visible et réparable. Une altération qui imite le circuit d'écriture interne entre dans l'historique comme une écriture ordinaire et datée : c'est la comparaison avec le journal d'activité qui la révèle."
-  enableHelp: "L'activation scelle l'état courant (fichier, métadonnées et, pour un jeu éditable, chaque ligne) puis chaque écriture suivante. Les révisions complètes sont conservées {days} jours et comptent dans le quota de stockage du propriétaire. L'activation est refusée au-delà de {maxLines} lignes."
-  enableHelpWho: L'identité des auteurs d'écritures (identifiant, adresse IP, pays) est scellée à part et conservée {days} jours, par protection des données personnelles.
-  checkFrequencyHelp: Un contrôle automatique a lieu chaque nuit, par lots. Quand de nombreux jeux de données sont protégés, chacun n'est contrôlé que tous les quelques jours. Une alerte est émise si un jeu protégé reste {days} jours sans verdict concluant.
-  staleVerdict: "Ce verdict a {age} : l'état actuel n'a pas été contrôlé depuis."
-  noDefinitiveSince: Aucun verdict concluant depuis le {date}.
-  lastRevisionInfo: Dernière révision scellée n°{i} du {date}
-  lockedUntil: verrouillée jusqu'au {date}
-  lockHelp: "Une révision verrouillée ne peut être ni modifiée ni supprimée avant cette date. Tant que les contrôles sont sans anomalie, le verrou de la dernière révision est prolongé automatiquement : l'état courant reste protégé sans limite de durée."
-  renewalFailedBodyDate: Le renouvellement de la protection anti-altération échoue. La garantie expirera le {date} si le problème n'est pas résolu.
-  breachReaderNext: Les administrateurs de la plateforme sont alertés ; eux seuls peuvent restaurer ou réconcilier ce jeu de données. Contactez-les si cette modification vous semble légitime.
-  partHelp_file: L'empreinte SHA-256 du fichier de données est comparée à celle de la dernière révision, tout octet modifié est détecté.
-  partHelp_metadata: Couvre les informations éditables (titre, description, schéma, licence, permissions, publications, extensions…). Ne couvre ni les compteurs et dates techniques, ni le contenu des pièces jointes.
-  partHelp_lines: "Chaque ligne est scellée individuellement à chaque écriture. Le contrôle compare toutes les lignes une par une à leur dernière révision : modification, insertion et suppression hors circuit sont détectées."
-  partHelp_index: "L'index de recherche est ce que lisent les utilisateurs du jeu de données. Le contrôle compare le nombre de lignes et un échantillon tiré au hasard à la source vérifiée : une altération massive est détectée, une altération isolée peut échapper à un contrôle donné. Un contrôle exhaustif peut être demandé aux administrateurs de la plateforme."
-  partHelp_trail: "Vérifie que l'historique des révisions est bien celui écrit par la plateforme : aucune révision masquée, réécrite, antidatée ou manquante. Ce contrôle s'appuie sur les versions d'origine et les dates apposées par le fournisseur de stockage, que même un détenteur des accès à l'entrepôt ne peut falsifier."
-  linesChecked: "{n} lignes contrôlées"
-  trailAcked: anomalies acquittées (révision n°{i})
-  sampleNote: "{shown} lignes affichées sur {total}"
-  linesAnchoredHelp: Une ligne ancrée a au moins une révision scellée. Les lignes en attente le seront dès que la file d'historisation sera traitée ; d'ici là, les contrôles ne peuvent pas conclure.
-  historyHelp: "Chaque écriture légitime ajoute une révision verrouillée, restaurable pendant {days} jours puis purgée. La colonne Auteur donne la catégorie d'écriture (utilisateur, traitement interne…). L'empreinte est le début du hash SHA-256 scellé. « Non restaurable » désigne une révision qui ne porte pas de données (acquittement, désactivation…)."
-  historyHelpWho: L'identité de l'auteur (identifiant, adresse IP, pays) n'est conservée que {days} jours, par protection des données personnelles.
-  part_file: Fichier de données
-  part_metadata: Métadonnées
-  part_lines: Lignes
-  part_index: Index de recherche
-  part_trail: Cohérence de l'historique
-  partStatus_ok: vérifié
-  partStatus_diverged: divergent
-  partStatus_altered: altéré
-  partStatus_unknown: non concluant
-  breachTitle: Intégrité compromise
-  breachBody: modifié(es) en dehors du circuit d'écriture légitime
-  okBody: L'intégrité a été vérifiée, aucune divergence détectée.
-  notCheckedBody: L'intégrité est activée mais aucun contrôle n'a encore été effectué.
-  inconclusiveTitle: Contrôle non concluant
-  inconclusiveBody: Le dernier contrôle n'a pas pu se prononcer, le plus souvent parce qu'une écriture est encore en cours d'historisation. Un nouveau contrôle est lancé automatiquement.
-  noAnchorTitle: Aucune révision dans l'entrepôt
-  noAnchorBody: "L'intégrité est activée mais l'entrepôt ne contient aucune révision pour ce jeu de données : il n'y a rien à quoi comparer l'état courant, la garantie n'est donc pas effective. Soit l'écriture de la révision initiale a échoué à l'activation (entrepôt indisponible ou mal configuré), soit les révisions n'y sont plus. Vérifiez l'entrepôt, puis réconciliez pour y ancrer l'état courant."
-  renewalFailedTitle: Renouvellement du verrou en échec
-  renewalFailedBody: Le renouvellement de la protection anti-altération échoue. La garantie expirera à la date de rétention de l'ancre si le problème n'est pas résolu.
-  lastCheck: Dernier contrôle
-  checkNow: Contrôler maintenant
-  refresh: Rafraîchir
-  running: Action en cours
-  runningInBackground: L'action continue en arrière-plan sur ce jeu volumineux, l'état se mettra à jour à la fin.
-  runningDone: "L'action en arrière-plan est terminée, l'état est à jour."
-  runningEndedNoVerdict: "L'action en arrière-plan s'est terminée sans nouveau verdict. Consultez les journaux du serveur ou relancez-la."
-  refreshHelp: Relit l'état d'intégrité et l'historique des révisions.
-  fix: Réconcilier
-  fixHelp: Ancre l'état courant du fichier, des métadonnées et, pour un jeu de données éditable, de chaque ligne comme référence légitime.
-  enableLabel: Activer le contrôle d'intégrité
-  checkOk: Contrôle effectué
-  checkPendingRelay: "Le contrôle n'a pas pu conclure : une écriture est encore en cours d'historisation, l'état affiché reste celui du contrôle précédent. Réessayez dans quelques instants."
-  fixOk: Réconciliation effectuée
-  toggleOk: Configuration enregistrée
-  loadError: Impossible de charger l'état d'intégrité.
-  historyTitle: Historique des révisions
-  colIndex: "#"
-  colOperation: Opération
-  colDate: Date
-  colOriginator: Auteur
-  colReason: Raison
-  colHash: Empreinte
-  op_create: Création
-  op_update: Mise à jour
-  op_enable: Activation
-  op_fixIntegrity: Réconciliation
-  op_restore: Restauration
-  op_delete: Suppression
-  op_disable: Désactivation
-  op_ackTrail: Anomalies d'historique acquittées
-  origin_user: Utilisateur
-  origin_superadmin: Superadmin
-  origin_worker: Traitement interne
-  origin_propagation: Propagation
-  origin_upgrade: Script de migration
-  viewDiff: Voir les différences
-  downloadPayload: Télécharger le fichier historisé
-  restore: Restaurer
-  noPayload: non restaurable
-  diffTitle: "Révision {i} — différences avec l'état courant"
-  noDiff: Aucune différence de métadonnées avec l'état courant.
-  diffRevision: Révision
-  diffCurrent: État courant
-  restoreTitle: "Restaurer la révision {i}"
-  restoreWarning: Les métadonnées couvertes et le fichier de données seront restaurés à l'état de cette révision. Un fichier différent déclenche un retraitement complet du jeu de données.
-  restoreWarningRest: "Seules les métadonnées couvertes (titre, schéma, permissions...) seront restaurées à l'état de cette révision. Le contenu des lignes ne fait pas partie d'une révision du jeu de données : utilisez « Restaurer les lignes » pour les données."
-  restoreNone: "Cette révision est identique à l'état actuel : rien n'a été restauré."
-  restoreNoneRest: "Cette révision est identique à l'état actuel des métadonnées : rien n'a été restauré. Le contenu des lignes n'est pas concerné par cette action."
-  restoreReason: Raison (optionnelle, tracée dans l'historique)
-  cancel: Annuler
-  close: Fermer
-  restoreOk: Restauration lancée
-  linesAnchored: lignes ancrées
-  linesPending: lignes en attente d'ancrage
-  linesOverGate: Ce jeu de données dépasse le seuil de lignes recommandé pour le suivi d'intégrité — l'ancrage continue mais les contrôles et renouvellements de verrous sont coûteux.
-  linesDivergedTitle: ligne(s) en divergence détectée(s)
-  viewLineRevisions: Voir l'historique de la ligne
-  linesRestore: Restaurer les lignes
-  linesRestoreTitle: Restaurer les lignes divergentes
-  linesRestoreWarning: Les lignes éditées ou supprimées hors circuit seront réécrites à partir de leur dernière révision vérifiée. Les lignes insérées hors circuit seront supprimées.
-  linesRestoreOk: Restauration des lignes lancée
-  lineRevisionsTitle: "Historique de la ligne {lineId}"
-  lineDeletedRevision: Cette révision correspond à la suppression de la ligne.
-  indexDivergedTitle: "{diverged} divergence(s) entre l'index servi et la source vérifiée"
-  indexCountMismatch: "nombre de lignes : {expected} attendues, {actual} servies"
-  indexKind:
-    edited: modifiée
-    missing: absente de l'index
-    surplus: excédentaire dans l'index
-  indexExpected: "attendu :"
-  indexActual: "servi :"
-  indexReindex: Réindexer depuis la source vérifiée
-  indexReindexTitle: Réindexer le jeu de données
-  indexReindexText: Les preuves de divergence sont consignées dans le journal, puis l'index est reconstruit depuis la source vérifiée. La prochaine vérification confirmera la cohérence.
-  indexReindexOk: Réindexation lancée
-  fixTitle: Réconcilier l'état courant
-  fixWarning: L'état courant du fichier, des métadonnées et de chaque ligne sera ancré comme la nouvelle référence légitime. Les divergences détectées ne seront plus signalées — à n'utiliser que si ces modifications sont connues et légitimes.
-  disableTitle: Désactiver le contrôle d'intégrité
-  disableWarning: "Les verdicts de contrôle seront effacés et le renouvellement des verrous s'arrêtera : les révisions déjà écrites resteront verrouillées jusqu'à leur date de rétention puis seront purgées. Une réactivation ultérieure ré-ancrera l'état courant."
-  disableConfirm: Désactiver
-  trailAlteredTitle: Historique de révisions altéré
-  trailAlteredBody: "L'historique verrouillé présente des signes d'altération (révisions réécrites ou masquées). Les versions d'origine sont intactes dans l'entrepôt ; investiguez (accès à l'entrepôt compromis ?) avant d'acquitter."
-  anomaly_delete-marker: Révision masquée
-  anomaly_version-divergence: Révision réécrite
-  anomaly_date-skew: Date incohérente
-  anomaly_sequence-gap: Trou de séquence
-  ackTrail: Acquitter les anomalies
-  ackHelp: Enregistre une révision verrouillée attestant que ces anomalies ont été examinées ; toute nouvelle altération ressortira malgré l'acquittement.
-  ackTitle: Acquitter les anomalies d'historique
-  ackWarning: "Les anomalies actuellement détectées ne seront plus signalées. L'acquittement est lui-même une révision verrouillée et tracée : toute altération ultérieure sera de nouveau détectée. À n'utiliser qu'après investigation."
-  ackOk: Anomalies acquittées
 en:
   disabledInfo: Integrity checking is not enabled for this dataset.
   guaranteeIntro: Every legitimate write to this dataset is sealed as a revision in a locked store. A revision cannot be altered or deleted before it expires, by anyone, platform administrators included. The check compares the current state with the latest sealed revision.
@@ -1152,6 +1011,147 @@ en:
   ackTitle: Acknowledge trail anomalies
   ackWarning: "The currently detected anomalies will no longer be reported. The acknowledgement is itself a locked, audited revision: any later alteration will be detected again. Use only after investigation."
   ackOk: Anomalies acknowledged
+fr:
+  disabledInfo: Le contrôle d'intégrité n'est pas activé pour ce jeu de données.
+  guaranteeIntro: "Chaque écriture légitime de ce jeu de données est scellée sous forme de révision dans un entrepôt verrouillé. Une révision ne peut être ni modifiée ni supprimée avant son échéance, par personne, administrateurs de la plateforme compris. Le contrôle compare l'état courant à la dernière révision scellée."
+  guaranteeDetectTitle: Détection.
+  guaranteeDetect: Une modification faite hors de la plateforme (accès direct au fichier, à la base de données ou à l'index de recherche) apparaît comme une divergence au contrôle suivant, et les administrateurs de la plateforme sont alertés. Une manipulation de l'historique lui-même est aussi détectée.
+  guaranteeRepairTitle: Réparation.
+  guaranteeRepair: L'état vérifié peut être restauré depuis n'importe quelle révision des {days} derniers jours. L'état courant, lui, reste protégé tant que le contrôle est actif.
+  guaranteeLimitsTitle: Limites.
+  guaranteeLimits: "Le contrôle n'empêche pas une altération, il la rend visible et réparable. Une altération qui imite le circuit d'écriture interne entre dans l'historique comme une écriture ordinaire et datée : c'est la comparaison avec le journal d'activité qui la révèle."
+  enableHelp: "L'activation scelle l'état courant (fichier, métadonnées et, pour un jeu éditable, chaque ligne) puis chaque écriture suivante. Les révisions complètes sont conservées {days} jours et comptent dans le quota de stockage du propriétaire. L'activation est refusée au-delà de {maxLines} lignes."
+  enableHelpWho: L'identité des auteurs d'écritures (identifiant, adresse IP, pays) est scellée à part et conservée {days} jours, par protection des données personnelles.
+  checkFrequencyHelp: Un contrôle automatique a lieu chaque nuit, par lots. Quand de nombreux jeux de données sont protégés, chacun n'est contrôlé que tous les quelques jours. Une alerte est émise si un jeu protégé reste {days} jours sans verdict concluant.
+  staleVerdict: "Ce verdict a {age} : l'état actuel n'a pas été contrôlé depuis."
+  noDefinitiveSince: Aucun verdict concluant depuis le {date}.
+  lastRevisionInfo: Dernière révision scellée n°{i} du {date}
+  lockedUntil: verrouillée jusqu'au {date}
+  lockHelp: "Une révision verrouillée ne peut être ni modifiée ni supprimée avant cette date. Tant que les contrôles sont sans anomalie, le verrou de la dernière révision est prolongé automatiquement : l'état courant reste protégé sans limite de durée."
+  renewalFailedBodyDate: Le renouvellement de la protection anti-altération échoue. La garantie expirera le {date} si le problème n'est pas résolu.
+  breachReaderNext: Les administrateurs de la plateforme sont alertés ; eux seuls peuvent restaurer ou réconcilier ce jeu de données. Contactez-les si cette modification vous semble légitime.
+  partHelp_file: L'empreinte SHA-256 du fichier de données est comparée à celle de la dernière révision, tout octet modifié est détecté.
+  partHelp_metadata: Couvre les informations éditables (titre, description, schéma, licence, permissions, publications, extensions…). Ne couvre ni les compteurs et dates techniques, ni le contenu des pièces jointes.
+  partHelp_lines: "Chaque ligne est scellée individuellement à chaque écriture. Le contrôle compare toutes les lignes une par une à leur dernière révision : modification, insertion et suppression hors circuit sont détectées."
+  partHelp_index: "L'index de recherche est ce que lisent les utilisateurs du jeu de données. Le contrôle compare le nombre de lignes et un échantillon tiré au hasard à la source vérifiée : une altération massive est détectée, une altération isolée peut échapper à un contrôle donné. Un contrôle exhaustif peut être demandé aux administrateurs de la plateforme."
+  partHelp_trail: "Vérifie que l'historique des révisions est bien celui écrit par la plateforme : aucune révision masquée, réécrite, antidatée ou manquante. Ce contrôle s'appuie sur les versions d'origine et les dates apposées par le fournisseur de stockage, que même un détenteur des accès à l'entrepôt ne peut falsifier."
+  linesChecked: "{n} lignes contrôlées"
+  trailAcked: anomalies acquittées (révision n°{i})
+  sampleNote: "{shown} lignes affichées sur {total}"
+  linesAnchoredHelp: Une ligne ancrée a au moins une révision scellée. Les lignes en attente le seront dès que la file d'historisation sera traitée ; d'ici là, les contrôles ne peuvent pas conclure.
+  historyHelp: "Chaque écriture légitime ajoute une révision verrouillée, restaurable pendant {days} jours puis purgée. La colonne Auteur donne la catégorie d'écriture (utilisateur, traitement interne…). L'empreinte est le début du hash SHA-256 scellé. « Non restaurable » désigne une révision qui ne porte pas de données (acquittement, désactivation…)."
+  historyHelpWho: L'identité de l'auteur (identifiant, adresse IP, pays) n'est conservée que {days} jours, par protection des données personnelles.
+  part_file: Fichier de données
+  part_metadata: Métadonnées
+  part_lines: Lignes
+  part_index: Index de recherche
+  part_trail: Cohérence de l'historique
+  partStatus_ok: vérifié
+  partStatus_diverged: divergent
+  partStatus_altered: altéré
+  partStatus_unknown: non concluant
+  breachTitle: Intégrité compromise
+  breachBody: modifié(es) en dehors du circuit d'écriture légitime
+  okBody: L'intégrité a été vérifiée, aucune divergence détectée.
+  notCheckedBody: L'intégrité est activée mais aucun contrôle n'a encore été effectué.
+  inconclusiveTitle: Contrôle non concluant
+  inconclusiveBody: Le dernier contrôle n'a pas pu se prononcer, le plus souvent parce qu'une écriture est encore en cours d'historisation. Un nouveau contrôle est lancé automatiquement.
+  noAnchorTitle: Aucune révision dans l'entrepôt
+  noAnchorBody: "L'intégrité est activée mais l'entrepôt ne contient aucune révision pour ce jeu de données : il n'y a rien à quoi comparer l'état courant, la garantie n'est donc pas effective. Soit l'écriture de la révision initiale a échoué à l'activation (entrepôt indisponible ou mal configuré), soit les révisions n'y sont plus. Vérifiez l'entrepôt, puis réconciliez pour y ancrer l'état courant."
+  renewalFailedTitle: Renouvellement du verrou en échec
+  renewalFailedBody: Le renouvellement de la protection anti-altération échoue. La garantie expirera à la date de rétention de l'ancre si le problème n'est pas résolu.
+  lastCheck: Dernier contrôle
+  checkNow: Contrôler maintenant
+  refresh: Rafraîchir
+  running: Action en cours
+  runningInBackground: L'action continue en arrière-plan sur ce jeu volumineux, l'état se mettra à jour à la fin.
+  runningDone: "L'action en arrière-plan est terminée, l'état est à jour."
+  runningEndedNoVerdict: "L'action en arrière-plan s'est terminée sans nouveau verdict. Consultez les journaux du serveur ou relancez-la."
+  refreshHelp: Relit l'état d'intégrité et l'historique des révisions.
+  fix: Réconcilier
+  fixHelp: Ancre l'état courant du fichier, des métadonnées et, pour un jeu de données éditable, de chaque ligne comme référence légitime.
+  enableLabel: Activer le contrôle d'intégrité
+  checkOk: Contrôle effectué
+  checkPendingRelay: "Le contrôle n'a pas pu conclure : une écriture est encore en cours d'historisation, l'état affiché reste celui du contrôle précédent. Réessayez dans quelques instants."
+  fixOk: Réconciliation effectuée
+  toggleOk: Configuration enregistrée
+  loadError: Impossible de charger l'état d'intégrité.
+  historyTitle: Historique des révisions
+  colIndex: "#"
+  colOperation: Opération
+  colDate: Date
+  colOriginator: Auteur
+  colReason: Raison
+  colHash: Empreinte
+  op_create: Création
+  op_update: Mise à jour
+  op_enable: Activation
+  op_fixIntegrity: Réconciliation
+  op_restore: Restauration
+  op_delete: Suppression
+  op_disable: Désactivation
+  op_ackTrail: Anomalies d'historique acquittées
+  origin_user: Utilisateur
+  origin_superadmin: Superadmin
+  origin_worker: Traitement interne
+  origin_propagation: Propagation
+  origin_upgrade: Script de migration
+  viewDiff: Voir les différences
+  downloadPayload: Télécharger le fichier historisé
+  restore: Restaurer
+  noPayload: non restaurable
+  diffTitle: "Révision {i} — différences avec l'état courant"
+  noDiff: Aucune différence de métadonnées avec l'état courant.
+  diffRevision: Révision
+  diffCurrent: État courant
+  restoreTitle: "Restaurer la révision {i}"
+  restoreWarning: Les métadonnées couvertes et le fichier de données seront restaurés à l'état de cette révision. Un fichier différent déclenche un retraitement complet du jeu de données.
+  restoreWarningRest: "Seules les métadonnées couvertes (titre, schéma, permissions...) seront restaurées à l'état de cette révision. Le contenu des lignes ne fait pas partie d'une révision du jeu de données : utilisez « Restaurer les lignes » pour les données."
+  restoreNone: "Cette révision est identique à l'état actuel : rien n'a été restauré."
+  restoreNoneRest: "Cette révision est identique à l'état actuel des métadonnées : rien n'a été restauré. Le contenu des lignes n'est pas concerné par cette action."
+  restoreReason: Raison (optionnelle, tracée dans l'historique)
+  cancel: Annuler
+  close: Fermer
+  restoreOk: Restauration lancée
+  linesAnchored: lignes ancrées
+  linesPending: lignes en attente d'ancrage
+  linesOverGate: Ce jeu de données dépasse le seuil de lignes recommandé pour le suivi d'intégrité — l'ancrage continue mais les contrôles et renouvellements de verrous sont coûteux.
+  linesDivergedTitle: ligne(s) en divergence détectée(s)
+  viewLineRevisions: Voir l'historique de la ligne
+  linesRestore: Restaurer les lignes
+  linesRestoreTitle: Restaurer les lignes divergentes
+  linesRestoreWarning: Les lignes éditées ou supprimées hors circuit seront réécrites à partir de leur dernière révision vérifiée. Les lignes insérées hors circuit seront supprimées.
+  linesRestoreOk: Restauration des lignes lancée
+  lineRevisionsTitle: "Historique de la ligne {lineId}"
+  lineDeletedRevision: Cette révision correspond à la suppression de la ligne.
+  indexDivergedTitle: "{diverged} divergence(s) entre l'index servi et la source vérifiée"
+  indexCountMismatch: "nombre de lignes : {expected} attendues, {actual} servies"
+  indexKind:
+    edited: modifiée
+    missing: absente de l'index
+    surplus: excédentaire dans l'index
+  indexExpected: "attendu :"
+  indexActual: "servi :"
+  indexReindex: Réindexer depuis la source vérifiée
+  indexReindexTitle: Réindexer le jeu de données
+  indexReindexText: Les preuves de divergence sont consignées dans le journal, puis l'index est reconstruit depuis la source vérifiée. La prochaine vérification confirmera la cohérence.
+  indexReindexOk: Réindexation lancée
+  fixTitle: Réconcilier l'état courant
+  fixWarning: L'état courant du fichier, des métadonnées et de chaque ligne sera ancré comme la nouvelle référence légitime. Les divergences détectées ne seront plus signalées — à n'utiliser que si ces modifications sont connues et légitimes.
+  disableTitle: Désactiver le contrôle d'intégrité
+  disableWarning: "Les verdicts de contrôle seront effacés et le renouvellement des verrous s'arrêtera : les révisions déjà écrites resteront verrouillées jusqu'à leur date de rétention puis seront purgées. Une réactivation ultérieure ré-ancrera l'état courant."
+  disableConfirm: Désactiver
+  trailAlteredTitle: Historique de révisions altéré
+  trailAlteredBody: "L'historique verrouillé présente des signes d'altération (révisions réécrites ou masquées). Les versions d'origine sont intactes dans l'entrepôt ; investiguez (accès à l'entrepôt compromis ?) avant d'acquitter."
+  anomaly_delete-marker: Révision masquée
+  anomaly_version-divergence: Révision réécrite
+  anomaly_date-skew: Date incohérente
+  anomaly_sequence-gap: Trou de séquence
+  ackTrail: Acquitter les anomalies
+  ackHelp: Enregistre une révision verrouillée attestant que ces anomalies ont été examinées ; toute nouvelle altération ressortira malgré l'acquittement.
+  ackTitle: Acquitter les anomalies d'historique
+  ackWarning: "Les anomalies actuellement détectées ne seront plus signalées. L'acquittement est lui-même une révision verrouillée et tracée : toute altération ultérieure sera de nouveau détectée. À n'utiliser qu'après investigation."
+  ackOk: Anomalies acquittées
 </i18n>
 
 <script setup lang="ts">

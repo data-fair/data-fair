@@ -67,19 +67,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  historyLabel: Historisation
-  history: Activée (conserve les révisions des lignes)
-  noHistory: Désactivée (ne conserve pas les révisions des lignes)
-  ttlLabel: Expiration des lignes
-  ttl: "Suppression automatique des lignes dont la colonne {col} contient une date dépassée de {days} jours"
-  noTTL: Pas de politique d'expiration des lignes configurée
-  historyTtlLabel: Expiration de l'historique
-  historyTtl: "Suppression automatique des révisions de lignes qui datent de plus de {days} jours"
-  noHistoryTTL: Pas de politique d'expiration des révisions configurée
-  storeUpdatedByLabel: Suivi des modifications
-  storeUpdatedBy: Stockage de l'utilisateur responsable d'une modification de ligne
-  noStoreUpdatedBy: Pas de stockage de l'utilisateur responsable d'une modification de ligne
 en:
   historyLabel: Revision history
   history: Enabled (stores revisions of lines)
@@ -93,6 +80,19 @@ en:
   storeUpdatedByLabel: Track modifications
   storeUpdatedBy: Store the user responsible for line modifications
   noStoreUpdatedBy: No storage of the user responsible for line modifications
+fr:
+  historyLabel: Historisation
+  history: Activée (conserve les révisions des lignes)
+  noHistory: Désactivée (ne conserve pas les révisions des lignes)
+  ttlLabel: Expiration des lignes
+  ttl: "Suppression automatique des lignes dont la colonne {col} contient une date dépassée de {days} jours"
+  noTTL: Pas de politique d'expiration des lignes configurée
+  historyTtlLabel: Expiration de l'historique
+  historyTtl: "Suppression automatique des révisions de lignes qui datent de plus de {days} jours"
+  noHistoryTTL: Pas de politique d'expiration des révisions configurée
+  storeUpdatedByLabel: Suivi des modifications
+  storeUpdatedBy: Stockage de l'utilisateur responsable d'une modification de ligne
+  noStoreUpdatedBy: Pas de stockage de l'utilisateur responsable d'une modification de ligne
 </i18n>
 
 <script setup lang="ts">

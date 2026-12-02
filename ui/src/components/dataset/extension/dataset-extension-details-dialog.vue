@@ -1,16 +1,16 @@
 <template>
   <v-dialog
     v-model="dialog"
-    fullscreen
     transition="dialog-bottom-transition"
+    fullscreen
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
         :icon="mdiTextBoxOutline"
-        color="primary"
         :disabled="disabled"
         :title="t('extensionReport')"
+        color="primary"
       />
     </template>
     <v-card>
@@ -42,10 +42,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  extensionReport: Rapport d'enrichissement
 en:
   extensionReport: Extension report
+fr:
+  extensionReport: Rapport d'enrichissement
 </i18n>
 
 <script setup lang="ts">
