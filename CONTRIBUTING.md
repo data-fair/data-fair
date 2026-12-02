@@ -51,15 +51,3 @@ npm -w parquet-writer run build:debug && RUST_BACKTRACE=1 npm test
 ## Git quality checks
 
 This project uses [husky](https://typicode.github.io/husky/) to ensure quality of contributions: `npm run lint` on commit, [commitlint](https://commitlint.js.org/) (conventional commits) on the commit message, and `dev/pre-push.sh` on push (see [Quality gates](docs/architecture/testing.md#quality-gates)).
-
-## Documentation
-
-Documentation is maintained in ./doc as a small separate nuxt project. Its content is built and pushed on gitlab-pages by the build. Run the documentation development server:
-
-```
-npm run doc
-```
-
-Then open http://localhost:3144
-
-To produce a nicer print of the domentation it is possible to use a locally run instance of @data-fair/capture. For example with this URL: http://localhost:5607/api/v1/print?target=http://localhost:3144/full/functional-presentation&footer=true
