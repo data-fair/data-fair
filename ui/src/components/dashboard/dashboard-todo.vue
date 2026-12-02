@@ -82,6 +82,7 @@ fr:
   datasetsError: Jeu de données en erreur | Jeux de données en erreur
   datasetsDraftError: Brouillon de jeu de données en erreur | Brouillons de jeux de données en erreur
   processingsError: Traitement en erreur | Traitements en erreur
+  agentsFollowUps: Exécution d'agent à suivre | Exécutions d'agents à suivre
   storage: Espace de stockage rempli à {n} %
   datasetsPublications: Publication de jeu de données à valider | Publications de jeux de données à valider
   applicationsPublications: Publication d'application à valider | Publications d'applications à valider
@@ -97,6 +98,7 @@ en:
   datasetsError: Dataset in error | Datasets in error
   datasetsDraftError: Draft dataset in error | Draft datasets in error
   processingsError: Processing in error | Processings in error
+  agentsFollowUps: Agent run needs follow-up | Agent runs need follow-up
   storage: Storage space {n} % full
   datasetsPublications: Dataset publication to validate | Dataset publications to validate
   applicationsPublications: Application publication to validate | Application publications to validate
@@ -108,7 +110,7 @@ en:
 <script setup lang="ts">
 import {
   mdiClipboardCheckOutline, mdiChevronRight, mdiCheckCircle, mdiAlertCircle, mdiAlertCircleOutline, mdiFileDocumentEdit, mdiFileDocumentAlert, mdiShareVariant,
-  mdiImageMultiple, mdiCogTransferOutline, mdiFaceAgent, mdiHarddisk, mdiPageNext, mdiViewDashboardEdit
+  mdiImageMultiple, mdiCogTransferOutline, mdiFaceAgent, mdiRobotOutline, mdiHarddisk, mdiPageNext, mdiViewDashboardEdit
 } from '@mdi/js'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Ref } from 'vue'
@@ -124,10 +126,12 @@ const { limits, publicationSites, sharedFetches } = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
+const { account } = useSession()
 const { canContrib, canAdmin, canContribDep, canAdminDep } = usePermissions()
 
 type Line = { key: string, title?: string, icon: string, color: string, count?: number, to?: RouteLocationRaw, href?: string }
 type FacetsRes = { count: number, facets: Record<string, { value: string }[]> }
+type FollowUpsRes = { count: number, results: { agentId: string, title: string, count: number }[] }
 type PortalsRes = { facets: { requestedPortals: Record<string, number> } }
 
 const sitesFilter = computed(() => publicationSites?.map(p => `${p.type}:${p.id}`).join(','))
@@ -139,6 +143,8 @@ const datasetsDraftErrorFetch = useFetch<{ count: number }>(() => canContribDep.
 // the facet stays per status whatever the filters, "count" only follows them through a shallow copy in the processings router
 // reads of other services: docs/architecture/dashboard.md
 const processingsErrorFetch = useFetch<{ facets: { statuses: Record<string, number> } }>(() => canAdminDep.value && $uiConfig.processingsIntegration ? `${$sitePath}/processings/api/v1/processings?size=0` : null, { notifError: false })
+// org admins only: the agents service answers 403 to a department admin, who is not an admin of an org-owned agent
+const agentsFollowUpsFetch = useFetch<FollowUpsRes>(() => canAdmin.value && $uiConfig.agentsIntegration && account.value?.type === 'organization' ? `${$sitePath}/agents/api/autonomous-agents/${account.value.type}/${account.value.id}/follow-ups?size=10` : null, { notifError: false })
 const datasetsPublicationsFetch = useFetch<FacetsRes>(() => canAdminDep.value && sitesFilter.value ? `${$apiPath}/datasets?size=0&shared=false&requestedPublicationSites=${sitesFilter.value}&facets=requestedPublicationSites` : null)
 const applicationsPublicationsFetch = useFetch<FacetsRes>(() => canAdminDep.value && sitesFilter.value && !$uiConfig.disableApplications ? `${$apiPath}/applications?size=0&shared=false&requestedPublicationSites=${sitesFilter.value}&facets=requestedPublicationSites` : null)
 // another service down must not raise a toast on the home page: its line just stays hidden
@@ -173,6 +179,12 @@ const lines = computed(() => {
     () => ({ key: 'datasetsError', count: datasetsErrorFetch.data.value?.count, icon: mdiAlertCircle, color: 'error', to: { path: '/datasets', query: { status: 'error' } } }),
     () => ({ key: 'datasetsDraftError', count: datasetsDraftErrorFetch.data.value?.count, icon: mdiFileDocumentAlert, color: 'error', to: { path: '/datasets', query: { draftStatus: 'error' } } }),
     () => ({ key: 'processingsError', count: processingsErrorFetch.data.value?.facets?.statuses?.error, icon: mdiCogTransferOutline, color: 'error', to: { path: '/processings', query: { status: 'error' } } }),
+    () => {
+      const res = agentsFollowUpsFetch.data.value
+      // one agent holds them all: straight to its runs, else the list of agents
+      const to = res?.results?.length === 1 ? { path: `/agents-activity/agents/${res.results[0].agentId}`, query: { view: 'runs', followUp: 'open' } } : '/agents-activity'
+      return { key: 'agentsFollowUps', count: res?.count, icon: mdiRobotOutline, color: 'warning', to }
+    },
     () => ({ key: 'storage', count: storagePercent.value, icon: mdiHarddisk, color: 'warning', to: '/storage' }),
     () => ({ key: 'datasetsPublications', count: datasetsPublicationsFetch.data.value?.count, icon: mdiShareVariant, color: 'warning', to: { path: '/datasets', query: requestedSitesQuery(datasetsPublicationsFetch.data.value) } }),
     () => ({ key: 'applicationsPublications', count: applicationsPublicationsFetch.data.value?.count, icon: mdiImageMultiple, color: 'warning', to: { path: '/applications', query: requestedSitesQuery(applicationsPublicationsFetch.data.value) } }),
@@ -210,7 +222,7 @@ const lines = computed(() => {
 const items = computed(() => lines.value.items)
 
 // a failed fetch counts as loaded, so a missing service does not leave the card loading forever
-const fetches = [...sharedFetches, datasetsErrorFetch, datasetsDraftErrorFetch, processingsErrorFetch, datasetsPublicationsFetch, applicationsPublicationsFetch, reusesPublicationsFetch, pagesPublicationsFetch, datasetsDraftFetch, ...extraItems.map(e => e.fetch)]
+const fetches = [...sharedFetches, datasetsErrorFetch, datasetsDraftErrorFetch, processingsErrorFetch, agentsFollowUpsFetch, datasetsPublicationsFetch, applicationsPublicationsFetch, reusesPublicationsFetch, pagesPublicationsFetch, datasetsDraftFetch, ...extraItems.map(e => e.fetch)]
 const loaded = computed(() => fetches.every(f => !f.loading.value))
 const failed = computed(() => lines.value.broken || fetches.some(f => f.error.value))
 </script>
