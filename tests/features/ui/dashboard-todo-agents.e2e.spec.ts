@@ -37,7 +37,7 @@ test.describe('dashboard to do card, agent runs', () => {
     const calls: string[] = []
     await mockFollowUps(page, followUps([{ agentId: 'a1', title: 'Agent 1', count: 1 }]), calls)
     await goToWithAuth('/data-fair/', 'test_datafair_user4', { org: 'test_datafair_org1', dep: 'dep1' })
-    await expect(page.getByText('À traiter')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('À traiter', { exact: true })).toBeVisible({ timeout: 10000 })
     await expect(page.getByText('Rien à traiter, tout est à jour.')).toBeVisible({ timeout: 10000 })
     await expect(page.getByText('Exécution d\'agent à suivre')).toHaveCount(0)
     await expect(page.getByText('Certaines vérifications n\'ont pas abouti.')).toHaveCount(0)
