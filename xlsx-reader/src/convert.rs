@@ -1,7 +1,7 @@
 // The CSV output reproduces the conversion it replaces, so that datasets are parsed identically:
 // xlsx files used to go through ExcelJS (ISO dates, hyperlink targets), the other formats
 // through SheetJS ("YYYY-MM-DD HH:mm:ss" dates, hyperlink texts).
-use calamine::{open_workbook_auto_from_rs, Data, DataRef, ExcelDateTime, Reader, Sheets, Xlsx};
+use calamine::{open_workbook_auto_from_rs, Data, DataRef, ExcelDateTime, Reader, Xlsx};
 use chrono::{DateTime, NaiveDate, NaiveDateTime};
 use std::collections::HashMap;
 use std::fs::File;
@@ -422,8 +422,6 @@ fn other_to_csv(source: &str, destination: &str, options: &Options) -> Result<u3
     .and_then(|mut f| f.read_to_end(&mut bytes))
     .map_err(|e| e.to_string())?;
   let mut workbook = open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|e| e.to_string())?;
-  // SheetJS dropped the white space around the paragraphs of ODS texts
-  let trim_text = matches!(workbook, Sheets::Ods(_));
   let no_table = || {
     format!(
       "The sheet {} of the workbook in the file does not contain a table.",
@@ -456,16 +454,7 @@ fn other_to_csv(source: &str, destination: &str, options: &Options) -> Result<u3
       cells
         .iter()
         .skip(origin_col.saturating_sub(range_col) as usize)
-        .map(|cell| match from_data(cell) {
-          Val::Text(s) if trim_text => Val::Text(
-            s.split('\n')
-              .enumerate()
-              .map(|(i, l)| if i == 0 { l.trim_end() } else { l.trim() })
-              .collect::<Vec<_>>()
-              .join("\n"),
-          ),
-          val => val,
-        }),
+        .map(from_data),
     );
     while vals
       .last()
