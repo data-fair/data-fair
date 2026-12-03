@@ -5,7 +5,7 @@ import { useDisplay } from 'vuetify'
 import truncateMiddle from 'truncate-middle'
 import { MaybeRefOrGetter } from 'vue'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
-import { formatNumber } from './format-number-logic'
+import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
 
 export type ExtendedResultValue = {
