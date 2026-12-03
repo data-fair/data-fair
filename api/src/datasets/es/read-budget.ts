@@ -9,9 +9,14 @@ import { collectReadBytesHeld, countReadBytesRefused } from './metrics.ts'
 // budget is already reached (admit, before its first chunk) or when one of its chunks crosses it (add):
 // 503, never a wait. A page whose own bytes pass maxPage is refused with a 400 (a retry would fail the
 // same way). The refusals carry `readBudget: true`: they are not ES errors and never go through manageESError.
+// A page admitted with a weight counts its bytes times that weight, in the budget and against maxPage: the
+// xlsx/ods pages, whose workbook is built whole in memory (SHEET_WEIGHT).
+
+// measured: a 250 MB xlsx page took the process to about 4.6 GB (benchmark/INVESTIGATIONS.md §18)
+export const SHEET_WEIGHT = 18
 
 export interface PageBudget {
-  admit (): void
+  admit (weight?: number): void
   add (bytes: number): void
   release (): void
 }
@@ -31,6 +36,7 @@ export class ReadBudget {
   // onBudgetRefused runs just before a 503 is thrown (the route sets Retry-After)
   page (onBudgetRefused = () => {}): PageBudget {
     let pageBytes = 0
+    let weight = 1
     let released = false
     const refuseBudget = () => {
       countReadBytesRefused('budget')
@@ -38,16 +44,19 @@ export class ReadBudget {
       return refusal(503, 'Too many large pages are being read, retry later.')
     }
     return {
-      admit: () => {
+      admit: (w = 1) => {
+        weight = w
         if (this.held >= this.limit) throw refuseBudget()
       },
       add: (bytes) => {
         if (released) return
-        pageBytes += bytes
-        this.held += bytes
+        pageBytes += bytes * weight
+        this.held += bytes * weight
         if (pageBytes > this.maxPage) {
           countReadBytesRefused('page')
-          throw refusal(400, 'The search response is too large, request fewer lines or fewer columns.')
+          throw refusal(400, weight > 1
+            ? 'The search response is too large for this format, request fewer lines or fewer columns, or use the csv format.'
+            : 'The search response is too large, request fewer lines or fewer columns.')
         }
         if (this.held > this.limit) throw refuseBudget()
       },

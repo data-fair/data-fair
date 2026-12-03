@@ -167,6 +167,11 @@ by chunk and released when the response closes (sent, failed or abandoned). It n
   since a retry of the same request would fail identically; the message tells the client to ask fewer
   lines or fewer columns.
 
+An xlsx or ods page builds its whole workbook in memory, about 18 times its ES bytes (a 250 MB page took
+the process to about 4.6 GB). It is admitted with that weight (`SHEET_WEIGHT`): its bytes count 18 times,
+in the budget and against the per-page cap, so with the defaults a sheet page is capped near 1/36 of the
+process memory. Its `400` also points to the csv format. A streamed workbook writer would remove the weight.
+
 By default the budget is half of the memory the process may use: the cgroup limit when there is one, else the
 host's memory (`process.constrainedMemory()` reports 0 or a huge value when unconstrained, so it is capped by
 `os.totalmem()`). The refusals are not ES errors: they are marked `readBudget`, bypass `manageESError` and

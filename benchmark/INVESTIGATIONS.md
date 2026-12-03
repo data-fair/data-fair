@@ -1295,7 +1295,7 @@ the cap from `k = 2` already brings the heap to 92 %, so keep `k = 2` until a ca
 Two points remain open: past the cap, large pages fail all together (goodput falls to 0 at x64 on
 25 KB rows), which a fairer order (a page keeps its turn between chunks, or a bound on the pages
 admitted per process) could change; and the memory of the buffered formats (xlsx, ods) is outside
-the budget.
+the budget (since closed: those pages now count their ES bytes 18 times, `SHEET_WEIGHT`).
 
 **Caveats.** 1 GB coordinating heap, a single data-fair process, synthetic rows, one shard, 4 GB data
 node heap (the base commit's x8 data-node death depends on it), every client reading the same page.

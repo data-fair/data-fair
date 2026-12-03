@@ -79,6 +79,31 @@ test.describe('bytes budget of the process', () => {
     assert.equal(budget.held, 0)
   })
 
+  test('a sheet page holds its bytes times its weight, in the budget and against its own cap', () => {
+    const budget = new ReadBudget(1000, 400)
+    const sheet = budget.page()
+    sheet.admit(18)
+    sheet.add(20)
+    assert.equal(budget.held, 360)
+    // 40 bytes of ES response weigh 720 > 400: refused, and pointed to csv
+    assert.throws(() => sheet.add(20), (err: any) => err.status === 400 && err.readBudget === true &&
+      err.message === 'The search response is too large for this format, request fewer lines or fewer columns, or use the csv format.')
+    sheet.release()
+    assert.equal(budget.held, 0)
+  })
+
+  test('a weighted sheet page fills the budget for the other pages', () => {
+    const budget = new ReadBudget(1000)
+    const sheet = budget.page()
+    sheet.admit(18)
+    sheet.add(50)
+    const json = budget.page()
+    json.admit()
+    assert.throws(() => json.add(200), (err: any) => err.status === 503)
+    sheet.release(); json.release()
+    assert.equal(budget.held, 0)
+  })
+
   test('df_read_bytes_held reads the process budget', async () => {
     const metric = await register.getSingleMetric('df_read_bytes_held')!.get()
     assert.equal(metric.values[0].value, 0)

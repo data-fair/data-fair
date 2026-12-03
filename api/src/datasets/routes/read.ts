@@ -17,7 +17,7 @@ import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
 import applicationKey from '../../misc/utils/application-key.ts'
 import * as esUtils from '../es/index.ts'
 import { reqEsAbortContext } from '../es/abort.ts'
-import { pageBudget } from '../es/read-budget.ts'
+import { pageBudget, SHEET_WEIGHT } from '../es/read-budget.ts'
 import { getFlatten } from '../utils/flatten.ts'
 import * as geo from '../utils/geo.ts'
 import * as tiles from '../utils/tiles.ts'
@@ -301,7 +301,8 @@ const readLines: RequestHandler = async (req, res) => {
     // Zero-copy sheet path: the sheet worker parses the raw bytes and runs the per-hit preparation
     // in-worker (ctx.rewriteAttachmentUrl reproduces search()'s _attachment_url rewrite — the same
     // shared-function contract the streamed json/csv/geojson modes rely on), so no fallback is needed.
-    budget.admit()
+    // The workbook is built whole in memory: the page weighs SHEET_WEIGHT times its ES bytes.
+    budget.admit(SHEET_WEIGHT)
     try {
       observe.readLinesMode(req, 'raw-worker')
       rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
