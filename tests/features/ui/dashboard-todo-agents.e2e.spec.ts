@@ -18,7 +18,7 @@ test.describe('dashboard to do card, agent runs', () => {
   test('shows N agent runs need follow-up for an org admin', async ({ page, goToWithAuth }) => {
     await mockFollowUps(page, followUps([{ agentId: 'a1', title: 'Agent 1', count: 2 }, { agentId: 'a2', title: 'Agent 2', count: 1 }]))
     await goToWithAuth('/data-fair/', 'test_datafair_user1', { org: 'test_datafair_org1' })
-    const line = page.getByText('3 · Exécutions d\'agents à suivre')
+    const line = page.getByText('3 · Exécutions d\'agents à traiter')
     await expect(line).toBeVisible({ timeout: 10000 })
     await line.locator('xpath=ancestor::*[contains(@class,"dashboard-todo-item")]').getByRole('link').click()
     await expect(page).toHaveURL(/\/data-fair\/agents-activity$/)
@@ -27,7 +27,7 @@ test.describe('dashboard to do card, agent runs', () => {
   test('links to the agent\'s runs when one agent has them all', async ({ page, goToWithAuth }) => {
     await mockFollowUps(page, followUps([{ agentId: 'a1', title: 'Agent 1', count: 1 }]))
     await goToWithAuth('/data-fair/', 'test_datafair_user1', { org: 'test_datafair_org1' })
-    const line = page.getByText('1 · Exécution d\'agent à suivre')
+    const line = page.getByText('1 · Exécution d\'agent à traiter')
     await expect(line).toBeVisible({ timeout: 10000 })
     const link = line.locator('xpath=ancestor::*[contains(@class,"dashboard-todo-item")]').getByRole('link')
     await expect(link).toHaveAttribute('href', /\/agents-activity\/agents\/a1\?view=runs&followUp=open$/)
@@ -39,7 +39,7 @@ test.describe('dashboard to do card, agent runs', () => {
     await goToWithAuth('/data-fair/', 'test_datafair_user4', { org: 'test_datafair_org1', dep: 'dep1' })
     await expect(page.getByText('À traiter', { exact: true })).toBeVisible({ timeout: 10000 })
     await expect(page.getByText('Rien à traiter, tout est à jour.')).toBeVisible({ timeout: 10000 })
-    await expect(page.getByText('Exécution d\'agent à suivre')).toHaveCount(0)
+    await expect(page.getByText('Exécution d\'agent à traiter')).toHaveCount(0)
     await expect(page.getByText('Certaines vérifications n\'ont pas abouti.')).toHaveCount(0)
     expect(calls).toEqual([])
   })

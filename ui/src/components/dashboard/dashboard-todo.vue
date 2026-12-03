@@ -82,7 +82,7 @@ en:
   datasetsError: Dataset in error | Datasets in error
   datasetsDraftError: Draft dataset in error | Draft datasets in error
   processingsError: Processing in error | Processings in error
-  agentsFollowUps: Agent run needs follow-up | Agent runs need follow-up
+  agentsFollowUps: Agent run to follow up | Agent runs to follow up
   storage: Storage space {n} % full
   datasetsPublications: Dataset publication to validate | Dataset publications to validate
   applicationsPublications: Application publication to validate | Application publications to validate
@@ -98,7 +98,7 @@ fr:
   datasetsError: Jeu de données en erreur | Jeux de données en erreur
   datasetsDraftError: Brouillon de jeu de données en erreur | Brouillons de jeux de données en erreur
   processingsError: Traitement en erreur | Traitements en erreur
-  agentsFollowUps: Exécution d'agent à suivre | Exécutions d'agents à suivre
+  agentsFollowUps: Exécution d'agent à traiter | Exécutions d'agents à traiter
   storage: Espace de stockage rempli à {n} %
   datasetsPublications: Publication de jeu de données à valider | Publications de jeux de données à valider
   applicationsPublications: Publication d'application à valider | Publications d'applications à valider
