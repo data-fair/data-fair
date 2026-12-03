@@ -291,6 +291,14 @@ export default async function (dataset: DatasetInternal) {
     }
   }
 
+  // a file dataset changed into a REST dataset (POST /datasets/{id}/type) copied its own lines: its file goes, before the new status makes it look like a file dataset to the workers
+  if (dataset.initFrom?.dataset === dataset.id && dataset.file) {
+    await mongo.datasets.updateOne({ id: dataset.id }, { $unset: { file: '', originalFile: '' } })
+    await filesStorage.removeDir(datasetUtils.dataFilesDir(dataset))
+    await filesStorage.removeDir(datasetUtils.loadingDir(dataset))
+    delete dataset.file
+    delete dataset.originalFile
+  }
   await datasetsService.applyPatch(dataset, patch)
   if (!dataset.draftReason) await updateStorage(dataset)
   debug('done')

@@ -176,7 +176,17 @@
 			"cancelInitialDraft": "Impossible d'annuler un brouillon si aucune version du jeu de données n'a été validée.",
 			"integrityOwnerChange": "Le contrôle d'intégrité doit être désactivé avant un changement de propriétaire",
 			"datasetStorageLimit": "Vous avez atteint la limite d'espace disque pour ce jeu de données.",
-			"datasetIndexedLimit": "Vous dépassez le volume autorisé pour ce jeu de données."
+			"datasetIndexedLimit": "Vous dépassez le volume autorisé pour ce jeu de données.",
+			"changeType": {
+				"unsupported": "Ce jeu de données ne peut pas passer au type demandé. Un jeu « métadonnées seules » peut devenir « file » ou « rest », un jeu fichier peut devenir « rest » ou « metaOnly », un jeu éditable peut devenir « metaOnly ».",
+				"fileRequired": "Un fichier de données est requis pour passer au type fichier.",
+				"noFile": "Seul le passage au type fichier reçoit un fichier.",
+				"notFinalized": "Le jeu de données doit être finalisé et sans brouillon en cours pour changer de type.",
+				"integrity": "Le contrôle d'intégrité est actif sur ce jeu de données : désactivez-le avant de changer son type.",
+				"attachments": "Ce jeu de données a des pièces jointes de lignes, il ne peut pas devenir éditable.",
+				"dependents": "Des jeux de données virtuels ou des jeux qui l'utilisent comme données de référence dépendent de ce jeu de données : retirez ces liens avant de supprimer ses données.",
+				"hasFragments": "Ce jeu de données décrit des jeux de données rattachés : détachez-les avant de changer son type."
+			}
 		},
 		"virtual": {
 			"childDeleted": "le jeu de données \"{{{id}}}\" n'existe plus",
@@ -467,6 +477,26 @@
 			"restore": {
 				"title": "Jeu de données {{{label}}} restauré depuis la corbeille",
 				"body": "Le jeu de données {{{label}}} a été restauré depuis la corbeille."
+			},
+			"type-changed-metaOnly-file": {
+				"title": "Changement de type de {{{label}}}",
+				"body": "Le jeu de données {{{label}}} est passé de « métadonnées seules » à « fichier »."
+			},
+			"type-changed-metaOnly-rest": {
+				"title": "Changement de type de {{{label}}}",
+				"body": "Le jeu de données {{{label}}} est passé de « métadonnées seules » à « éditable »."
+			},
+			"type-changed-file-rest": {
+				"title": "Changement de type de {{{label}}}",
+				"body": "Le jeu de données {{{label}}} est passé de « fichier » à « éditable »."
+			},
+			"type-changed-file-metaOnly": {
+				"title": "Changement de type de {{{label}}}",
+				"body": "Le jeu de données {{{label}}} est passé de « fichier » à « métadonnées seules »."
+			},
+			"type-changed-rest-metaOnly": {
+				"title": "Changement de type de {{{label}}}",
+				"body": "Le jeu de données {{{label}}} est passé de « éditable » à « métadonnées seules »."
 			}
 		},
 		"applications": {

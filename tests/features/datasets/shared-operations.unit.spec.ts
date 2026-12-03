@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { permissionClassesPicker, isDatasetOperationApplicable, datasetOperationGrantedBy, type DatasetContext } from '../../../shared/permissions/operations.ts'
+import { permissionClassesPicker, isDatasetOperationApplicable, datasetOperationGrantedBy, permissionsForDatasetContext, datasetTypeTargets, type DatasetContext } from '../../../shared/permissions/operations.ts'
 
 const ctx = (over: Partial<DatasetContext>): DatasetContext => ({
   isRest: false,
@@ -23,7 +23,7 @@ test.describe('shared permission operations / picker', () => {
     const all = idsOf(picker)
 
     // admin operations appear with their true class, including those that have no documented route
-    assert.deepEqual(picker.admin.map((o) => o.id).sort(), ['changeOwner', 'delete', 'getPermissions', 'setPermissions', 'setReadApiKey', 'writeExports', 'writePublicationSites', 'writePublications', 'readIntegrity', 'readIntegrityRevisions'].sort())
+    assert.deepEqual(picker.admin.map((o) => o.id).sort(), ['changeOwner', 'changeType', 'delete', 'getPermissions', 'setPermissions', 'setReadApiKey', 'writeExports', 'writePublicationSites', 'writePublications', 'readIntegrity', 'readIntegrityRevisions'].sort())
     // REST-only write operations
     assert.ok(all.includes('createLine') && all.includes('postLine') && all.includes('bulkLines'))
     assert.ok(all.includes('simulateExtension')) // extensions present
@@ -91,5 +91,29 @@ test.describe('shared permission operations / picker', () => {
   test('the POST /lines route is documented as postLine and also granted by createLine', () => {
     assert.deepEqual(datasetOperationGrantedBy('postLine'), ['postLine', 'createLine'])
     assert.deepEqual(datasetOperationGrantedBy('postOwnLine'), ['postOwnLine', 'createOwnLine'])
+  })
+})
+
+test.describe('shared permission operations / dataset type change', () => {
+  test('keeps classes, filters single operations, drops entries left empty', () => {
+    const permissions = [
+      { id: 'a', classes: ['read'], operations: ['createLine'] },
+      { id: 'b', operations: ['readDescription', 'createLine'] },
+      { id: 'c', operations: ['createLine'] },
+      { id: 'd', classes: [] }
+    ]
+    assert.deepEqual(permissionsForDatasetContext(permissions, ctx({ isFile: true })), [
+      { id: 'a', classes: ['read'], operations: [] },
+      { id: 'b', operations: ['readDescription'] },
+      { id: 'd', classes: [] }
+    ])
+    assert.deepEqual(permissionsForDatasetContext(permissions, ctx({ isRest: true })), permissions)
+  })
+
+  test('the types a dataset can change into', () => {
+    assert.deepEqual(datasetTypeTargets(ctx({ isMetaOnly: true })), ['file', 'rest'])
+    assert.deepEqual(datasetTypeTargets(ctx({ isFile: true })), ['rest', 'metaOnly'])
+    assert.deepEqual(datasetTypeTargets(ctx({ isRest: true })), ['metaOnly'])
+    assert.deepEqual(datasetTypeTargets(ctx({ isVirtual: true })), [])
   })
 })

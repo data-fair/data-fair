@@ -13,7 +13,7 @@ import { resourceLogFields } from '../../misc/utils/log-fields.ts'
 import { reqSession, reqSessionAuthenticated, type SessionStateAuthenticated } from '@data-fair/lib-express'
 import config from '#config'
 import { readDataset, reqDataset, reqDatasetOptional, reqDatasetFull, checkStorage, lockDataset, setReqDraft, assertWriteBodyPermissions, assertCreateBodyPermissions } from '../middlewares.ts'
-import { apiKeyMiddlewareWrite } from './_common.ts'
+import { apiKeyMiddlewareWrite, apiKeyMiddlewareAdmin } from './_common.ts'
 import * as permissions from '../../misc/utils/permissions.ts'
 import { can } from '../../misc/utils/permissions.ts'
 import * as rateLimiting from '../../misc/utils/rate-limiting.ts'
@@ -25,7 +25,11 @@ import * as notifications from '../../misc/utils/notifications.ts'
 import * as publicationSites from '../../misc/utils/publication-sites.ts'
 import { emit as workerPing } from '../../workers/ping.ts'
 import { syncDataset as syncRemoteService } from '../../remote-services/service.ts'
-import { createDataset, applyPatch, cancelDraft, deleteDataset } from '../service.ts'
+import { createDataset, applyPatch, cancelDraft, deleteDataset, changeDatasetType, typeChangeDependents } from '../service.ts'
+import { datasetContext, datasetTypeTargets, type DatasetType } from '@data-fair/data-fair-shared/permissions/operations.ts'
+import { countFragments } from '../../fragments/service.ts'
+import catalogsPublicationQueue from '../../misc/utils/catalogs-publication-queue.ts'
+import filesStorage from '#files-storage'
 import { findShelvedRef } from '../../bin/service.ts'
 import { whoFromReq } from '../../integrity/who.ts'
 import { assertFragmentWriteBody } from '../../fragments/middlewares.ts'
@@ -34,7 +38,7 @@ import { initDatasetIndex, switchAlias } from '../es/manage-indices.ts'
 import { NEW_INDEX_SHAPE } from '../es/operations.ts'
 import * as restDatasetsUtils from '../utils/rest.ts'
 import * as uploadUtils from '../utils/upload.ts'
-import { updateStorage } from '../utils/storage.ts'
+import { updateStorage, updateTotalStorage } from '../utils/storage.ts'
 import { clearTaskProgress } from '../utils/task-progress.ts'
 import * as datasetUtils from '../utils/index.ts'
 import { prepareCustomMetadata } from '../utils/custom-metadata.ts'
@@ -253,7 +257,62 @@ const updateDatasetRoute = async (req: DfRequest, res: Response) => {
   res.status(200).json(clean(req, dataset))
 }
 
+// Change the type of a dataset in place, keeping its id, metadata and history
+const changeTypeRoute = async (req: DfRequest, res: Response) => {
+  const datasetFull: any = reqDatasetFull(req)
+  const sessionState = reqSessionAuthenticated(req)
+  const dryRun = req.query.dryRun === 'true'
+
+  const files = await uploadUtils.getFiles(req, res) as any[] | undefined
+  try {
+    if (files) await clamav.checkFiles(files, sessionState.user)
+    const datasetFile = files?.find(f => f.fieldname === 'file' || f.fieldname === 'dataset')
+    const attachmentsFile = files?.find(f => f.fieldname === 'attachments')
+    const target = uploadUtils.getFormBody(req.body)?.type as DatasetType
+
+    const ctx = datasetContext(datasetFull)
+    if (!datasetTypeTargets(ctx).includes(target)) throw httpError(400, req.__('errors.datasets.changeType.unsupported'))
+    if (target === 'file' && !datasetFile && !dryRun) throw httpError(400, req.__('errors.datasets.changeType.fileRequired'))
+    if (target !== 'file' && files?.length) throw httpError(400, req.__('errors.datasets.changeType.noFile'))
+    if (!ctx.isMetaOnly) {
+      if (datasetFull.status !== 'finalized' || datasetFull.draft) throw httpError(409, req.__('errors.datasets.changeType.notFinalized'))
+      // the integrity chains of file and REST datasets do not carry over to another type
+      if (datasetFull.integrity?.active) throw httpError(409, req.__('errors.datasets.changeType.integrity'))
+    }
+    // line attachments of a file dataset are not laid out as those of a REST dataset
+    if (ctx.isFile && target === 'rest' && datasetFull.schema?.some((p: any) => p['x-refersTo'] === 'http://schema.org/DigitalDocument')) {
+      throw httpError(409, req.__('errors.datasets.changeType.attachments'))
+    }
+    // a file or REST dataset cannot be the parent of dataset fragments
+    if (await countFragments('dataset', datasetFull.id)) throw httpError(409, req.__('errors.datasets.changeType.hasFragments'))
+
+    const dependents = await typeChangeDependents(datasetFull, target)
+    if (dryRun) {
+      res.status(200).json(dependents)
+      return
+    }
+    if (dependents.blocking) throw httpError(409, req.__('errors.datasets.changeType.dependents'))
+
+    const { dataset, from } = await changeDatasetType({ sessionState }, datasetFull, target, datasetFile, attachmentsFile, whoFromReq(req))
+
+    await journals.log('datasets', dataset, { type: 'type-changed' } as Event)
+    await notifications.sendResourceEvent('datasets', dataset, sessionState, 'type-changed', { i18nKey: `type-changed-${from}-${target}` })
+    catalogsPublicationQueue.updatePublication(dataset.id)
+    await syncRemoteService(dataset)
+    if (target === 'metaOnly') await updateTotalStorage(dataset.owner)
+
+    res.status(200).json(clean(req, dataset))
+  } catch (err) {
+    if (files) {
+      for (const file of files) await filesStorage.removeFile(file.path)
+    }
+    throw err
+  }
+}
+
 export const registerWriteRoutes = (router: Router) => {
+  router.post('/:datasetId/type', lockDataset(), readDataset({ noCache: true }), apiKeyMiddlewareAdmin, rateLimiting.middleware, permissions.middleware('changeType', 'admin'), checkStorage(true, true), changeTypeRoute as unknown as RequestHandler)
+
   router.post('', apiKeyMiddlewareWrite, rateLimiting.middleware, checkStorage(true, true), createDatasetRoute as unknown as RequestHandler)
 
   router.post('/:datasetId', lockDataset(), readDataset({ acceptedStatuses: ['finalized', 'error'], acceptMissing: true }), apiKeyMiddlewareWrite, rateLimiting.middleware, permissions.middleware('writeData', 'write', null, true), checkStorage(true, true), updateDatasetRoute as unknown as RequestHandler)
