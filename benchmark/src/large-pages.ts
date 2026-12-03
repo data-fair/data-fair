@@ -98,6 +98,7 @@ if (command === 'up') {
           observerUrl,
           esUrl: coordUrl(es),
           coordContainer: `bench-lp-${es.replace('.', '')}-coord`,
+          dataContainer: `bench-lp-${es.replace('.', '')}-data`,
           label: values.label!,
           rowBytes,
           size: parseInt(values.size!),

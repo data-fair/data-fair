@@ -21,7 +21,7 @@ export function kEstimates (opts: { requestBreakerPeak: number, heapBase: number
 }
 
 export type E2ePage = { status: number, bytes: number, ms: number, error?: string }
-export type E2eOutcome = 'ok' | 'timeouts' | 'shed' | 'refusals' | 'errors' | 'OOM' | 'df-oom'
+export type E2eOutcome = 'ok' | 'timeouts' | 'shed' | 'refusals' | 'errors' | 'OOM' | 'data-node' | 'df-oom'
 
 // one run of a ladder level: pages by status (0: no status), latency of the 200s, data-fair's pool and
 // chunks, the coordination node's peaks, k (below the cap only), CPU of both sides
@@ -44,8 +44,9 @@ export type E2eRun = {
 export type E2eCell = { label: string, rowBytes: number, size: number, format: string, concurrency: number, runs: E2eRun[] }
 
 // 504 (deadline), 503 (bytes budget) and 429 (ES pressure) are page outcomes, anything else an error
-export function e2eOutcome (pages: E2ePage[], coordDead: boolean, dfAlive: boolean): E2eOutcome {
+export function e2eOutcome (pages: E2ePage[], coordDead: boolean, dfAlive: boolean, dataDead = false): E2eOutcome {
   if (coordDead) return 'OOM'
+  if (dataDead) return 'data-node'
   if (!dfAlive) return 'df-oom'
   if (pages.some(p => p.error || ![200, 504, 503, 429].includes(p.status))) return 'errors'
   if (pages.some(p => p.status === 429)) return 'refusals'
@@ -117,7 +118,7 @@ export function p95 (values: number[]): number {
   return sorted[Math.ceil(0.95 * sorted.length) - 1]
 }
 
-export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, node: NodeSummary, coordCpuMs: number, coordDead: boolean, dfAlive: boolean, chunkBytes: number }): E2eRun {
+export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, node: NodeSummary, coordCpuMs: number, coordDead: boolean, dataDead?: boolean, dfAlive: boolean, chunkBytes: number }): E2eRun {
   const { pages, metrics, node } = opts
   const statuses: Record<string, number> = {}
   for (const p of pages) statuses[p.status] = (statuses[p.status] ?? 0) + 1
@@ -131,7 +132,7 @@ export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, nod
   if (node.pollErrors) errors['sampler poll errors'] = node.pollErrors
   const note = Object.entries(errors).map(([e, n]) => `${e} x${n}`).join(', ')
   return {
-    outcome: e2eOutcome(pages, opts.coordDead, opts.dfAlive),
+    outcome: e2eOutcome(pages, opts.coordDead, opts.dfAlive, opts.dataDead),
     statuses,
     msMedian: median(okMs),
     msP95: p95(okMs),
@@ -254,9 +255,12 @@ export async function scrapeMetrics (observerUrl: string): Promise<E2eMetrics> {
   return parseMetrics(await res.text())
 }
 
-async function alive (apiBase: string): Promise<boolean> {
+// the process answers at all: its ping also reports Elasticsearch, a 500 there is not a dead process
+export async function processAlive (apiBase: string): Promise<boolean> {
   try {
-    return (await fetch(`${apiBase}/api/v1/ping`, { signal: AbortSignal.timeout(10_000) })).ok
+    const res = await fetch(`${apiBase}/api/v1/ping`, { signal: AbortSignal.timeout(10_000) })
+    await res.arrayBuffer()
+    return true
   } catch {
     return false
   }
@@ -268,6 +272,7 @@ export type LadderOptions = {
   observerUrl: string
   esUrl: string
   coordContainer: string
+  dataContainer: string
   label: string
   rowBytes: number
   size: number
@@ -280,8 +285,8 @@ export type LadderOptions = {
 
 const PAGE_TIMEOUT_MS = 90_000
 
-// The ladder of one dataset. Stops after a level where the coordination node or data-fair died:
-// a coordination OOM leaves the cluster to recreate (`down`, `up`, then `e2e-seed` again).
+// The ladder of one dataset. Stops after a level where a node or data-fair died: a coordination OOM
+// leaves the cluster to recreate (`down`, `up`, then `e2e-seed` again), a dead data node to restart.
 export async function runE2eLadder (opts: LadderOptions): Promise<E2eCell[]> {
   const id = e2eDatasetId(opts.rowBytes)
   const url = `${opts.apiBase}/api/v1/datasets/${id}/lines?size=${opts.size}&format=${opts.format}`
@@ -303,12 +308,14 @@ export async function runE2eLadder (opts: LadderOptions): Promise<E2eCell[]> {
       const node = summarize(await sampler.stop())
       const coord = await containerEvidence(opts.coordContainer)
       const coordDead = !coord.running || coord.oomKilled || coord.oomInLogs
-      const dfAlive = await alive(opts.apiBase)
+      const data = await containerEvidence(opts.dataContainer)
+      const dataDead = !data.running || data.oomKilled || data.oomInLogs
+      const dfAlive = await processAlive(opts.apiBase)
       const after = dfAlive ? await scrapeMetrics(opts.observerUrl) : before
       const cpuAfter = coordDead ? cpuBefore : await coordCpuMillis(opts.esUrl, coordId)
-      const run = e2eRunRecord({ pages, metrics: diffMetrics(before, after), node, coordCpuMs: cpuAfter - cpuBefore, coordDead, dfAlive, chunkBytes: opts.chunkBytes })
+      const run = e2eRunRecord({ pages, metrics: diffMetrics(before, after), node, coordCpuMs: cpuAfter - cpuBefore, coordDead, dataDead, dfAlive, chunkBytes: opts.chunkBytes })
       cell.runs.push(run)
-      dead = run.outcome === 'OOM' || run.outcome === 'df-oom'
+      dead = run.outcome === 'OOM' || run.outcome === 'data-node' || run.outcome === 'df-oom'
     }
     cells.push(cell)
     opts.onCell(cell)

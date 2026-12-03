@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { diffMetrics, e2eDatasetId, e2eOutcome, e2eRunRecord, e2eSchema, fetchE2ePage, kEstimates, modelConnections, parseMetrics, stripInternal } from './e2e.ts'
+import { diffMetrics, e2eDatasetId, e2eOutcome, e2eRunRecord, e2eSchema, fetchE2ePage, kEstimates, modelConnections, parseMetrics, processAlive, stripInternal } from './e2e.ts'
 import type { E2ePage } from './e2e.ts'
 import { generateRow } from './rows.ts'
 
@@ -30,6 +30,19 @@ test('outcome precedence', () => {
   assert.equal(e2eOutcome([ok, r429, s503], false, true), 'refusals')
   assert.equal(e2eOutcome([ok], false, false), 'df-oom')
   assert.equal(e2eOutcome([ok], true, false), 'OOM')
+  // the data node dead: its own outcome, never a data-fair death
+  assert.equal(e2eOutcome([{ status: 500, bytes: 10, ms: 5 }], false, true, true), 'data-node')
+  assert.equal(e2eOutcome([ok], true, true, true), 'OOM')
+})
+
+test('processAlive: any HTTP answer is a live process, a refused connection is not', async () => {
+  const server = createServer((req, res) => { res.statusCode = 500; res.end('es down') })
+  await new Promise<void>(resolve => server.listen(0, resolve))
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`
+  assert.equal(await processAlive(base), true)
+  server.closeAllConnections()
+  await new Promise(resolve => server.close(resolve))
+  assert.equal(await processAlive(base), false)
 })
 
 const fixture = `# HELP df_es_pool_peak peak

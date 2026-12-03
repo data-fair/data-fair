@@ -138,9 +138,11 @@ connection cap), `ES_CHUNK_BYTES` and `READ_BYTES_BUDGET`. Start it with `npm ru
   `_` keys; it skips a dataset that already has its rows indexed.
 - Each run scrapes the process's `/metrics` just before and just after (nothing else may scrape it:
   `df_es_pool_peak` resets on collect), samples the coordination node, reads N identical pages, then
-  checks the coordination container and the process. Outcomes: `ok`, `timeouts` (504), `shed` (503,
-  the bytes budget), `refusals` (429), `errors`, `OOM` (coordination node), `df-oom` (the process died).
-  The ladder stops after `OOM` or `df-oom`; after an `OOM`, recreate the cluster (`down`, `up`) and seed again.
+  checks both containers and the process. Outcomes: `ok`, `timeouts` (504), `shed` (503, the bytes
+  budget), `refusals` (429), `errors`, `OOM` (coordination node), `data-node` (the data node died),
+  `df-oom` (the process stopped answering). The ladder stops after `OOM`, `data-node` or `df-oom`; after
+  an `OOM`, recreate the cluster (`down`, `up`) and seed again; after `data-node`, `docker start` the data
+  container (its indexes are kept).
 - RAM: the cluster's (above) plus the process's baseline (~1 GB) plus `READ_BYTES_BUDGET`.
 - Results are appended to `results/large-pages-e2e-<date>.md`, and the raw cells to `.jsonl` beside it.
 
