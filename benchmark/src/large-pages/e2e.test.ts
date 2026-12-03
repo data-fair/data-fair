@@ -158,6 +158,12 @@ test('e2eRunRecord notes the failed polls of the sampler', () => {
   assert.equal(r.note, 'sampler poll errors x3')
 })
 
+test('e2eRunRecord notes why a node died, so an OOM is told from another exit', () => {
+  const r = e2eRunRecord({ pages: [{ status: 500, bytes: 10, ms: 5 }], metrics: metrics(64, 0), node, coordCpuMs: 0, coordDead: true, dfAlive: true, chunkBytes: 16 * MB, deathCause: 'exit 127, OutOfMemoryError in logs, data node: running' })
+  assert.equal(r.outcome, 'OOM')
+  assert.equal(r.note, 'death: exit 127, OutOfMemoryError in logs, data node: running')
+})
+
 test('e2eRunRecord gives no k once requests queue', () => {
   assert.equal(e2eRunRecord({ pages: [ok], metrics: metrics(18, 4), node, coordCpuMs: 0, coordDead: false, dfAlive: true, chunkBytes: 16 * MB }).k, undefined)
 })

@@ -5,7 +5,7 @@ import type { AxiosInstance } from 'axios'
 import { esJson } from './es-http.ts'
 import { generateRow } from './rows.ts'
 import { coordNodeId } from './cluster.ts'
-import { containerEvidence, median } from './run.ts'
+import { containerEvidence, deathCause, median } from './run.ts'
 import { startSampler, summarize } from './sampler.ts'
 import type { NodeSummary } from './sampler.ts'
 
@@ -118,7 +118,7 @@ export function p95 (values: number[]): number {
   return sorted[Math.ceil(0.95 * sorted.length) - 1]
 }
 
-export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, node: NodeSummary, coordCpuMs: number, coordDead: boolean, dataDead?: boolean, dfAlive: boolean, chunkBytes: number }): E2eRun {
+export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, node: NodeSummary, coordCpuMs: number, coordDead: boolean, dataDead?: boolean, dfAlive: boolean, chunkBytes: number, deathCause?: string }): E2eRun {
   const { pages, metrics, node } = opts
   const statuses: Record<string, number> = {}
   for (const p of pages) statuses[p.status] = (statuses[p.status] ?? 0) + 1
@@ -130,7 +130,8 @@ export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, nod
   for (const p of pages) if (p.error) errors[p.error] = (errors[p.error] ?? 0) + 1
   // failed polls leave the heap and breaker columns empty: say so rather than show zeros
   if (node.pollErrors) errors['sampler poll errors'] = node.pollErrors
-  const note = Object.entries(errors).map(([e, n]) => `${e} x${n}`).join(', ')
+  // the containers' evidence (exit code, OOMKilled, OutOfMemoryError in logs) of a dead node
+  const note = [...(opts.deathCause ? [`death: ${opts.deathCause}`] : []), ...Object.entries(errors).map(([e, n]) => `${e} x${n}`)].join(', ')
   return {
     outcome: e2eOutcome(pages, opts.coordDead, opts.dfAlive, opts.dataDead),
     statuses,
@@ -314,7 +315,7 @@ export async function runE2eLadder (opts: LadderOptions): Promise<E2eCell[]> {
       const dfAlive = await processAlive(opts.apiBase)
       const after = dfAlive ? await scrapeMetrics(opts.observerUrl) : before
       const cpuAfter = coordDead ? cpuBefore : await coordCpuMillis(opts.esUrl, coordId)
-      const run = e2eRunRecord({ pages, metrics: diffMetrics(before, after), node, coordCpuMs: cpuAfter - cpuBefore, coordDead, dataDead, dfAlive, chunkBytes: opts.chunkBytes })
+      const run = e2eRunRecord({ pages, metrics: diffMetrics(before, after), node, coordCpuMs: cpuAfter - cpuBefore, coordDead, dataDead, dfAlive, chunkBytes: opts.chunkBytes, ...(coordDead || dataDead ? { deathCause: deathCause(coord, data, null) } : {}) })
       cell.runs.push(run)
       dead = run.outcome === 'OOM' || run.outcome === 'data-node' || run.outcome === 'df-oom'
     }
