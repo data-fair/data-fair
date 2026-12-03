@@ -19,7 +19,8 @@ export function createBreadcrumbs () {
     items.value = message.breadcrumbs.map(b => ({
       ...b,
       exact: true,
-      to: b.to ? { path: b.to } : undefined
+      // a host route as a string, so that a query naming a view of the framed page is kept
+      to: b.to || undefined
     }))
     routeName.value = (route.name as string) ?? null
   }

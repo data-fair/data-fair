@@ -43,7 +43,7 @@
     :account-type="session.account.value.type"
     :account-id="session.account.value.id"
     :drawer-props="agentChatDrawerProps"
-    agents
+    agent-id="back-office-assistant"
   />
 </template>
 
