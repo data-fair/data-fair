@@ -1218,6 +1218,88 @@ recorded, cheaper client, timestamps): the committed results predate it.
 
 ---
 
+## 18. Bounded reads end to end (2026-12-03)
+
+**Question.** §17 showed that hidden pagination protects a coordinating node when the benchmark
+itself reads the chunks. Through data-fair (hidden pagination in `/lines`, the connection cap of the
+ES client, the bytes budget of the process), does a 1 GB coordinating node survive concurrency past
+its capacity, with latency, then 504s and 503s, instead of an OOM? What does chunking cost against
+one request per page? How much heap does one request in progress take (`k`, in multiples of the chunk
+size), for the capacity model `connections × k × chunkBytes ≤ ~60 % of the heap`?
+
+**Setup.** `benchmark/README.md`, "End to end": the ES 7.17 two-node cluster of §17 (coordinating
+node 1 GB heap; data node 4 GB heap instead of 8 GB, for the host's memory), a dedicated data-fair
+process (`NODE_ENV=benchmark`, its own db) with `ES_CHUNK_BYTES` 16 MiB and `READ_BYTES_BUDGET`
+4 GB, REST datasets of 20,000 rows of 25 KB (250 MB pages, 15 chunks) and of 6 KB (60 MB pages,
+5 chunks), every client reading the first page `size=10000` in json. Ladder 16/32/64/128, 3 runs per
+level, with the client's connections per node at 256 (the default) and at 18 (the model with `k = 2`
+for one process on a 1 GB heap: 0.6 GB / (2 × 16 MB)). The cluster was recreated after each
+coordination OOM. Raw results: `benchmark/results/large-pages-e2e-2026-12-03.md` (and `.jsonl`).
+
+**Smoke.** On 2,000-row datasets: every page 200, 3 chunks per 25 KB page, the pool and the node
+sampled. Budget 100 MB, 8 concurrent 25 KB pages: 1 served, 7 refused in 503 with `Retry-After: 10`,
+`df_read_bytes_held` back to 0 after the run. `READ_BYTES_MAX_PAGE` 50 MB: one 25 KB page refused in
+400 ("The search response is too large…"), `df_read_bytes_refused_total{reason="page"}` 1. With a
+100 MB budget and no explicit cap, the default cap (half the budget, 50 MB) refuses these pages
+before the budget does. The smoke found the harness's sampler reading a breaker name that ES does not
+have (`inflight_requests` instead of `in_flight_requests`, every poll an error): fixed before the runs.
+
+**Results.** Outcome per level (`ok`; `shed`: some 503 from the bytes budget; `OOM`: the coordinating
+node died), pages served out of all pages of the 3 runs, median latency of the served pages:
+
+| connections | rows | x16 | x32 | x64 | x128 |
+|---|---|---|---|---|---|
+| 256 | 25 KB | ok, 48/48, 22.0 s | shed, 53/96, 37.0 s | **OOM** | — |
+| 18 | 25 KB | ok ×2 + shed ×1, 47/48, 23.2 s | shed, 49/96, 45.5 s | shed, 0/192 (83 × 504, 109 × 503) | shed, 0/384 (186 × 504, 198 × 503) |
+| 256 | 6 KB | ok, 48/48, 6.9 s | ok, 96/96, 12.1 s | ok, 192/192, 24.4 s | **OOM** |
+| 18 | 6 KB | ok, 48/48, 7.0 s | ok, 96/96, 13.3 s | ok, 192/192, 27.0 s | shed, 34/384 (192 × 504, 158 × 503) |
+
+- With the cap at 18, no coordination OOM at any level, on both row sizes; the pool shows 18
+  running and up to 110 queued; the coordinating heap peaked at 947 MB. With 256 connections the node
+  died at x64 on 25 KB rows and at x128 on 6 KB rows.
+- The bytes budget acted at every level where data-fair would otherwise hold more than 4 GB of
+  pages (about 16 pages of 250 MB): no data-fair process ran out of memory (process peak about 4.9 GB
+  RSS for a 4 GB budget).
+- Below the cap, 18 costs little latency against 256 (6 KB x64: 27.0 s against 24.4 s).
+- Past the cap, on 25 KB rows, nothing is served at all at x64 and x128: every page either waits
+  past the 45 s search timeout (504) or is refused by the budget (503). The connections go to all
+  the pages in progress in turn, a page of 15 chunks waits 15 times, so they all finish late together
+  instead of some finishing in time. At x32 half the pages are served.
+- `k`, from the `request` breaker at levels where nothing queued: about 1.5 per request in progress on
+  25 KB rows (1.5 at x16, 1.0 at x32), 0.5 to 0.8 on 6 KB rows (whose chunks are about 12 MB). The heap
+  estimate is noisier (GC timing, as in §17) and in the same range. The OOM boundaries agree: 32
+  requests of about 16.7 MB held on a 1 GB heap, 64 did not. `k = 2` in the model is conservative.
+
+**Overhead of chunking.** The same pages read by this branch and by data-fair at its base commit
+(one request per page), connections 256, 5 runs, medians (lag: max):
+
+| case | latency base → branch | data-fair CPU | coordinating CPU | event-loop lag p99 |
+|---|---|---|---|---|
+| 25 KB, size=10000, json, x1 (15 chunks) | 5.9 → 5.1 s (−14 %) | −22 % | −59 % | 25 → 22 ms |
+| 25 KB, size=10000, json, x8 | base: the data node died (`OutOfMemoryError`, 4 GB heap) | | | |
+| 500 B, size=5000, json, x1 (2 chunks) | 192 → 184 ms (−4 %) | −4 % | ~0 | 31 → 22 ms |
+| 500 B, size=5000, json, x8 | 705 → 553 ms (−22 %) | −18 % | ~0 | 74 → 65 ms |
+| 25 KB, size=10000, xlsx, x1 | 9.7 → 11.1 s (+15 %) | +31 % | −58 % | 11 → 17 ms |
+
+Chunking costs nothing on json and saves most of the coordinating node's CPU. The one cost is xlsx
+(+31 % data-fair CPU, the hit scan of each raw chunk on the main thread), without a visible event-loop
+lag. xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
+budget does not count (it counts the ES bytes, not the workbook).
+
+**Conclusion.** Chunks plus the connection cap keep the coordinating node alive past its capacity;
+the bytes budget keeps data-fair alive. `k` measured at about 1.5 on 25 KB rows, below the assumed 2.
+Two points remain open: past the cap, large pages fail all together (goodput falls to 0 at x64 on
+25 KB rows), which a fairer order (a page keeps its turn between chunks, or a bound on the pages
+admitted per process) could change; and the memory of the buffered formats (xlsx, ods) is outside
+the budget.
+
+**Caveats.** 1 GB coordinating heap, a single data-fair process, synthetic rows, one shard, 4 GB data
+node heap (the base commit's x8 data-node death depends on it), every client reading the same page.
+The `data-fair <commit>` heading of each section in the raw results is the harness checkout; the
+label names the process (base: the branch's base commit).
+
+---
+
 ## Recording results
 
 Harness runs save JSON to `benchmark/results/` tagged with the git commit. When an
