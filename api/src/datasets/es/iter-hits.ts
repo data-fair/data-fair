@@ -13,7 +13,7 @@ import { durationMs, iterRequestSize } from './chunk-plan.ts'
 export const searchBuffered = async (client: Client, index: string, esQuery: any, abortContext?: EsAbortContext): Promise<{ body: any, bytes: number }> => {
   const searchTimeout = config.elasticsearch.searchTimeout
   const stream = await openEsSearch(client, index, esQuery, abortContext
-    ? { signal: abortContext.signal, requestTimeout: abortContext.requestTimeout, maxRetries: abortContext.maxRetries, esTimeout: searchTimeout }
+    ? { signal: abortContext.signal, requestTimeout: abortContext.requestTimeout, esTimeout: searchTimeout }
     : { requestTimeout: durationMs(searchTimeout), esTimeout: searchTimeout })
   const parts: Buffer[] = []
   for await (const c of stream) parts.push(c as Buffer)

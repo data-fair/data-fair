@@ -59,7 +59,7 @@ const startChain = async <T>(open: OpenChunk, esQuery: any, opts: ChunkedOptions
   const timed = opts.timed ?? (<R>(fn: () => Promise<R>) => fn())
   const openChunk = (q: any) => {
     const remaining = clock.remainingMs()
-    return timed(() => open(q, { signal: clock.signal, requestTimeout: remaining, maxRetries: 0, esTimeout: remaining + 'ms' }))
+    return timed(() => open(q, { signal: clock.signal, requestTimeout: remaining, esTimeout: remaining + 'ms' }))
   }
   const firstQuery = firstChunkQuery(esQuery)
   let current: Readable

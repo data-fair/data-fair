@@ -127,7 +127,8 @@ untouched), but reads it from ES in **chunks of bounded byte size** chained behi
   in progress (its response stream is destroyed, body read included), and each chunk request gets what
   remains of the deadline as its ES `timeout` and `requestTimeout`. Requests queued behind the connection
   cap (load-management.md §5) spend that same deadline. An expired deadline is a `504`, like a slow
-  single request. Reads have `maxRetries: 0`.
+  single request. A chunk keeps the client's retries (connection errors, 502/503/504, never a timeout),
+  within the same deadline.
 - **Errors.** The first chunk is opened before the source is returned, so its failure is an ordinary error
   of the call, mapped by `manageESError`. Later chunks of a streamed source fail while the pipeline consumes
   hits, outside that mapping, so the source maps them itself (`mapError`). The raw chunk reads

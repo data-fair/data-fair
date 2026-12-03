@@ -174,11 +174,13 @@ so a throttled client is told what to change, not just that it was throttled.
   parses the `"45s"` duration string) — the http request can't outlive the ES-side `timeout`
   parameter because it's literally the same value; the `AbortSignal` fires when the http client goes
   away. Either way the socket closes → Elasticsearch cancels the running search task.
-- **No retries on reads.** The transport retries a 502/503/504 from ES up to 3 times (each retry with a
-  fresh timer) and marks the node dead, which multiplies the load exactly when ES is overloaded and turns
-  a bounded wait into an unbounded one. Read calls therefore pass `maxRetries: 0` (`abort.ts`, and the
-  chunk requests of `/lines`); the worker and bulk indexing pass no `maxRetries` and keep the client's default transport retries (bulk
-  indexing additionally pauses and resends on a `429`, `es/bulk-retry.ts`). A refusal is better visible than hidden behind a long latency.
+- **The client's retries on reads.** Reads keep the transport's default: up to 3 retries on a connection
+  error (a dropped keep-alive socket, a restarting node) and on a 502/503/504, never on a timeout
+  (`retryOnTimeout` is off) nor on a `429`. Those failures are transient and cheap to retry, and without
+  the retries a user would see them as errors. The overload signals (a timeout, a `429`) are not retried,
+  so a retry does not multiply the load of a saturated ES; the chunk requests of `/lines` also stay
+  bounded by their page deadline, whose signal aborts a retry in progress. Bulk indexing additionally
+  pauses and resends on a `429` (`es/bulk-retry.ts`).
 - **Connection cap.** The client opens one undici pool per coordination node in each process (256
   connections by default). The cap is the client's own `agent` option, set per deployment through
   `ES_OPTIONS` (`{"agent":{"connections":<N>}}`, merged into the client options by `connect()` in `es.ts`,
@@ -344,7 +346,7 @@ there is no ES slow-query log to identify offenders.
 `504` *"Cette requête est trop longue, son traitement a été interrompu."*. `circuit_breaking_exception`
 → `429`, surfaced verbatim. `RequestAbortedError`/`AbortError` → a quiet `499` ("client closed
 request" — on a read path the only thing that aborts the ES request is the http client going away).
-`TimeoutError` → `504`. Other ES errors pass through with their status. **No retries** (§5). `manageESError`
+`TimeoutError` → `504`. Other ES errors pass through with their status. Timeouts and `429` are not retried (§5). `manageESError`
 (router) skips `log.error` for `499`/`504` (a flood of those is the overload symptom, not a bug);
 the ODS `records` catch skips its error log for `499`.
 

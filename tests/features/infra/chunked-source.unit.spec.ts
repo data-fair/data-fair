@@ -77,7 +77,8 @@ test.describe('chunked-source', () => {
     assert.equal((await src.tail()).hits.total.value, 2500)
     assert.equal(received.length, 0)
     for (const o of fake.options) {
-      assert.equal(o.maxRetries, 0)
+      // the client's own retries stay: connection errors and 502/503/504, never a timeout
+      assert.equal('maxRetries' in o, false)
       assert.ok(o.signal)
       assert.ok(typeof o.requestTimeout === 'number' && o.requestTimeout >= 1 && o.requestTimeout <= 5000)
       assert.match(o.esTimeout, /^\d+ms$/)

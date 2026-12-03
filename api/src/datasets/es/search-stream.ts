@@ -15,7 +15,8 @@ import type { PageBudget } from './read-budget.ts'
 
 export { streamToSource }
 
-export type EsChunkOptions = { signal?: AbortSignal, requestTimeout: number | string, maxRetries?: number, esTimeout: string }
+// no maxRetries: the client's own retries apply (connection errors and 502/503/504, never a timeout)
+export type EsChunkOptions = { signal?: AbortSignal, requestTimeout: number | string, esTimeout: string }
 
 // One shared low-level opener: same asStream request + querystring, same >=400 error decoding, same gunzip
 // + abort wiring. Takes an already-built esQuery (callers do prepareQuery/applyCollapse and timedEsCall).
@@ -24,7 +25,6 @@ export type EsChunkOptions = { signal?: AbortSignal, requestTimeout: number | st
 // and never use this path, so their script_fields shaping is intentionally omitted.
 export const openEsSearch = async (client: Client, index: string, esQuery: any, options: EsChunkOptions): Promise<Readable> => {
   const clientOptions: Record<string, any> = { meta: true, asStream: true, requestTimeout: options.requestTimeout }
-  if (options.maxRetries !== undefined) clientOptions.maxRetries = options.maxRetries
   if (options.signal !== undefined) clientOptions.signal = options.signal
 
   const res = await client.transport.request({
