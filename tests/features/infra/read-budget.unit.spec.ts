@@ -128,8 +128,8 @@ test.describe('bytes budget of the process', () => {
     assert.deepEqual(page.values.map((v: any) => v.labels.kind).sort(), ['lines', 'sheet'])
   })
 
-  test('observing, a page over the budget or its cap is counted as refused, released, and served', async () => {
-    const budget = new ReadBudget(100, 60, Infinity, true)
+  test('not blocking, a page over the budget or its cap is counted as refused, released, and served', async () => {
+    const budget = new ReadBudget(100, 60, Infinity, false)
     let hooks = 0
     const a = budget.page(() => { hooks++ })
     const b = budget.page(() => { hooks++ })
@@ -156,8 +156,8 @@ test.describe('bytes budget of the process', () => {
     assert.equal(budget.held, 0)
   })
 
-  test('observing, a page refused at admission is counted and never held', async () => {
-    const budget = new ReadBudget(100, Infinity, Infinity, true)
+  test('not blocking, a page refused at admission is counted and never held', async () => {
+    const budget = new ReadBudget(100, Infinity, Infinity, false)
     const a = budget.page(); a.admit(); a.add(100)
     const before = await refused('budget', 'false')
     const b = budget.page()
@@ -168,8 +168,8 @@ test.describe('bytes budget of the process', () => {
     assert.equal(budget.held, 0)
   })
 
-  test('observing, the sheet cap still refuses: past it a workbook risks the process', () => {
-    const budget = new ReadBudget(1000, 400, 30, true)
+  test('not blocking, the sheet cap still refuses: past it a workbook risks the process', () => {
+    const budget = new ReadBudget(1000, 400, 30, false)
     const sheet = budget.page()
     sheet.admit('sheet')
     assert.throws(() => sheet.add(40), (err: any) => err.status === 400)

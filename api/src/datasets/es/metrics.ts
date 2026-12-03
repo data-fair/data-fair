@@ -59,7 +59,7 @@ new Gauge({
 
 const readBytesRefusedCounter = new Counter({
   name: 'df_read_bytes_refused_total',
-  help: '/lines pages refused by the bytes budget of the process (budget) or by their own cap (page); enforced="false": observed, the page was served (READ_BYTES_OBSERVE)',
+  help: '/lines pages refused by the bytes budget of the process (budget) or by their own cap (page); enforced="false": counted only, the page was served (READ_BYTES_BLOCKING=false)',
   labelNames: ['reason', 'enforced']
 })
 

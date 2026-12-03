@@ -43,16 +43,16 @@ export class ReadBudget {
   private peakHeld = 0
   private peakPage: Record<PageKind, number> = { lines: 0, sheet: 0 }
 
-  readonly observe: boolean
+  readonly blocking: boolean
 
-  // observe: the budget and the lines cap count their refusals (enforced="false") without refusing; the
-  // refused page leaves the budget as it would once refused, so the counts follow the enforced behavior.
+  // not blocking: the budget and the lines cap count their refusals (enforced="false") without refusing;
+  // the refused page leaves the budget as it would once refused, so the counts follow the blocking behavior.
   // The sheet cap always refuses: past it, the workbook risks the process.
-  constructor (limit: number, maxPage = Infinity, sheetMaxPage = maxPage, observe = false) {
+  constructor (limit: number, maxPage = Infinity, sheetMaxPage = maxPage, blocking = true) {
     this.limit = limit
     this.maxPage = maxPage
     this.sheetMaxPage = sheetMaxPage
-    this.observe = observe
+    this.blocking = blocking
   }
 
   // each read resets its peak: one per metric, so no order between the two collects
@@ -78,9 +78,9 @@ export class ReadBudget {
       released = true
       this.held -= pageBytes
     }
-    // the refusal to throw, or undefined when observing: counted, and the page leaves the budget
+    // the refusal to throw, or undefined when not blocking: counted, and the page leaves the budget
     const refuse = (reason: 'budget' | 'page', err: () => Error): Error | undefined => {
-      const enforced = !this.observe || (reason === 'page' && kind === 'sheet')
+      const enforced = this.blocking || (reason === 'page' && kind === 'sheet')
       countReadBytesRefused(reason, enforced)
       if (enforced) return err()
       release()
@@ -119,7 +119,7 @@ export const sheetMaxPage = (memory: number) => Math.floor(memory / 2 / SHEET_WE
 // unconstrained, constrainedMemory() returns 0 or a huge number depending on the platform: the host's memory caps it
 const memory = Math.min(process.constrainedMemory() || os.totalmem(), os.totalmem())
 const limit = config.readBytesBudget ?? 0.5 * memory
-const processBudget = new ReadBudget(limit, config.readBytesMaxPage ?? limit / 2, sheetMaxPage(memory), config.readBytesObserve)
+const processBudget = new ReadBudget(limit, config.readBytesMaxPage ?? limit / 2, sheetMaxPage(memory), config.readBytesBlocking)
 collectReadBytes(processBudget)
 
 // one per /lines request, released when its response closes (sent, failed or abandoned)

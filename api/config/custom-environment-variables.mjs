@@ -19,8 +19,8 @@ export default {
     __name: 'READ_BYTES_MAX_PAGE',
     __format: 'json'
   },
-  readBytesObserve: {
-    __name: 'READ_BYTES_OBSERVE',
+  readBytesBlocking: {
+    __name: 'READ_BYTES_BLOCKING',
     __format: 'json'
   },
   s3: {

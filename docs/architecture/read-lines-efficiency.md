@@ -178,7 +178,7 @@ budget: memory / 2 / 18, about 100 MB of ES bytes on a 3.5 GiB pod. It depends o
 Two gauges, reset at each scrape, keep the spikes between scrapes: `df_read_bytes_held_peak` and
 `df_read_bytes_page_peak{kind="lines"|"sheet"}` (the largest page).
 
-To roll the budget out without refusing anything, `READ_BYTES_OBSERVE=true` keeps the real thresholds
+To roll the budget out without refusing anything, `READ_BYTES_BLOCKING=false` keeps the real thresholds
 but serves the pages: a page that would be refused is counted in `df_read_bytes_refused_total` with
 `enforced="false"`, and its bytes leave the budget as a refused page's would, so the counts and the held
 bytes follow what enforcement would do. The sheet cap always refuses: past it, the workbook risks the process.
