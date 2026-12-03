@@ -6,9 +6,9 @@
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
-        icon
-        variant="text"
         :color="color"
+        variant="text"
+        icon
         v-bind="activatorProps"
       >
         <v-icon :icon="mdiPencil" />
@@ -52,18 +52,18 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  alertActivate: "Si vous activez le stockage des utilisateurs qui font des modifications de ligne tous les utilisateurs ayant accès en lecture à ce jeu de données pourront consulter cette information."
-  alertDeactivate: "Si vous désactivez le stockage des utilisateurs qui font des modifications de ligne cette information sera supprimée et ne sera récupérable."
-  activate: Activer
-  deActivate: Désactiver
-  cancel: Annuler
 en:
   alertActivate: "If you activate the storage of the users that make line changes all users with read access to this dataset will be able to read this information."
   alertDeactivate: "If you deactivate the storage of the users that make line changes this information will be deleted and cannot be recovered."
   activate: Activate
   deActivate: Deactivate
   cancel: Cancel
+fr:
+  alertActivate: "Si vous activez le stockage des utilisateurs qui font des modifications de ligne tous les utilisateurs ayant accès en lecture à ce jeu de données pourront consulter cette information."
+  alertDeactivate: "Si vous désactivez le stockage des utilisateurs qui font des modifications de ligne cette information sera supprimée et ne sera récupérable."
+  activate: Activer
+  deActivate: Désactiver
+  cancel: Annuler
 </i18n>
 
 <script setup lang="ts">

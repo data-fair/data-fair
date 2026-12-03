@@ -11,29 +11,29 @@
       <!-- named slots: the agent chat buttons are components, a schema cannot express them -->
       <template #summary-action>
         <df-agent-chat-action
-          action-id="summarize-dataset"
           :visible-prompt="t('summarizePrompt')"
           :hidden-context="summarizeContext"
           :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
           :title="t('summarizePrompt')"
+          action-id="summarize-dataset"
         />
       </template>
       <template #describe-action>
         <df-agent-chat-action
-          action-id="describe-dataset"
           :visible-prompt="t('describePrompt')"
           :hidden-context="describeContext"
           :btn-props="{ class: 'ml-n2 mt-6', style: 'max-width: none' }"
           :title="t('describePrompt')"
+          action-id="describe-dataset"
         />
       </template>
       <template #search-terms-action>
         <df-agent-chat-action
-          action-id="suggest-search-terms"
           :visible-prompt="t('searchTermsPrompt')"
           :hidden-context="searchTermsContext"
           :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
           :title="t('searchTermsPrompt')"
+          action-id="suggest-search-terms"
         />
       </template>
     </vjsf>
@@ -41,18 +41,18 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  summarizePrompt: Aide-moi à rédiger un résumé pour ce jeu de données
-  describePrompt: Aide-moi à rédiger une description pour ce jeu de données
-  searchTermsPrompt: Aide-moi à trouver des termes de recherche pour ce jeu de données
-  url: URL
-  linkTitle: Libellé du lien
 en:
   summarizePrompt: Help me write a summary for this dataset
   describePrompt: Help me write a description for this dataset
   searchTermsPrompt: Help me find search terms for this dataset
   url: URL
   linkTitle: Link label
+fr:
+  summarizePrompt: Aide-moi à rédiger un résumé pour ce jeu de données
+  describePrompt: Aide-moi à rédiger une description pour ce jeu de données
+  searchTermsPrompt: Aide-moi à trouver des termes de recherche pour ce jeu de données
+  url: URL
+  linkTitle: Libellé du lien
 </i18n>
 
 <script setup lang="ts">
@@ -153,7 +153,7 @@ const fixedProperties = () => {
     relatedDatasets: finalized.value && {
       comp: 'autocomplete',
       getItems: {
-        url: `api/v1/datasets?owner=${ownerType.value}:${ownerId.value}&size=20&select=id,title`,
+        url: `api/v1/datasets?owner=${ownerType.value}:${ownerId.value}&size=50&select=id,title`,
         qSearchParam: 'q',
         itemsResults: 'data.results.filter(d => d.id !== context.datasetId)',
         itemKey: 'item.id',

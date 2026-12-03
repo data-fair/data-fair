@@ -2,22 +2,22 @@
   <d-frame
     id="remote-service-api-doc"
     :src="`${$sitePath}/openapi-viewer/?drawerLocation=right&urlType=remoteService&id=${route.params.id}`"
+    :adapter.prop="stateChangeAdapter"
     class="fill-height"
     resize="no"
     sync-params
     emit-iframe-messages
-    :adapter.prop="stateChangeAdapter"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
   />
 </template>
 
 <i18n lang="yaml">
-fr:
-  remoteServices: Services interopérables
-  apiDoc: Documentation API
 en:
   remoteServices: Interoperable services
   apiDoc: API Documentation
+fr:
+  remoteServices: Services interopérables
+  apiDoc: Documentation API
 </i18n>
 
 <script setup lang="ts">

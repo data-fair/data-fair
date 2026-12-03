@@ -34,14 +34,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  isSource: Source du jeu de données
-  notSource: Pas encore une source
-  addSource: Ajouter aux sources
 en:
   isSource: Source of the dataset
   notSource: Not a source yet
   addSource: Add to the sources
+fr:
+  isSource: Source du jeu de données
+  notSource: Pas encore une source
+  addSource: Ajouter aux sources
 </i18n>
 
 <script setup lang="ts">

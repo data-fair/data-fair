@@ -27,28 +27,28 @@
       immediate
     />
     <df-agent-chat-action
-      action-id="help-annotate-schema"
       :visible-prompt="t('helpAnnotateSchema')"
       :hidden-context="'Set titles, descriptions, concepts and groups on the dataset columns, following the annotate-schema skill. Coded values get value labels (label-column-values skill), not a description.'"
       :title="t('helpAnnotateSchema')"
+      action-id="help-annotate-schema"
     />
     <df-agent-chat-action
-      action-id="help-label-values"
       :visible-prompt="t('helpLabelValues')"
       :hidden-context="'Give readable labels to the coded values of this dataset (1 becomes Homme, COM becomes Commune), following the label-column-values skill: read the real values first and only label what you have seen.'"
       :title="t('helpLabelValues')"
+      action-id="help-label-values"
     />
     <df-agent-chat-action
-      action-id="help-reorder-columns"
       :visible-prompt="t('helpReorderColumns')"
       :hidden-context="'The user wants the columns in a more logical order. Read the schema and propose a grouping (identification, then descriptive attributes, then location, then measures, enriched columns next to the ones they enrich). Present the proposed order and ask for the go: call reorder_columns only after the user approves it in a reply.'"
       :title="t('helpReorderColumns')"
+      action-id="help-reorder-columns"
     />
     <df-agent-chat-action
-      action-id="help-configure-properties"
       :visible-prompt="t('helpConfigureProperties')"
       :hidden-context="'Help optimize column types and indexing capabilities, following the optimize-column-config skill. Ask the user what they need first: type corrections, capability optimization for performance, or both. Then present the proposed changes and wait for the go before calling set_property_config.'"
       :title="t('helpConfigureProperties')"
+      action-id="help-configure-properties"
     />
   </div>
 
@@ -62,8 +62,8 @@
     item-title="title"
     item-value="value"
     max-width="500"
-    multiple
     class="mb-4"
+    multiple
     @update:model-value="emit('update:primaryKey', $event)"
   />
 
@@ -72,15 +72,15 @@
     :model-value="projection"
     :label="t('projection')"
     :items="projectionItems"
-    item-title="title"
-    item-value="code"
-    return-object
     :value-comparator="sameProjection"
-    max-width="500"
-    class="mb-4"
-    clearable
     :loading="projectionsFetch.loading.value"
     :disabled="!can('writeDescriptionBreaking')"
+    item-title="title"
+    item-value="code"
+    max-width="500"
+    class="mb-4"
+    return-object
+    clearable
     @update:model-value="emit('update:projection', $event)"
   />
 
@@ -113,17 +113,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  column: colonne | colonnes
-  primaryKey: Cle primaire
-  primaryKeyMsgData: La cle primaire ne peut pas être modifiée une fois que des données ont été insérées.
-  primaryKeyMsgNoData: Optionnel. Utilisez une ou plusieurs colonnes du schema pour construire une cle primaire qui identifiera de manière unique chaque ligne de la donnée.
-  projection: Projection cartographique
-  sortProperties: Vous pouvez changer l'ordre des colonnes par glisser-déposer.
-  helpAnnotateSchema: Aide-moi à annoter le schéma
-  helpLabelValues: Libeller les valeurs codées
-  helpReorderColumns: Réordonner les colonnes
-  helpConfigureProperties: Optimiser les types et capacités
 en:
   column: column | columns
   primaryKey: Primary key
@@ -135,6 +124,17 @@ en:
   helpLabelValues: Label coded values
   helpReorderColumns: Reorder the columns
   helpConfigureProperties: Optimize types and capabilities
+fr:
+  column: colonne | colonnes
+  primaryKey: Cle primaire
+  primaryKeyMsgData: La cle primaire ne peut pas être modifiée une fois que des données ont été insérées.
+  primaryKeyMsgNoData: Optionnel. Utilisez une ou plusieurs colonnes du schema pour construire une cle primaire qui identifiera de manière unique chaque ligne de la donnée.
+  projection: Projection cartographique
+  sortProperties: Vous pouvez changer l'ordre des colonnes par glisser-déposer.
+  helpAnnotateSchema: Aide-moi à annoter le schéma
+  helpLabelValues: Libeller les valeurs codées
+  helpReorderColumns: Réordonner les colonnes
+  helpConfigureProperties: Optimiser les types et capacités
 </i18n>
 
 <script setup lang="ts">

@@ -21,13 +21,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  intro:
-    dataset: "Ce jeu de données fragment est aussi utilisé en dehors de son parent :"
-    application: "Cette application fragment est aussi utilisée en dehors de son parent :"
-  consequences:
-    dataset: "Ses accès découlent uniquement de son parent et il sera supprimé avec lui : ces autres usages risquent d'être cassés. Détachez-le pour en faire un jeu de données autonome, ou retirez-le de ces ressources."
-    application: "Ses accès découlent uniquement de son parent et elle sera supprimée avec lui : ces autres usages risquent d'être cassés. Détachez-la pour en faire une application autonome, ou retirez-la de ces ressources."
 en:
   intro:
     dataset: "This dataset fragment is also used outside of its parent:"
@@ -35,6 +28,13 @@ en:
   consequences:
     dataset: "Its access derives from its parent only and it will be deleted with it: these other uses may break. Detach it to make it a standalone dataset, or remove it from these resources."
     application: "Its access derives from its parent only and it will be deleted with it: these other uses may break. Detach it to make it a standalone application, or remove it from these resources."
+fr:
+  intro:
+    dataset: "Ce jeu de données fragment est aussi utilisé en dehors de son parent :"
+    application: "Cette application fragment est aussi utilisée en dehors de son parent :"
+  consequences:
+    dataset: "Ses accès découlent uniquement de son parent et il sera supprimé avec lui : ces autres usages risquent d'être cassés. Détachez-le pour en faire un jeu de données autonome, ou retirez-le de ces ressources."
+    application: "Ses accès découlent uniquement de son parent et elle sera supprimée avec lui : ces autres usages risquent d'être cassés. Détachez-la pour en faire une application autonome, ou retirez-la de ces ressources."
 </i18n>
 
 <script setup lang="ts">

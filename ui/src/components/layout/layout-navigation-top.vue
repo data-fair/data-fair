@@ -13,8 +13,8 @@
 
     <!-- Logo and title -->
     <div
-      class="d-flex align-center"
       :style="lgAndUp ? 'min-width: 256px' : undefined"
+      class="d-flex align-center"
     >
       <img
         :src="$uiConfig.brand.logo || defaultLogo"
@@ -29,9 +29,9 @@
 
     <v-divider
       v-if="showBreadcrumbs"
-      vertical
       :inset="!lgAndUp"
       :class="!lgAndUp ? 'ml-2' : undefined"
+      vertical
     />
 
     <v-breadcrumbs
@@ -84,6 +84,17 @@
     />
   </v-app-bar>
 </template>
+
+<i18n lang="yaml">
+en:
+  title: Data Fair
+  myAccount: Personal info
+  notifications: Notifications
+fr:
+  title: Data Fair
+  myAccount: Informations personnelles
+  notifications: Notifications
+</i18n>
 
 <script lang="ts" setup>
 import type { createBreadcrumbs, BreadcrumbItem } from '~/composables/layout/use-breadcrumbs'
@@ -148,14 +159,3 @@ const breadcrumbItems = computed<BreadcrumbRenderItem[]>(() => {
   return items
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  title: Data Fair
-  myAccount: Informations personnelles
-  notifications: Notifications
-en:
-  title: Data Fair
-  myAccount: Personal info
-  notifications: Notifications
-</i18n>

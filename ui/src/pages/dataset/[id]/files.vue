@@ -10,22 +10,22 @@
     />
     <v-alert
       v-else
+      :text="t('unavailable')"
       type="info"
       class="ma-4"
-      :text="t('unavailable')"
     />
   </v-container>
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  files: Fichiers
-  unavailable: Ce jeu de données n'a pas de colonne de documents numériques.
 en:
   datasets: Datasets
   files: Files
   unavailable: This dataset has no digital document column.
+fr:
+  datasets: Jeux de données
+  files: Fichiers
+  unavailable: Ce jeu de données n'a pas de colonne de documents numériques.
 </i18n>
 
 <script setup lang="ts">

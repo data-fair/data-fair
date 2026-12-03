@@ -11,8 +11,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiExitToApp"
+          color="primary"
         />
       </template>
       {{ t('fullPage') }}
@@ -27,8 +27,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiWeb"
+          color="primary"
         />
       </template>
       {{ t('viewOnPortal', { title: portalUrl.title }) }}
@@ -45,8 +45,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiSquareEditOutline"
+          color="primary"
         />
       </template>
       {{ t('editConfig') }}
@@ -60,8 +60,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiBookOpenVariant"
+          color="primary"
         />
       </template>
       {{ t('documentation') }}
@@ -74,8 +74,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiCloud"
+          color="primary"
         />
       </template>
       {{ t('useAPI') }}
@@ -89,8 +89,8 @@
         >
           <template #prepend>
             <v-icon
-              color="primary"
               :icon="mdiCamera"
+              color="primary"
             />
           </template>
           {{ t('capture') }}
@@ -101,15 +101,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  navigation: Navigation
-  actions: Actions
-  editConfig: Éditer la configuration
-  capture: Capture d'écran
-  fullPage: Ouvrir en pleine page
-  viewOnPortal: "Voir sur {title}"
-  useAPI: Utiliser l'API
-  documentation: Documentation
 en:
   navigation: Navigation
   actions: Actions
@@ -118,6 +109,15 @@ en:
   fullPage: Open fullscreen
   viewOnPortal: "View on {title}"
   useAPI: Use the API
+  documentation: Documentation
+fr:
+  navigation: Navigation
+  actions: Actions
+  editConfig: Éditer la configuration
+  capture: Capture d'écran
+  fullPage: Ouvrir en pleine page
+  viewOnPortal: "Voir sur {title}"
+  useAPI: Utiliser l'API
   documentation: Documentation
 </i18n>
 

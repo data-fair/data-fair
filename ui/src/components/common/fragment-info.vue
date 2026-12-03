@@ -30,16 +30,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  fragmentOf: Fragment de
-  notSource: Ce jeu de données n'est pas encore une source du jeu de données parent.
-  addSource: Ajouter aux sources
-  addedToSources: Le jeu de données a été ajouté aux sources du jeu de données parent.
 en:
   fragmentOf: Fragment of
   notSource: This dataset is not a source of the parent dataset yet.
   addSource: Add to the sources
   addedToSources: The dataset was added to the sources of the parent dataset.
+fr:
+  fragmentOf: Fragment de
+  notSource: Ce jeu de données n'est pas encore une source du jeu de données parent.
+  addSource: Ajouter aux sources
+  addedToSources: Le jeu de données a été ajouté aux sources du jeu de données parent.
 </i18n>
 
 <script setup lang="ts">

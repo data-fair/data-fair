@@ -187,6 +187,9 @@
     "privatePortalsManagerUrl": {
       "type": ["string", "null"]
     },
+    "privatePortalUrl": {
+      "type": ["string", "null"]
+    },
     "privateProcessingsUrl": {
       "type": ["string", "null"]
     },
@@ -226,7 +229,7 @@
     },
     "elasticsearch": {
       "type": "object",
-      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "chunkBytes", "acceptYellowStatus", "diagnose"],
+      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "chunkBytes", "diagnose"],
       "properties": {
         "host": { "type": "string" },
         "auth": { "type": ["object", "null"] },
@@ -251,7 +254,6 @@
         "singleLineOpRefresh": { "type": "string" },
         "searchTimeout": { "type": "string" },
         "chunkBytes": { "type": "number" },
-        "acceptYellowStatus": { "type": "boolean" },
         "diagnose": {
           "type": "object",
           "required": ["segmentsPerShardWarn", "deletedRatioWarn", "mappingFieldsLimitWarn", "minShardSize", "longTaskMs", "unassignedExplainCap", "maxLongTasksPerCategory"],

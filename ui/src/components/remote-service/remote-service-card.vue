@@ -7,8 +7,8 @@
     <v-card-item class="text-primary">
       <template #title>
         <span
-          class="font-weight-bold"
           :title="remoteService.title || remoteService.id"
+          class="font-weight-bold"
         >{{ remoteService.title || remoteService.id }}</span>
       </template>
       <template

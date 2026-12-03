@@ -5,9 +5,9 @@
     flat
   >
     <dataset-nb-results
-      unit="files"
       :total="total"
       :limit="0"
+      unit="files"
       style="min-width:80px;max-width:80px;"
       class="ml-2"
     />
@@ -45,6 +45,15 @@
     </template>
   </v-virtual-scroll>
 </template>
+
+<i18n lang="yaml">
+en:
+  download: "Download {name} (new window)"
+  downloadWithSize: "Download {name} — {size} (new window)"
+fr:
+  download: "Télécharger {name} (nouvelle fenêtre)"
+  downloadWithSize: "Télécharger {name} — {size} (nouvelle fenêtre)"
+</i18n>
 
 <script setup lang="ts">
 import type { VVirtualScroll } from 'vuetify/components'
@@ -109,12 +118,3 @@ const onScrollItem = async (index: number) => {
 
 const virtualScroll = ref<VVirtualScroll>()
 </script>
-
-<i18n lang="yaml">
-fr:
-  download: "Télécharger {name} (nouvelle fenêtre)"
-  downloadWithSize: "Télécharger {name} — {size} (nouvelle fenêtre)"
-en:
-  download: "Download {name} (new window)"
-  downloadWithSize: "Download {name} — {size} (new window)"
-</i18n>

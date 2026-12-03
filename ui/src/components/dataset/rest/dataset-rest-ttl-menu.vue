@@ -6,9 +6,9 @@
   >
     <template #activator="{ props: activatorProps }">
       <v-btn
-        icon
-        variant="text"
         :color="color"
+        variant="text"
+        icon
         v-bind="activatorProps"
       >
         <v-icon :icon="mdiPencil" />
@@ -42,10 +42,10 @@
         />
         <v-text-field
           v-model.number="editTtl.delay.value"
+          :label="t('days')"
           variant="outlined"
           density="compact"
           type="number"
-          :label="t('days')"
           hide-details
         />
       </v-card-text>
@@ -70,14 +70,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  alert: "Si vous configurez l'expiration automatique, les lignes supprimées ne pourront pas être récupérées."
-  alertRevisions: "Si vous configurez l'expiration automatique des révisions, les informations supprimées ne pourront pas être récupérées."
-  activate: Activer l'expiration automatique
-  col: Colonne de date de référence
-  days: Nombre de jours avant expiration
-  cancel: Annuler
-  save: Confirmer
 en:
   alert: "If you configure automatic expiration, the deleted lines cannot be recovered."
   alertRevisions: "If you configure automatic expiration of revisions, the deleted data cannot be recovered."
@@ -86,6 +78,14 @@ en:
   days: Number of days before expiration
   cancel: Cancel
   save: Confirm
+fr:
+  alert: "Si vous configurez l'expiration automatique, les lignes supprimées ne pourront pas être récupérées."
+  alertRevisions: "Si vous configurez l'expiration automatique des révisions, les informations supprimées ne pourront pas être récupérées."
+  activate: Activer l'expiration automatique
+  col: Colonne de date de référence
+  days: Nombre de jours avant expiration
+  cancel: Annuler
+  save: Confirmer
 </i18n>
 
 <script setup lang="ts">

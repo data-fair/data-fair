@@ -17,24 +17,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  notOffered: Non proposée
-  customHelp: Infobulle personnalisée
-  category: "Catégorie : {title}"
-  weight: "Poids {weight}"
-  informations: Informations générales
-  coverage: Informations complémentaires
-  keyPrefix: "Clé : "
-  categoryPrefix: "Catégorie : "
-  typeString: Texte
-  typeInteger: Nombre entier
-  typeNumber: Nombre
-  typeDate: Date
-  typeLink: Lien
-  withEnum: ", liste de valeurs"
-  withMultiple: ", plusieurs valeurs"
-  unitChars: caractères
-  unitValues: valeurs
 en:
   notOffered: Not offered
   customHelp: Custom help
@@ -53,6 +35,24 @@ en:
   withMultiple: ", multiple values"
   unitChars: characters
   unitValues: values
+fr:
+  notOffered: Non proposée
+  customHelp: Infobulle personnalisée
+  category: "Catégorie : {title}"
+  weight: "Poids {weight}"
+  informations: Informations générales
+  coverage: Informations complémentaires
+  keyPrefix: "Clé : "
+  categoryPrefix: "Catégorie : "
+  typeString: Texte
+  typeInteger: Nombre entier
+  typeNumber: Nombre
+  typeDate: Date
+  typeLink: Lien
+  withEnum: ", liste de valeurs"
+  withMultiple: ", plusieurs valeurs"
+  unitChars: caractères
+  unitValues: valeurs
 </i18n>
 
 <script setup lang="ts">

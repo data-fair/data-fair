@@ -154,29 +154,14 @@
     </v-row>
     <fragment-foreign-references
       v-if="dataset.partOf"
-      resource-type="dataset"
       :resource-id="dataset.id"
       :part-of="dataset.partOf"
+      resource-type="dataset"
     />
   </template>
 </template>
 
 <i18n lang="yaml">
-fr:
-  owner: Propriétaire
-  size: Taille
-  records: enregistrements
-  file: Fichier
-  dataUpdated: Données mises à jour
-  metadataUpdated: Métadonnées mises à jour
-  created: Création
-  typeLabel: Type
-  restDataset: Jeu de données éditable
-  historyLabel: Historisation
-  history: Activée (conserve les révisions des lignes)
-  noHistory: Désactivée (ne conserve pas les révisions des lignes)
-  virtualDatasetsLabel: Jeux de données virtuels
-  nbVirtualDatasets: aucun jeu virtuel | 1 jeu de données virtuel | {count} jeux de données virtuels
 en:
   owner: Owner
   size: Size
@@ -192,6 +177,21 @@ en:
   noHistory: Disabled (does not store revisions of lines)
   virtualDatasetsLabel: Virtual datasets
   nbVirtualDatasets: no virtual dataset | 1 virtual dataset | {count} virtual datasets
+fr:
+  owner: Propriétaire
+  size: Taille
+  records: enregistrements
+  file: Fichier
+  dataUpdated: Données mises à jour
+  metadataUpdated: Métadonnées mises à jour
+  created: Création
+  typeLabel: Type
+  restDataset: Jeu de données éditable
+  historyLabel: Historisation
+  history: Activée (conserve les révisions des lignes)
+  noHistory: Désactivée (ne conserve pas les révisions des lignes)
+  virtualDatasetsLabel: Jeux de données virtuels
+  nbVirtualDatasets: aucun jeu virtuel | 1 jeu de données virtuel | {count} jeux de données virtuels
 </i18n>
 
 <script setup lang="ts">

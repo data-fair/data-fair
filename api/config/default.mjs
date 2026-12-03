@@ -65,6 +65,8 @@ export default {
   privateCatalogsUrl: null,
   privateEventsUrl: null,
   privatePortalsManagerUrl: null,
+  // the portal server (renders the client portals): checked by the platform ping
+  privatePortalUrl: null,
   privateProcessingsUrl: null,
   privateMetricsUrl: null,
   privateAgentsUrl: null,
@@ -110,7 +112,6 @@ export default {
     singleLineOpRefresh: 'wait_for',
     searchTimeout: '45s', // bound search complexity, TODO: measure actual requests and lower this to a more reasonable value
     chunkBytes: 16 * 1024 * 1024, // target byte size of one Elasticsearch read chunk when a large /lines page is read in several chunks
-    acceptYellowStatus: false, // change to "true" to tolerate a single node instance
     diagnose: {
       segmentsPerShardWarn: 30,
       deletedRatioWarn: 0.2,

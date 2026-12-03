@@ -42,9 +42,10 @@
 </template>
 
 <i18n lang="yaml">
+en:
+  warning: When editing multiple lines, values are shown only if they are equal in all the selected lines. Properties whose values differ are empty; if you leave them empty, they will not be modified when saving.
 fr:
   warning: En mode édition de lignes multiples les valeurs sont visibles uniquement si elles sont égales dans toutes les lignes sélectionnées. Les propriétés dont les valeurs sont hétérogènes sont vides, si vous les laissez vides elles ne seront pas modifiées à l'enregistrement.
-en:
 </i18n>
 
 <script setup lang="ts">

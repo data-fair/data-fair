@@ -10,10 +10,10 @@
       class="d-flex justify-end mt-4"
     >
       <v-btn
-        color="accent"
-        variant="flat"
         :disabled="!valid"
         :loading="settingsEditFetch.save.loading.value"
+        color="accent"
+        variant="flat"
         @click="settingsEditFetch.save.execute()"
       >
         {{ t('save') }}
@@ -23,16 +23,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  save: Enregistrer
-  saved: Les webhooks ont été mis à jour
 en:
   save: Save
   saved: Webhooks have been updated
+fr:
+  save: Enregistrer
+  saved: Les webhooks ont été mis à jour
 </i18n>
 
 <script setup lang="ts">
-import { useEditFetch } from '@data-fair/lib-vue/edit-fetch.js'
+import { useEditFetch } from '~/composables/use-edit-fetch'
 import type { Settings } from '#api/types'
 
 const { t } = useI18n()

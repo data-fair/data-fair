@@ -6,9 +6,9 @@
     defer
   >
     <v-list
-      data-iframe-height
       bg-color="background"
       density="compact"
+      data-iframe-height
     >
       <v-defaults-provider :defaults="defaults">
         <slot />
@@ -29,16 +29,16 @@
       :icon="mdiDotsVertical"
     />
     <v-menu
-      activator="parent"
       :close-on-content-click="false"
+      activator="parent"
     >
       <v-card
         max-width="300"
         class="mt-2"
       >
         <v-list
-          data-iframe-height
           density="compact"
+          data-iframe-height
         >
           <v-defaults-provider :defaults="defaults">
             <slot />

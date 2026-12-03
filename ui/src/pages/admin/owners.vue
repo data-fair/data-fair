@@ -13,8 +13,8 @@
       >
         <v-text-field
           v-model="q"
-          name="q"
           :label="t('searchByName')"
+          name="q"
           @keypress.enter="ownersFetch.refresh()"
         />
       </v-col>
@@ -56,19 +56,19 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  owners: Propriétaires
-  searchByName: Rechercher par le nom
-  kbStored: ko stockés
-  forALimitOf: pour une limite à
-  datasets: jeux de données
-  applications: applications
 en:
   owners: Owners
   searchByName: Search by name
   kbStored: kb stored
   forALimitOf: for a limit of
   datasets: datasets
+  applications: applications
+fr:
+  owners: Propriétaires
+  searchByName: Rechercher par le nom
+  kbStored: ko stockés
+  forALimitOf: pour une limite à
+  datasets: jeux de données
   applications: applications
 </i18n>
 

@@ -55,11 +55,11 @@
           />
           <v-btn
             v-if="infoEdit.hasDiff.value"
+            :disabled="!infoValid"
+            :loading="infoEdit.save.loading.value"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!infoValid"
-            :loading="infoEdit.save.loading.value"
             @click="infoEdit.save.execute()"
           >
             {{ t('save') }}
@@ -98,11 +98,11 @@
           />
           <v-btn
             v-if="catalogEdit.hasDiff.value"
+            :disabled="!catalogValid"
+            :loading="catalogEdit.save.loading.value || saveConfirm?.loading"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!catalogValid"
-            :loading="catalogEdit.save.loading.value || saveConfirm?.loading"
             @click="saveConfirm?.save(catalogEdit)"
           >
             {{ t('save') }}
@@ -167,10 +167,10 @@
         v-model="integrationsTab"
         :inert="webhooksEdit.save.loading.value"
         :svg="securitySvg"
-        svg-no-margin
         :title="sections.integrations.title"
         :subtitle="t('sections.integrations.subtitle')"
         :tabs="sections.integrations.tabs"
+        svg-no-margin
       >
         <template #actions>
           <confirm-menu
@@ -184,11 +184,11 @@
           />
           <v-btn
             v-if="webhooksEdit.hasDiff.value"
+            :disabled="!webhooksValid"
+            :loading="webhooksEdit.save.loading.value"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!webhooksValid"
-            :loading="webhooksEdit.save.loading.value"
             @click="webhooksEdit.save.execute()"
           >
             {{ t('save') }}
@@ -220,9 +220,9 @@
         id="publicationSites"
         :inert="portalsEdit.save.loading.value"
         :svg="uiSvg"
-        svg-no-margin
         :title="sections.publicationSites.title"
         :subtitle="t('sections.publicationSites.subtitle')"
+        svg-no-margin
       >
         <template #actions>
           <confirm-menu
@@ -236,11 +236,11 @@
           />
           <v-btn
             v-if="portalsEdit.hasDiff.value"
+            :disabled="!portalsValid"
+            :loading="portalsEdit.save.loading.value"
             class="ml-2"
             color="accent"
             variant="flat"
-            :disabled="!portalsValid"
-            :loading="portalsEdit.save.loading.value"
             @click="portalsEdit.save.execute()"
           >
             {{ t('save') }}
@@ -263,9 +263,9 @@
         id="features"
         :inert="featuresEdit.save.loading.value || binDisableConfirm?.loading"
         :svg="compatSvg"
-        svg-no-margin
         :title="sections.features.title"
         :subtitle="t('sections.features.subtitle')"
+        svg-no-margin
       >
         <template #actions>
           <confirm-menu
@@ -279,10 +279,10 @@
           />
           <v-btn
             v-if="featuresEdit.hasDiff.value"
+            :loading="featuresEdit.save.loading.value || binDisableConfirm?.loading"
             class="ml-2"
             color="accent"
             variant="flat"
-            :loading="featuresEdit.save.loading.value || binDisableConfirm?.loading"
             @click="binDisableConfirm?.save(featuresEdit)"
           >
             {{ t('save') }}
@@ -358,8 +358,8 @@
       >
         <template #prepend>
           <v-icon
-            color="primary"
             :icon="mdiBookOpenVariant"
+            color="primary"
           />
         </template>
         {{ t('docLink') }}
@@ -386,56 +386,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  pageTitle: Paramètres - Data Fair
-  settings: Paramètres
-  pageHeader: "Paramètres de l'{type} {name}"
-  organization: organisation
-  user: utilisateur
-  accountRole: "Vous êtes {role} dans cette organisation."
-  department: Département
-  rootDepartment: "Racine de l'organisation"
-  save: Enregistrer
-  cancel: Annuler
-  saved: Les paramètres ont été mis à jour
-  confirmCancelText: Voulez-vous annuler les modifications en cours ?
-  docLink: Documentation
-  privateVocabWarning: Attention, si vous supprimez un concept référencé dans des jeux de données vous pouvez causer des dysfonctionnements.
-  agentChatTitle: Assistant IA
-  agentChatToggle: Activer l'assistant IA
-  compatTitle: Gestion des compatibilités
-  compatSubtitle: Compatibilité des APIs avec d'autres services. Peut être utile en période de transition.
-  compatODS: Activer la compatibilité ODS
-  binTitle: Corbeille
-  binSubtitle: Les jeux de données et applications supprimés sont conservés dans la corbeille pendant la durée choisie, un administrateur peut les restaurer.
-  binToggle: Activer la corbeille
-  binRetentionDays: Durée de conservation (jours)
-  sections:
-    info:
-      title: Informations de contact
-      subtitle: Informations de contact pour les utilisateurs de vos APIs et applications.
-    catalog:
-      title: Catalogue
-      subtitle: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données et applications.
-      subtitleNoApps: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données.
-      tabs:
-        topics: Thématiques
-        datasetsMetadata: Métadonnées
-        licenses: Licences
-        projections: Projections cartographiques
-        privateVocabulary: Vocabulaire privé
-    integrations:
-      title: Accès & intégrations
-      subtitle: "Clés d'API pour accéder à l'API Data Fair, webhooks pour notifier des services externes. Configuration technique destinée aux utilisateurs avancés."
-      tabs:
-        apiKeys: "Clés d'API"
-        webhooks: Webhooks
-    publicationSites:
-      title: Portails
-      subtitle: Paramètres de vos portails de publication de ressources.
-    features:
-      title: Fonctionnalités
-      subtitle: Fonctionnalités optionnelles activées pour votre compte.
 en:
   pageTitle: Parameters - Data Fair
   settings: Settings
@@ -486,6 +436,56 @@ en:
     features:
       title: Features
       subtitle: Optional features enabled for your account.
+fr:
+  pageTitle: Paramètres - Data Fair
+  settings: Paramètres
+  pageHeader: "Paramètres de l'{type} {name}"
+  organization: organisation
+  user: utilisateur
+  accountRole: "Vous êtes {role} dans cette organisation."
+  department: Département
+  rootDepartment: "Racine de l'organisation"
+  save: Enregistrer
+  cancel: Annuler
+  saved: Les paramètres ont été mis à jour
+  confirmCancelText: Voulez-vous annuler les modifications en cours ?
+  docLink: Documentation
+  privateVocabWarning: Attention, si vous supprimez un concept référencé dans des jeux de données vous pouvez causer des dysfonctionnements.
+  agentChatTitle: Assistant IA
+  agentChatToggle: Activer l'assistant IA
+  compatTitle: Gestion des compatibilités
+  compatSubtitle: Compatibilité des APIs avec d'autres services. Peut être utile en période de transition.
+  compatODS: Activer la compatibilité ODS
+  binTitle: Corbeille
+  binSubtitle: Les jeux de données et applications supprimés sont conservés dans la corbeille pendant la durée choisie, un administrateur peut les restaurer.
+  binToggle: Activer la corbeille
+  binRetentionDays: Durée de conservation (jours)
+  sections:
+    info:
+      title: Informations de contact
+      subtitle: Informations de contact pour les utilisateurs de vos APIs et applications.
+    catalog:
+      title: Catalogue
+      subtitle: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données et applications.
+      subtitleNoApps: Thématiques, métadonnées, licences et vocabulaire utilisés pour décrire vos jeux de données.
+      tabs:
+        topics: Thématiques
+        datasetsMetadata: Métadonnées
+        licenses: Licences
+        projections: Projections cartographiques
+        privateVocabulary: Vocabulaire privé
+    integrations:
+      title: Accès & intégrations
+      subtitle: "Clés d'API pour accéder à l'API Data Fair, webhooks pour notifier des services externes. Configuration technique destinée aux utilisateurs avancés."
+      tabs:
+        apiKeys: "Clés d'API"
+        webhooks: Webhooks
+    publicationSites:
+      title: Portails
+      subtitle: Paramètres de vos portails de publication de ressources.
+    features:
+      title: Fonctionnalités
+      subtitle: Fonctionnalités optionnelles activées pour votre compte.
 </i18n>
 
 <script setup lang="ts">
@@ -535,10 +535,11 @@ const settingsAccountId = computed(() => {
   return settingsAccountId
 })
 
-// Main edit fetch for settings
+// a form turns an absent array into an empty one on mount, not a change
+const isEmpty = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 0)
 const settingsEditFetch = useEditFetch<Settings>(
   () => `${$apiPath}/settings/${settingsAccount.value.type}/${settingsAccountId.value}`,
-  { patch: true }
+  { patch: true, isEqual: (a, b) => (isEmpty(a) && isEmpty(b)) || equal(a, b) }
 )
 const settings = settingsEditFetch.data
 
@@ -589,7 +590,7 @@ const privateVocabularyValid = ref(true)
 const portalsValid = ref(true)
 // only a modified tab counts: an unmounted form keeps reporting its last state
 const catalogTabs = { topics: topicsValid, datasetsMetadata: datasetsMetadataValid, licenses: licensesValid, projections: projectionsValid, privateVocabulary: privateVocabularyValid }
-const catalogValid = computed(() => Object.entries(catalogTabs).every(([key, valid]) => valid.value || !catalogEdit.keyHasDiff(key as keyof Settings).value))
+const catalogValid = computed(() => Object.entries(catalogTabs).every(([key, valid]) => valid.value || !catalogEdit.keyHasDiff(key as keyof typeof catalogTabs)))
 
 // Tab color helper: for a modified tab, red if invalid and accent otherwise
 function tabColor (hasDiff: boolean, valid: boolean): string | undefined {
@@ -621,11 +622,11 @@ const sections = computed(() => {
     result.catalog = {
       title: t('sections.catalog.title'),
       tabs: [
-        { key: 'topics', title: t('sections.catalog.tabs.topics'), icon: mdiTagMultiple, color: tabColor(catalogEdit.keyHasDiff('topics').value, topicsValid.value) },
-        { key: 'datasetsMetadata', title: t('sections.catalog.tabs.datasetsMetadata'), icon: mdiFileDocumentEdit, color: tabColor(catalogEdit.keyHasDiff('datasetsMetadata').value, datasetsMetadataValid.value) },
-        { key: 'licenses', title: t('sections.catalog.tabs.licenses'), icon: mdiCertificate, color: tabColor(catalogEdit.keyHasDiff('licenses').value, licensesValid.value) },
-        { key: 'projections', title: t('sections.catalog.tabs.projections'), icon: mdiEarth, color: tabColor(catalogEdit.keyHasDiff('projections').value, projectionsValid.value) },
-        { key: 'privateVocabulary', title: t('sections.catalog.tabs.privateVocabulary'), icon: mdiBookAlphabet, color: tabColor(catalogEdit.keyHasDiff('privateVocabulary').value, privateVocabularyValid.value) }
+        { key: 'topics', title: t('sections.catalog.tabs.topics'), icon: mdiTagMultiple, color: tabColor(catalogEdit.keyHasDiff('topics'), topicsValid.value) },
+        { key: 'datasetsMetadata', title: t('sections.catalog.tabs.datasetsMetadata'), icon: mdiFileDocumentEdit, color: tabColor(catalogEdit.keyHasDiff('datasetsMetadata'), datasetsMetadataValid.value) },
+        { key: 'licenses', title: t('sections.catalog.tabs.licenses'), icon: mdiCertificate, color: tabColor(catalogEdit.keyHasDiff('licenses'), licensesValid.value) },
+        { key: 'projections', title: t('sections.catalog.tabs.projections'), icon: mdiEarth, color: tabColor(catalogEdit.keyHasDiff('projections'), projectionsValid.value) },
+        { key: 'privateVocabulary', title: t('sections.catalog.tabs.privateVocabulary'), icon: mdiBookAlphabet, color: tabColor(catalogEdit.keyHasDiff('privateVocabulary'), privateVocabularyValid.value) }
       ]
     }
   }

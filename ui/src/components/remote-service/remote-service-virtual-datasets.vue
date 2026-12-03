@@ -4,11 +4,11 @@
       <p>{{ $t('message') }}</p>
       <v-slider
         v-model="remoteService.virtualDatasets.storageRatio"
-        type="number"
         :step="0.01"
         :min="0"
         :max="1"
         :label="t('storageRatio', {percent: Math.round((remoteService.virtualDatasets.storageRatio ?? 0) * 100)})"
+        type="number"
         style="max-width:700px;"
         direction="vertical"
       />

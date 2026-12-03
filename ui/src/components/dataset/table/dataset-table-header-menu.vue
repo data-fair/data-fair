@@ -23,8 +23,8 @@
         class="pa-0 dataset-table-header-actions"
       >
         <slot
-          name="prepend-items"
           :hide="() => {showMenu = false}"
+          name="prepend-items"
         />
 
         <!-- show help -->
@@ -302,9 +302,9 @@
                     <template #prepend>
                       <v-icon
                         v-if="equals.includes(value)"
-                        color="primary"
                         :icon="mdiCheckboxMarked"
                         :size="enumDense ? 'small' : undefined"
+                        color="primary"
                       />
                       <v-icon
                         v-else
@@ -384,9 +384,9 @@
                     <template #prepend>
                       <v-icon
                         v-if="nEquals.includes(value)"
-                        color="primary"
                         :icon="mdiCheckboxMarked"
                         :size="enumDense ? 'small' : undefined"
+                        color="primary"
                       />
                       <v-icon
                         v-else
@@ -435,12 +435,12 @@
               >
                 <template #append>
                   <v-btn
-                    class="mr-1"
-                    density="comfortable"
                     :disabled="!canApply(startsWith, 'starts')"
-                    color="primary"
                     :title="t('applyFilter')"
                     :icon="mdiCheck"
+                    class="mr-1"
+                    density="comfortable"
+                    color="primary"
                     @click="canApply(startsWith, 'starts') && emitNewFilter(startsWith)"
                   />
                 </template>
@@ -465,12 +465,12 @@
               >
                 <template #append>
                   <v-btn
-                    class="mr-1"
-                    density="comfortable"
                     :disabled="!canApply(contains, 'contains')"
-                    color="primary"
                     :title="t('applyFilter')"
                     :icon="mdiCheck"
+                    class="mr-1"
+                    density="comfortable"
+                    color="primary"
                     @click="canApply(contains, 'contains') && emitNewFilter(contains)"
                   />
                 </template>
@@ -661,30 +661,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  hide: Masquer cette colonne
-  sortAsc: Tri ascendant
-  sortDesc: Tri descendant
-  addFilter: Ajouter un filtre
-  applyFilter: Appliquer le filtre
-  fixLeft: "Fixer la colonne à gauche"
-  showHelp: "Description"
-  timesInZone: "Les horodatages sont affichés dans le fuseau horaire de la donnée : {zone}."
-  searchFilter: Recherche texte libre
-  eqFilter: Égal à une valeur
-  neqFilter: Différent d'une valeur
-  inFilter: Parmi des valeurs
-  ninFilter: À l'exclusion des valeurs
-  gteFilter: Supérieur ou égal à
-  lteFilter: Inférieur ou égal à
-  existsFilter: Est défini
-  nexistsFilter: N'est pas défini
-  startsFilter: Commence par les caractères
-  containsFilter: Contient les caractères
-  eqLabel: égal à
-  orEqLabel: ou égal à
-  neqLabel: différent de
-  andNeqLabel: et différent de
 en:
   hide: Hide this column
   sortAsc: Ascending sort
@@ -709,6 +685,30 @@ en:
   orEqLabel: or equal to
   neqLabel: different from
   andNeqLabel: and different from
+fr:
+  hide: Masquer cette colonne
+  sortAsc: Tri ascendant
+  sortDesc: Tri descendant
+  addFilter: Ajouter un filtre
+  applyFilter: Appliquer le filtre
+  fixLeft: "Fixer la colonne à gauche"
+  showHelp: "Description"
+  timesInZone: "Les horodatages sont affichés dans le fuseau horaire de la donnée : {zone}."
+  searchFilter: Recherche texte libre
+  eqFilter: Égal à une valeur
+  neqFilter: Différent d'une valeur
+  inFilter: Parmi des valeurs
+  ninFilter: À l'exclusion des valeurs
+  gteFilter: Supérieur ou égal à
+  lteFilter: Inférieur ou égal à
+  existsFilter: Est défini
+  nexistsFilter: N'est pas défini
+  startsFilter: Commence par les caractères
+  containsFilter: Contient les caractères
+  eqLabel: égal à
+  orEqLabel: ou égal à
+  neqLabel: différent de
+  andNeqLabel: et différent de
 </i18n>
 
 <script setup lang="ts">

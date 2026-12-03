@@ -143,7 +143,11 @@ export const queryNextResourceTask = async (_type?: string, _id?: string) => {
         delete resource._locks
         delete resource._lockId
         // if there is something to be done in the draft mode of the dataset, it is prioritary
-        if (type === 'datasets' && resource.draft && resource.draft.status !== 'finalized' && (resource.draft.status !== 'error' || task.name === 'errorRetry')) {
+        // a failed draft is only processed by the retry of the draft itself: errorRetry also matches the
+        // published dataset whose own retry is due (noActiveDraftFilter lets a failed draft through), and
+        // retrying the draft in its place re-ran the draft without ever consuming that retry, endlessly
+        const draftRetryDue = task.name === 'errorRetry' && !!resource.draft?.errorRetry && resource.draft.errorRetry < new Date().toISOString()
+        if (type === 'datasets' && resource.draft && resource.draft.status !== 'finalized' && (resource.draft.status !== 'error' || draftRetryDue)) {
           if (resource.draft.draftReason) {
             mergeDraft(resource)
           } else {
