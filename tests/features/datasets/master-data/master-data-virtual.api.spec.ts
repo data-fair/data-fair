@@ -65,9 +65,9 @@ test.describe('master data - virtual datasets on the master data of another acco
     assert.equal(limits.indexed_bytes.consumption, size + Math.round(size / 2))
     assert.equal(limits.nb_datasets.consumption, 2)
 
-    // removing the partner from the free share bills its virtual dataset
+    // removing the organization from the free share bills its virtual dataset
     const billedPartnerVirtual = await doAndWaitForFinalize(org2, partnerVirtual.id, () =>
-      org1.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true } } }))
+      testSuperadmin.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [] } } }))
     assert.equal(billedPartnerVirtual.storage.indexed.size, size)
   })
 
@@ -95,11 +95,36 @@ test.describe('master data - virtual datasets on the master data of another acco
       (err: any) => err.status === 400)
   })
 
-  test('the free share accepts any organization, whatever the owner', async () => {
+  test('the free share and the visibility to all are set by a superadmin only, with any organization', async () => {
     const freeOrgs = [{ id: 'test_datafair_org4', name: 'Test Org 4' }]
     await testUser1.put('/api/v1/datasets/user-master', { isRest: true, title: 'user master', schema: [{ key: 'str1', type: 'string' }] })
-    await testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs } } })
-    assert.deepEqual((await testUser1.get('/api/v1/datasets/user-master')).data.masterData.virtualDatasets.freeOrgs, freeOrgs)
+    const masterData = async () => (await testUser1.get('/api/v1/datasets/user-master')).data.masterData
+    await assert.rejects(testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs } } }), (err: any) => err.status === 403)
+    await assert.rejects(testUser1.patch('/api/v1/datasets/user-master', { masterData: { visibleToAll: true } }), (err: any) => err.status === 403)
+    await assert.rejects(testUser1.post('/api/v1/datasets', { isRest: true, title: 'other', masterData: { visibleToAll: true } }), (err: any) => err.status === 403)
+
+    await testSuperadmin.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs }, visibleToAll: true } })
+    // the owner's form leaves them out: they keep their value
+    await testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true }, standardSchema: { active: true } } })
+    assert.deepEqual(await masterData(), { virtualDatasets: { active: true, freeOrgs }, standardSchema: { active: true }, visibleToAll: true })
+    // and sending them unchanged is accepted
+    await testUser1.patch('/api/v1/datasets/user-master', { masterData: await masterData() })
+  })
+
+  test('the selectors list the master data of the account, of the organizations it is shared with, or visible to all', async () => {
+    await initMaster({ virtualDatasets: { active: true } }, 'own-master', org2)
+    await initMaster({ virtualDatasets: { active: true }, shareOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] }, 'shared-master')
+    await initMaster({ virtualDatasets: { active: true } }, 'other-master')
+    const ids = async (ax: any) => (await ax.get('/api/v1/datasets', { params: { masterData: 'virtualDatasets', select: 'id' } })).data.results.map((d: any) => d.id).sort()
+    assert.deepEqual(await ids(org2), ['own-master', 'shared-master'])
+    assert.deepEqual(await ids(user2), [])
+
+    await testSuperadmin.patch('/api/v1/datasets/other-master', { masterData: { virtualDatasets: { active: true }, visibleToAll: true } })
+    assert.deepEqual(await ids(org2), ['other-master', 'own-master', 'shared-master'])
+    assert.deepEqual(await ids(user2), ['other-master'])
+
+    // the list only narrows what can be read: a dataset outside of it can still be used, and is billed
+    assert.equal((await createVirtual(user2, ['shared-master'])).storage.indexed.size, (await org1.get('/api/v1/datasets/shared-master')).data.storage.indexed.size)
   })
 
   test('the box and the free share are read on the first dataset of another account on the path', async () => {
@@ -110,9 +135,10 @@ test.describe('master data - virtual datasets on the master data of another acco
       title: 'entry',
       virtual: { children: ['physical'], filters: [{ key: 'str1', values: ['LINE1', 'LINE2'] }] },
       schema: [{ key: 'str1' }],
-      masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] } }
+      masterData: { virtualDatasets: { active: true } }
     })).data
     await waitForFinalize(org1, entry.id)
+    await testSuperadmin.patch(`/api/v1/datasets/${entry.id}`, { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] } } })
     await org1.put(`/api/v1/datasets/${entry.id}/permissions`, [{ classes: ['read', 'list'] }])
     const physicalSize = (await org1.get('/api/v1/datasets/physical')).data.storage.indexed.size
 
@@ -156,7 +182,7 @@ test.describe('master data - virtual datasets on the master data of another acco
     await initMaster({ virtualDatasets: { active: true } }, 'virtual-source')
     await initMaster({ standardSchema: { active: true } }, 'standard-source')
     await initMaster({}, 'neither')
-    const ids = async (masterData: string) => (await user2.get('/api/v1/datasets', { params: { masterData, select: 'id' } })).data.results.map((d: any) => d.id).sort()
+    const ids = async (masterData: string) => (await org1.get('/api/v1/datasets', { params: { masterData, select: 'id' } })).data.results.map((d: any) => d.id).sort()
     assert.deepEqual(await ids('virtualDatasets'), ['virtual-source'])
     assert.deepEqual(await ids('standardSchema'), ['standard-source'])
     await assert.rejects(user2.get('/api/v1/datasets', { params: { masterData: 'other' } }), (err: any) => err.status === 400)

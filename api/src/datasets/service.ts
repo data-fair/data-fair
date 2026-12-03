@@ -106,6 +106,14 @@ export const findDatasets = async (db: Db, locale: string, publicationSite: any,
     const features = reqQuery.masterData.split(',').filter(f => f === 'virtualDatasets' || f === 'standardSchema')
     if (!features.length) throw httpError(400, 'masterData accepts virtualDatasets or standardSchema')
     extraFilters.push({ $or: features.map(f => ({ [`masterData.${f}.active`]: true })) })
+    // listed to the owner and the organizations it is shared with, or to all once a superadmin allows it
+    const account = sessionState.account
+    const visibility: any[] = [{ 'masterData.visibleToAll': true }]
+    if (account) {
+      visibility.push({ 'owner.type': account.type, 'owner.id': account.id })
+      if (account.type === 'organization') visibility.push({ 'masterData.shareOrgs.id': account.id })
+    }
+    extraFilters.push({ $or: visibility })
   }
 
   if (reqQuery.file === 'true') extraFilters.push({ file: { $exists: true } })

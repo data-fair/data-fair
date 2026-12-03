@@ -261,6 +261,7 @@
 		},
 		"masterData": {
 			"inputRequired": "la propriété en entrée {{{property}}} est obligatoire",
+			"superadminOnly": "seul un superadmin peut modifier {{{property}}}",
 			"unknownBulkSearch": "Recherche en masse \"{{{id}}}\" inconnue",
 			"unknownSingleSearch": "Recherche unitaire \"{{{id}}}\" inconnue"
 		},

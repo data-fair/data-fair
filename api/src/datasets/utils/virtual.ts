@@ -61,6 +61,22 @@ type VirtualDatasetsSettings = { active?: boolean, freeOrgs?: FreeOrg[] } | unde
 
 const freeOrgIds = (settings: VirtualDatasetsSettings) => (settings?.freeOrgs ?? []).map(o => o.id).sort().join(',')
 
+// the free share and visibleToAll decide what other accounts are billed and see: superadmin only.
+// Left out of the body of another user (the form hides them), they keep their stored value
+export const keepSuperadminMasterData = (adminMode: boolean, masterData: any, previous: any) => {
+  if (adminMode || !masterData) return
+  if (masterData.virtualDatasets?.freeOrgs === undefined) {
+    if (previous?.virtualDatasets?.freeOrgs) masterData.virtualDatasets = { ...masterData.virtualDatasets, freeOrgs: previous.virtualDatasets.freeOrgs }
+  } else if (freeOrgIds(masterData.virtualDatasets) !== freeOrgIds(previous?.virtualDatasets)) {
+    throw i18nHttpError(403, 'errors.masterData.superadminOnly', { property: 'virtualDatasets.freeOrgs' })
+  }
+  if (masterData.visibleToAll === undefined) {
+    if (previous?.visibleToAll) masterData.visibleToAll = previous.visibleToAll
+  } else if (!!masterData.visibleToAll !== !!previous?.visibleToAll) {
+    throw i18nHttpError(403, 'errors.masterData.superadminOnly', { property: 'visibleToAll' })
+  }
+}
+
 export const virtualDatasetsSettingsChanged = (before: VirtualDatasetsSettings, after: VirtualDatasetsSettings) =>
   !!before?.active !== !!after?.active || freeOrgIds(before) !== freeOrgIds(after)
 

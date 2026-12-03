@@ -102,7 +102,7 @@ test.describe('personal information storage cleanup', () => {
     // a master data dataset: its shares are mirrored in the privateAccess of a remote service
     await u1Org.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'code', type: 'string' }], masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }] } })
     const orgs = [{ id: 'test_datafair_org2', name: 'Test Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }]
-    await u1Org.patch('/api/v1/datasets/' + id, { masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }], virtualDatasets: { active: true, freeOrgs: orgs }, shareOrgs: orgs } })
+    await superadmin.patch('/api/v1/datasets/' + id, { masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }], virtualDatasets: { active: true, freeOrgs: orgs }, shareOrgs: orgs } })
     // identity webhooks do not bump updatedAt, the memoized dataset must be dropped to read the change
     const masterData = async () => {
       await clearDatasetCache()

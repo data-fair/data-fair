@@ -94,6 +94,7 @@ const createDatasetRoute = async (req: DfRequest, res: Response) => {
     res.setMaxListeners(100)
 
     debugCreateDataset('call createDataset')
+    virtualDatasetsUtils.keepSuperadminMasterData(!!sessionState.user?.adminMode, body.masterData, undefined)
     const dataset = await createDataset(db, es, locale, sessionState, owner, body, files, draft, onClose)
 
     if (dataset.isRest && dataset.status === 'finalized') {
@@ -213,6 +214,7 @@ const updateDatasetRoute = async (req: DfRequest, res: Response) => {
     if (!canBreak && draftValidationMode === 'always') throw httpError(403, 'draft mode "always" is not permitted')
 
     const previousVirtualDatasets = dataset.masterData?.virtualDatasets
+    virtualDatasetsUtils.keepSuperadminMasterData(!!sessionState.user?.adminMode, patch.masterData, dataset.masterData)
     const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale, draftValidationMode, files)
       .catch(err => {
         if (err.code !== 11000) throw err

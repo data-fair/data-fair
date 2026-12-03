@@ -255,6 +255,7 @@ export const registerMetadataRoutes = (router: Router) => {
       // to diff it below
       const previousSchema = dataset.schema
       const previousVirtualDatasets = dataset.masterData?.virtualDatasets
+      virtualDatasetsUtils.keepSuperadminMasterData(!!sessionState.user?.adminMode, patch.masterData, dataset.masterData)
       const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale)
 
       if (!isEmpty) {

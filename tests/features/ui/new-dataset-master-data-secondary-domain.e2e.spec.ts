@@ -13,8 +13,8 @@ test.describe('new-dataset wizard — virtual dataset from master-data on a seco
 
   test('initializes virtual dataset schema from a master-data child of the main domain', async ({ page, goToWithAuth }) => {
     // 1) main-domain master-data dataset, owned by another org (test_datafair_org3), opened to
-    //    virtual datasets and readable by everyone: the selector lists it with
-    //    /api/v1/datasets?masterData=virtualDatasets. This mirrors the production scenario: a
+    //    virtual datasets, visible to all accounts and readable by everyone: the selector lists it
+    //    with /api/v1/datasets?masterData=virtualDatasets. This mirrors the production scenario: a
     //    master-data published as a cross-domain reference for other organizations.
     const axOtherOrg = await axiosAuth('test_datafair_user2@test.com', 'test_datafair_org3')
     await axOtherOrg.put('/api/v1/datasets/master-products', {
@@ -31,6 +31,8 @@ test.describe('new-dataset wizard — virtual dataset from master-data on a seco
     // grant public read+list so test_datafair_org1 can find it via the bulk listing
     // used by the new-dataset wizard's "fill schema from children" flow
     await axOtherOrg.put('/api/v1/datasets/master-products/permissions', [{ classes: ['read', 'list'] }])
+    const axSuperadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
+    await axSuperadmin.patch('/api/v1/datasets/master-products', { masterData: { virtualDatasets: { active: true }, visibleToAll: true } })
     // populate the master-data with at least one row so it gets finalized
     // (queryable=true filters on finalizedAt, used by dataset-select.vue)
     await axOtherOrg.post('/api/v1/datasets/master-products/_bulk_lines', [

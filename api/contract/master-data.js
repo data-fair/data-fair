@@ -347,6 +347,16 @@ Exemple : ma_colonne,-ma_colonne2`
           'x-i18n-title': { fr: 'Initialisation de jeux éditables' }
         }
       }
+    },
+    visibleToAll: {
+      type: 'boolean',
+      title: 'Visible to all accounts',
+      'x-i18n-title': { fr: 'Visible par tous les comptes' },
+      description: 'List this dataset in the virtual datasets and editable datasets initialization selectors of every account, not only of the owner and the organizations it is shared with. Read permissions still apply.',
+      'x-i18n-description': { fr: 'Lister ce jeu de données dans les sélecteurs de jeux virtuels et d\'initialisation de jeux éditables de tous les comptes, pas seulement du propriétaire et des organisations avec qui il est partagé. Les permissions de lecture s\'appliquent toujours.' },
+      layout: {
+        if: { type: 'js-eval', expr: 'context.adminMode && (parent.data?.virtualDatasets?.active || parent.data?.standardSchema?.active)', pure: false }
+      }
     }
   }
 }
