@@ -127,6 +127,8 @@ export function e2eRunRecord (opts: { pages: E2ePage[], metrics: E2eMetrics, nod
   const queuedPeak = Math.max(0, ...pools.map(p => p.queued))
   const errors: Record<string, number> = {}
   for (const p of pages) if (p.error) errors[p.error] = (errors[p.error] ?? 0) + 1
+  // failed polls leave the heap and breaker columns empty: say so rather than show zeros
+  if (node.pollErrors) errors['sampler poll errors'] = node.pollErrors
   const note = Object.entries(errors).map(([e, n]) => `${e} x${n}`).join(', ')
   return {
     outcome: e2eOutcome(pages, opts.coordDead, opts.dfAlive),

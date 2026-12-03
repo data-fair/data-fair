@@ -74,12 +74,13 @@ test('summarize: samples count and largest gap', () => {
   assert.equal(s.maxGapMs, 340)
 })
 
+// the breaker names of ES 7.17 and 8.x node stats (`in_flight_requests`, not `inflight_requests`)
 test('sampler: a missing breaker key is an error sample, not a zero', async () => {
   const node = (id: string, breakers: Record<string, unknown>) => ({ nodes: { [id]: { jvm: { mem: { heap_used_in_bytes: 5 }, gc: { collectors: { young: { collection_count: 1 }, old: { collection_count: 0 } } } }, breakers } } })
   const b = { estimated_size_in_bytes: 7, tripped: 0 }
   const server = createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify(req.url?.includes('/n/') ? node('n', { request: b, parent: b, inflight_requests: b }) : node('n2', { request: b, parent: b })))
+    res.end(JSON.stringify(req.url?.includes('/n/') ? node('n', { request: b, parent: b, in_flight_requests: b }) : node('n2', { request: b, parent: b })))
   })
   await new Promise<void>(resolve => server.listen(0, resolve))
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
@@ -92,7 +93,7 @@ test('sampler: a missing breaker key is an error sample, not a zero', async () =
     await new Promise(resolve => setTimeout(resolve, 60))
     const badSamples = await bad.stop()
     assert.ok(badSamples.length > 0)
-    assert.ok(badSamples.every(s => 'error' in s && /inflight_requests/.test(s.error)))
+    assert.ok(badSamples.every(s => 'error' in s && /in_flight_requests/.test(s.error)))
   } finally {
     server.closeAllConnections()
     server.close()

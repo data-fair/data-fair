@@ -53,7 +53,7 @@ async function poll (base: string, coordId: string, t: number): Promise<LiveSamp
   const node = res.nodes[coordId]
   const breakers = node.breakers as Record<string, { estimated_size_in_bytes: number, tripped: number }>
   // a renamed breaker must fail loudly, not read as 0
-  for (const key of ['request', 'parent', 'inflight_requests']) {
+  for (const key of ['request', 'parent', 'in_flight_requests']) {
     if (!breakers[key]) throw new Error(`breaker ${key} missing from the node stats`)
   }
   const gc = node.jvm.gc.collectors
@@ -61,7 +61,7 @@ async function poll (base: string, coordId: string, t: number): Promise<LiveSamp
     t,
     heapUsed: node.jvm.mem.heap_used_in_bytes,
     request: breakers.request.estimated_size_in_bytes,
-    inflight: breakers.inflight_requests.estimated_size_in_bytes,
+    inflight: breakers.in_flight_requests.estimated_size_in_bytes,
     parent: breakers.parent.estimated_size_in_bytes,
     tripped: Object.values(breakers).reduce((sum, b) => sum + b.tripped, 0),
     youngGc: gc.young.collection_count,

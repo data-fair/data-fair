@@ -140,6 +140,11 @@ test('e2eRunRecord summarizes the pages, the pool, the chunks, the node and k be
   assert.equal(r.note, 'ECONNRESET x1')
 })
 
+test('e2eRunRecord notes the failed polls of the sampler', () => {
+  const r = e2eRunRecord({ pages: [ok], metrics: metrics(1, 0), node: { ...node, pollErrors: 3 }, coordCpuMs: 0, coordDead: false, dfAlive: true, chunkBytes: 16 * MB })
+  assert.equal(r.note, 'sampler poll errors x3')
+})
+
 test('e2eRunRecord gives no k once requests queue', () => {
   assert.equal(e2eRunRecord({ pages: [ok], metrics: metrics(18, 4), node, coordCpuMs: 0, coordDead: false, dfAlive: true, chunkBytes: 16 * MB }).k, undefined)
 })
