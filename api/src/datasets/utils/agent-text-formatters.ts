@@ -87,6 +87,16 @@ function isPlatformColumn (col: any): boolean {
   return !!col?.['x-calculated'] && typeof col.key === 'string' && col.key.startsWith('_') && !col['x-extension']
 }
 
+// a dataset documented column by column (115 columns, several sentences each) gave a 60 KB table
+const COLUMN_DESCRIPTION_MAX = 160
+
+/** A text on one markdown table cell: whitespace collapsed, pipes escaped, cut after max characters. */
+function tableCell (text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  const cut = flat.length > max ? flat.slice(0, max).trimEnd() + '…' : flat
+  return cut.replace(/\|/g, '\\|')
+}
+
 const SCHEMA_TABLE_HEADER = ['| Key | Type | Title | Notes |', '|-----|------|-------|-------|']
 
 /**
@@ -113,7 +123,7 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
     ?.filter((col: any) => !['_i', '_id', '_rand'].includes(col.key))
     .map((col: any) => {
       const notes: string[] = []
-      if (col.description) notes.push(col.description)
+      if (col.description) notes.push(tableCell(col.description, COLUMN_DESCRIPTION_MAX))
       // _geopoint/_geocorners are stored lat,lon — warn that geo_distance/bbox filters use the reverse order
       if (col.key === '_geopoint' || col.key === '_geocorners') notes.push('⚠️ geo_distance/bbox filters use the REVERSE order (lon,lat)')
       if (col['x-concept']?.title) notes.push(`concept: ${col['x-concept'].title}`)
