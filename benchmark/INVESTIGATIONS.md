@@ -1259,16 +1259,19 @@ node died), pages served out of all pages of the 3 runs, median latency of the s
   died at x64 on 25 KB rows and at x128 on 6 KB rows.
 - The bytes budget acted at every level where data-fair would otherwise hold more than 4 GB of
   pages (about 16 pages of 250 MB): no data-fair process ran out of memory (process peak about 4.9 GB
-  RSS for a 4 GB budget).
+  RSS for a 4 GB budget, observed during the run, not in the raw results).
 - Below the cap, 18 costs little latency against 256 (6 KB x64: 27.0 s against 24.4 s).
 - Past the cap, on 25 KB rows, nothing is served at all at x64 and x128: every page either waits
   past the 45 s search timeout (504) or is refused by the budget (503). The connections go to all
   the pages in progress in turn, a page of 15 chunks waits 15 times, so they all finish late together
   instead of some finishing in time. At x32 half the pages are served.
-- `k`, from the `request` breaker at levels where nothing queued: about 1.5 per request in progress on
-  25 KB rows (1.5 at x16, 1.0 at x32), 0.5 to 0.8 on 6 KB rows (whose chunks are about 12 MB). The heap
-  estimate is noisier (GC timing, as in §17) and in the same range. The OOM boundaries agree: 32
-  requests of about 16.7 MB held on a 1 GB heap, 64 did not. `k = 2` in the model is conservative.
+- `k`, from the `request` breaker, per 16 MiB of chunk: about 1.5 on 25 KB rows, at x16 with 256
+  connections, the only 25 KB level where nothing queued and nothing was shed; 0.5 to 0.8 on 6 KB rows
+  at x16 to x64 (their chunks are about 12 MB, so about 0.7 to 1.1 per actual chunk). The heap estimate
+  is noisier (GC timing, as in §17) and in the same range. The OOM boundaries agree: 32 requests of
+  about 16.7 MB held on a 1 GB heap, 64 did not. But at the tested cap (18, from `k = 2`) the
+  coordinating heap still peaked at 947 MB, 92 % of the heap: a larger cap derived from `k = 1.5` was
+  not run.
 
 **Overhead of chunking.** The same pages read by this branch and by data-fair at its base commit
 (one request per page), connections 256, 5 runs, medians (lag: max):
@@ -1282,12 +1285,13 @@ node died), pages served out of all pages of the 3 runs, median latency of the s
 | 25 KB, size=10000, xlsx, x1 | 9.7 → 11.1 s (+15 %) | +31 % | −58 % | 11 → 17 ms |
 
 Chunking costs nothing on json and saves most of the coordinating node's CPU. The one cost is xlsx
-(+31 % data-fair CPU, the hit scan of each raw chunk on the main thread), without a visible event-loop
-lag. xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
+(+31 % data-fair CPU, the hit scan of each raw chunk on the main thread), with a small event-loop lag
+increase (11 to 17 ms). xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
 budget does not count (it counts the ES bytes, not the workbook).
 
 **Conclusion.** Chunks plus the connection cap keep the coordinating node alive past its capacity;
-the bytes budget keeps data-fair alive. `k` measured at about 1.5 on 25 KB rows, below the assumed 2.
+the bytes budget keeps data-fair alive. `k` measured at about 1.5 on 25 KB rows, below the assumed 2;
+the cap from `k = 2` already brings the heap to 92 %, so keep `k = 2` until a cap from 1.5 is run.
 Two points remain open: past the cap, large pages fail all together (goodput falls to 0 at x64 on
 25 KB rows), which a fairer order (a page keeps its turn between chunks, or a bound on the pages
 admitted per process) could change; and the memory of the buffered formats (xlsx, ods) is outside
@@ -1295,6 +1299,10 @@ the budget.
 
 **Caveats.** 1 GB coordinating heap, a single data-fair process, synthetic rows, one shard, 4 GB data
 node heap (the base commit's x8 data-node death depends on it), every client reading the same page.
+The `OOM` cells were classified at run time from the container's state and logs; the raw results do
+not carry that evidence (the harness now writes it in the run's note). The 4.6 and 4.9 GB process
+figures were read by hand. Cells of runs invalidated by harness faults (a process ping that reported
+ES, the old logs of a restarted data node) and two one-level probes were removed from the raw results.
 The `data-fair <commit>` heading of each section in the raw results is the harness checkout; the
 label names the process (base: the branch's base commit).
 
