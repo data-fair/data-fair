@@ -309,7 +309,8 @@ export async function runE2eLadder (opts: LadderOptions): Promise<E2eCell[]> {
       const coord = await containerEvidence(opts.coordContainer)
       const coordDead = !coord.running || coord.oomKilled || coord.oomInLogs
       const data = await containerEvidence(opts.dataContainer)
-      const dataDead = !data.running || data.oomKilled || data.oomInLogs
+      // not its logs: they outlive a `docker start`, and ES exits on an OutOfMemoryError
+      const dataDead = !data.running || data.oomKilled
       const dfAlive = await processAlive(opts.apiBase)
       const after = dfAlive ? await scrapeMetrics(opts.observerUrl) : before
       const cpuAfter = coordDead ? cpuBefore : await coordCpuMillis(opts.esUrl, coordId)
