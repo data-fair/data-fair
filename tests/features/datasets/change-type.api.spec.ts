@@ -129,12 +129,8 @@ test.describe('datasets - change type', () => {
     const file = await sendDataset('datasets/dataset1.csv', ax)
     await ax.patch(`/api/v1/datasets/${file.id}`, { description: 'kept description' })
     const app = (await ax.post('/api/v1/applications', { url: mockAppUrl('monapp1') })).data
+    // an application using the dataset does not block the change
     await ax.put(`/api/v1/applications/${app.id}/config`, { datasets: [{ href: file.href, id: file.id }] })
-
-    const dryRun = (await ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'metaOnly' }, { params: { dryRun: true } })).data
-    assert.deepEqual(dryRun.applications.map((a: any) => a.id), [app.id])
-    assert.equal(dryRun.blocking, false)
-    assert.equal((await ax.get(`/api/v1/datasets/${file.id}`)).data.isMetaOnly, undefined)
 
     const meta = (await ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'metaOnly' })).data
     assert.equal(meta.isMetaOnly, true)
@@ -164,12 +160,9 @@ test.describe('datasets - change type', () => {
     const file = await sendDataset('datasets/dataset1.csv', ax)
     const virtual = (await ax.post('/api/v1/datasets', { isVirtual: true, title: 'parent', virtual: { children: [file.id] } })).data
 
-    const dryRun = (await ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'metaOnly' }, { params: { dryRun: true } })).data
-    assert.deepEqual(dryRun.virtualParents.map((d: any) => d.id), [virtual.id])
-    assert.equal(dryRun.blocking, true)
     await assert.rejects(ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'metaOnly' }), { status: 409 })
 
-    const toRest = (await ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'rest' }, { params: { dryRun: true } })).data
-    assert.equal(toRest.blocking, false)
+    await ax.delete(`/api/v1/datasets/${virtual.id}`)
+    assert.equal((await ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'metaOnly' })).data.isMetaOnly, true)
   })
 })

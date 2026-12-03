@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { permissionClassesPicker, isDatasetOperationApplicable, datasetOperationGrantedBy, permissionsForDatasetContext, datasetTypeTargets, type DatasetContext } from '../../../shared/permissions/operations.ts'
+import { permissionClassesPicker, isDatasetOperationApplicable, datasetOperationGrantedBy, permissionsForDatasetContext, datasetTypeTargets, datasetTypeChangeRefusal, type DatasetContext } from '../../../shared/permissions/operations.ts'
 
 const ctx = (over: Partial<DatasetContext>): DatasetContext => ({
   isRest: false,
@@ -115,5 +115,22 @@ test.describe('shared permission operations / dataset type change', () => {
     assert.deepEqual(datasetTypeTargets(ctx({ isFile: true })), ['rest', 'metaOnly'])
     assert.deepEqual(datasetTypeTargets(ctx({ isRest: true })), ['metaOnly'])
     assert.deepEqual(datasetTypeTargets(ctx({ isVirtual: true })), [])
+  })
+
+  test('why a dataset cannot change type', () => {
+    const none = { fragments: 0, virtualParents: 0, masterDataConsumers: 0 }
+    const file: any = { status: 'finalized', schema: [{ key: 'a' }] }
+    assert.equal(datasetTypeChangeRefusal(file, 'rest', none), null)
+    assert.equal(datasetTypeChangeRefusal(file, 'file', none), 'unsupported')
+    assert.equal(datasetTypeChangeRefusal({ ...file, isVirtual: true }, 'rest', none), 'unsupported')
+    assert.equal(datasetTypeChangeRefusal({ ...file, status: 'indexed' }, 'rest', none), 'notFinalized')
+    assert.equal(datasetTypeChangeRefusal({ ...file, draft: { status: 'loaded' } }, 'rest', none), 'notFinalized')
+    assert.equal(datasetTypeChangeRefusal({ ...file, integrity: { active: true } }, 'metaOnly', none), 'integrity')
+    assert.equal(datasetTypeChangeRefusal({ ...file, schema: [{ key: 'a', 'x-refersTo': 'http://schema.org/DigitalDocument' }] }, 'rest', none), 'attachments')
+    assert.equal(datasetTypeChangeRefusal(file, 'metaOnly', { ...none, virtualParents: 1 }), 'dependents')
+    assert.equal(datasetTypeChangeRefusal(file, 'rest', { ...none, virtualParents: 1 }), null)
+    // a metadata-only dataset has no status and can change unless it is the parent of fragments
+    assert.equal(datasetTypeChangeRefusal({ isMetaOnly: true } as any, 'rest', none), null)
+    assert.equal(datasetTypeChangeRefusal({ isMetaOnly: true } as any, 'file', { ...none, fragments: 2 }), 'hasFragments')
   })
 })

@@ -636,6 +636,7 @@
       v-if="canChangeType"
       v-model="showChangeTypeDialog"
       :dataset="dataset"
+      :nb-fragments="nbFragments"
       @changed="store.datasetFetch.refresh()"
     />
 

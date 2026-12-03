@@ -587,23 +587,11 @@ export const changeDatasetOwner = async (ctx: { sessionState: SessionStateAuthen
 // the fields that only describe data: a dataset going back to metadata only loses them all
 const dataFields = ['isRest', 'rest', 'file', 'originalFile', 'loaded', 'status', 'finalizedAt', 'errorStatus', 'errorRetry', 'dataUpdatedAt', 'dataUpdatedBy', 'primaryKey', 'count', 'bbox', 'timePeriod', 'timeZone', 'projection', 'constraints', 'extensions', 'masterData', 'exports', 'hasFiles', 'attachmentsAsImage', 'analysis', 'previews', 'readApiKey', 'esWarning', 'nonBlockingValidation', '_esLineBytes', '_indexShape', '_esCopyToSearch', '_esIgnoredKeywordFields']
 
-/**
- * What a change of type would break or lose, for the dry run and the preconditions of the route.
- * `blocking` lists the dependents that make the conversion impossible.
- */
-export const typeChangeDependents = async (datasetFull: any, target: DatasetType) => {
-  const virtualParents = await mongo.datasets
-    .find({ 'virtual.children': datasetFull.id, ...notShelved }, { projection: { id: 1, slug: 1, title: 1, _id: 0 } })
-    .toArray()
-  const applications = await mongo.applications
-    .find({ 'configuration.datasets.id': datasetFull.id, ...notShelved }, { projection: { id: 1, slug: 1, title: 1, _id: 0 } })
-    .toArray()
-  const masterDataConsumers = await mongo.datasets
-    .find({ 'extensions.remoteService': 'dataset:' + datasetFull.id, ...notShelved }, { projection: { id: 1, slug: 1, title: 1, _id: 0 } })
-    .toArray()
-  const blocking = target === 'metaOnly' && (virtualParents.length > 0 || masterDataConsumers.length > 0)
-  return { virtualParents, applications, masterDataConsumers, blocking }
-}
+/** The datasets that use this dataset's data: a change of type towards metadata only is refused while they exist. */
+export const typeChangeDependents = async (datasetId: string) => ({
+  virtualParents: await mongo.datasets.countDocuments({ 'virtual.children': datasetId, ...notShelved }),
+  masterDataConsumers: await mongo.datasets.countDocuments({ 'extensions.remoteService': 'dataset:' + datasetId, ...notShelved })
+})
 
 /**
  * Change the type of a dataset in place. Towards file or REST, the document goes back to `created`, as

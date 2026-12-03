@@ -366,6 +366,30 @@ export const datasetTypeTargets = (c: DatasetContext): DatasetType[] => {
 
 export const datasetTypeOf = (c: DatasetContext): DatasetType | null => c.isMetaOnly ? 'metaOnly' : c.isFile ? 'file' : c.isRest ? 'rest' : null
 
+export type DatasetTypeChangeRefusal = 'unsupported' | 'notFinalized' | 'integrity' | 'attachments' | 'hasFragments' | 'dependents'
+
+/**
+ * Why a dataset cannot change into `target` (null when it can), shared by the API and the dialog.
+ * `related` counts what only a query can find: its fragments, and the virtual parents and master-data
+ * consumers that use its data.
+ */
+export const datasetTypeChangeRefusal = (ds: Dataset, target: DatasetType, related: { fragments: number, virtualParents: number, masterDataConsumers: number }): DatasetTypeChangeRefusal | null => {
+  const anyDs = ds as any
+  const ctx = datasetContext(ds)
+  if (!datasetTypeTargets(ctx).includes(target)) return 'unsupported'
+  if (!ctx.isMetaOnly) {
+    if (anyDs.status !== 'finalized' || anyDs.draft || anyDs.draftReason) return 'notFinalized'
+    // the integrity chains of file and REST datasets do not carry over to another type
+    if (anyDs.integrity?.active) return 'integrity'
+  }
+  // line attachments of a file dataset are not laid out as those of a REST dataset
+  if (ctx.isFile && target === 'rest' && anyDs.schema?.some((p: any) => p['x-refersTo'] === 'http://schema.org/DigitalDocument')) return 'attachments'
+  // a file or REST dataset cannot be the parent of dataset fragments
+  if (related.fragments) return 'hasFragments'
+  if (target === 'metaOnly' && (related.virtualParents || related.masterDataConsumers)) return 'dependents'
+  return null
+}
+
 export interface PickerOperation { id: string, title: string }
 
 /**
