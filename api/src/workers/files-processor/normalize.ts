@@ -196,14 +196,18 @@ export default async function (dataset: FileDataset) {
       await fsyncFile(srcFile)
       const csvFile = await tmp.tmpName({ tmpdir: tmpDir })
       // parquet compresses without practical bound: stop the csv at the storage left to the owner
-      const maxBytes = [(await limits.remaining(dataset.owner)).storage, config.defaultLimits.datasetStorage]
-        .filter(limit => limit !== -1)
-        .reduce<number | undefined>((min, limit) => min === undefined ? limit : Math.min(min, limit), undefined)
+      const ownerRemaining = (await limits.remaining(dataset.owner)).storage
+      const datasetLimit = config.defaultLimits.datasetStorage
+      const datasetLimitApplies = datasetLimit !== -1 && (ownerRemaining === -1 || datasetLimit <= ownerRemaining)
+      const maxBytes = datasetLimitApplies ? datasetLimit : (ownerRemaining === -1 ? undefined : ownerRemaining)
       let result: Awaited<ReturnType<typeof parquetToCsv>>
       try {
         result = await parquetToCsv(srcFile, csvFile, maxBytes, MAX_FEATURE_VERTICES)
       } catch (err: any) {
         if (err.message?.startsWith('csv output exceeds the size limit')) {
+          if (datasetLimitApplies) {
+            throw httpError(413, `[noretry] Once converted to CSV, this parquet file exceeds the disk space limit of a dataset (${displayBytes(datasetLimit)}).`)
+          }
           throw httpError(429, `[noretry] Once converted to CSV, this parquet file exceeds the remaining storage space (${displayBytes(maxBytes as number)}).`)
         }
         throw httpError(400, `[noretry] Failed to read the parquet file: ${err.message}`)
