@@ -6,7 +6,7 @@ import { register } from 'prom-client'
 // read-budget.ts imports `#config` (validated at import) for the process instance: point node-config at
 // the real api/config dir before the dynamic import (same pattern as lines-stream-parity.unit.spec.ts)
 process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
-const { ReadBudget } = await import('../../../api/src/datasets/es/read-budget.ts')
+const { ReadBudget, sheetMaxPage, SHEET_WEIGHT } = await import('../../../api/src/datasets/es/read-budget.ts')
 
 const refused = async (reason: string) => {
   const metric = await register.getSingleMetric('df_read_bytes_refused_total')!.get()
@@ -79,33 +79,56 @@ test.describe('bytes budget of the process', () => {
     assert.equal(budget.held, 0)
   })
 
-  test('a sheet page holds its bytes times its weight, in the budget and against its own cap', () => {
-    const budget = new ReadBudget(1000, 400)
+  test('a sheet page holds its raw bytes in the budget and has its own cap, pointing to csv', () => {
+    const budget = new ReadBudget(1000, 400, 30)
     const sheet = budget.page()
-    sheet.admit(18)
+    sheet.admit('sheet')
     sheet.add(20)
-    assert.equal(budget.held, 360)
-    // 40 bytes of ES response weigh 720 > 400: refused, and pointed to csv
+    // one workbook is built at a time: a sheet page waiting for the worker holds only its raw bytes
+    assert.equal(budget.held, 20)
+    const before = budget.held
     assert.throws(() => sheet.add(20), (err: any) => err.status === 400 && err.readBudget === true &&
       err.message === 'The search response is too large for this format, request fewer lines or fewer columns, or use the csv format.')
+    assert.ok(budget.held >= before)
     sheet.release()
     assert.equal(budget.held, 0)
   })
 
-  test('a weighted sheet page fills the budget for the other pages', () => {
-    const budget = new ReadBudget(1000)
-    const sheet = budget.page()
-    sheet.admit(18)
-    sheet.add(50)
+  test('a json page is not held to the sheet cap', () => {
+    const budget = new ReadBudget(1000, 400, 30)
     const json = budget.page()
     json.admit()
-    assert.throws(() => json.add(200), (err: any) => err.status === 503)
-    sheet.release(); json.release()
+    json.add(300)
+    json.release()
     assert.equal(budget.held, 0)
   })
 
-  test('df_read_bytes_held reads the process budget', async () => {
+  test('the peaks give the most held and the largest page of each kind since the last take, then reset', () => {
+    const budget = new ReadBudget(1000, 400, 300)
+    const a = budget.page(); a.admit(); a.add(100)
+    const b = budget.page(); b.admit('sheet'); b.add(250)
+    b.release()
+    assert.equal(budget.takeHeldPeak(), 350)
+    assert.deepEqual(budget.takePagePeaks(), { lines: 100, sheet: 250 })
+    // after the reset: the bytes still held, and no page yet
+    assert.equal(budget.takeHeldPeak(), 100)
+    assert.deepEqual(budget.takePagePeaks(), { lines: 0, sheet: 0 })
+    a.add(50)
+    assert.equal(budget.takeHeldPeak(), 150)
+    assert.deepEqual(budget.takePagePeaks(), { lines: 150, sheet: 0 })
+    a.release()
+  })
+
+  test('df_read_bytes_held reads the process budget, with the peaks since the last scrape', async () => {
     const metric = await register.getSingleMetric('df_read_bytes_held')!.get()
     assert.equal(metric.values[0].value, 0)
+    const peak = await register.getSingleMetric('df_read_bytes_held_peak')!.get()
+    assert.equal(peak.values[0].value, 0)
+    const page = await register.getSingleMetric('df_read_bytes_page_peak')!.get()
+    assert.deepEqual(page.values.map((v: any) => v.labels.kind).sort(), ['lines', 'sheet'])
+  })
+
+  test('the sheet cap of the process leaves room for one workbook in the half of memory outside the budget', () => {
+    assert.equal(sheetMaxPage(3.5 * 1024 ** 3), Math.floor(3.5 * 1024 ** 3 / 2 / SHEET_WEIGHT))
   })
 })

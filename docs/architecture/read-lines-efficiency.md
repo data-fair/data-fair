@@ -168,10 +168,18 @@ by chunk and released when the response closes (sent, failed or abandoned). It n
   since a retry of the same request would fail identically; the message tells the client to ask fewer
   lines or fewer columns.
 
-An xlsx or ods page builds its whole workbook in memory, about 18 times its ES bytes (a 250 MB page took
-the process to about 4.6 GB). It is admitted with that weight (`SHEET_WEIGHT`): its bytes count 18 times,
-in the budget and against the per-page cap, so with the defaults a sheet page is capped near 1/36 of the
-process memory. Its `400` also points to the csv format. A streamed workbook writer would remove the weight.
+An xlsx or ods page builds its whole workbook in memory, about 18 times its ES bytes (`SHEET_WEIGHT`: a
+250 MB page took the process to about 4.6 GB). One workbook is built at a time per process (the
+results2sheet worker has one thread): a sheet page waiting for it holds only its raw bytes, counted once
+in the budget. Its own cap leaves room for one workbook in the half of the memory outside the default
+budget: memory / 2 / 18, about 100 MB of ES bytes on a 3.5 GiB pod. It depends on the memory only, not on
+`READ_BYTES_*`. Its `400` also points to the csv format. A streamed workbook writer would remove this cap.
+
+Two gauges, reset at each scrape, keep the spikes between scrapes: `df_read_bytes_held_peak` and
+`df_read_bytes_page_peak{kind="lines"|"sheet"}` (the largest page). To roll the budget out without refusing
+anything, set `READ_BYTES_BUDGET` far above the memory (the per-page cap follows it), watch the two peaks
+against the default values (half of the memory, a quarter of it), then remove the setting. The sheet cap
+stays active.
 
 By default the budget is half of the memory the process may use: the cgroup limit when there is one, else the
 host's memory (`process.constrainedMemory()` reports 0 or a huge value when unconstrained, so it is capped by

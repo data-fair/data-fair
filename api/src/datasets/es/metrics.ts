@@ -29,13 +29,32 @@ export const observeLinesChunks = (chunks: number): void => {
 
 // the bytes budget of the process (read-budget.ts): bytes held by the /lines pages in progress, and the
 // pages it refused (not ES errors: never counted in df_es_errors_total)
-let readBytesHeld = (): number => 0
-export const collectReadBytesHeld = (held: () => number): void => { readBytesHeld = held }
+type ReadBytesSource = { held: number, takeHeldPeak (): number, takePagePeaks (): Record<'lines' | 'sheet', number> }
+let readBytes: ReadBytesSource = { held: 0, takeHeldPeak: () => 0, takePagePeaks: () => ({ lines: 0, sheet: 0 }) }
+export const collectReadBytes = (source: ReadBytesSource): void => { readBytes = source }
 // eslint-disable-next-line no-new
 new Gauge({
   name: 'df_read_bytes_held',
   help: 'ES bytes held by the /lines pages in progress in this process',
-  collect () { this.set(readBytesHeld()) }
+  collect () { this.set(readBytes.held) }
+})
+// the peaks since the last scrape: the spikes between two scrapes are not lost
+// eslint-disable-next-line no-new
+new Gauge({
+  name: 'df_read_bytes_held_peak',
+  help: 'Peak of df_read_bytes_held since the last scrape',
+  collect () { this.set(readBytes.takeHeldPeak()) }
+})
+// eslint-disable-next-line no-new
+new Gauge({
+  name: 'df_read_bytes_page_peak',
+  help: 'ES bytes of the largest /lines page since the last scrape, by kind (sheet: xlsx/ods)',
+  labelNames: ['kind'],
+  collect () {
+    const peaks = readBytes.takePagePeaks()
+    this.set({ kind: 'lines' }, peaks.lines)
+    this.set({ kind: 'sheet' }, peaks.sheet)
+  }
 })
 
 const readBytesRefusedCounter = new Counter({

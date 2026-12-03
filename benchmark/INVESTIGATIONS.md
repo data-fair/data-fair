@@ -1295,7 +1295,8 @@ the cap from `k = 2` already brings the heap to 92 %, so keep `k = 2` until a ca
 Two points remain open: past the cap, large pages fail all together (goodput falls to 0 at x64 on
 25 KB rows), which a fairer order (a page keeps its turn between chunks, or a bound on the pages
 admitted per process) could change; and the memory of the buffered formats (xlsx, ods) is outside
-the budget (since closed: those pages now count their ES bytes 18 times, `SHEET_WEIGHT`).
+the budget (since closed: a sheet page has its own cap, sized for one workbook of 18 times its ES bytes,
+`SHEET_WEIGHT`).
 The fairer order is deferred: it would cost a gate in front of the pool, with slots to release on every
 exit path, a size tied to the connections, and a longer wait for one-chunk pages behind the started ones,
 for a gain past the cap only, where the cluster already survives. Build it if production shows
