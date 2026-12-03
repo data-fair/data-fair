@@ -1,4 +1,4 @@
-use arrow::array::{Array, ArrayRef, AsArray, RecordBatch};
+use arrow::array::{Array, ArrayRef, AsArray, OffsetSizeTrait, RecordBatch};
 use arrow::datatypes::{DataType, Field, Float16Type, Float32Type, Float64Type, Schema};
 use arrow::json::LineDelimitedWriter;
 use arrow::util::display::{ArrayFormatter, FormatOptions};
@@ -8,6 +8,7 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::basic::LogicalType;
 use std::fs::File;
 use std::io::Write;
+use std::ops::Range;
 use std::sync::Arc;
 
 // separator of the multi-valued columns produced from lists of scalar values
@@ -335,15 +336,34 @@ fn scalar_value(
     .map_err(|e| e.to_string())
 }
 
-fn list_values(array: &dyn Array, i: usize) -> Option<ArrayRef> {
-  if array.is_null(i) {
-    return None;
+// values array of a list column, and the range of each row in it
+fn list_items(array: &dyn Array) -> (ArrayRef, Vec<Range<usize>>) {
+  fn ranges<O: OffsetSizeTrait>(offsets: &[O]) -> Vec<Range<usize>> {
+    offsets
+      .windows(2)
+      .map(|w| w[0].as_usize()..w[1].as_usize())
+      .collect()
   }
   match array.data_type() {
-    DataType::List(_) => Some(array.as_list::<i32>().value(i)),
-    DataType::LargeList(_) => Some(array.as_list::<i64>().value(i)),
-    DataType::FixedSizeList(_, _) => Some(array.as_fixed_size_list().value(i)),
-    _ => None,
+    DataType::LargeList(_) => {
+      let list = array.as_list::<i64>();
+      (list.values().clone(), ranges(list.value_offsets()))
+    }
+    DataType::FixedSizeList(_, size) => {
+      let list = array.as_fixed_size_list();
+      let size = *size as usize;
+      let ranges = (0..list.len())
+        .map(|i| {
+          let start = list.value_offset_at(i);
+          start..start + size
+        })
+        .collect();
+      (list.values().clone(), ranges)
+    }
+    _ => {
+      let list = array.as_list::<i32>();
+      (list.values().clone(), ranges(list.value_offsets()))
+    }
   }
 }
 
@@ -437,28 +457,28 @@ pub fn parquet_to_csv(
             .collect::<Result<Vec<_>, _>>()?
         }
         ColumnKind::ScalarList => {
+          let (items, ranges) = list_items(column.as_ref());
+          let formatter =
+            ArrayFormatter::try_new(items.as_ref(), &format_options).map_err(|e| e.to_string())?;
           let mut values = Vec::with_capacity(column.len());
-          for i in 0..column.len() {
-            values.push(match list_values(column.as_ref(), i) {
-              None => None,
-              Some(items) => {
-                let formatter = ArrayFormatter::try_new(items.as_ref(), &format_options)
-                  .map_err(|e| e.to_string())?;
-                let mut parts = Vec::with_capacity(items.len());
-                for j in 0..items.len() {
-                  if let Some(v) = scalar_value(items.as_ref(), &formatter, j)? {
-                    if v.contains(LIST_SEPARATOR) {
-                      separator_collisions[c] = true;
-                    }
-                    parts.push(v);
-                  }
+          for (i, range) in ranges.into_iter().enumerate() {
+            if column.is_null(i) {
+              values.push(None);
+              continue;
+            }
+            let mut parts = Vec::with_capacity(range.len());
+            for j in range {
+              if let Some(v) = scalar_value(items.as_ref(), &formatter, j)? {
+                if v.contains(LIST_SEPARATOR) {
+                  separator_collisions[c] = true;
                 }
-                if parts.is_empty() {
-                  None
-                } else {
-                  Some(parts.join(LIST_SEPARATOR))
-                }
+                parts.push(v);
               }
+            }
+            values.push(if parts.is_empty() {
+              None
+            } else {
+              Some(parts.join(LIST_SEPARATOR))
             });
           }
           values
