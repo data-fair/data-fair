@@ -4,6 +4,7 @@ import mongo from '#mongo'
 import debugLib from 'debug'
 import moment from 'moment'
 import log from '@data-fair/lib-node/log.js'
+import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { ownerLogFields, resourceLogFields } from '../misc/utils/log-fields.ts'
 import memoize from 'memoizee'
 import equal from 'deep-equal'
@@ -101,6 +102,19 @@ export const findDatasets = async (db: Db, locale: string, publicationSite: any,
     extraFilters.push({ isMetaOnly: { $ne: true } })
     extraFilters.push({ finalizedAt: { $ne: null } })
   }
+  if (reqQuery.masterData) {
+    const features = reqQuery.masterData.split(',').filter(f => f === 'virtualDatasets' || f === 'standardSchema')
+    if (!features.length) throw httpError(400, 'masterData accepts virtualDatasets or standardSchema')
+    extraFilters.push({ $or: features.map(f => ({ [`masterData.${f}.active`]: true })) })
+    // listed to the owner and the organizations it is shared with, or to all once a superadmin allows it
+    const account = sessionState.account
+    const visibility: any[] = [{ 'masterData.visibleToAll': true }]
+    if (account) {
+      visibility.push({ 'owner.type': account.type, 'owner.id': account.id })
+      if (account.type === 'organization') visibility.push({ 'masterData.shareOrgs.id': account.id })
+    }
+    extraFilters.push({ $or: visibility })
+  }
 
   if (reqQuery.file === 'true') extraFilters.push({ file: { $exists: true } })
   if (reqQuery.type) {
@@ -124,9 +138,8 @@ export const findDatasets = async (db: Db, locale: string, publicationSite: any,
       extraFilters.push({ publicationSites: `${publicationSite.type}:${publicationSite.id}` })
     } else {
       // master-data datasets are cross-domain reference data and must remain reachable
-      // from a per-domain back-office (e.g. as virtual-dataset children, or initFrom source)
-      // TODO: when remote-services are deprecated and master-data visibility is managed
-      // directly on the datasets make these filters more complete to better reflect account permissions.
+      // from a per-domain back-office (as virtual-dataset children or initFrom source); the
+      // read permissions of the session still apply on top of this filter
       extraFilters.push({
         $or: [
           { 'owner.type': publicationSite.owner.type, 'owner.id': publicationSite.owner.id },
@@ -385,7 +398,9 @@ export const createDataset = async (db: Db, es: Client, locale: string, sessionS
     if (!body.title) throw i18nHttpError(400, 'errors.datasets.virtualTitleRequired')
     if (attachmentsFile) throw i18nHttpError(400, 'errors.datasets.virtualNoAttachments')
     dataset.virtual = dataset.virtual || { children: [] }
+    // readability is checked first (by the schema preparation): the box error names the child
     const virtualPatch = await virtualDatasetsUtils.prepareVirtualDatasetPatch(dataset)
+    await virtualDatasetsUtils.assertAddedChildrenOpen(dataset.owner, dataset.virtual.children)
     dataset.schema = virtualPatch.schema
     if (virtualPatch.attachmentsAsImage) dataset.attachmentsAsImage = true
     else if (virtualPatch.attachmentsAsImage === null) delete dataset.attachmentsAsImage

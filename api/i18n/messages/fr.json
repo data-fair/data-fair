@@ -179,6 +179,7 @@
 			"datasetIndexedLimit": "Vous dépassez le volume autorisé pour ce jeu de données."
 		},
 		"virtual": {
+			"childNotOpen": "le jeu de données \"{{{title}}}\" ({{{id}}}) appartient à un autre compte et n'autorise pas la création de jeux virtuels",
 			"childDeleted": "le jeu de données \"{{{id}}}\" n'existe plus",
 			"childNotReadable": "le jeu de données \"{{{title}}}\" ({{{id}}}, propriété de {{{owner}}}) n'est pas accessible en lecture par le compte propriétaire du jeu de données virtuel",
 			"ownerUser": "utilisateur \"{{{name}}}\"",
@@ -260,6 +261,7 @@
 		},
 		"masterData": {
 			"inputRequired": "la propriété en entrée {{{property}}} est obligatoire",
+			"superadminOnly": "seul un superadmin peut modifier {{{property}}}",
 			"unknownBulkSearch": "Recherche en masse \"{{{id}}}\" inconnue",
 			"unknownSingleSearch": "Recherche unitaire \"{{{id}}}\" inconnue"
 		},

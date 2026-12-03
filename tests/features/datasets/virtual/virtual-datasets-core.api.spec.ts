@@ -7,6 +7,9 @@ const testUser1 = await axiosAuth('test_datafair_user1@test.com')
 const testUser3 = await axiosAuth('test_datafair_user3@test.com')
 const testUser4Org = await axiosAuth('test_datafair_user4@test.com', 'test_datafair_org1')
 
+// a dataset of another account is a valid child once its owner checks "Virtual datasets creation"
+const openToVirtualDatasets = (ax: any, id: string) => ax.patch(`/api/v1/datasets/${id}`, { masterData: { virtualDatasets: { active: true } } })
+
 test.describe('virtual datasets core', () => {
   test.beforeEach(async () => {
     await clean()
@@ -629,6 +632,7 @@ test.describe('virtual datasets core', () => {
     await ax.put('/api/v1/datasets/' + dataset.id + '/permissions', [
       { classes: ['read'], type: 'user', id: 'test_datafair_user3' }
     ])
+    await openToVirtualDatasets(ax, dataset.id)
     const res = await testUser3.post('/api/v1/datasets', {
       isVirtual: true,
       title: 'a virtual dataset',
@@ -665,6 +669,7 @@ test.describe('virtual datasets core', () => {
     await ax.put('/api/v1/datasets/' + dataset.id + '/permissions', [
       { classes: ['read'] }
     ])
+    await openToVirtualDatasets(ax, dataset.id)
 
     const res = await testUser3.post('/api/v1/datasets', {
       isVirtual: true,
@@ -684,6 +689,7 @@ test.describe('virtual datasets core', () => {
     await ax.put('/api/v1/datasets/' + dataset.id + '/permissions', [
       { classes: ['read'], type: 'user', id: 'test_datafair_user3' }
     ])
+    await openToVirtualDatasets(ax, dataset.id)
 
     const res = await testUser3.post('/api/v1/datasets', {
       isVirtual: true,
@@ -712,6 +718,7 @@ test.describe('virtual datasets core', () => {
     await ax.put('/api/v1/datasets/' + virtualDataset1.id + '/permissions', [
       { classes: ['read'], type: 'user', id: 'test_datafair_user3' }
     ])
+    await openToVirtualDatasets(ax, virtualDataset1.id)
 
     const res2 = await testUser3.post('/api/v1/datasets', {
       isVirtual: true,
@@ -731,6 +738,7 @@ test.describe('virtual datasets core', () => {
     await ax.put('/api/v1/datasets/' + dataset.id + '/permissions', [
       { classes: ['read'], type: 'organization', id: 'test_datafair_org1' }
     ])
+    await openToVirtualDatasets(ax, dataset.id)
 
     const res = await testUser4Org.post('/api/v1/datasets', {
       isVirtual: true,

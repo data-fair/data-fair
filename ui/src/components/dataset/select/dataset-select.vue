@@ -90,16 +90,16 @@ const selectedIds = computed(() => {
   return Array.isArray(value.value) ? value.value.map(d => d.id) : [value.value.id]
 })
 
-const remoteServicesUrl = computed(() => {
+const masterDataUrl = computed(() => {
   if (!masterData) return null
   const query: Record<string, any> = {
-    size: 1000,
-    select: 'id,title,' + masterData,
-    privateAccess: `${owner.value.type}:${owner.value.id}`,
-    [masterData]: true
+    size: 50,
+    select: extraParams?.select ?? datasetSelect,
+    masterData,
+    queryable: true
   }
   if (search.value) query.q = search.value
-  return withQuery(`${$apiPath}/remote-services`, query)
+  return withQuery(`${$apiPath}/datasets`, query)
 })
 
 const datasetsUrl = computed(() => {
@@ -138,21 +138,8 @@ const searchDatasets = useAsyncAction(async () => {
   let items: (ListedDataset | Subheader)[] = []
   let refDatasets: ListedDataset[] = []
   if (!multiple && value.value && !Array.isArray(value.value)) items.push(value.value)
-  if (remoteServicesUrl.value && masterData) {
-    const remoteServicesRes = await $fetch(remoteServicesUrl.value)
-    const refDatasetsRefs = remoteServicesRes.results.map((r: any) => r[masterData].parent || r[masterData].dataset)
-    const refIds = refDatasetsRefs.map((r: any) => r?.id).filter(Boolean)
-    if (refIds.length) {
-      const refQuery: Record<string, any> = {
-        size: 50,
-        select: extraParams?.select ?? datasetSelect,
-        id: refIds.join(','),
-        queryable: true
-      }
-      if (search.value) refQuery.q = search.value
-      const refRes = await $fetch<{ results: ListedDataset[] }>(withQuery(`${$apiPath}/datasets`, refQuery))
-      refDatasets = refRes.results
-    }
+  if (masterDataUrl.value) {
+    refDatasets = (await $fetch<{ results: ListedDataset[] }>(masterDataUrl.value)).results
     if (refDatasets.length) {
       items.push({ type: 'subheader', title: t('masterData') })
       items = items.concat(sortSelectedFirst(filterExcluded(refDatasets)))
@@ -177,7 +164,7 @@ const shouldShowOwner = (item: ListedDataset) => {
 }
 
 watchDebounced(
-  [remoteServicesUrl, datasetsUrl, () => excludeIds],
+  [masterDataUrl, datasetsUrl, () => excludeIds],
   () => searchDatasets.execute(),
   { immediate: true, debounce: 250 }
 )

@@ -179,6 +179,7 @@
 			"datasetIndexedLimit": "You exceed the volume allowed for this dataset."
 		},
 		"virtual": {
+			"childNotOpen": "the dataset \"{{{title}}}\" ({{{id}}}) belongs to another account and does not allow the creation of virtual datasets",
 			"childDeleted": "the dataset \"{{{id}}}\" does not exist anymore",
 			"childNotReadable": "the dataset \"{{{title}}}\" ({{{id}}}, owned by {{{owner}}}) cannot be read by the owner account of the virtual dataset",
 			"ownerUser": "user \"{{{name}}}\"",
@@ -260,6 +261,7 @@
 		},
 		"masterData": {
 			"inputRequired": "the input property {{{property}}} is required",
+			"superadminOnly": "only a superadmin can change {{{property}}}",
 			"unknownBulkSearch": "Unknown bulk search \"{{{id}}}\"",
 			"unknownSingleSearch": "Unknown single search \"{{{id}}}\""
 		},

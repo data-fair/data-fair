@@ -78,6 +78,7 @@ const context = computed(() => ({
   dataset: dataset.value,
   directoryUrl: $sitePath + '/simple-directory',
   ownerOrg: dataset.value?.owner?.type === 'organization',
+  adminMode: !!user.value?.adminMode,
   stringProperties: dataset.value?.schema
     ?.filter((p: any) => p.type === 'string')
     .map((p: any) => ({ key: p.key, title: p.title || p['x-originalName'] || p.key })) ?? [],
