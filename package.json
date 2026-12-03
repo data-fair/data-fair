@@ -34,7 +34,7 @@
     "prepare": "husky || true",
     "check-types": "tsc && npm -w ui run check-types",
     "check-types-ratchet": "bash dev/check-types-ratchet.sh",
-    "quality": "npm run lint && npm run build-types && npm -w ui run build && npm -w parquet-writer run build && npm run check-types-ratchet && npm -w ui run check-types && npm test && npm audit --omit=dev --audit-level=critical",
+    "quality": "npm run lint && npm run build-types && npm -w ui run build && npm -w parquet-writer run build && npm -w xlsx-reader run build && npm run check-types-ratchet && npm -w ui run check-types && npm test && npm audit --omit=dev --audit-level=critical",
     "benchmark": "node --experimental-strip-types --disable-warning=ExperimentalWarning benchmark/src/index.ts"
   },
   "engines": {
@@ -86,6 +86,7 @@
     "shared",
     "agent-tools",
     "parquet-writer",
+    "xlsx-reader",
     "benchmark"
   ],
   "relativeDependencies": {
