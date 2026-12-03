@@ -43,10 +43,16 @@ export class ReadBudget {
   private peakHeld = 0
   private peakPage: Record<PageKind, number> = { lines: 0, sheet: 0 }
 
-  constructor (limit: number, maxPage = Infinity, sheetMaxPage = maxPage) {
+  readonly observe: boolean
+
+  // observe: the budget and the lines cap count their refusals (enforced="false") without refusing; the
+  // refused page leaves the budget as it would once refused, so the counts follow the enforced behavior.
+  // The sheet cap always refuses: past it, the workbook risks the process.
+  constructor (limit: number, maxPage = Infinity, sheetMaxPage = maxPage, observe = false) {
     this.limit = limit
     this.maxPage = maxPage
     this.sheetMaxPage = sheetMaxPage
+    this.observe = observe
   }
 
   // each read resets its peak: one per metric, so no order between the two collects
@@ -67,15 +73,29 @@ export class ReadBudget {
     let pageBytes = 0
     let kind: PageKind = 'lines'
     let released = false
-    const refuseBudget = () => {
-      countReadBytesRefused('budget')
+    const release = () => {
+      if (released) return
+      released = true
+      this.held -= pageBytes
+    }
+    // the refusal to throw, or undefined when observing: counted, and the page leaves the budget
+    const refuse = (reason: 'budget' | 'page', err: () => Error): Error | undefined => {
+      const enforced = !this.observe || (reason === 'page' && kind === 'sheet')
+      countReadBytesRefused(reason, enforced)
+      if (enforced) return err()
+      release()
+    }
+    const budgetError = () => {
       onBudgetRefused()
       return refusal(503, 'Too many large pages are being read, retry later.')
     }
     return {
       admit: (k = 'lines') => {
         kind = k
-        if (this.held >= this.limit) throw refuseBudget()
+        if (this.held >= this.limit) {
+          const err = refuse('budget', budgetError)
+          if (err) throw err
+        }
       },
       add: (bytes) => {
         if (released) return
@@ -83,29 +103,23 @@ export class ReadBudget {
         this.held += bytes
         if (this.held > this.peakHeld) this.peakHeld = this.held
         if (pageBytes > this.peakPage[kind]) this.peakPage[kind] = pageBytes
-        if (pageBytes > (kind === 'sheet' ? this.sheetMaxPage : this.maxPage)) {
-          countReadBytesRefused('page')
-          throw refusal(400, tooLarge[kind])
-        }
-        if (this.held > this.limit) throw refuseBudget()
+        let err: Error | undefined
+        if (pageBytes > (kind === 'sheet' ? this.sheetMaxPage : this.maxPage)) err = refuse('page', () => refusal(400, tooLarge[kind]))
+        else if (this.held > this.limit) err = refuse('budget', budgetError)
+        if (err) throw err
       },
-      release: () => {
-        if (released) return
-        released = true
-        this.held -= pageBytes
-      }
+      release
     }
   }
 }
 
-// one workbook at a time, in the half of the memory outside the default budget; not tied to READ_BYTES_*:
-// raising those to observe the budget leaves this protection in place
+// one workbook at a time, in the half of the memory outside the default budget; not tied to READ_BYTES_*
 export const sheetMaxPage = (memory: number) => Math.floor(memory / 2 / SHEET_WEIGHT)
 
 // unconstrained, constrainedMemory() returns 0 or a huge number depending on the platform: the host's memory caps it
 const memory = Math.min(process.constrainedMemory() || os.totalmem(), os.totalmem())
 const limit = config.readBytesBudget ?? 0.5 * memory
-const processBudget = new ReadBudget(limit, config.readBytesMaxPage ?? limit / 2, sheetMaxPage(memory))
+const processBudget = new ReadBudget(limit, config.readBytesMaxPage ?? limit / 2, sheetMaxPage(memory), config.readBytesObserve)
 collectReadBytes(processBudget)
 
 // one per /lines request, released when its response closes (sent, failed or abandoned)

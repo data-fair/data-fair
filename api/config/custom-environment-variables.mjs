@@ -19,6 +19,10 @@ export default {
     __name: 'READ_BYTES_MAX_PAGE',
     __format: 'json'
   },
+  readBytesObserve: {
+    __name: 'READ_BYTES_OBSERVE',
+    __format: 'json'
+  },
   s3: {
     region: 'S3_REGION',
     endpoint: 'S3_ENDPOINT',

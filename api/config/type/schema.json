@@ -24,6 +24,7 @@
     "indicesPrefix",
     "readBytesBudget",
     "readBytesMaxPage",
+    "readBytesObserve",
     "defaultLimits",
     "worker",
     "secretKeys",
@@ -277,6 +278,9 @@
     },
     "readBytesMaxPage": {
       "type": ["number", "null"]
+    },
+    "readBytesObserve": {
+      "type": "boolean"
     },
     "info": {
       "type": "object",

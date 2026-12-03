@@ -8,9 +8,9 @@ import { register } from 'prom-client'
 process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
 const { ReadBudget, sheetMaxPage, SHEET_WEIGHT } = await import('../../../api/src/datasets/es/read-budget.ts')
 
-const refused = async (reason: string) => {
+const refused = async (reason: string, enforced = 'true') => {
   const metric = await register.getSingleMetric('df_read_bytes_refused_total')!.get()
-  return metric.values.find((v: any) => v.labels.reason === reason)?.value ?? 0
+  return metric.values.find((v: any) => v.labels.reason === reason && v.labels.enforced === enforced)?.value ?? 0
 }
 
 test.describe('bytes budget of the process', () => {
@@ -126,6 +126,54 @@ test.describe('bytes budget of the process', () => {
     assert.equal(peak.values[0].value, 0)
     const page = await register.getSingleMetric('df_read_bytes_page_peak')!.get()
     assert.deepEqual(page.values.map((v: any) => v.labels.kind).sort(), ['lines', 'sheet'])
+  })
+
+  test('observing, a page over the budget or its cap is counted as refused, released, and served', async () => {
+    const budget = new ReadBudget(100, 60, Infinity, true)
+    let hooks = 0
+    const a = budget.page(() => { hooks++ })
+    const b = budget.page(() => { hooks++ })
+    const c = budget.page(() => { hooks++ })
+    const beforeBudget = await refused('budget', 'false')
+    const beforePage = await refused('page', 'false')
+    a.admit(); a.add(50)
+    b.admit(); b.add(40)
+    // crosses the budget: no throw, counted, and its bytes leave the budget as a refused page's would
+    c.admit(); c.add(30)
+    assert.equal(budget.held, 90)
+    c.add(30)
+    assert.equal(budget.held, 90)
+    // passes its own cap
+    a.add(20)
+    assert.equal(budget.held, 40)
+    // the budget is free again: a new page is admitted
+    const d = budget.page(); d.admit(); d.add(10)
+    assert.equal(budget.held, 50)
+    assert.equal(await refused('budget', 'false') - beforeBudget, 1)
+    assert.equal(await refused('page', 'false') - beforePage, 1)
+    assert.equal(hooks, 0)
+    a.release(); b.release(); c.release(); d.release()
+    assert.equal(budget.held, 0)
+  })
+
+  test('observing, a page refused at admission is counted and never held', async () => {
+    const budget = new ReadBudget(100, Infinity, Infinity, true)
+    const a = budget.page(); a.admit(); a.add(100)
+    const before = await refused('budget', 'false')
+    const b = budget.page()
+    b.admit(); b.add(50)
+    assert.equal(budget.held, 100)
+    assert.equal(await refused('budget', 'false') - before, 1)
+    a.release(); b.release()
+    assert.equal(budget.held, 0)
+  })
+
+  test('observing, the sheet cap still refuses: past it a workbook risks the process', () => {
+    const budget = new ReadBudget(1000, 400, 30, true)
+    const sheet = budget.page()
+    sheet.admit('sheet')
+    assert.throws(() => sheet.add(40), (err: any) => err.status === 400)
+    sheet.release()
   })
 
   test('the sheet cap of the process leaves room for one workbook in the half of memory outside the budget', () => {

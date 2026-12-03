@@ -176,10 +176,12 @@ budget: memory / 2 / 18, about 100 MB of ES bytes on a 3.5 GiB pod. It depends o
 `READ_BYTES_*`. Its `400` also points to the csv format. A streamed workbook writer would remove this cap.
 
 Two gauges, reset at each scrape, keep the spikes between scrapes: `df_read_bytes_held_peak` and
-`df_read_bytes_page_peak{kind="lines"|"sheet"}` (the largest page). To roll the budget out without refusing
-anything, set `READ_BYTES_BUDGET` far above the memory (the per-page cap follows it), watch the two peaks
-against the default values (half of the memory, a quarter of it), then remove the setting. The sheet cap
-stays active.
+`df_read_bytes_page_peak{kind="lines"|"sheet"}` (the largest page).
+
+To roll the budget out without refusing anything, `READ_BYTES_OBSERVE=true` keeps the real thresholds
+but serves the pages: a page that would be refused is counted in `df_read_bytes_refused_total` with
+`enforced="false"`, and its bytes leave the budget as a refused page's would, so the counts and the held
+bytes follow what enforcement would do. The sheet cap always refuses: past it, the workbook risks the process.
 
 By default the budget is half of the memory the process may use: the cgroup limit when there is one, else the
 host's memory (`process.constrainedMemory()` reports 0 or a huge value when unconstrained, so it is capped by
