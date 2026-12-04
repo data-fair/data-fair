@@ -9,7 +9,7 @@ import { type EsAbortContext, timedEsCall } from './abort.ts'
 import { streamToSource } from './hits-stream.ts'
 import type { LinesSource } from '../routes/lines-source.ts'
 import { createChunkedSource, collectChunks, type OpenChunk, type ChunkedOptions } from './chunked-source.ts'
-import { durationMs } from './chunk-plan.ts'
+import { durationMs, estimateHitBytes, firstChunkRows } from './chunk-plan.ts'
 import { observeLinesChunks } from './metrics.ts'
 import type { PageBudget } from './read-budget.ts'
 
@@ -76,8 +76,11 @@ const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsA
   applyCollapse(esQuery, dataset, query)
   const index = aliasName(dataset)
   const open: OpenChunk = (q, options) => openEsSearch(client, index, q, options)
+  const chunkBytes = config.elasticsearch.chunkBytes
+  const hitBytes = dataset.isVirtual ? undefined : estimateHitBytes(dataset.storage?.indexed?.size, dataset.count, esQuery._source ?? [])
   const options: Omit<ChunkedOptions, 'mapError'> = {
-    chunkBytes: config.elasticsearch.chunkBytes,
+    chunkBytes,
+    firstRows: firstChunkRows(esQuery.size, chunkBytes, hitBytes),
     timeoutMs: durationMs(config.elasticsearch.searchTimeout),
     signal: abortContext.signal,
     onDone: observeLinesChunks,

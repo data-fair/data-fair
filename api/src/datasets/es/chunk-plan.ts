@@ -4,7 +4,26 @@
 export const FIRST_CHUNK_ROWS = 1000
 export const MIN_CHUNK_ROWS = 100
 
-export const firstChunkRows = (pageSize: number): number => Math.min(FIRST_CHUNK_ROWS, pageSize)
+// Weight of an ES hit estimated before reading any, from the dataset's stored size: indexed bytes are
+// counted as a csv export (storage-accounting.md), so the hit adds its envelope (_index, _id, sort…) and,
+// per selected key, the key itself, its JSON punctuation and room for a value the csv does not hold
+// (_i, _rand, _geopoint…). Doubled, to err on the small-chunk side: an average row hides the widest ones.
+// undefined when nothing is stored (virtual datasets, some legacy ones): the first chunk stays fixed.
+export const HIT_ENVELOPE_BYTES = 200
+export const KEY_OVERHEAD_BYTES = 16
+export const ESTIMATE_SAFETY = 2
+export const estimateHitBytes = (indexedBytes: number | undefined, count: number | undefined, sourceKeys: string[]): number | undefined => {
+  if (!indexedBytes || !count) return undefined
+  const keys = sourceKeys.reduce((sum, key) => sum + key.length + KEY_OVERHEAD_BYTES, 0)
+  return Math.ceil(ESTIMATE_SAFETY * (HIT_ENVELOPE_BYTES + indexedBytes / count + keys))
+}
+
+// rows of the first chunk: as many as the estimated hit weight lets into chunkBytes, never fewer than
+// FIRST_CHUNK_ROWS (also the first chunk without an estimate); the next ones are sized from measures
+export const firstChunkRows = (pageSize: number, chunkBytes?: number, hitBytes?: number): number => {
+  const estimated = chunkBytes && hitBytes ? Math.floor(chunkBytes / hitBytes) : 0
+  return Math.min(pageSize, Math.max(FIRST_CHUNK_ROWS, estimated))
+}
 
 // rows of the next chunk so that it weighs about chunkBytes, judging from the last measured chunk
 export const nextChunkRows = (chunkBytes: number, rowsLeft: number, last: { bytes: number, rows: number }): number => {
@@ -17,7 +36,7 @@ export const nextChunkRows = (chunkBytes: number, rowsLeft: number, last: { byte
 export const iterRequestSize = (maxSize: number, chunkBytes: number, last?: { bytes: number, rows: number }): number =>
   last ? Math.min(maxSize, nextChunkRows(chunkBytes, Infinity, last)) : maxSize
 
-export const firstChunkQuery = (esQuery: any): any => ({ ...esQuery, size: firstChunkRows(esQuery.size) })
+export const firstChunkQuery = (esQuery: any, rows: number = firstChunkRows(esQuery.size)): any => ({ ...esQuery, size: Math.min(rows, esQuery.size) })
 
 // next chunks never compute the total nor the aggregations; plain queries chain with search_after,
 // collapsed ones (no search_after support) go by offset from the start of the page

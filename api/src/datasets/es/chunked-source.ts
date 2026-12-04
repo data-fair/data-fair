@@ -20,6 +20,8 @@ export type OpenChunk = (esQuery: any, options: EsChunkOptions) => Promise<Reada
 
 export interface ChunkedOptions {
   chunkBytes: number
+  // rows of the first chunk (default: firstChunkRows' fixed one), from an estimate of the hit weight
+  firstRows?: number
   timeoutMs: number
   signal?: AbortSignal
   mapError: (err: unknown) => Promise<never>
@@ -63,7 +65,7 @@ const startChain = async <T>(open: OpenChunk, esQuery: any, opts: ChunkedOptions
     const remaining = clock.remainingMs()
     return timed(() => open(q, { signal: clock.signal, requestTimeout: remaining, esTimeout: remaining + 'ms' }))
   }
-  const firstQuery = firstChunkQuery(esQuery)
+  const firstQuery = firstChunkQuery(esQuery, opts.firstRows)
   let current: Readable
   try {
     current = await openChunk(firstQuery)

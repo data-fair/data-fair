@@ -1288,6 +1288,10 @@ Chunking costs nothing on json and saves most of the coordinating node's CPU. Th
 (+31 % data-fair CPU, the hit scan of each raw chunk on the main thread), with a small event-loop lag
 increase (11 to 17 ms). xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
 budget does not count (it counts the ES bytes, not the workbook).
+Since these runs, the first chunk is sized from an estimate of the hit weight (stored indexed bytes per
+row, plus the envelope and the keys, doubled), never below 1000 rows: the 500 B `size=5000` page is one
+request again, as on the base, and so are dense vector tiles (`size=10000` of small features), which
+the fixed first chunk had made two or more requests in sequence. The 25 KB rows keep 1000-row first chunks.
 
 **Conclusion.** Chunks plus the connection cap keep the coordinating node alive past its capacity;
 the bytes budget keeps data-fair alive. `k` measured at about 1.5 on 25 KB rows, below the assumed 2;

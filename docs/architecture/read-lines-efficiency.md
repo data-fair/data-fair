@@ -111,8 +111,15 @@ saturate memory. The API still serves one page per request (same `Link`, `next`,
 untouched), but reads it from ES in **chunks of bounded byte size** chained behind the scenes
 (`es/chunked-source.ts`, planning in the config-free `es/chunk-plan.ts`):
 
-- **The chunk rule.** The first chunk is `min(1000, size)` rows, which is also the whole read for any page
-  of 1000 rows or fewer: those take exactly one request, as before. Each next chunk is sized from the bytes
+- **The chunk rule.** The first chunk is sized from an estimate of a hit's weight (`estimateHitBytes`): the
+  dataset's stored indexed bytes per row (a csv-equivalent count, [storage accounting](storage-accounting.md)),
+  plus the hit envelope and, per selected key, the key and its punctuation, the whole doubled. It holds as
+  many rows as fit in `chunkBytes` by that estimate, never fewer than 1000 (also the first chunk when
+  nothing is stored, and for virtual datasets), so a page of 1000 rows or fewer is always one request, and
+  a page of small rows (a dense vector tile, `size=10000` of a narrow table) usually is too. The estimate
+  errs on the small side: a selection narrower than the whole row, or an average above the rows read, only
+  costs an extra chunk; rows read much wider than the dataset's average make a larger first response, never
+  larger than the unchunked page would have been. Each next chunk is sized from the bytes
   per row measured on the previous one, to weigh about `elasticsearch.chunkBytes` (`ES_CHUNK_BYTES`, 16 MiB
   by default), never fewer than 100 rows nor more than the rows left. Chunks chain with `search_after` (the
   last hit's `sort`). They stop when the page is complete or a chunk returns fewer rows than asked.

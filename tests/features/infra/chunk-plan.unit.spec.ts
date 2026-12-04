@@ -1,10 +1,26 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { firstChunkRows, nextChunkRows, firstChunkQuery, nextChunkQuery, chunkDone, durationMs, iterRequestSize } from '../../../api/src/datasets/es/chunk-plan.ts'
+import { firstChunkRows, estimateHitBytes, nextChunkRows, firstChunkQuery, nextChunkQuery, chunkDone, durationMs, iterRequestSize } from '../../../api/src/datasets/es/chunk-plan.ts'
 
 test.describe('chunk-plan', () => {
   test('first chunk is min(1000, size)', () => {
     assert.equal(firstChunkRows(10000), 1000); assert.equal(firstChunkRows(20), 20); assert.equal(firstChunkRows(0), 0)
+  })
+  test('first chunk fills chunkBytes from the estimated hit weight, never below 1000 rows', () => {
+    const MB = 1024 * 1024
+    assert.equal(firstChunkRows(10000, 16 * MB, 668), 10000) // small rows: the whole page in one request
+    assert.equal(firstChunkRows(10000, 16 * MB, 4000), 4194)
+    assert.equal(firstChunkRows(10000, 16 * MB, 50000), 1000) // wide rows: the fixed first chunk
+    assert.equal(firstChunkRows(10000, 16 * MB, undefined), 1000) // no estimate: the fixed first chunk
+    assert.equal(firstChunkRows(20, 16 * MB, 668), 20)
+  })
+  test('hit weight estimate: the stored csv row, plus the envelope and the keys, doubled', () => {
+    // 2 * (200 envelope + 100 csv bytes per row + (1 + 16) * 2 keys)
+    assert.equal(estimateHitBytes(100 * 1000, 1000, ['a', 'b']), 668)
+    assert.equal(estimateHitBytes(undefined, 1000, ['a']), undefined)
+    assert.equal(estimateHitBytes(0, 1000, ['a']), undefined)
+    assert.equal(estimateHitBytes(100 * 1000, 0, ['a']), undefined)
+    assert.equal(estimateHitBytes(100 * 1000, undefined, ['a']), undefined)
   })
   test('next chunk targets chunkBytes from the measured bytes per row, clamped', () => {
     const MB = 1024 * 1024
@@ -28,6 +44,7 @@ test.describe('chunk-plan', () => {
   test('first chunk query is a copy with the first size', () => {
     const q = { size: 5000, from: 3, sort: ['_i'] }
     assert.deepEqual(firstChunkQuery(q), { size: 1000, from: 3, sort: ['_i'] })
+    assert.deepEqual(firstChunkQuery(q, 5000), { size: 5000, from: 3, sort: ['_i'] })
     assert.equal(q.size, 5000)
   })
   test('chunkDone on page full or short chunk', () => {

@@ -219,6 +219,16 @@ test.describe('chunked-source', () => {
     assert.equal(received[0].name, 'AbortError')
   })
 
+  test('firstRows sizes the first chunk: a page within it is one request', async () => {
+    const fake = fakeIndex(2500)
+    const got = await drain(await createChunkedSource(fake.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError: mapper().mapError, firstRows: 2500 }))
+    assert.equal(got.length, 2500)
+    assert.deepEqual(fake.queries.map(q => q.size), [2500])
+    const raw = fakeIndex(2500)
+    await collectChunks(raw.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, firstRows: 2500 })
+    assert.deepEqual(raw.queries.map(q => q.size), [2500])
+  })
+
   test('collectChunks returns each chunk raw, chained the same way', async () => {
     const streamed = fakeIndex(2500)
     await drain(await createChunkedSource(streamed.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError: mapper().mapError }))
