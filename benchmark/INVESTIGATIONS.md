@@ -1285,7 +1285,10 @@ node died), pages served out of all pages of the 3 runs, median latency of the s
 | 25 KB, size=10000, xlsx, x1 | 9.7 → 11.1 s (+15 %) | +31 % | −58 % | 11 → 17 ms |
 
 Chunking costs nothing on json and saves most of the coordinating node's CPU. The one cost is xlsx
-(+31 % data-fair CPU, the hit scan of each raw chunk on the main thread), with a small event-loop lag
+(+31 % data-fair CPU: 6.7 → 8.8 s per page, cause not established; the main-thread scan of the raw
+chunks explains about a tenth of it, 13 ms per 16 MiB chunk with the native-skip splitter, about 0.2 s
+for the page's 15 chunks, `benchmark/src/micro/raw-chunk-scan.bench.ts`; the p95 is nearly the same,
+12.1 → 12.4 s, so part of the median's gap may be the noise of 5 runs), with a small event-loop lag
 increase (11 to 17 ms). xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
 budget does not count (it counts the ES bytes, not the workbook).
 Since these runs, the first chunk is sized from an estimate of the hit weight (stored indexed bytes per
