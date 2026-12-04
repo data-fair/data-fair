@@ -405,6 +405,19 @@ export const upsertPublicationSite = async (ctx: SettingsWriteContext, body: any
   return { created: index === -1 }
 }
 
+// a site that changes owner inside its organization: unlike delete + post, the datasets and applications keep their publications
+export const moveOrgPublicationSite = async (ctx: SettingsWriteContext, body: any): Promise<{ created: boolean }> => {
+  const { owner } = ctx
+  if (owner.type !== 'organization') throw httpError(400, 'a publication site can only be moved inside an organization')
+  debugPublicationSites('move site', { owner, type: body.type, id: body.id })
+  const result = await upsertPublicationSite(ctx, body)
+  await mongo.settings.updateMany(
+    { type: 'organization', id: owner.id, department: owner.department ? { $ne: owner.department } : { $exists: true } },
+    { $pull: { publicationSites: { type: body.type, id: body.id } } }
+  )
+  return result
+}
+
 export const deletePublicationSite = async (ctx: SettingsWriteContext, siteType: string, siteId: string) => {
   debugPublicationSites('delete site', { siteType, siteId })
   const { owner, ownerFilter } = ctx

@@ -7,7 +7,7 @@ import { reqSessionAuthenticated, allowAnyScope } from '@data-fair/lib-express'
 import { buildPublicationSiteSubscriptions } from './operations.ts'
 import * as service from './service.ts'
 import { getBinSettings } from '../bin/service.ts'
-import { settingsParamsMiddleware, isOwnerAdmin, isOwnerMember, portalsSecretOrOwnerAdmin, reqPortalsSecret, reqSettingsParams, reqWriteContext } from './middlewares.ts'
+import { settingsParamsMiddleware, isOwnerAdmin, isOwnerMember, portalsSecretOrOwnerAdmin, portalsSecretOrOrgAdmin, reqPortalsSecret, reqSettingsParams, reqWriteContext } from './middlewares.ts'
 
 const router = express.Router()
 
@@ -83,6 +83,19 @@ router.post('/:type/:id/publication-sites', portalsSecretOrOwnerAdmin, async (re
       notifications.subscribe(req, subscription)
     }
   }
+  res.status(200).send(req.body)
+})
+// move a publication site to this owner from the other departments or root of its organization, as org admin
+// (used by data-fair-portals when a portal changes owner)
+router.post('/:type/:id/publication-sites/move', portalsSecretOrOrgAdmin, async (req, res) => {
+  const ctx = reqWriteContext(req)
+  const { created } = await service.moveOrgPublicationSite(ctx, req.body)
+  const subscriptions = created ? buildPublicationSiteSubscriptions(ctx.owner, req.body, config.publicUrl) : []
+  if (reqPortalsSecret(req)) {
+    res.status(200).send({ site: req.body, created, subscriptions })
+    return
+  }
+  for (const subscription of subscriptions) notifications.subscribe(req, subscription)
   res.status(200).send(req.body)
 })
 // delete publication sites as owner (used by data-fair-portals to sync portals)
