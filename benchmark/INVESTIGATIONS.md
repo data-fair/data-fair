@@ -1293,6 +1293,21 @@ row, plus the envelope and the keys, doubled), never below 1000 rows: the 500 B 
 request again, as on the base, and so are dense vector tiles (`size=10000` of small features), which
 the fixed first chunk had made two or more requests in sequence. The 25 KB rows keep 1000-row first chunks.
 
+**Fixed cost per page** (`benchmark/src/micro/chunked-page-overhead.bench.ts`, no ES: one in-memory
+response read by the base's single streamed read and by the chunked path with its page budget, 7
+interleaved rounds, medians, two runs agreeing within 1 µs on small pages):
+
+| page | base | chunked | Δ |
+|---|---|---|---|
+| size=20 (4 KB) | 30 µs | 38 µs | +8 to 9 µs |
+| size=1000 (200 KB) | 1.19 ms | 1.20 ms | +10 to 12 µs (1 %) |
+| size=10000 (2 MB, one chunk by the estimate) | 12.3 ms | 12.6 ms | +0.3 to 0.4 ms (2.5 to 3 %) |
+
+About 4 µs of the fixed cost is the page clock (AbortController, timer, `AbortSignal.any`); the rest is
+the generator chain and the budget. The per-bulk cost on large pages is the extra async generator layer
+each bulk of hits passes through. Against an ES round trip of a few ms, the small-page cost is under
+1 %. 100,000 chunked pages leave no heap growth and nothing held in the budget.
+
 **Conclusion.** Chunks plus the connection cap keep the coordinating node alive past its capacity;
 the bytes budget keeps data-fair alive. `k` measured at about 1.5 on 25 KB rows, below the assumed 2;
 the cap from `k = 2` already brings the heap to 92 %, so keep `k = 2` until a cap from 1.5 is run.
