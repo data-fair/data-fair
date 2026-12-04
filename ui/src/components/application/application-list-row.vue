@@ -11,9 +11,9 @@
         :src="captureUrl"
         :aspect-ratio="1050 / 450"
         width="72"
+        class="border-sm mr-4 flex-grow-0"
         cover
         rounded
-        class="border-sm mr-4 flex-grow-0"
       >
         <!-- the capture failed and there is no previous one: data-fair answers an error status -->
         <template #error>
@@ -28,8 +28,8 @@
     </template>
 
     <v-list-item-title
-      class="font-weight-bold"
       :title="application.title || application.id"
+      class="font-weight-bold"
     >
       {{ application.title || application.id }}
     </v-list-item-title>
@@ -40,8 +40,8 @@
       >
         <span v-if="i > 0">·</span>
         <span
-          class="d-inline-flex align-center ga-1"
           :class="part.color && `text-${part.color}`"
+          class="d-inline-flex align-center ga-1"
         >
           <v-icon
             v-if="part.icon"
@@ -103,6 +103,17 @@
   </v-list-item>
 </template>
 
+<i18n lang="yaml">
+en:
+  draft: Draft
+  error: Error status
+  updatedAt: Updated on {date}
+fr:
+  draft: Brouillon
+  error: En erreur
+  updatedAt: Modifiée le {date}
+</i18n>
+
 <script setup lang="ts">
 import type { Application } from '#api/types'
 import { mdiAlert, mdiImageOffOutline, mdiProgressWrench } from '@mdi/js'
@@ -135,14 +146,3 @@ const metaParts = computed(() => {
   return parts
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  draft: Brouillon
-  error: En erreur
-  updatedAt: Modifiée le {date}
-en:
-  draft: Draft
-  error: Error status
-  updatedAt: Updated on {date}
-</i18n>

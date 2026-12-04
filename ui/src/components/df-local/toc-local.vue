@@ -47,10 +47,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  content: CONTENU
 en:
   content: CONTENT
+fr:
+  content: CONTENU
 </i18n>
 
 <script lang="ts" setup>

@@ -68,9 +68,9 @@
       <div class="d-flex align-center ga-2">
         <capability-chip
           v-if="showCapability"
-          resource-type="datasets"
           :user-permissions="capabilityFields.userPermissions"
           :access-sources="capabilityFields.accessSources"
+          resource-type="datasets"
         />
         <topic-chips
           v-if="showTopics && dataset.topics?.length"
@@ -85,6 +85,25 @@
     </template>
   </v-list-item>
 </template>
+
+<i18n lang="yaml">
+en:
+  virtual: Virtual
+  editable: Editable
+  metaOnly: Metadata only
+  draft: Draft
+  error: Error status
+  integrityBreach: Integrity breach
+  lines: lines
+fr:
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon
+  error: En erreur
+  integrityBreach: Intégrité compromise
+  lines: lignes
+</i18n>
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
@@ -111,6 +130,8 @@ const props = withDefaults(defineProps<{
   showCapability?: boolean
   // the resource whose page lists this item as one of its users: flags a fragment used outside of its parent
   usedBy?: ReferencingResource
+  // why the item cannot be picked, in a picker that greys it out
+  hint?: string
 }>(), {
   showTopics: true,
   showOwner: false,
@@ -132,6 +153,7 @@ const fileInfo = computed(() => {
 
 const subtitleParts = computed(() => {
   const parts: { icon?: string, text: string }[] = []
+  if (props.hint) parts.push({ text: props.hint })
   if (props.dataset.status === 'draft') parts.push({ icon: mdiProgressWrench, text: t('draft') })
   if (props.dataset.isVirtual) parts.push({ icon: mdiPictureInPictureBottomRightOutline, text: t('virtual') })
   if (props.dataset.isRest) parts.push({ icon: mdiAllInclusive, text: t('editable') })
@@ -152,22 +174,3 @@ const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString(locale.value)
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon
-  error: En erreur
-  integrityBreach: Intégrité compromise
-  lines: lignes
-en:
-  virtual: Virtual
-  editable: Editable
-  metaOnly: Metadata only
-  draft: Draft
-  error: Error status
-  integrityBreach: Integrity breach
-  lines: lines
-</i18n>

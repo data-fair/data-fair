@@ -5,10 +5,10 @@
       id="metadata"
       :min-height="300"
       :svg="checklistSvg"
-      svg-no-margin
       :title="sections.metadata.title"
       :tabs="sections.metadata.tabs"
       :color="sections.metadata.color"
+      svg-no-margin
     >
       <template #content="{tab}">
         <v-tabs-window :model-value="tab">
@@ -32,10 +32,10 @@
       id="configuration"
       :min-height="300"
       :svg="settingsSvg"
-      svg-no-margin
       :title="sections.configuration.title"
       :tabs="sections.configuration.tabs"
       :color="sections.configuration.color"
+      svg-no-margin
     >
       <template #content="{tab}">
         <v-tabs-window :model-value="tab">
@@ -52,11 +52,11 @@
       v-if="sections.share"
       id="share"
       :svg="shareSvg"
-      svg-no-margin
       :min-height="200"
       :title="sections.share.title"
       :tabs="sections.share.tabs"
       :color="sections.share.color"
+      svg-no-margin
     >
       <template #content="{tab}">
         <v-container
@@ -93,9 +93,9 @@
       >
         <v-list-item>
           <v-btn
+            :loading="remoteServiceEditFetch.save.loading.value"
             width="100%"
             color="accent"
-            :loading="remoteServiceEditFetch.save.loading.value"
             @click="remoteServiceEditFetch.save.execute()"
           >
             {{ t('save') }}
@@ -109,20 +109,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  remoteServices: Services interopérables
-  info: Informations
-  extensions: Extensions supportées
-  params: Paramètres
-  visibility: Visibilité
-  permissions: Visibilité
-  services: Services
-  metadata: Métadonnées
-  configuration: Configuration
-  share: Partage
-  virtualDatasets: Jeux virtuels
-  save: Enregistrer
-  saved: les modifications ont été enregistrées
 en:
   remoteServices: Interoperable services
   info: Informations
@@ -137,6 +123,20 @@ en:
   virtualDatasets: Virtual datasets
   save: Save
   saved: changes were saved
+fr:
+  remoteServices: Services interopérables
+  info: Informations
+  extensions: Extensions supportées
+  params: Paramètres
+  visibility: Visibilité
+  permissions: Visibilité
+  services: Services
+  metadata: Métadonnées
+  configuration: Configuration
+  share: Partage
+  virtualDatasets: Jeux virtuels
+  save: Enregistrer
+  saved: les modifications ont été enregistrées
 </i18n>
 
 <script setup lang="ts">

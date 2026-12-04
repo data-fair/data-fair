@@ -73,9 +73,9 @@
       <!-- Permissions of the current user -->
       <capability-chip
         v-if="showCapability"
-        resource-type="applications"
         :user-permissions="cardUserPermissions"
         :access-sources="cardAccessSources"
+        resource-type="applications"
       />
 
       <!-- Modification and creation dates -->
@@ -87,6 +87,15 @@
     </template>
   </card-shell>
 </template>
+
+<i18n lang="yaml">
+en:
+  fragmentOf: "Fragment of \"{title}\""
+  foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
+fr:
+  fragmentOf: "Fragment de « {title} »"
+  foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
+</i18n>
 
 <script setup lang="ts">
 import type { Application } from '#api/types'
@@ -121,12 +130,3 @@ const sitesById = usePublicationSitesById()
 const sites = computed(() => (props.application.publicationSites ?? []).map(id => sitesById.value[id]).filter(Boolean))
 const requestedSites = computed(() => (props.application.requestedPublicationSites ?? []).map(id => sitesById.value[id]).filter(Boolean))
 </script>
-
-<i18n lang="yaml">
-fr:
-  fragmentOf: "Fragment de « {title} »"
-  foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
-en:
-  fragmentOf: "Fragment of \"{title}\""
-  foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
-</i18n>

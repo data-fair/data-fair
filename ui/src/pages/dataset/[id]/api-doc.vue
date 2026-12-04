@@ -2,22 +2,22 @@
   <d-frame
     id="dataset-api-doc"
     :src="`${$sitePath}/openapi-viewer/?drawerLocation=right&urlType=${urlType}&id=${route.params.id}`"
+    :adapter.prop="stateChangeAdapter"
     class="fill-height"
     resize="no"
     sync-params
     emit-iframe-messages
-    :adapter.prop="stateChangeAdapter"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
   />
 </template>
 
 <i18n lang="yaml">
-fr:
-  datasets: Jeux de données
-  apiDoc: Documentation API
 en:
   datasets: Datasets
   apiDoc: API Documentation
+fr:
+  datasets: Jeux de données
+  apiDoc: Documentation API
 </i18n>
 
 <script setup lang="ts">

@@ -6,14 +6,14 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noGeoData: Aucune donnée géographique valide.
-  noData: Aucune donnée à afficher
-  mapError: "Erreur pendant le rendu de la carte :"
 en:
   noGeoData: No valid geo data
   noData: No data to display
   mapError: "Error while rendering the map:"
+fr:
+  noGeoData: Aucune donnée géographique valide.
+  noData: Aucune donnée à afficher
+  mapError: "Erreur pendant le rendu de la carte :"
 </i18n>
 
 <script setup lang="ts">

@@ -16,6 +16,21 @@
   </card-hover-info>
 </template>
 
+<i18n lang="yaml">
+en:
+  dates: Dates
+  updatedAt: Updated on
+  updated: "Updated: {date}"
+  data: "Data: {date}"
+  created: "Created: {date}"
+fr:
+  dates: Dates
+  updatedAt: Modifié le
+  updated: "Modification : {date}"
+  data: "Données : {date}"
+  created: "Création : {date}"
+</i18n>
+
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useLocaleDayjs } from '@data-fair/lib-vue/locale-dayjs.js'
@@ -25,18 +40,3 @@ defineProps<{ updatedAt: string, dataUpdatedAt?: string, createdAt?: string, lab
 const { t } = useI18n()
 const { dayjs } = useLocaleDayjs()
 </script>
-
-<i18n lang="yaml">
-fr:
-  dates: Dates
-  updatedAt: Modifié le
-  updated: "Modification : {date}"
-  data: "Données : {date}"
-  created: "Création : {date}"
-en:
-  dates: Dates
-  updatedAt: Updated on
-  updated: "Updated: {date}"
-  data: "Data: {date}"
-  created: "Created: {date}"
-</i18n>

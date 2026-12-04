@@ -7,17 +7,17 @@
         :model-value="value"
         :items="datasetsFetch.data.value?.results"
         :loading="datasetsFetch.loading.value"
-        multiple
-        no-filter
-        item-title="title"
-        item-value="id"
         :label="t('selectDataset')"
         :placeholder="t('search')"
-        return-object
+        item-title="title"
+        item-value="id"
         variant="outlined"
         density="compact"
-        hide-details
         max-width="600"
+        multiple
+        no-filter
+        return-object
+        hide-details
         chips
         closable-chips
         @update:model-value="datasets => {value = datasets.map(d => ({ id: d.id, title: d.title }))}"
@@ -41,12 +41,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectDataset: Choisissez un jeu de données
-  search: Rechercher
 en:
   selectDataset: Chose a dataset
   search: Search
+fr:
+  selectDataset: Choisissez un jeu de données
+  search: Rechercher
 </i18n>
 
 <script setup lang="ts">
@@ -68,7 +68,7 @@ const datasetsQueryParams = computed(() => {
   if (dataset.owner.department) ownerFilter += `:${dataset.owner.department}`
   // WARNING: order is important here, extraParams can overwrite the owner filter
   const query: Record<string, any> = {
-    size: 20,
+    size: 50,
     select: datasetListSelect,
     owner: ownerFilter
   }

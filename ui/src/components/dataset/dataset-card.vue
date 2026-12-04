@@ -14,8 +14,8 @@
       <span class="d-flex flex-shrink-0">
         <card-meta-line
           :icon="type.icon"
-          color="primary"
           :text="t(type.label)"
+          color="primary"
         />
       </span>
       <card-meta-line
@@ -29,14 +29,14 @@
     <card-meta-line
       v-if="dataset.status === 'draft'"
       :icon="mdiProgressWrench"
-      color="warning"
       :text="t('draft')"
+      color="warning"
     />
     <card-meta-line
       v-if="dataset.status === 'error'"
       :icon="mdiAlert"
-      color="error"
       :text="t('error')"
+      color="error"
     />
 
     <!-- Fragment parent -->
@@ -87,9 +87,9 @@
       <!-- Permissions of the current user -->
       <capability-chip
         v-if="showCapability"
-        resource-type="datasets"
         :user-permissions="cardUserPermissions"
         :access-sources="cardAccessSources"
+        resource-type="datasets"
       />
 
       <!-- Modification, data and creation dates -->
@@ -111,6 +111,31 @@
     </template>
   </card-shell>
 </template>
+
+<i18n lang="yaml">
+en:
+  file: File
+  virtual: Virtual
+  editable: Editable
+  metaOnly: Metadata only
+  draft: Draft · file to validate
+  error: Processing error
+  lines: "0 line | 1 line | {count} lines"
+  fragmentOf: "Fragment of \"{title}\""
+  foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
+  completeness: 'Metadata completeness score: {score} %'
+fr:
+  file: Fichier
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon · fichier à valider
+  error: Erreur lors du traitement
+  lines: "0 ligne | 1 ligne | {count} lignes"
+  fragmentOf: "Fragment de « {title} »"
+  foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
+  completeness: 'Score de complétion des métadonnées : {score} %'
+</i18n>
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
@@ -163,28 +188,3 @@ const sitesById = usePublicationSitesById()
 const sites = computed(() => (props.dataset.publicationSites ?? []).map(id => sitesById.value[id]).filter(Boolean))
 const requestedSites = computed(() => (props.dataset.requestedPublicationSites ?? []).map(id => sitesById.value[id]).filter(Boolean))
 </script>
-
-<i18n lang="yaml">
-fr:
-  file: Fichier
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon · fichier à valider
-  error: Erreur lors du traitement
-  lines: "0 ligne | 1 ligne | {count} lignes"
-  fragmentOf: "Fragment de « {title} »"
-  foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
-  completeness: 'Score de complétion des métadonnées : {score} %'
-en:
-  file: File
-  virtual: Virtual
-  editable: Editable
-  metaOnly: Metadata only
-  draft: Draft · file to validate
-  error: Processing error
-  lines: "0 line | 1 line | {count} lines"
-  fragmentOf: "Fragment of \"{title}\""
-  foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
-  completeness: 'Metadata completeness score: {score} %'
-</i18n>

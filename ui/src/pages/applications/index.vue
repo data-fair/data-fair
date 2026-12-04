@@ -106,8 +106,8 @@
       >
         <template #prepend>
           <v-icon
-            color="primary"
             :icon="mdiPlusCircle"
+            color="primary"
           />
         </template>
         {{ t('newApplication') }}
@@ -129,9 +129,9 @@
       <v-switch
         v-if="session.state.user?.adminMode"
         v-model="showAllToggle"
+        :label="t('showAll')"
         color="admin"
         class="mt-4 mx-4 text-admin"
-        :label="t('showAll')"
         hide-details
       />
 
@@ -156,6 +156,25 @@
     </df-navigation-right>
   </v-container>
 </template>
+
+<i18n lang="yaml">
+en:
+  sortCreatedAt: Creation
+  sortUpdatedAt: Update
+  sortTitle: Title
+  showAll: Show all applications
+  newApplication: Create a new application
+  noApplication: You haven't configured any application yet.
+  applications: "{count} applications"
+fr:
+  sortCreatedAt: Création
+  sortUpdatedAt: Mise à jour
+  sortTitle: Titre
+  showAll: Voir toutes les applications
+  newApplication: Créer une nouvelle application
+  noApplication: Vous n'avez pas encore configuré d'application.
+  applications: "{count} applications"
+</i18n>
 
 <script setup lang="ts">
 import type { Application } from '#api/types'
@@ -260,22 +279,3 @@ const sortItems = computed(() => [
   { title: t('sortTitle'), value: 'title' }
 ])
 </script>
-
-<i18n lang="yaml">
-fr:
-  sortCreatedAt: Création
-  sortUpdatedAt: Mise à jour
-  sortTitle: Titre
-  showAll: Voir toutes les applications
-  newApplication: Créer une nouvelle application
-  noApplication: Vous n'avez pas encore configuré d'application.
-  applications: "{count} applications"
-en:
-  sortCreatedAt: Creation
-  sortUpdatedAt: Update
-  sortTitle: Title
-  showAll: Show all applications
-  newApplication: Create a new application
-  noApplication: You haven't configured any application yet.
-  applications: "{count} applications"
-</i18n>

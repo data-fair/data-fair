@@ -16,12 +16,16 @@ test.describe('admin pages', () => {
   })
 
   test('displays info page with status and services', async ({ page, goToAsAdmin }) => {
+    // the version badges come from img.shields.io: a slow answer delays the load event past the goto timeout
+    await page.route('https://img.shields.io/**', route => route.abort())
     await goToAsAdmin('/data-fair/admin/info')
-    await expect(page.getByText('Statut :')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('columnheader', { name: 'Statut' })).toBeVisible({ timeout: 10000 })
     await expect(page.getByRole('columnheader', { name: 'Version installée' })).toBeVisible({ timeout: 10000 })
     const row = page.getByRole('row', { name: /data-fair - Back Office/ })
     await expect(row).toBeVisible({ timeout: 10000 })
     await expect(row.getByRole('progressbar')).toHaveCount(0, { timeout: 10000 })
+    // the admin status of data-fair (its single node dev elasticsearch is yellow: degraded, never in error)
+    await expect(row.getByText(/^(Opérationnel|Dégradé)$/)).toBeVisible()
   })
 
   test('displays errors page listing datasets in error', async ({ page, goToAsAdmin }) => {

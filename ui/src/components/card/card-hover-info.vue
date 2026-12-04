@@ -1,22 +1,22 @@
 <template>
   <!-- a footer element with its details in a card opened on hover -->
   <v-menu
-    open-on-hover
     :open-delay="150"
     :location="end ? 'top end' : 'top start'"
     :close-on-content-click="false"
+    open-on-hover
   >
     <template #activator="{ props: activator }">
       <!-- a text button for its native hover effect, as a span: a button cannot sit in the card link -->
       <v-btn
         v-bind="activator"
+        :ripple="false"
+        :class="shrink ? 'df-card-shrink flex-shrink-1 overflow-hidden' : 'flex-shrink-0'"
         tag="span"
         variant="text"
         size="small"
         min-width="0"
-        :ripple="false"
         class="px-1 text-none font-weight-regular cursor-help"
-        :class="shrink ? 'df-card-shrink flex-shrink-1 overflow-hidden' : 'flex-shrink-0'"
       >
         <span class="d-flex align-center ga-2 overflow-hidden">
           <slot />

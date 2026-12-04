@@ -18,6 +18,25 @@
   </card-hover-info>
 </template>
 
+<i18n lang="yaml">
+en:
+  public: Public
+  protected: Shared
+  private: Private
+  help:
+    public: Visible by everyone, even without an account.
+    protected: Visible by the members of the organization and by some accounts.
+    private: Visible only by the members of the organization.
+fr:
+  public: Public
+  protected: Partagé
+  private: Privé
+  help:
+    public: Visible par tout le monde, même sans compte.
+    protected: Visible par les membres de l'organisation et par certains comptes.
+    private: Visible seulement par les membres de l'organisation.
+</i18n>
+
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -35,22 +54,3 @@ const levels = {
 }
 const level = computed(() => levels[props.visibility])
 </script>
-
-<i18n lang="yaml">
-fr:
-  public: Public
-  protected: Partagé
-  private: Privé
-  help:
-    public: Visible par tout le monde, même sans compte.
-    protected: Visible par les membres de l'organisation et par certains comptes.
-    private: Visible seulement par les membres de l'organisation.
-en:
-  public: Public
-  protected: Shared
-  private: Private
-  help:
-    public: Visible by everyone, even without an account.
-    protected: Visible by the members of the organization and by some accounts.
-    private: Visible only by the members of the organization.
-</i18n>

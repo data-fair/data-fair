@@ -4,7 +4,6 @@
 
 The test suite uses **Playwright** as test runner with three sub-projects: `unit`, `api`, and `e2e`. Tests are organized by feature under `tests/features/`.
 
-
 The test suite is very long — when iterating on changes always run only the related test cases. See [Quality gates](#quality-gates) for what runs on commit, push, pull request and nightly.
 
 ## Running Tests
@@ -32,28 +31,6 @@ npx playwright test --project=api --project=e2e --grep @smoke
 Every run writes per-test durations to `dev/logs/test-timings.json` (Playwright's json
 reporter, next to the `dot` one). It holds the last run only.
 
-### Scope tests and the local simple-directory image
-
-The scope API tests (`tests/features/scopes/`) need a simple-directory that issues scoped NHI tokens: it keeps a separate scoped key set, published at `/.well-known/scoped-jwks.json`. Until simple-directory `master` ships it, build the image from the oidc-provider worktree of the simple-directory checkout:
-
-```bash
-docker build -t simple-directory:oidc-provider <path to simple-directory checkout>
-```
-
-Point the dev `sd` service at it with `SD_IMAGE` (the compose file falls back to `ghcr.io/data-fair/simple-directory:master` when it is unset), then restart the `sd` service so it picks the image up:
-
-```bash
-SD_IMAGE=simple-directory:oidc-provider docker compose up -d sd
-```
-
-Check that the scoped key set is served:
-
-```bash
-curl -s http://localhost:$SD_PORT/.well-known/scoped-jwks.json
-```
-
-The test NHI `test_datafair_org1_scope_nhi` (key in `tests/resources/nhi/`, helper `tests/support/nhi.ts`) is one of the test accounts of `tests/support/sd-fixtures.ts`, seeded again by every test run.
-
 ## Test accounts: the `test_datafair_` sub-space
 
 simple-directory stores its accounts in mongo. The accounts of this suite all start with `test_datafair_` (ids and emails), defined in `tests/support/sd-fixtures.ts`:
@@ -61,6 +38,7 @@ simple-directory stores its accounts in mongo. The accounts of this suite all st
 - `tests/global-setup.ts` cleans the sub-space in simple-directory (`DELETE /api/test-env?prefix=test_datafair_`) and seeds it (`POST /api/test-env/seed`), before playwright loads the spec files (many log in at import). The suite needs a simple-directory image with the prefixed test API (run `docker compose pull simple-directory`, or set `SD_IMAGE`); an older image is detected at the seed.
 - `clean()` (`tests/support/axios.ts`) calls `DELETE /api/v1/test-env?prefix=test_datafair_` on data-fair: it deletes what the sub-space owns (datasets and their indices and collections, applications, journals, settings, limits, application keys, data files) and the shared documents keyed by the sub-space (locks, integrity collections, remote services, base applications), and clears the in-memory caches. It leaves the tmp dir to `cleanTmp`, which ages its files out. Only the clean of this suite's own prefix (`test_datafair_` exactly) also resets the process-wide test state its specs rely on: the worker ping start date, the extensions and thumbnails caches (not keyed by owner) and the listeners of the test events stream. A clean under any other prefix leaves them alone, so it does not disturb another context running on the same data-fair. A prefix that is not `test_<a-z0-9 words>_` is refused (400).
 - Other contexts sharing the same data-fair and simple-directory (dev data, other suites) use other prefixes: the suite's cleanups never touch them.
+- The test NHI `test_datafair_org1_scope_nhi` (key in `tests/resources/nhi/`, helper `tests/support/nhi.ts`) is one of the test accounts of `tests/support/sd-fixtures.ts`, seeded again by every test run. The scope API tests (`tests/features/scopes/`) use it with the scoped key set simple-directory publishes at `/.well-known/scoped-jwks.json`.
 
 ## File Naming Convention
 
@@ -102,7 +80,8 @@ tests/
 - `goToWithAuth(url, user, { org, dep, adminMode })` logs in through simple-directory's API, once per
   user and account per worker (again after 10 min, the id_token lasts 15). Pages never send the
   session keepalive (a future `sd-keepalive` in localStorage), so the single-use exchange token is
-  never rotated and every test can share the session
+  never rotated and every test can share the session. It comes from the shared helper
+  `@data-fair/lib-node/playwright-login.js`
 
 ### On a failure
 
@@ -146,11 +125,6 @@ runs what is worth its cost there:
 `npm run quality` still runs the whole gate locally, for when you want the certainty before
 pushing.
 
-**Why changed spec files and not `--only-changed`.** Playwright's `--only-changed` follows
-the import graph of test files. api and e2e tests reach the code over HTTP, so a change in
-`api/src` or `ui/src` never shows up in their imports; only the spec files themselves can
-be selected reliably.
-
 **CI jobs.** A build job compiles the types, the UI and `parquet-writer` once (the Rust build is
 cached by Swatinem/rust-cache) and shares them as an artifact. The static job runs lint, type
 checks, audit and the unit tests. The api project and two `--shard` halves of the e2e project run
@@ -176,8 +150,4 @@ CI: run them locally with `TEST_BROWSER=firefox` when touching the map.
 
 ### The smoke set
 
-Tests tagged `@smoke` (`test('...', { tag: '@smoke' }, ...)`) cover the core flows end to
-end — a broken one means the product is broken for most users, not one feature. Keep the
-set small: the whole point is that it runs on every push. Tag a test only if it is fast
-(check `dev/logs/test-timings.json`) and exercises a path many features depend on. A
-feature-specific regression is what the pull request and nightly gates are for.
+Tests tagged `@smoke` (`test('...', { tag: '@smoke' }, ...)`) run on every push: tag only fast tests on core paths, and check their duration in `dev/logs/test-timings.json`.

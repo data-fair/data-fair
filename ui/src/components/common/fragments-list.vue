@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      v-if="canCreateDataset || canCreateApplication || hasFragments"
+      v-if="canCreateDataset || canCreateApplication || hasFragments || $slots.actions"
       class="d-flex align-center flex-wrap ga-2 mb-4"
     >
       <v-btn
@@ -22,6 +22,7 @@
       >
         {{ t('newApplicationFragment') }}
       </v-btn>
+      <slot name="actions" />
       <view-mode-toggle
         v-if="hasFragments"
         v-model="viewMode"
@@ -101,16 +102,16 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  newDatasetFragment: Nouveau jeu de données fragment
-  newApplicationFragment: Nouvelle application fragment
-  noFragments: Aucun fragment.
-  loadMore: Voir plus de fragments
 en:
   newDatasetFragment: New dataset fragment
   newApplicationFragment: New application fragment
   noFragments: No fragment.
   loadMore: Show more fragments
+fr:
+  newDatasetFragment: Nouveau jeu de données fragment
+  newApplicationFragment: Nouvelle application fragment
+  noFragments: Aucun fragment.
+  loadMore: Voir plus de fragments
 </i18n>
 
 <script setup lang="ts">

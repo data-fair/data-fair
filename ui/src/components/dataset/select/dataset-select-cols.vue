@@ -7,10 +7,10 @@
       <v-btn
         :icon="!hiddenCount"
         :color="cols.length ? 'warning' : 'default'"
-        size="large"
         :class="{ 'px-2': !!hiddenCount }"
         :title="btnTitle"
         :aria-label="btnTitle"
+        size="large"
         v-bind="props"
       >
         <v-icon :icon="mdiTableColumnPlusAfter" />
@@ -31,15 +31,15 @@
            or Enter toggles one, ArrowRight / ArrowLeft unfold and fold a group -->
       <v-list
         ref="list"
-        role="menu"
         :aria-label="t('visibleColumns')"
+        role="menu"
         density="compact"
         class="dataset-select-cols pt-0"
       >
         <v-list-item
-          role="menuitem"
           :disabled="!cols.length"
           :title="t('showAll')"
+          role="menuitem"
           base-color="primary"
           @click="cols = []"
         />
@@ -47,11 +47,11 @@
           <v-list-item
             v-if="group"
             :key="group"
-            role="menuitemcheckbox"
             :aria-checked="groupStatus[group] === 'all' ? 'true' : groupStatus[group] === 'some' ? 'mixed' : 'false'"
             :aria-expanded="!!unfoldedGroups[group]"
             :data-group="group"
             :title="group"
+            role="menuitemcheckbox"
             @click="toggleGroup(group, groupStatus[group] !== 'all')"
             @keydown="(e: KeyboardEvent) => onGroupKeydown(e, group)"
           >
@@ -65,11 +65,11 @@
               <!-- for the mouse, the keyboard folds with the arrows -->
               <v-btn
                 :icon="unfoldedGroups[group] ? mdiChevronDown : mdiChevronRight"
+                :title="unfoldedGroups[group] ? t('fold') : t('unfold')"
                 tabindex="-1"
                 variant="text"
                 size="small"
                 density="comfortable"
-                :title="unfoldedGroups[group] ? t('fold') : t('unfold')"
                 @click.stop="unfoldedGroups[group] = !unfoldedGroups[group]"
               />
             </template>
@@ -80,10 +80,10 @@
           >
             <v-list-item
               v-if="!prop['x-group'] || unfoldedGroups[prop['x-group']]"
-              role="menuitemcheckbox"
               :aria-checked="cols.includes(prop.key) ? 'true' : 'false'"
               :title="colLabel(prop, titleOverrides)"
               :class="{'pl-8': !!prop['x-group']}"
+              role="menuitemcheckbox"
               @click="toggleCol(prop.key, !cols.includes(prop.key))"
               @keydown="(e: KeyboardEvent) => prop['x-group'] && onGroupColKeydown(e, prop['x-group'])"
             >
@@ -102,13 +102,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectColsTitle: Choisir les colonnes visibles
-  selectColsTitleHidden: "Choisir les colonnes visibles ({visible}/{total} colonne affichée) | Choisir les colonnes visibles ({visible}/{total} colonnes affichées)"
-  visibleColumns: Colonnes visibles
-  showAll: Tout afficher
-  fold: Plier
-  unfold: Déplier
 en:
   selectColsTitle: Choose visible columns
   selectColsTitleHidden: "Choose visible columns ({visible}/{total} column shown) | Choose visible columns ({visible}/{total} columns shown)"
@@ -116,6 +109,13 @@ en:
   showAll: Show all
   fold: Fold
   unfold: Unfold
+fr:
+  selectColsTitle: Choisir les colonnes visibles
+  selectColsTitleHidden: "Choisir les colonnes visibles ({visible}/{total} colonne affichée) | Choisir les colonnes visibles ({visible}/{total} colonnes affichées)"
+  visibleColumns: Colonnes visibles
+  showAll: Tout afficher
+  fold: Plier
+  unfold: Déplier
 </i18n>
 
 <script setup lang="ts">

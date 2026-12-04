@@ -4,9 +4,9 @@
   >
     <template #activator="{ props }">
       <v-btn
-        icon
-        size="large"
         :title="t('selectDisplay')"
+        size="large"
+        icon
         v-bind="props"
       >
         <v-icon
@@ -65,18 +65,18 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  selectDisplay: Choisir le type d'affichage
-  displayTitle: Type d'affichage
-  displayTable: Table
-  displayTableDense: Table dense
-  displayList: Liste de vignettes
 en:
   selectDisplay: Chose the type of display
   displayTitle: Type of display
   displayTable: Table
   displayTableDense: Dense table
   displayList: List of cards
+fr:
+  selectDisplay: Choisir le type d'affichage
+  displayTitle: Type d'affichage
+  displayTable: Table
+  displayTableDense: Table dense
+  displayList: Liste de vignettes
 </i18n>
 
 <script setup lang="ts">

@@ -27,8 +27,8 @@
     >
       <template #prepend>
         <v-icon
-          color="primary"
           :icon="mdiCloud"
+          color="primary"
         />
       </template>
       {{ t('useAPI') }}
@@ -36,8 +36,8 @@
 
     <v-list-item
       v-if="remoteService.url"
-      color="admin"
       :disabled="refresh.loading.value"
+      color="admin"
       @click="refresh.execute()"
     >
       <template #prepend>
@@ -101,16 +101,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  externalDoc: Documentation externe
-  useAPI: Utiliser l'API
-  updateAPI: Mettre à jour la description de l'API
-  delete: Supprimer
-  deleteTitle: Suppression de la configuration du service
-  deleteMsg: Voulez-vous vraiment supprimer la configuration du service "{title}" ? La suppression est définitive et le paramétrage ne pourra pas être récupéré.
-  yes: Oui
-  no: Non
-  refreshOk: La définition de l'API a été mise à jour
 en:
   externalDoc: External documentation
   useAPI: Use API
@@ -121,6 +111,16 @@ en:
   yes: Yes
   no: No
   refreshOk: The API definition was updated
+fr:
+  externalDoc: Documentation externe
+  useAPI: Utiliser l'API
+  updateAPI: Mettre à jour la description de l'API
+  delete: Supprimer
+  deleteTitle: Suppression de la configuration du service
+  deleteMsg: Voulez-vous vraiment supprimer la configuration du service "{title}" ? La suppression est définitive et le paramétrage ne pourra pas être récupéré.
+  yes: Oui
+  no: Non
+  refreshOk: La définition de l'API a été mise à jour
 </i18n>
 
 <script setup lang="ts">

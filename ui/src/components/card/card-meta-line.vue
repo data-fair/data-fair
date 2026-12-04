@@ -2,10 +2,10 @@
   <!-- one fact of a card: icon (or a custom prepend) and a text truncated with an ellipsis, details on hover when given -->
   <v-menu
     :disabled="!$slots.help"
-    open-on-hover
     :open-delay="150"
-    location="top start"
     :close-on-content-click="false"
+    location="top start"
+    open-on-hover
   >
     <template #activator="{ props: activator }">
       <!-- with details: a text button for its native hover effect, as a span since a button cannot sit in the card link;
@@ -13,8 +13,8 @@
       <component
         :is="$slots.help ? VBtn : 'span'"
         v-bind="$slots.help ? { ...activator, ...button } : {}"
-        class="px-1 overflow-hidden text-body-medium"
         :class="$slots.help ? 'df-card-shrink flex-shrink-1 align-self-start text-none font-weight-regular cursor-help' : color && `text-${color}`"
+        class="px-1 overflow-hidden text-body-medium"
         style="max-width: 100%"
       >
         <span class="d-flex align-center ga-2 overflow-hidden">

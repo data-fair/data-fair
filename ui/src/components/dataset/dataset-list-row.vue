@@ -16,8 +16,8 @@
     </template>
 
     <v-list-item-title
-      class="font-weight-bold"
       :title="dataset.title || dataset.id"
+      class="font-weight-bold"
     >
       {{ dataset.title || dataset.id }}
     </v-list-item-title>
@@ -28,8 +28,8 @@
       >
         <span v-if="i > 0">·</span>
         <span
-          class="d-inline-flex align-center ga-1"
           :class="part.color && `text-${part.color}`"
+          class="d-inline-flex align-center ga-1"
         >
           <v-icon
             v-if="part.icon"
@@ -102,6 +102,29 @@
   </v-list-item>
 </template>
 
+<i18n lang="yaml">
+en:
+  file: File
+  virtual: Virtual
+  editable: Editable
+  metaOnly: Metadata only
+  draft: Draft
+  error: Error status
+  integrityBreach: Integrity breach
+  lines: "0 line | 1 line | {count} lines"
+  updatedAt: Updated on {date}
+fr:
+  file: Fichier
+  virtual: Virtuel
+  editable: Éditable
+  metaOnly: Métadonnées
+  draft: Brouillon
+  error: En erreur
+  integrityBreach: Intégrité compromise
+  lines: "0 ligne | 1 ligne | {count} lignes"
+  updatedAt: Modifié le {date}
+</i18n>
+
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
 import truncateMiddle from 'truncate-middle'
@@ -153,26 +176,3 @@ const metaParts = computed(() => {
   return parts
 })
 </script>
-
-<i18n lang="yaml">
-fr:
-  file: Fichier
-  virtual: Virtuel
-  editable: Éditable
-  metaOnly: Métadonnées
-  draft: Brouillon
-  error: En erreur
-  integrityBreach: Intégrité compromise
-  lines: "0 ligne | 1 ligne | {count} lignes"
-  updatedAt: Modifié le {date}
-en:
-  file: File
-  virtual: Virtual
-  editable: Editable
-  metaOnly: Metadata only
-  draft: Draft
-  error: Error status
-  integrityBreach: Integrity breach
-  lines: "0 line | 1 line | {count} lines"
-  updatedAt: Updated on {date}
-</i18n>

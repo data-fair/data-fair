@@ -68,10 +68,10 @@
           v-model="extension.mandatory"
           :label="t('mandatory')"
           :hint="t('mandatoryHint')"
-          persistent-hint
           :disabled="!canWrite"
           density="comfortable"
           hide-details="auto"
+          persistent-hint
         />
       </v-card-text>
 
@@ -83,9 +83,9 @@
           :title="t('confirmRefreshTitle')"
           :text="t('confirmRefreshText')"
           :tooltip="t('confirmRefreshTooltip')"
-          yes-color="primary"
           :btn-props="{ color: 'primary', icon: true }"
           :icon="mdiRefresh"
+          yes-color="primary"
           @confirm="emit('refresh')"
         />
         <dataset-extension-details-dialog
@@ -130,23 +130,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  additionalCols: Colonnes additionnelles
-  allColsOut: Toutes les colonnes
-  duplicateKeyCol: "Cette clé est déjà utilisée par la colonne \"{col}\""
-  confirmDeleteTooltip: Supprimer l'extension
-  confirmDeleteTitle: Supprimer l'extension
-  confirmDeleteText: Êtes-vous sûr de vouloir supprimer cette extension ? Les colonnes ajoutées par cet enrichissement seront supprimées.
-  confirmRefreshTooltip: Relancer l'enrichissement
-  confirmRefreshTitle: Relancer l'enrichissement
-  confirmRefreshText: Souhaitez-vous relancer l'enrichissement ? Les données enrichies seront recalculées.
-  link: "Lien : {info}"
-  unavailableService: "donnée de référence non disponible ({service} / {action})."
-  unavailableServiceDetail: Soit la donnée de référence n'existe plus, soit le concept servant de liaison n'est plus présent dans votre jeu de données.
-  overwriteKeys: Surcharger les clés des colonnes
-  autoUpdate: Mise à jour automatique si la source change
-  mandatory: Enrichissement obligatoire
-  mandatoryHint: Une ligne dont l'enrichissement échoue est traitée comme une erreur de validation.
 en:
   additionalCols: Additional columns
   allColsOut: All the columns
@@ -164,6 +147,23 @@ en:
   autoUpdate: Auto update when the source changes
   mandatory: Mandatory enrichment
   mandatoryHint: A row whose enrichment fails is treated as a validation error.
+fr:
+  additionalCols: Colonnes additionnelles
+  allColsOut: Toutes les colonnes
+  duplicateKeyCol: "Cette clé est déjà utilisée par la colonne \"{col}\""
+  confirmDeleteTooltip: Supprimer l'extension
+  confirmDeleteTitle: Supprimer l'extension
+  confirmDeleteText: Êtes-vous sûr de vouloir supprimer cette extension ? Les colonnes ajoutées par cet enrichissement seront supprimées.
+  confirmRefreshTooltip: Relancer l'enrichissement
+  confirmRefreshTitle: Relancer l'enrichissement
+  confirmRefreshText: Souhaitez-vous relancer l'enrichissement ? Les données enrichies seront recalculées.
+  link: "Lien : {info}"
+  unavailableService: "donnée de référence non disponible ({service} / {action})."
+  unavailableServiceDetail: Soit la donnée de référence n'existe plus, soit le concept servant de liaison n'est plus présent dans votre jeu de données.
+  overwriteKeys: Surcharger les clés des colonnes
+  autoUpdate: Mise à jour automatique si la source change
+  mandatory: Enrichissement obligatoire
+  mandatoryHint: Une ligne dont l'enrichissement échoue est traitée comme une erreur de validation.
 </i18n>
 
 <script setup lang="ts">

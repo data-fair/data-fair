@@ -34,6 +34,15 @@
   </card-shell>
 </template>
 
+<i18n lang="yaml">
+en:
+  publicHelp: Usable by every account of the platform.
+  privateHelp: "Usable only by:"
+fr:
+  publicHelp: Utilisable par tous les comptes de la plateforme.
+  privateHelp: "Utilisable seulement par :"
+</i18n>
+
 <script setup lang="ts">
 import { RemoteService } from '#api/types'
 import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
@@ -41,12 +50,3 @@ import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 defineProps<{ remoteService: RemoteService }>()
 const { t } = useI18n()
 </script>
-
-<i18n lang="yaml">
-fr:
-  publicHelp: Utilisable par tous les comptes de la plateforme.
-  privateHelp: "Utilisable seulement par :"
-en:
-  publicHelp: Usable by every account of the platform.
-  privateHelp: "Usable only by:"
-</i18n>

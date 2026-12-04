@@ -49,6 +49,7 @@ test.describe('GET /api/v1/platform/api-docs.json', () => {
     assert.ok(!names(['datasets:write']).includes('datafair_publish_dataset'))
     assert.ok(names(['datasets:admin']).includes('datafair_update_dataset'))
     assert.ok(names(['datasets:admin']).includes('datafair_publish_dataset'))
-    assert.deepEqual(names([]), [])
+    // simple-directory offers its session tool to any token, scoped or not
+    assert.deepEqual(names([]).filter(name => name.startsWith('datafair_')), [])
   })
 })

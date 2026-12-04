@@ -56,6 +56,15 @@
   </template>
 </template>
 
+<i18n lang="yaml">
+en:
+  publishedOn: Published on
+  requested: Publication requested
+fr:
+  publishedOn: Publié sur
+  requested: Publication demandée
+</i18n>
+
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -92,12 +101,3 @@ const favicon = (url: string) => ({
 })
 const globe = { icon: mdiWeb, size: 16 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  publishedOn: Publié sur
-  requested: Publication demandée
-en:
-  publishedOn: Published on
-  requested: Publication requested
-</i18n>

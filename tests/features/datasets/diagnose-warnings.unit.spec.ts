@@ -416,6 +416,43 @@ test.describe('OrphanIndices', () => {
     const w = computeRealtimeWarnings(baseDataset, esInfos, baseEsConfig)
     assert.equal(w.find(x => x.code === 'OrphanIndices'), undefined)
   })
+
+  const hour = 60 * 60 * 1000
+  const now = 1_800_000_000_000
+  const aliased = {
+    index: 'dataset-test-abc-789',
+    health: 'green',
+    definition: { aliases: { 'dataset-test-abc': {} }, settings: { index: { number_of_shards: '1', number_of_replicas: '1', creation_date: String(now - 100 * hour) } }, mappings: { properties: {} } }
+  }
+  const unaliased = (name: string, createdAt: number) => ({ index: name, definition: { aliases: {}, settings: { index: { creation_date: String(createdAt) } } } })
+  const orphanWarning = (esInfos: any, ctx: { locked?: boolean } = {}) =>
+    computeRealtimeWarnings(baseDataset, esInfos, baseEsConfig, { now, graceMs: 24 * hour, locked: !!ctx.locked }).find(x => x.code === 'OrphanIndices')
+
+  test('gives the state of each index and the real delay before the sweep', () => {
+    const w = orphanWarning({
+      indices: [unaliased('dataset-test-abc-1', now - 30 * hour), unaliased('dataset-test-abc-2', now - 19 * hour), aliased],
+      index: aliased
+    })
+    assert.ok(w)
+    assert.deepEqual(w.details!.orphans, ['dataset-test-abc-1', 'dataset-test-abc-2'])
+    assert.deepEqual(w.details!.indices, [
+      { index: 'dataset-test-abc-1', state: 'orphan', reason: 'no-alias', ageMs: 30 * hour, deleteInMs: 0, locked: false },
+      { index: 'dataset-test-abc-2', state: 'pending', reason: 'no-alias', ageMs: 19 * hour, deleteInMs: 5 * hour, locked: false }
+    ])
+    assert.equal(w.message, '2 index(es) of this dataset referenced by no alias: 1 deleted by the next hourly sweep, 1 deleted automatically in 5h')
+  })
+
+  test('says an index is kept while a task runs on the dataset', () => {
+    const w = orphanWarning({ indices: [unaliased('dataset-test-abc-1', now - 30 * hour), aliased], index: aliased }, { locked: true })
+    assert.equal((w!.details!.indices as any[])[0].state, 'pending')
+    assert.equal(w!.message, '1 index(es) of this dataset referenced by no alias: 1 kept while a task runs on the dataset')
+  })
+
+  test('fires when the dataset has no aliased index at all, e.g. a first indexing that died', () => {
+    const w = orphanWarning({ indices: [unaliased('dataset-test-abc-1', now - 2 * hour)] })
+    assert.ok(w)
+    assert.deepEqual(w.details!.orphans, ['dataset-test-abc-1'])
+  })
 })
 
 test.describe('pickPrimaryCode', () => {

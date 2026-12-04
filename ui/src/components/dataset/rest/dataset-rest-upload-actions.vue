@@ -6,15 +6,15 @@
   >
     <template #activator="{props}">
       <slot
-        name="activator"
         :props="props"
         :title="t('loadLines')"
+        name="activator"
       />
     </template>
 
     <v-card
-      border
       :title="t('loadLines')"
+      border
     >
       <v-card-text :class="{ 'pb-2': !result }">
         <dataset-rest-actions-summary
@@ -36,20 +36,20 @@
             <v-checkbox
               v-model="drop"
               :label="t('drop')"
-              hide-details
               color="warning"
               base-color="warning"
+              hide-details
             />
           </v-alert>
 
           <v-file-input
             v-model="file"
             :label="t('selectFile')"
+            :rules="[(file) => !!file || '']"
             variant="outlined"
             density="compact"
-            hide-details
             accept=".csv,.tsv,.geojson,.json,.ndjson,.xlsx,.ods,.fods,.xls,.dbf,.zip,.csv.gz,.tsv.gz,.geojson.gz,.json.gz,.ndjson.gz"
-            :rules="[(file) => !!file || '']"
+            hide-details
           >
             <template
               v-if="isCSV"
@@ -58,11 +58,11 @@
               <v-select
                 v-model="csvSep"
                 :items="[',', ';']"
+                :label="t('separator')"
                 density="compact"
                 variant="outlined"
-                hide-details
-                :label="t('separator')"
                 min-width="120"
+                hide-details
               />
             </template>
           </v-file-input>
@@ -74,8 +74,8 @@
               variant="outlined"
               density="compact"
               class="my-4"
-              clearable
               accept=".zip"
+              clearable
             />
           </template>
           <template v-if="upload.loading.value">
@@ -131,20 +131,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  loadLines: Charger plusieurs lignes depuis un fichier
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  cancel: Annuler
-  cancelled: Chargement annulé
-  load: Charger
-  ok: Ok
-  separator: Séparateur
-  drop: Cochez pour supprimer toutes les lignes existantes avant d'importer les nouvelles
-  uploading: Envoi du fichier
-  processing: Traitement des lignes
-  finalizing: Finalisation
-  selectAttachmentsFile: Sélectionnez un fichier zip de pièces jointes
-  attachmentsMsg: Optionnellement vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal. Dans ce cas le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
 en:
   loadLines: Load multiple lines from a file
   selectFile: Select or drag and drop a file
@@ -159,6 +145,20 @@ en:
   finalizing: Finalizing
   selectAttachmentsFile: Select an attachments zip file
   attachmentsMsg: Optionally you can load a zip archive containing files to be used as attachments to the lines of the main dataset file. In this case the main data file must have a column that contains paths of the attachments in the archive.
+fr:
+  loadLines: Charger plusieurs lignes depuis un fichier
+  selectFile: Sélectionnez ou glissez/déposez un fichier
+  cancel: Annuler
+  cancelled: Chargement annulé
+  load: Charger
+  ok: Ok
+  separator: Séparateur
+  drop: Cochez pour supprimer toutes les lignes existantes avant d'importer les nouvelles
+  uploading: Envoi du fichier
+  processing: Traitement des lignes
+  finalizing: Finalisation
+  selectAttachmentsFile: Sélectionnez un fichier zip de pièces jointes
+  attachmentsMsg: Optionnellement vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal. Dans ce cas le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
 </i18n>
 
 <script setup lang="ts">

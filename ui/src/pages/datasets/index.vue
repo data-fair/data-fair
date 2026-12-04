@@ -110,8 +110,8 @@
       >
         <template #prepend>
           <v-icon
-            color="primary"
             :icon="mdiPlusCircle"
+            color="primary"
           />
         </template>
         {{ t('createDataset') }}
@@ -133,17 +133,17 @@
       <v-switch
         v-if="session.state.user?.adminMode"
         v-model="showAllToggle"
+        :label="t('showAll')"
         color="admin"
         class="mt-4 mx-4 text-admin"
-        :label="t('showAll')"
         hide-details
       />
       <v-switch
         v-if="session.state.user?.adminMode"
         v-model="showFragmentsToggle"
+        :label="t('showFragments')"
         color="admin"
         class="mx-4 text-admin"
-        :label="t('showFragments')"
         hide-details
       />
 
@@ -173,6 +173,31 @@
     </df-navigation-right>
   </v-container>
 </template>
+
+<i18n lang="yaml">
+en:
+  sortCreatedAt: Creation
+  sortUpdatedAt: Update
+  sortDataUpdatedAt: Data update
+  sortTitle: Title
+  sortCompleteness: Metadata completeness score
+  showAll: Show all datasets
+  showFragments: Also show fragments
+  createDataset: Create a dataset
+  noDataset: You haven't created a dataset yet.
+  datasets: "{count} datasets"
+fr:
+  sortCreatedAt: Création
+  sortUpdatedAt: Mise à jour
+  sortDataUpdatedAt: Mise à jour des données
+  sortTitle: Titre
+  sortCompleteness: Score de complétion des métadonnées
+  showAll: Voir tous les jeux de données
+  showFragments: Voir aussi les fragments
+  createDataset: Créer un nouveau jeu de données
+  noDataset: Vous n'avez pas encore créé de jeu de données.
+  datasets: "{count} jeux de données"
+</i18n>
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
@@ -302,28 +327,3 @@ const sortItems = computed(() => [
   ...(datasetsMetadataFetch.data.value?.completeness?.active ? [{ title: t('sortCompleteness'), value: 'completeness.score' }] : [])
 ])
 </script>
-
-<i18n lang="yaml">
-fr:
-  sortCreatedAt: Création
-  sortUpdatedAt: Mise à jour
-  sortDataUpdatedAt: Mise à jour des données
-  sortTitle: Titre
-  sortCompleteness: Score de complétion des métadonnées
-  showAll: Voir tous les jeux de données
-  showFragments: Voir aussi les fragments
-  createDataset: Créer un nouveau jeu de données
-  noDataset: Vous n'avez pas encore créé de jeu de données.
-  datasets: "{count} jeux de données"
-en:
-  sortCreatedAt: Creation
-  sortUpdatedAt: Update
-  sortDataUpdatedAt: Data update
-  sortTitle: Title
-  sortCompleteness: Metadata completeness score
-  showAll: Show all datasets
-  showFragments: Also show fragments
-  createDataset: Create a dataset
-  noDataset: You haven't created a dataset yet.
-  datasets: "{count} datasets"
-</i18n>

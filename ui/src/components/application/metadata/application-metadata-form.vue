@@ -2,9 +2,9 @@
   <v-row v-if="application">
     <!-- Left column: primary fields -->
     <v-col
-      cols="12"
       :md="application.partOf ? 12 : 6"
       :lg="application.partOf ? 12 : 7"
+      cols="12"
     >
       <v-text-field
         v-model="application.title"
@@ -14,8 +14,8 @@
         :color="fieldColor('title')"
         variant="outlined"
         density="compact"
-        hide-details
         class="mb-4"
+        hide-details
       />
 
       <div class="d-flex align-start gap-1 mb-4">
@@ -28,16 +28,16 @@
           rows="3"
           variant="outlined"
           density="compact"
-          hide-details
           class="flex-grow-1"
+          hide-details
         />
         <df-agent-chat-action
           v-if="can('writeDescription')"
-          action-id="summarize-application"
           :visible-prompt="t('summarizePrompt')"
           :hidden-context="summarizeContext"
           :btn-props="{ class: 'ml-1' }"
           :title="t('summarizePrompt')"
+          action-id="summarize-application"
         />
       </div>
 
@@ -52,11 +52,11 @@
         />
         <df-agent-chat-action
           v-if="can('writeDescription')"
-          action-id="describe-application"
           :visible-prompt="t('describePrompt')"
           :hidden-context="describeContext"
           :btn-props="{ class: 'ml-1 mt-6' }"
           :title="t('describePrompt')"
+          action-id="describe-application"
         />
       </div>
     </v-col>
@@ -101,14 +101,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  title: Titre
-  summary: Résumé
-  description: Description
-  topics: Thématiques
-  image: Adresse d'une image utilisée comme vignette
-  summarizePrompt: Aide-moi à rédiger un résumé pour cette application
-  describePrompt: Aide-moi à rédiger une description pour cette application
 en:
   title: Title
   summary: Summary
@@ -117,6 +109,14 @@ en:
   image: URL of an image used as thumbnail
   summarizePrompt: Help me write a summary for this application
   describePrompt: Help me write a description for this application
+fr:
+  title: Titre
+  summary: Résumé
+  description: Description
+  topics: Thématiques
+  image: Adresse d'une image utilisée comme vignette
+  summarizePrompt: Aide-moi à rédiger un résumé pour cette application
+  describePrompt: Aide-moi à rédiger une description pour cette application
 </i18n>
 
 <script setup lang="ts">

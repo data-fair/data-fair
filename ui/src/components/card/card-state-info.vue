@@ -8,10 +8,10 @@
   >
     <v-progress-circular
       v-if="loading"
-      indeterminate
       color="primary"
       size="16"
       width="2"
+      indeterminate
     />
     <v-icon
       v-else
@@ -21,8 +21,8 @@
     />
     <span
       v-if="text"
-      class="font-weight-bold"
       :class="strong ? `text-${color}` : ''"
+      class="font-weight-bold"
     >{{ text }}</span>
     <template #help>
       <slot>{{ help }}</slot>

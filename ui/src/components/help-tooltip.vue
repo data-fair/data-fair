@@ -7,20 +7,20 @@
       v-if="text"
       v-model="show"
       :location="location"
+      :close-on-content-click="false"
       offset="4"
       max-width="400"
-      :close-on-content-click="false"
     >
       <template #activator="{ props }">
         <v-btn
           v-bind="{ ...props, ...$attrs }"
-          class="ml-1"
-          color="info"
           :icon="mdiInformationSymbol"
-          density="compact"
-          variant="flat"
           :size="small ? 20 : 28"
           :title="show ? '' : t('showHelp')"
+          class="ml-1"
+          color="info"
+          density="compact"
+          variant="flat"
         />
       </template>
       <v-alert
@@ -34,10 +34,10 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  showHelp: Afficher l'aide
 en:
   showHelp: Show help
+fr:
+  showHelp: Afficher l'aide
 </i18n>
 
 <script setup lang="ts">

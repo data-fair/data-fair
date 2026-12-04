@@ -31,8 +31,8 @@
           >
             <v-list-item-title>
               <a
-                class="simple-link"
                 :href="site.url"
+                class="simple-link"
                 target="_blank"
               >{{ site.title || site.url || site.id }}</a>
             </v-list-item-title>
@@ -75,23 +75,23 @@
 
             <v-list-item-subtitle>
               <v-switch
-                hide-details
-                density="compact"
                 :model-value="isPublishedOnSite(site)"
                 :disabled="publishSwitchDisabled(site)"
                 :label="t('published')"
+                density="compact"
                 class="mt-0 ml-6"
                 color="primary"
+                hide-details
                 @update:model-value="togglePublicationSites(site)"
               />
               <v-switch
                 v-if="requestedSwitchVisible(site)"
-                hide-details
-                density="compact"
                 :model-value="isRequestedOnSite(site)"
                 :disabled="requestedSwitchDisabled(site)"
                 :label="t('publicationRequested')"
+                density="compact"
                 class="mt-0 ml-6"
+                hide-details
                 @update:model-value="toggleRequestedPublicationSites(site)"
               />
             </v-list-item-subtitle>
@@ -103,35 +103,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  noPublicationSite: Vous n'avez pas configuré de portail sur lequel publier ce jeu de données.
-  publishThisDataset: Publiez ce jeu de données sur un ou plusieurs de vos portails.
-  published: Publié
-  publicationRequested: Publication demandée par un contributeur
-  contributorPortal: Portail ouvert aux contributions de votre département
-  hasWarning: "Métadonnées manquantes : "
-  warning:
-    title: titre
-    summary: résumé
-    description: description
-    topics: thématique
-    license: licence
-    temporal: couverture temporelle
-    spatial: couverture géographique
-    keywords: mot-clé
-    frequency: fréquence de mise à jour
-    creator: producteur
-    modified: date de modification de la source
-    origin: provenance
-    image: vignette
-    relatedDatasets: jeu de données lié
-    searchTerms: termes de recherche associés
-    conformsTo: schéma
-  contribPermission: Permission trop large accordée aux contributeurs (risque de rupture de compatibilité)
-  publishedNotif: Le jeu de données a été publié sur le portail
-  unpublishedNotif: Le jeu de données a été dépublié du portail
-  requestedNotif: La demande de publication a été envoyée
-  requestCancelledNotif: La demande de publication a été annulée
 en:
   noPublicationSite: You haven't configured a portal to publish this dataset on.
   publishThisDataset: Publish this dataset on one or more of your portals.
@@ -161,6 +132,35 @@ en:
   unpublishedNotif: The dataset was unpublished from the portal
   requestedNotif: The publication request was sent
   requestCancelledNotif: The publication request was cancelled
+fr:
+  noPublicationSite: Vous n'avez pas configuré de portail sur lequel publier ce jeu de données.
+  publishThisDataset: Publiez ce jeu de données sur un ou plusieurs de vos portails.
+  published: Publié
+  publicationRequested: Publication demandée par un contributeur
+  contributorPortal: Portail ouvert aux contributions de votre département
+  hasWarning: "Métadonnées manquantes : "
+  warning:
+    title: titre
+    summary: résumé
+    description: description
+    topics: thématique
+    license: licence
+    temporal: couverture temporelle
+    spatial: couverture géographique
+    keywords: mot-clé
+    frequency: fréquence de mise à jour
+    creator: producteur
+    modified: date de modification de la source
+    origin: provenance
+    image: vignette
+    relatedDatasets: jeu de données lié
+    searchTerms: termes de recherche associés
+    conformsTo: schéma
+  contribPermission: Permission trop large accordée aux contributeurs (risque de rupture de compatibilité)
+  publishedNotif: Le jeu de données a été publié sur le portail
+  unpublishedNotif: Le jeu de données a été dépublié du portail
+  requestedNotif: La demande de publication a été envoyée
+  requestCancelledNotif: La demande de publication a été annulée
 </i18n>
 
 <script setup lang="ts">

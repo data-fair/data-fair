@@ -5,8 +5,8 @@
 <!-- eslint-disable vue/no-v-html -->
 <template>
   <v-card
-    class="fill-height dataset-table-card"
     :class="{'dataset-table-card--selected': selected}"
+    class="fill-height dataset-table-card"
     variant="outlined"
   >
     <!-- with buttons, the card header is the first field of the keyboard navigation
@@ -18,10 +18,10 @@
     >
       <v-btn
         v-if="selectable"
-        tabindex="-1"
         :icon="selected ? mdiCheckboxMarked : mdiCheckboxBlankOutline"
         :title="selected ? t('unselectLine') : t('selectLine')"
         :color="selected ? 'primary' : undefined"
+        tabindex="-1"
         density="compact"
         variant="text"
         @click="emit('select')"
@@ -38,9 +38,9 @@
       >{{ label }}</span>
       <v-btn
         v-if="showMapBtn"
-        tabindex="-1"
         :icon="mdiMap"
         :title="t('showMapPreview')"
+        tabindex="-1"
         class="ms-auto"
         density="compact"
         size="small"
@@ -105,9 +105,9 @@
               >
                 <v-btn
                   v-if="!noInteraction && (result.values[header.key] as ExtendedResultValue).formatted && ((result.values[header.key] as ExtendedResultValue).displayDetail || isGeometry(header))"
-                  tabindex="-1"
                   :icon="mdiLoupe"
                   :title="t('showFullValue')"
+                  tabindex="-1"
                   color="primary"
                   density="comfortable"
                   size="x-small"
@@ -117,9 +117,9 @@
                 <!-- no handler: the click reaches the value, which opens the column menu -->
                 <v-btn
                   v-if="showHeaderMenu"
-                  tabindex="-1"
                   :icon="mdiChevronDown"
                   :title="t('openMenu')"
+                  tabindex="-1"
                   color="primary"
                   density="comfortable"
                   size="x-small"
@@ -135,7 +135,6 @@
             </div>
             <dataset-table-header-menu
               v-if="showHeaderMenu"
-              activator="parent"
               :header="header"
               :filters="filters"
               :no-filter="noFilter"
@@ -143,9 +142,10 @@
               :no-cols="noCols"
               :filter-height="filterHeight"
               :sort="header.key === sort?.key ? sort.direction : undefined"
+              :local-enum="([] as ExtendedResultValue[]).concat(result.values[header.key]).filter(v => v.filterable).map(v => v.raw)"
+              activator="parent"
               no-fix
               close-on-filter
-              :local-enum="([] as ExtendedResultValue[]).concat(result.values[header.key]).filter(v => v.filterable).map(v => v.raw)"
               @filter="filter => emit('filter', filter)"
               @hide="$emit('hide', header)"
               @update:sort="direction => {sort = direction ? {direction, key: header.key} : undefined}"
@@ -153,9 +153,9 @@
               <template #prepend-items="{hide}">
                 <v-list-item
                   v-if="(result.values[header.key] as ExtendedResultValue).displayDetail"
-                  class="pl-2"
                   :icon="mdiMagnifyPlus"
                   :title="t('showFullValue')"
+                  class="pl-2"
                   @click="emit('showDetailDialog', header); hide()"
                 />
               </template>
@@ -168,18 +168,18 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    showFullValue: Afficher la valeur entière
-    selectLine: Sélectionner la ligne
-    unselectLine: Désélectionner la ligne
-    showMapPreview: Voir sur une carte
-    openMenu: Trier, filtrer ou masquer cette colonne
   en:
     showFullValue: Show full value
     selectLine: Select the line
     unselectLine: Deselect the line
     showMapPreview: Show on a map
     openMenu: Sort, filter or hide this column
+  fr:
+    showFullValue: Afficher la valeur entière
+    selectLine: Sélectionner la ligne
+    unselectLine: Désélectionner la ligne
+    showMapPreview: Voir sur une carte
+    openMenu: Trier, filtrer ou masquer cette colonne
   </i18n>
 
 <script setup lang="ts">

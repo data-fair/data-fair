@@ -8,10 +8,10 @@
     :height="height"
     item-value="key"
     density="comfortable"
+    class="bg-background"
     hide-default-footer
     fixed-header
     show-expand
-    class="bg-background"
     @update:expanded="onExpandedUpdate"
   >
     <template #header.data-table-group>
@@ -52,14 +52,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  group: Groupe
-  key: Clé
-  title: Libellé
-  type: Type
-  description: Description
-  moreInfo: Plus d'infos
-  collapse: Réduire
 en:
   group: Group
   key: Key
@@ -68,6 +60,14 @@ en:
   description: Description
   moreInfo: More info
   collapse: Collapse
+fr:
+  group: Groupe
+  key: Clé
+  title: Libellé
+  type: Type
+  description: Description
+  moreInfo: Plus d'infos
+  collapse: Réduire
 </i18n>
 
 <script setup lang="ts">

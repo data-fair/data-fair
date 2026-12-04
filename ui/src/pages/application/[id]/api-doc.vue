@@ -2,22 +2,22 @@
   <d-frame
     id="application-api-doc"
     :src="`${$sitePath}/openapi-viewer/?drawerLocation=right&urlType=application&id=${route.params.id}`"
+    :adapter.prop="stateChangeAdapter"
     class="fill-height"
     resize="no"
     sync-params
     emit-iframe-messages
-    :adapter.prop="stateChangeAdapter"
     @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
   />
 </template>
 
 <i18n lang="yaml">
-fr:
-  applications: Applications
-  apiDoc: Documentation API
 en:
   applications: Applications
   apiDoc: API Documentation
+fr:
+  applications: Applications
+  apiDoc: Documentation API
 </i18n>
 
 <script setup lang="ts">

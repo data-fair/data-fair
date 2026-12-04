@@ -9,15 +9,15 @@
     mandatory
   >
     <v-btn
-      value="grid"
       :prepend-icon="mdiViewGrid"
+      value="grid"
       class="text-none"
     >
       {{ t('grid') }}
     </v-btn>
     <v-btn
-      value="list"
       :prepend-icon="mdiViewList"
+      value="list"
       class="text-none"
     >
       {{ t('list') }}
@@ -26,12 +26,12 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  grid: Vignettes
-  list: Liste
 en:
   grid: Cards
   list: List
+fr:
+  grid: Vignettes
+  list: Liste
 </i18n>
 
 <script setup lang="ts">

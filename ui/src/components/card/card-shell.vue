@@ -10,8 +10,8 @@
     <div class="d-flex align-start ga-3 px-2 pt-2">
       <slot name="prepend" />
       <div
-        class="df-card-title text-title-medium text-primary font-weight-bold flex-grow-1"
         :title="title"
+        class="df-card-title text-title-medium text-primary font-weight-bold flex-grow-1"
       >
         {{ title }}
       </div>

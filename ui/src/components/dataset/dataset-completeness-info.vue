@@ -47,6 +47,25 @@
   </card-hover-info>
 </template>
 
+<i18n lang="yaml">
+en:
+  title: 'Metadata completeness: {score} %'
+  todo: 'To fill first:'
+  empty: not filled
+  outOfBounds: outside the recommended size
+  more: 'and {n} other to fill | and {n} others to fill'
+  complete: All the metadata are filled.
+  detail: Full detail in the Metadata section of the dataset.
+fr:
+  title: 'Complétion des métadonnées : {score} %'
+  todo: 'À compléter en priorité :'
+  empty: non renseignée
+  outOfBounds: hors de la taille recommandée
+  more: 'et {n} autre à compléter | et {n} autres à compléter'
+  complete: Toutes les métadonnées sont renseignées.
+  detail: Détail complet dans la section Métadonnées du jeu de données.
+</i18n>
+
 <script setup lang="ts">
 import type { Completeness, CompletenessCriterion } from '#api/types'
 import { mdiAlertCircle, mdiCloseCircle } from '@mdi/js'
@@ -74,22 +93,3 @@ const label = (criterion: CompletenessCriterion) => {
   return datasetsMetadata?.[criterion.key]?.title || metadataByKey.value[criterion.key]?.title || criterion.key
 }
 </script>
-
-<i18n lang="yaml">
-fr:
-  title: 'Complétion des métadonnées : {score} %'
-  todo: 'À compléter en priorité :'
-  empty: non renseignée
-  outOfBounds: hors de la taille recommandée
-  more: 'et {n} autre à compléter | et {n} autres à compléter'
-  complete: Toutes les métadonnées sont renseignées.
-  detail: Détail complet dans la section Métadonnées du jeu de données.
-en:
-  title: 'Metadata completeness: {score} %'
-  todo: 'To fill first:'
-  empty: not filled
-  outOfBounds: outside the recommended size
-  more: 'and {n} other to fill | and {n} others to fill'
-  complete: All the metadata are filled.
-  detail: Full detail in the Metadata section of the dataset.
-</i18n>

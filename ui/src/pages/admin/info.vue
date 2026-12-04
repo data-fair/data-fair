@@ -1,24 +1,22 @@
 <template>
-  <v-container v-if="services && statusFetch.data.value">
-    <df-agent-chat-action
-      v-if="showAgentChat"
-      action-id="summarize-releases"
-      :visible-prompt="t('summarizeReleasesPrompt')"
-      :hidden-context="releasesContext"
-      :btn-props="{ text: t('summarizeReleasesBtn'), class: 'mb-4' }"
-      :title="t('summarizeReleasesPrompt')"
-    />
-    <v-expansion-panels>
-      <v-expansion-panel
-        expand
-        focusable
-      >
-        <v-expansion-panel-title>Statut : {{ statusFetch.data.value.status }}</v-expansion-panel-title>
-        <v-expansion-panel-text>
-          <pre>{{ JSON.stringify(statusFetch.data.value, null, 2) }}</pre>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
+  <v-container v-if="services">
+    <div class="d-flex flex-wrap align-center ga-2">
+      <df-agent-chat-action
+        v-if="showAgentChat"
+        :visible-prompt="t('summarizeReleasesPrompt')"
+        :hidden-context="releasesContext"
+        :btn-props="{ text: t('summarizeReleasesBtn') }"
+        :title="t('summarizeReleasesPrompt')"
+        action-id="summarize-releases"
+      />
+      <v-btn
+        :text="t('refreshStatuses')"
+        :loading="statusesLoading"
+        color="primary"
+        variant="text"
+        @click="fetchStatuses"
+      />
+    </div>
 
     <v-table
       density="compact"
@@ -27,6 +25,7 @@
       <thead>
         <tr>
           <th>{{ t('service') }}</th>
+          <th>{{ t('status') }}</th>
           <th>{{ t('installedVersion') }}</th>
           <th>{{ t('availableVersion') }}</th>
           <th v-if="hasStaging">
@@ -46,10 +45,38 @@
               target="_blank"
             >{{ service.name.split('/')[1] }}</a> - {{ t('services.' + service.name) }}
           </td>
+          <td class="py-2">
+            <v-progress-circular
+              v-if="statusKey(service) === 'loading'"
+              size="16"
+              indeterminate
+            />
+            <v-chip
+              v-else
+              :color="statusColors[statusKey(service)]"
+              :title="checksSummary(service)"
+              size="small"
+              variant="flat"
+            >
+              {{ t('statuses.' + statusKey(service)) }}
+            </v-chip>
+            <div
+              v-for="check of problems(service)"
+              :key="check.name"
+              :class="check.status === 'error' ? 'text-error' : 'text-warning'"
+              class="text-body-small mt-1"
+            >
+              <v-icon
+                :icon="mdiAlert"
+                size="small"
+              />
+              {{ check.name }} : {{ check.message }}
+            </div>
+          </td>
           <td
             v-if="service.error"
-            class="py-2 text-error"
             :colspan="hasStaging ? 3 : 2"
+            class="py-2 text-error"
           >
             {{ service.error }}
           </td>
@@ -57,8 +84,8 @@
             <td class="py-2 text-no-wrap">
               <v-progress-circular
                 v-if="!service.loaded"
-                indeterminate
                 size="16"
+                indeterminate
               />
               <span
                 v-else
@@ -114,8 +141,8 @@
                 <div
                   v-for="pr of service.excludedPullRequests ?? []"
                   :key="pr.number"
-                  class="text-warning"
                   :title="t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut')"
+                  class="text-warning"
                 >
                   <v-icon
                     :icon="mdiAlert"
@@ -136,36 +163,17 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    info: Informations sur les services
-    service: Service
-    installedVersion: Version installée
-    availableVersion: Dernière version
-    staging: Recette
-    available: disponible
-    stagingBase: "Base :"
-    stagingDefaultOnly: branche par défaut seule
-    stagingLeftOutShort: exclue, conflit à rebaser
-    stagingLeftOutWorkflowShort: exclue, modifie les workflows
-    stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
-    stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
-    summarizeReleasesBtn: Résumer les mises à jour
-    summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
-    services:
-      data-fair/data-fair: Back Office
-      data-fair/simple-directory: Gestion des comptes
-      data-fair/events: Gestion des événements & notifications
-      data-fair/catalogs: Gestion des catalogues
-      data-fair/processings: Gestion des traitements
-      data-fair/portals: Gestion des portails
-      data-fair/agents: Gestion des agents IA
-      data-fair/metrics: Suivi d'audience
-      data-fair/openapi-viewer: Visualisateur de documentation d'API
-      data-fair/registry: Registre d'applications et services
-      data-fair/mcp: Serveur MCP
   en:
     info: Services information
     service: Service
+    status: Status
+    refreshStatuses: Refresh statuses
+    statuses:
+      loading: Reading status
+      ok: Operational
+      warning: Degraded
+      error: Error
+      unreachable: Status unreachable
     installedVersion: Installed version
     availableVersion: Latest version
     staging: Staging
@@ -190,6 +198,41 @@
       data-fair/openapi-viewer: API documentation viewer
       data-fair/registry: Applications and services registry
       data-fair/mcp: MCP server
+  fr:
+    info: Informations sur les services
+    service: Service
+    status: Statut
+    refreshStatuses: Rafraîchir les statuts
+    statuses:
+      loading: Statut en cours de lecture
+      ok: Opérationnel
+      warning: Dégradé
+      error: En erreur
+      unreachable: Statut injoignable
+    installedVersion: Version installée
+    availableVersion: Dernière version
+    staging: Recette
+    available: disponible
+    stagingBase: "Base :"
+    stagingDefaultOnly: branche par défaut seule
+    stagingLeftOutShort: exclue, conflit à rebaser
+    stagingLeftOutWorkflowShort: exclue, modifie les workflows
+    stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
+    stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
+    summarizeReleasesBtn: Résumer les mises à jour
+    summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
+    services:
+      data-fair/data-fair: Back Office
+      data-fair/simple-directory: Gestion des comptes
+      data-fair/events: Gestion des événements & notifications
+      data-fair/catalogs: Gestion des catalogues
+      data-fair/processings: Gestion des traitements
+      data-fair/portals: Gestion des portails
+      data-fair/agents: Gestion des agents IA
+      data-fair/metrics: Suivi d'audience
+      data-fair/openapi-viewer: Visualisateur de documentation d'API
+      data-fair/registry: Registre d'applications et services
+      data-fair/mcp: Serveur MCP
   </i18n>
 
 <script setup lang="ts">
@@ -264,7 +307,39 @@ onMounted(async () => {
 
 const hasStaging = computed(() => services.value.some(s => s.pullRequests))
 
-const statusFetch = useFetch<any>($apiPath + '/admin/status')
+// the admin status of each service (its own dependencies), next to its admin info route
+type HealthCheckStatus = 'ok' | 'warning' | 'error'
+type HealthCheckResult = { name: string, status: HealthCheckStatus, timeInMs: number, message?: string }
+type HealthStatus = { status: HealthCheckStatus, message: string, details: HealthCheckResult[] }
+type StatusKey = HealthCheckStatus | 'loading' | 'unreachable'
+const statusColors: Record<StatusKey, string> = { loading: 'default', ok: 'success', warning: 'warning', error: 'error', unreachable: 'error' }
+const statuses = ref<Record<string, { status?: HealthStatus, unreachable?: boolean }>>({})
+const statusesLoading = ref(false)
+const fetchStatuses = async () => {
+  statusesLoading.value = true
+  await Promise.all(services.value.map(async (service) => {
+    try {
+      const status = await $fetch<HealthStatus>(window.location.origin + service.infoUrl.replace(/\/info$/, '/status'))
+      statuses.value[service.name] = { status }
+    } catch {
+      statuses.value[service.name] = { unreachable: true }
+    }
+  }))
+  statusesLoading.value = false
+}
+onMounted(fetchStatuses)
+
+const statusKey = (service: Service): StatusKey => {
+  const s = statuses.value[service.name]
+  if (!s) return 'loading'
+  if (s.unreachable) return 'unreachable'
+  return s.status?.status ?? 'error'
+}
+// every check with its duration, on hover of the status
+const checksSummary = (service: Service) => (statuses.value[service.name]?.status?.details ?? [])
+  .map(c => `${c.name}: ${c.status} (${c.timeInMs} ms)`).join('\n')
+// the checks in warning or error, under the status
+const problems = (service: Service) => (statuses.value[service.name]?.status?.details ?? []).filter(c => c.status !== 'ok')
 </script>
 
 <style lang="css">

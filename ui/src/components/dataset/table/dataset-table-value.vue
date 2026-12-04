@@ -3,9 +3,9 @@
     <!-- attachment_url is empty if the value is an external link -->
     <a
       v-if="typeof extendedValue.raw === 'string' && extendedValue.raw"
-      tabindex="-1"
       :href="extendedValue.raw"
       :title="t('download', { name: extendedValue.formatted })"
+      tabindex="-1"
       target="_blank"
       rel="noopener"
     >{{ extendedValue.formatted }}</a>
@@ -13,10 +13,10 @@
   <template v-else-if="property['x-refersTo'] === 'https://schema.org/WebPage'">
     <a
       v-if="typeof extendedValue.raw === 'string' && extendedValue.raw"
+      :href="extendedValue.raw"
       tabindex="-1"
       target="_blank"
       rel="noopener"
-      :href="extendedValue.raw"
     >{{ extendedValue.formatted }}</a>
   </template>
 
@@ -27,9 +27,9 @@
     <!-- color pin is an extra decoration prepended to the value -->
     <span
       v-if="colorPin"
-      class="item-value-color-pin"
       :class="{ 'item-value-color-pin-dense': dense }"
       :style="`background-color:${extendedValue.raw}`"
+      class="item-value-color-pin"
     />
 
     <!-- account columns (_updatedBy, _owner, the account concept): the avatar, captioned with the
@@ -60,9 +60,9 @@
 
     <span
       v-else
-      class="pr-2"
       :class="{ 'item-value-date-time': !!dateTimeTitle }"
       :title="dateTimeTitle || undefined"
+      class="pr-2"
     >
       {{ extendedValue.formatted }}
     </span>
@@ -72,24 +72,24 @@
     >
       <v-btn
         v-if="extendedValue.displayDetail"
-        tabindex="-1"
         :icon="dense ? mdiLoupe : mdiMagnifyPlus"
         :density="dense ? 'comfortable' : 'default'"
+        :title="t('showFullValue')"
+        tabindex="-1"
         size="x-small"
         color="primary"
         variant="flat"
-        :title="t('showFullValue')"
         @click="emit('showDetailDialog')"
       />
       <v-btn
         v-if="!noFilter && extendedValue.filterable"
-        tabindex="-1"
         :icon="filtered ? mdiFilterRemove : mdiFilterVariant"
         :density="dense ? 'comfortable' : 'default'"
+        :title="filtered ? t('removeFilter') : t('filterValue')"
+        tabindex="-1"
         size="x-small"
         color="primary"
         variant="flat"
-        :title="filtered ? t('removeFilter') : t('filterValue')"
         @click="filtered ? emit('removeFilter') : emit('filter')"
       />
     </div>
@@ -97,14 +97,6 @@
 </template>
 
 <i18n lang="yaml">
-fr:
-  filterValue: Filtrer les lignes qui ont la même valeur dans cette colonne
-  removeFilter: Retirer le filtre sur cette valeur
-  showFullValue: Afficher la valeur entière
-  download: "Télécharger {name} (nouvelle fenêtre)"
-  dtSource: Source
-  dtUtc: UTC
-  dtLocal: Votre fuseau
 en:
   filterValue: Filter the lines that have the same value in this column
   removeFilter: Remove the filter on this value
@@ -113,6 +105,14 @@ en:
   dtSource: Source
   dtUtc: UTC
   dtLocal: Your timezone
+fr:
+  filterValue: Filtrer les lignes qui ont la même valeur dans cette colonne
+  removeFilter: Retirer le filtre sur cette valeur
+  showFullValue: Afficher la valeur entière
+  download: "Télécharger {name} (nouvelle fenêtre)"
+  dtSource: Source
+  dtUtc: UTC
+  dtLocal: Votre fuseau
 </i18n>
 
 <script setup lang="ts">

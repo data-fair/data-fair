@@ -1,10 +1,10 @@
 <template>
   <td
-    class="dataset-table-cell pr-0 text-no-wrap"
     :class="{'pl-2': dense, 'sticky': header.sticky, 'bg-surface': header.sticky, 'border-e-thin': header.sticky, 'pr-2': header.sticky}"
     :style="{
       height: lineHeight + 'px',
     }"
+    class="dataset-table-cell pr-0 text-no-wrap"
     @mouseenter="result.values[header.key] && !Array.isArray(result.values[header.key]) && emit('hoverstart', result, markRaw(result.values[header.key]) as ExtendedResultValue)"
     @focusin="result.values[header.key] && !Array.isArray(result.values[header.key]) && emit('hoverstart', result, markRaw(result.values[header.key]) as ExtendedResultValue, true)"
     @mouseleave="emit('hoverstop')"
@@ -19,8 +19,8 @@
     <template v-else-if="header.key === '_thumbnail'">
       <v-avatar
         v-if="result._thumbnail"
-        rounded="0"
         :size="lineHeight"
+        rounded="0"
       >
         <img :src="result._thumbnail">
       </v-avatar>
@@ -29,10 +29,10 @@
     <template v-else-if="header.key === '_map_preview'">
       <v-btn
         v-if="result._geopoint"
-        tabindex="-1"
         :icon="mdiMap"
         :title="t('showMapPreview')"
         :density="dense ? 'comfortable' : 'default'"
+        tabindex="-1"
         position="absolute"
         size="x-small"
         variant="text"
@@ -45,10 +45,10 @@
       <template v-if="selectable">
         <v-btn
           v-if="selected"
-          tabindex="-1"
           :icon="mdiCheckboxMarked"
           :size="dense ? 'md' : 'large'"
           :title="t('unselectLine')"
+          tabindex="-1"
           color="primary"
           density="compact"
           variant="text"
@@ -56,10 +56,10 @@
         />
         <v-btn
           v-else
-          tabindex="-1"
           :icon="mdiCheckboxBlankOutline"
           :size="dense ? 'md' : 'large'"
           :title="t('selectLine')"
+          tabindex="-1"
           density="compact"
           variant="text"
           @click="emit('select')"
@@ -107,14 +107,14 @@
 </template>
 
 <i18n lang="yaml">
-  fr:
-    showMapPreview: Voir sur une carte
-    selectLine: Sélectionner la ligne
-    unselectLine: Désélectionner la ligne
   en:
     showMapPreview: Show on a map
     selectLine: Select the line
     unselectLine: Deselect the line
+  fr:
+    showMapPreview: Voir sur une carte
+    selectLine: Sélectionner la ligne
+    unselectLine: Désélectionner la ligne
 </i18n>
 
 <script setup lang="ts">
