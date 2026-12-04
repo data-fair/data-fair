@@ -29,7 +29,6 @@
           multiple
           closable-chips
           persistent-hint
-          hide-details
         />
         <v-expansion-panels
           class="mt-2"
@@ -51,7 +50,6 @@
                   :label="propKey"
                   validate-on="eager"
                   density="comfortable"
-                  hide-details="auto"
                   class="mb-2"
                   @update:model-value="val => setOverwriteOriginalName(propKey, val)"
                 />
@@ -70,7 +68,6 @@
           :hint="t('mandatoryHint')"
           :disabled="!canWrite"
           density="comfortable"
-          hide-details="auto"
           persistent-hint
         />
       </v-card-text>

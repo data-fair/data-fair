@@ -140,7 +140,6 @@
                 density="compact"
                 style="max-width: 500px;"
                 prepend-icon=""
-                hide-details
                 @update:model-value="onFileChange"
               />
 
@@ -155,7 +154,6 @@
                 class="mt-4"
                 style="max-width: 500px;"
                 prepend-icon=""
-                hide-details
                 clearable
               />
 
@@ -176,7 +174,7 @@
               variant="outlined"
               density="compact"
               max-width="500"
-              class="mt-4"
+              class="my-4"
             />
 
             <template v-if="!initFromData">
@@ -185,7 +183,6 @@
                 v-model="attachmentsAsImage"
                 :label="t('attachmentsAsImage')"
                 density="compact"
-                hide-details
               />
 
               <dataset-normalize-options
@@ -244,32 +241,27 @@
               variant="outlined"
               density="compact"
               max-width="500"
-              hide-details="auto"
             />
             <v-checkbox
               v-model="restHistory"
               :label="t('history')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-model="restLineOwnership"
               :label="t('lineOwnership')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-model="restAttachments"
               :label="t('attachments')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-if="restAttachments"
               v-model="restAttachmentsAsImage"
               :label="t('attachmentsAsImage')"
               density="comfortable"
-              hide-details
             />
           </template>
 
@@ -283,7 +275,6 @@
               variant="outlined"
               density="compact"
               max-width="500"
-              hide-details="auto"
             />
             <dataset-select
               v-model="virtualChildren"
@@ -299,19 +290,16 @@
               v-model="virtualFillSchema"
               :label="t('virtualDatasetFill')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-model="virtualInitFromDesc"
               :label="t('virtualDatasetInitFromDesc')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-model="virtualInitFromAttachments"
               :label="t('virtualDatasetInitFromAttachments')"
               density="comfortable"
-              hide-details
             />
           </template>
 
@@ -325,7 +313,6 @@
               variant="outlined"
               density="comfortable"
               max-width="500"
-              hide-details="auto"
             />
           </template>
         </v-stepper-window-item>
@@ -556,6 +543,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { AccountKeys } from '@data-fair/lib-vue/session'
+import type { ListedDataset } from '~/components/dataset/select/utils'
 import { isTextFileName } from '~/utils/dataset'
 import { mdiAllInclusive, mdiCancel, mdiCheckAll, mdiChevronDown, mdiChevronUp, mdiCog, mdiContentCopy, mdiFileUpload, mdiInformationVariant, mdiPaperclip, mdiPictureInPictureBottomRightOutline, mdiShape, mdiZipBox } from '@mdi/js'
 import axios, { type CancelTokenSource } from 'axios'
@@ -567,8 +556,6 @@ import { useAgentState, emitAgentEvent } from '@data-fair/lib-vue-agents'
 import { buildDatasetWizardState } from '~/composables/agent/host-state'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
-import { type AccountKeys } from '@data-fair/lib-vue/session'
-import { type ListedDataset } from '~/components/dataset/select/utils'
 
 const { t, locale } = useI18n()
 const router = useRouter()

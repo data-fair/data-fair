@@ -50,8 +50,8 @@
 
 <script setup lang="ts">
 import type { VVirtualScroll } from 'vuetify/components'
+import type { ExtendedResult } from '~/composables/dataset/lines'
 import { useElementSize } from '@vueuse/core'
-import { ExtendedResult } from '~/composables/dataset/lines'
 
 const { height } = defineProps({ height: { type: Number, required: true } })
 const q = defineModel<string>('q', { default: '' })

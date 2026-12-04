@@ -1,13 +1,11 @@
 <template>
-  <v-defaults-provider :defaults="{ global: { hideDetails: 'auto' } }">
-    <v-form v-model="valid">
-      <vjsf
-        v-model="editWebhooks"
-        :schema="settingsSchema.properties.webhooks"
-        :options="vjsfOptions"
-      />
-    </v-form>
-  </v-defaults-provider>
+  <v-form v-model="valid">
+    <vjsf
+      v-model="editWebhooks"
+      :schema="settingsSchema.properties.webhooks"
+      :options="vjsfOptions"
+    />
+  </v-form>
 </template>
 
 <script setup lang="ts">

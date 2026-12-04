@@ -13,7 +13,6 @@
         :exclude-ids="[dataset.id, ...(dataset.virtual.children ?? [])]"
         :label="t('addChild')"
         max-width="400"
-        hide-details="auto"
         master-data="virtualDatasets"
         class="my-2"
         @update:model-value="addChild"
@@ -69,7 +68,6 @@
                   no-filter
                   hide-no-data
                   return-object
-                  hide-details
                   flat
                   @update:model-value="(field: any) => addField(field, child)"
                 />
@@ -150,6 +148,7 @@
           v-if="dataset.schema.some((p: any) => p['x-refersTo'] === 'https://github.com/data-fair/lib/account') || dataset.virtual.filterActiveAccount"
           v-model="dataset.virtual.filterActiveAccount"
           :label="t('filterActiveAccount')"
+          class="mb-4"
         />
 
         <v-autocomplete
@@ -161,7 +160,6 @@
           density="compact"
           variant="outlined"
           class="my-2"
-          hide-details="auto"
           hide-no-data
           @update:model-value="addFilter"
         />
@@ -191,7 +189,6 @@
                 density="compact"
                 class="mt-4"
                 max-width="300"
-                hide-details
                 @update:model-value="(v: string) => filter.operator = v"
               />
               <v-combobox
@@ -204,7 +201,6 @@
                 chips
                 clearable
                 multiple
-                hide-details
               >
                 <template #chip="{ item, props: chipProps }">
                   <v-chip

@@ -17,7 +17,6 @@
           :label="t('search')"
           variant="outlined"
           density="compact"
-          hide-details
           clearable
           @keypress.enter="baseAppsFetch.refresh()"
         />
@@ -34,7 +33,6 @@
           :placeholder="t('addPlaceholder')"
           variant="outlined"
           density="compact"
-          hide-details
           @keypress.enter="add.execute()"
         />
       </v-col>
@@ -124,63 +122,54 @@
         v-if="currentBaseApp && patch"
         :title="t('editTitle', { title: currentBaseApp.title })"
       >
-        <v-defaults-provider :defaults="{ global: { hideDetails: 'auto' } }">
-          <v-card-text>
-            <p>URL : {{ currentBaseApp.url }}</p>
-            <v-checkbox
-              v-model="patch.deprecated"
-              :label="t('deprecated')"
-              class="mb-2"
+        <v-card-text>
+          <p>URL : {{ currentBaseApp.url }}</p>
+          <v-checkbox
+            v-model="patch.deprecated"
+            :label="t('deprecated')"
+            class="mb-2"
+          />
+          <v-form class="d-flex flex-column ga-4">
+            <v-text-field
+              v-model="patch.applicationName"
+              :label="t('applicationName')"
+              name="applicationName"
             />
-            <v-form>
-              <v-text-field
-                v-model="patch.applicationName"
-                :label="t('applicationName')"
-                name="applicationName"
-                class="mb-2"
-              />
-              <v-text-field
-                v-model="patch.version"
-                :label="t('version')"
-                name="version"
-                class="mb-2"
-              />
-              <v-text-field
-                v-model="patch.title"
-                :label="t('title')"
-                name="title"
-                class="mb-2"
-              />
-              <v-textarea
-                v-model="patch.description"
-                :label="t('description')"
-                name="description"
-                class="mb-2"
-              />
-              <v-text-field
-                v-model="patch.image"
-                :label="t('image')"
-                name="image"
-                class="mb-2"
-              />
-              <v-select
-                v-model="patch.category"
-                :items="$uiConfig.baseAppsCategories"
-                :label="t('category')"
-                name="category"
-                class="mb-2"
-                clearable
-              />
-              <v-text-field
-                v-model="patch.documentation"
-                :label="t('documentation')"
-                name="documentation"
-                class="mb-2"
-              />
-              <private-access v-model="patch" />
-            </v-form>
-          </v-card-text>
-        </v-defaults-provider>
+            <v-text-field
+              v-model="patch.version"
+              :label="t('version')"
+              name="version"
+            />
+            <v-text-field
+              v-model="patch.title"
+              :label="t('title')"
+              name="title"
+            />
+            <v-textarea
+              v-model="patch.description"
+              :label="t('description')"
+              name="description"
+            />
+            <v-text-field
+              v-model="patch.image"
+              :label="t('image')"
+              name="image"
+            />
+            <v-select
+              v-model="patch.category"
+              :items="$uiConfig.baseAppsCategories"
+              :label="t('category')"
+              name="category"
+              clearable
+            />
+            <v-text-field
+              v-model="patch.documentation"
+              :label="t('documentation')"
+              name="documentation"
+            />
+            <private-access v-model="patch" />
+          </v-form>
+        </v-card-text>
 
         <v-card-actions>
           <v-spacer />

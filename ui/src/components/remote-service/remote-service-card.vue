@@ -58,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { RemoteService } from '#api/types'
+import type { RemoteService } from '#api/types'
 
 defineProps<{ remoteService: RemoteService }>()
 </script>

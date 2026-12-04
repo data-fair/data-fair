@@ -181,8 +181,6 @@ fr:
 
 <script setup lang="ts">
 import type { ViewMode } from '~/composables/use-view-mode'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
-import dfSearchField from '@data-fair/lib-vuetify/search-field.vue'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 
 const { t } = useI18n()
