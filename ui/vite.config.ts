@@ -8,7 +8,7 @@ import Components from 'unplugin-vue-components/vite'
 // import webfontDownload from 'vite-plugin-webfont-dl'
 import Vuetify from 'vite-plugin-vuetify'
 import microTemplate from '@data-fair/lib-utils/micro-template.js'
-import { autoImports, settingsPath } from '@data-fair/lib-vuetify/vite.js'
+import { autoImports, componentsResolver, settingsPath } from '@data-fair/lib-vuetify/vite.js'
 import { commonjsDeps } from '@koumoul/vjsf/utils/build.js'
 
 // ports come from `dev/default.env`, overridden by `.env`, checked so a missing variable never becomes NaN
@@ -85,19 +85,7 @@ export default defineConfig(({ command, isPreview }) => ({
         '!src/composables/**/*-logic*'
       ]
     }),
-    Components({
-      dts: './dts/components.d.ts',
-      resolvers: [
-        // resolve <df-*> components from @data-fair/lib-vuetify
-        (componentName) => {
-          if (componentName.startsWith('Df')) {
-            const kebab = componentName.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
-            const file = kebab.replace(/^df-/, '')
-            return { name: 'default', from: `@data-fair/lib-vuetify/${file}.vue` }
-          }
-        }
-      ]
-    }),
+    Components({ dts: './dts/components.d.ts', resolvers: [componentsResolver] }),
     {
       name: 'inject-site-context',
       async transformIndexHtml (html) {

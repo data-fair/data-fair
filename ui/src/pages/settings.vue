@@ -491,7 +491,6 @@ fr:
 import type { Settings } from '#api/types'
 import { mdiBookOpenVariant, mdiCancel, mdiCertificate, mdiEarth, mdiFileDocumentEdit, mdiBookAlphabet, mdiTagMultiple, mdiKey, mdiWebhook } from '@mdi/js'
 import { useLeaveGuard } from '@data-fair/lib-vue/leave-guard'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import equal from 'fast-deep-equal'
 import { useBinSettings } from '~/composables/use-bin-settings'

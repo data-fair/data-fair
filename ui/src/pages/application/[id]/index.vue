@@ -670,7 +670,6 @@ fr:
 <script setup lang="ts">
 import type { Permission } from '#api/types'
 import type { ViewMode } from '~/composables/use-view-mode'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import { useAgentLeaveGuard } from '~/composables/use-agent-leave-guard'
 import { useTheme } from 'vuetify'

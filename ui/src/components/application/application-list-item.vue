@@ -62,7 +62,7 @@
           v-if="showTopics && application.topics?.length"
           :topics="application.topics"
         />
-        <owner-avatar
+        <df-owner-avatar
           v-if="showOwner && application.owner"
           :owner="application.owner"
           :omit-owner-name="!showAll"
@@ -96,7 +96,6 @@ fr:
 <script setup lang="ts">
 import type { Application } from '#api/types'
 import { mdiAlert } from '@mdi/js'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 import { foreignReferences, type ReferencingResource } from '~/utils/fragments'
 
 type ListedApplication = Partial<Application> & Pick<Application, 'id'> & {

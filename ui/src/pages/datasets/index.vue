@@ -190,8 +190,6 @@ fr:
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
 import { mdiDatabaseOff, mdiPlusCircle } from '@mdi/js'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
-import dfSearchField from '@data-fair/lib-vuetify/search-field.vue'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 
 const { t } = useI18n()
