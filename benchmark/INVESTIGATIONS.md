@@ -1285,16 +1285,37 @@ node died), pages served out of all pages of the 3 runs, median latency of the s
 | 25 KB, size=10000, xlsx, x1 | 9.7 → 11.1 s (+15 %) | +31 % | −58 % | 11 → 17 ms |
 
 Chunking costs nothing on json and saves most of the coordinating node's CPU. The one cost is xlsx
-(+31 % data-fair CPU: 6.7 → 8.8 s per page, cause not established; the main-thread scan of the raw
-chunks explains about a tenth of it, 13 ms per 16 MiB chunk with the native-skip splitter, about 0.2 s
-for the page's 15 chunks, `benchmark/src/micro/raw-chunk-scan.bench.ts`; the p95 is nearly the same,
-12.1 → 12.4 s, so part of the median's gap may be the noise of 5 runs), with a small event-loop lag
+(+31 % data-fair CPU: 6.7 → 8.8 s per page; see "xlsx overhead, dissected" below), with a small event-loop lag
 increase (11 to 17 ms). xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
 budget does not count (it counts the ES bytes, not the workbook).
 Since these runs, the first chunk is sized from an estimate of the hit weight (stored indexed bytes per
 row, plus the envelope and the keys, doubled), never below 1000 rows: the 500 B `size=5000` page is one
 request again, as on the base, and so are dense vector tiles (`size=10000` of small features), which
 the fixed first chunk had made two or more requests in sequence. The 25 KB rows keep 1000-row first chunks.
+
+**xlsx overhead, dissected** (2026-12-04, same cluster and page: 25 KB rows, `size=10000`, x1). Each
+arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS thread read from
+`/proc` and CPU profiles of the process and its render worker:
+
+| arm | latency per page | main thread | V8 GC threads | render worker |
+|---|---|---|---|---|
+| base | 9.4 to 9.9 s | 0.67 s | 1.28 s | 4.94 s |
+| branch, 16 MiB chunks (15 per page) | 9.4 to 9.7 s or 11.3 to 11.5 s, alternating | 0.86 s | 1.98 s | 5.72 s |
+| branch, one chunk (`ES_CHUNK_BYTES` 1 GiB) | 9.5 to 9.7 s | 0.71 s | 1.24 s | 4.94 s |
+
+- The cost is the chunking, nothing else of the branch: read in one chunk, the branch is the base.
+- The two arms produce byte-identical xlsx files: same work, same output.
+- Main thread, +0.19 s per page: the scan of the raw chunks (13 ms per 16 MiB chunk,
+  `raw-chunk-scan.bench.ts`).
+- Render worker, +0.78 s per page: almost all in SheetJS's deflate (`write_huff_fixed`, 18.5 → 23.1 s
+  over 7 pages), which works on the generated XML and never sees the hits. The parse of the chunks is
+  not it: 16 chunks parse faster than one response (257 against 321 ms,
+  `raw-chunks-parse.bench.ts`).
+- V8 GC threads, +0.7 s per page, and the latency alternating between the base's and +1.8 s: the
+  likely reading (not proven) is that the heap built from 15 parses moves the worker's major GC into
+  the sheet's compression, where concurrent marking slows the deflate loop.
+- In the 2026-12-03 runs the base's median was its warm state and the branch's was not: on average
+  over warm pages, +0.7 s of latency (+7 %) and +1.7 s of CPU (+25 %).
 
 **Fixed cost per page** (`benchmark/src/micro/chunked-page-overhead.bench.ts`, no ES: one in-memory
 response read by the base's single streamed read and by the chunked path with its page budget, 7
