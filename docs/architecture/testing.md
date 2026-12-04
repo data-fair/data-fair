@@ -125,7 +125,7 @@ runs what is worth its cost there:
 `npm run quality` still runs the whole gate locally, for when you want the certainty before
 pushing.
 
-**CI jobs.** A build job compiles the types, the UI and `parquet-writer` once (the Rust build is
+**CI jobs.** A build job compiles the types, the UI and the Rust modules (`parquet-writer`, `xlsx-reader`) once (the Rust build is
 cached by Swatinem/rust-cache) and shares them as an artifact. The static job runs lint, type
 checks, audit and the unit tests. The api project and two `--shard` halves of the e2e project run
 in three parallel jobs, each a fresh runner with every docker service, a dev API and a dev UI;
