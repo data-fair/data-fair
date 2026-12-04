@@ -484,6 +484,31 @@
       <template #content>
         <v-list class="py-0">
           <v-list-item
+            v-if="canChangeType"
+            :prepend-icon="mdiSwapHorizontal"
+            class="py-4"
+          >
+            <div class="text-body-large font-weight-bold">
+              {{ t('changeType') }}
+            </div>
+            <div class="text-body-medium text-medium-emphasis">
+              {{ t('changeTypeDesc') }}
+            </div>
+            <template #append>
+              <v-btn
+                variant="outlined"
+                color="error"
+                class="ml-4 align-self-center"
+                @click="showChangeTypeDialog = true"
+              >
+                {{ t('changeType') }}
+              </v-btn>
+            </template>
+          </v-list-item>
+
+          <v-divider v-if="canChangeType && can('changeOwner').value && !dataset.partOf" />
+
+          <v-list-item
             v-if="can('changeOwner').value && !dataset.partOf"
             :prepend-icon="mdiAccountSwitch"
             class="py-4"
@@ -606,6 +631,14 @@
         </v-list>
       </template>
     </df-section-tabs>
+
+    <dataset-change-type-dialog
+      v-if="canChangeType"
+      v-model="showChangeTypeDialog"
+      :dataset="dataset"
+      :nb-fragments="nbFragments"
+      @changed="store.datasetFetch.refresh()"
+    />
 
     <owner-change-dialog
       v-if="can('changeOwner').value && !dataset.partOf"
@@ -798,6 +831,8 @@ en:
   dangerZone: Danger Zone
   changeOwner: Change owner
   changeOwnerDesc: Transfer this dataset to another owner.
+  changeType: Change the type
+  changeTypeDesc: Turn this dataset into a file, editable or metadata-only dataset, keeping its address and metadata.
   detach: Detach from parent
   detachDesc: This resource becomes an independent dataset again, with the permissions it currently carries.
   detachSuccess: The dataset was detached.
@@ -879,6 +914,8 @@ fr:
   dangerZone: Zone de danger
   changeOwner: Changer le propriétaire
   changeOwnerDesc: Transférer ce jeu de données à un autre propriétaire.
+  changeType: Changer le type
+  changeTypeDesc: Transformer ce jeu de données en jeu fichier, éditable ou métadonnées seules, en gardant son adresse et ses métadonnées.
   detach: Détacher du parent
   detachDesc: Cette ressource redevient un jeu de données indépendant, avec les permissions qu'elle porte actuellement.
   detachSuccess: Le jeu de données a été détaché.
@@ -917,7 +954,7 @@ import dataMaintenanceSvg from '~/assets/svg/data-maintenance-two-color.svg?raw'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import DatasetRestConfig from '~/components/dataset/rest/dataset-rest-config.vue'
-import { mdiAccountSwitch, mdiAlertCircle, mdiAllInclusive, mdiAttachment, mdiBell, mdiCalendarText, mdiCancel, mdiChartBar, mdiClipboardTextClock, mdiCodeJson, mdiCodeTags, mdiContentCopy, mdiDatabaseSearch, mdiDelete, mdiDeleteSweep, mdiEarth, mdiFingerprint, mdiHistory, mdiImage, mdiImageMultiple, mdiInformation, mdiKey, mdiLock, mdiMap, mdiPictureInPictureBottomRightOutline, mdiPlus, mdiPresentation, mdiPuzzle, mdiRefresh, mdiSecurity, mdiShapeOutline, mdiShieldKey, mdiStarFourPoints, mdiTable, mdiTableCog, mdiTableColumnPlusAfter, mdiTransitConnection, mdiWebhook } from '@mdi/js'
+import { mdiAccountSwitch, mdiAlertCircle, mdiAllInclusive, mdiAttachment, mdiBell, mdiCalendarText, mdiCancel, mdiChartBar, mdiClipboardTextClock, mdiCodeJson, mdiCodeTags, mdiContentCopy, mdiDatabaseSearch, mdiDelete, mdiDeleteSweep, mdiEarth, mdiFingerprint, mdiHistory, mdiImage, mdiImageMultiple, mdiInformation, mdiKey, mdiLock, mdiMap, mdiPictureInPictureBottomRightOutline, mdiPlus, mdiPresentation, mdiPuzzle, mdiRefresh, mdiSecurity, mdiShapeOutline, mdiShieldKey, mdiStarFourPoints, mdiSwapHorizontal, mdiTable, mdiTableCog, mdiTableColumnPlusAfter, mdiTransitConnection, mdiWebhook } from '@mdi/js'
 import equal from 'fast-deep-equal'
 import { useWindowSize } from '@vueuse/core'
 import { useAgentLeaveGuard } from '~/composables/use-agent-leave-guard'
@@ -1127,6 +1164,8 @@ const onRefreshExtension = async (extension: any) => {
 }
 
 const showOwnerDialog = ref(false)
+const showChangeTypeDialog = ref(false)
+const canChangeType = computed(() => !dataset.value?.isVirtual && can('changeType').value)
 const showDeleteDialog = ref(false)
 
 // with the bin of the owner organization active, a deletion shelves the dataset
@@ -1543,8 +1582,8 @@ const sections = computedDeepDiff(() => {
   }
 
   // Danger zone section
-  if (can('changeOwner').value || canDeleteAllLines.value || can('delete').value) {
-    result.dangerZone = { title: t('dangerZone'), tabs: [], agentDesc: 'Irreversible operations: change owner, delete all lines (REST), delete the entire dataset. Always let the user perform these themselves — never trigger them programmatically.' }
+  if (canChangeType.value || can('changeOwner').value || canDeleteAllLines.value || can('delete').value) {
+    result.dangerZone = { title: t('dangerZone'), tabs: [], agentDesc: 'Irreversible operations: change type (metadata-only, file, editable; towards metadata-only deletes the data), change owner, delete all lines (REST), delete the entire dataset. Always let the user perform these themselves — never trigger them programmatically.' }
   }
 
   return result
