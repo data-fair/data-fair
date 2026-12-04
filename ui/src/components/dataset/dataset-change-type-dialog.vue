@@ -144,7 +144,7 @@ en:
   selectFile: Data file
   lost:
     rest: The lines of the file are copied into the editable dataset, then the original file is deleted.
-    metaOnly: All the data is deleted (lines, data files, line attachments, read API key, history). This cannot be undone.
+    metaOnly: All the data is deleted (lines, data files, line attachments, read API key, line history). This cannot be undone.
   blocking: "These datasets use the data of this dataset:"
   refusal:
     unsupported: This change is not possible.
@@ -154,7 +154,7 @@ en:
     hasFragments: Not possible while datasets are attached to this one, detach them first.
     dependents: Not possible while other datasets use this data, remove these links first.
   applications: "These applications use this dataset, they will show no data:"
-  kept: The address, metadata, metadata attachments, publications, permissions and traceability of the dataset are kept.
+  kept: The address, metadata, metadata attachments, publications, permission profiles and traceability of the dataset are kept.
   cancel: Cancel
   confirm: Confirm
   successMsg: The dataset type was changed
@@ -172,7 +172,7 @@ fr:
   selectFile: Fichier de données
   lost:
     rest: Les lignes du fichier sont copiées dans le jeu éditable, puis le fichier d'origine est supprimé.
-    metaOnly: Toutes les données sont supprimées (lignes, fichiers de données, pièces jointes des lignes, clé d'API en lecture, historique). Cette opération est définitive.
+    metaOnly: Toutes les données sont supprimées (lignes, fichiers de données, pièces jointes des lignes, clé d'API en lecture, historique des lignes). Cette opération est définitive.
   blocking: "Ces jeux de données utilisent les données de ce jeu :"
   refusal:
     unsupported: Ce changement n'est pas possible.
@@ -182,7 +182,7 @@ fr:
     hasFragments: Impossible tant que des jeux de données sont rattachés à celui-ci, détachez-les d'abord.
     dependents: Impossible tant que d'autres jeux de données utilisent ces données, retirez d'abord ces liens.
   applications: "Ces applications utilisent ce jeu de données, elles n'afficheront plus de données :"
-  kept: L'adresse, les métadonnées, les pièces jointes de métadonnées, les publications, les permissions et la traçabilité du jeu de données sont conservées.
+  kept: L'adresse, les métadonnées, les pièces jointes de métadonnées, les publications, les profils de permissions et la traçabilité du jeu de données sont conservées.
   cancel: Annuler
   confirm: Confirmer
   successMsg: Le type du jeu de données a changé
