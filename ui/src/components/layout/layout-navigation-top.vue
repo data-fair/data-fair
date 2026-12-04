@@ -8,6 +8,7 @@
     <!-- Drawer activator on mobile -->
     <v-app-bar-nav-icon
       v-if="user && !lgAndUp"
+      :aria-label="t('menu')"
       @click="drawer = !drawer"
     />
 
@@ -89,10 +90,12 @@
 en:
   title: Data Fair
   myAccount: Personal info
+  menu: Open the menu
   notifications: Notifications
 fr:
   title: Data Fair
   myAccount: Informations personnelles
+  menu: Ouvrir le menu
   notifications: Notifications
 </i18n>
 
