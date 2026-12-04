@@ -950,6 +950,7 @@ en:
   op_delete: Delete
   op_disable: Disable
   op_ackTrail: Trail anomalies acknowledged
+  op_changeType: Type change
   origin_user: User
   origin_superadmin: Superadmin
   origin_worker: Internal worker
@@ -1091,6 +1092,7 @@ fr:
   op_delete: Suppression
   op_disable: Désactivation
   op_ackTrail: Anomalies d'historique acquittées
+  op_changeType: Changement de type
   origin_user: Utilisateur
   origin_superadmin: Superadmin
   origin_worker: Traitement interne

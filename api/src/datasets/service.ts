@@ -17,7 +17,7 @@ import * as webhooks from '../misc/utils/webhooks.ts'
 import { send as sendNotification, sendResourceEvent, propagateDataUpdatedToVirtualParents } from '../misc/utils/notifications.ts'
 import catalogsPublicationQueue from '../misc/utils/catalogs-publication-queue.ts'
 import { updateStorage, updateTotalStorage } from './utils/storage.ts'
-import { dir, filePath, fullFilePath, originalFilePath, attachmentsDir, metadataAttachmentsDir, cancelledDraftDiagnosticFilePath } from './utils/files.ts'
+import { dir, filePath, fullFilePath, originalFilePath, attachmentsDir, metadataAttachmentsDir, cancelledDraftDiagnosticFilePath, loadingDir, dataFilesDir } from './utils/files.ts'
 import { fixConcepts, getSchemaBreakingChanges, checkSchemaKeys } from './utils/data-schema.ts'
 import { checkConstraints, dateCoherenceProps, dateCoherenceViolation } from './utils/constraints.ts'
 import { getExtensionKey, prepareExtensions, prepareExtensionsSchema, checkExtensions } from './utils/extensions.ts'
@@ -29,6 +29,7 @@ import assertImmutable from '../misc/utils/assert-immutable.ts'
 import { curateDataset, titleFromFileName } from './utils/index.ts'
 import { computeModified } from './utils/compute-modified.ts'
 import { getDatasetCacheKey, datasetFreshnessProjection, isCachedDatasetFresh } from './operations.ts'
+import { datasetContext, datasetTypeOf, permissionsForDatasetContext, type DatasetType } from '@data-fair/data-fair-shared/permissions/operations.ts'
 import * as integrityOps from '../integrity/operations.ts'
 import { anchorDataset } from '../integrity/relay.ts'
 import * as virtualDatasetsUtils from './utils/virtual.ts'
@@ -581,6 +582,83 @@ export const changeDatasetOwner = async (ctx: { sessionState: SessionStateAuthen
 
   await syncRemoteService(patchedDataset)
   return patchedDataset
+}
+
+// the fields that only describe data: a dataset going back to metadata only loses them all
+const dataFields = ['isRest', 'rest', 'file', 'originalFile', 'loaded', 'status', 'finalizedAt', 'errorStatus', 'errorRetry', 'dataUpdatedAt', 'dataUpdatedBy', 'primaryKey', 'count', 'bbox', 'timePeriod', 'timeZone', 'projection', 'constraints', 'extensions', 'masterData', 'exports', 'hasFiles', 'attachmentsAsImage', 'analysis', 'previews', 'readApiKey', 'esWarning', 'nonBlockingValidation', '_partialRestStatus', '_needsHistorizingLines', '_esLineBytes', '_indexShape', '_esCopyToSearch', '_esIgnoredKeywordFields']
+
+/** The datasets that use this dataset's data: a change of type towards metadata only is refused while they exist. */
+export const typeChangeDependents = async (datasetId: string) => ({
+  virtualParents: await mongo.datasets.countDocuments({ 'virtual.children': datasetId, ...notShelved }),
+  masterDataConsumers: await mongo.datasets.countDocuments({ 'extensions.remoteService': 'dataset:' + datasetId, ...notShelved })
+})
+
+/**
+ * Change the type of a dataset in place. Towards file or REST, the document goes back to `created`, as
+ * a new dataset of that type would, and the workers run the usual pipeline from there (from a file, the
+ * initializer copies the dataset's own lines into the REST collection, then drops the file). Towards
+ * metadata only, the data is removed here. The caller checks permissions and preconditions; for 'file'
+ * the uploaded file is already in the dataset's loading directory.
+ */
+export const changeDatasetType = async (ctx: { sessionState: SessionStateAuthenticated }, datasetFull: any, target: DatasetType, datasetFile: any | undefined, attachmentsFile: any | undefined, who?: integrityOps.WhoHint) => {
+  const { sessionState } = ctx
+  const from = datasetTypeOf(datasetContext(datasetFull))
+  const date = moment().toISOString()
+  const $set: any = {
+    updatedBy: { id: sessionState.user.id },
+    updatedAt: date
+  }
+  const $unset: any = {}
+  if (target === 'metaOnly') {
+    $set.isMetaOnly = true
+    $set.schema = []
+    for (const key of dataFields) $unset[key] = ''
+  } else {
+    $set.status = 'created'
+    $unset.isMetaOnly = ''
+  }
+  if (target === 'file') {
+    $set.dataUpdatedBy = $set.updatedBy
+    $set.dataUpdatedAt = date
+    $set.loaded = {
+      dataset: {
+        md5: datasetFile.md5,
+        name: datasetFile.originalname,
+        size: datasetFile.size,
+        mimetype: datasetFile.mimetype,
+        explicitEncoding: datasetFile.explicitEncoding,
+        normalizeOptions: datasetFile.normalizeOptions
+      },
+      attachments: !!attachmentsFile
+    }
+  } else if (target === 'rest') {
+    $set.isRest = true
+    $set.rest = { primaryKeyMode: 'sha256', indiceMode: 'timestamp3' }
+    if (from === 'file') {
+      $set.initFrom = { dataset: datasetFull.id, parts: ['schema', 'data'], role: 'admin', ...(datasetFull.owner.department ? { department: datasetFull.owner.department } : {}) }
+    }
+  }
+  const converted: any = { ...datasetFull, ...$set }
+  for (const key of Object.keys($unset)) delete converted[key]
+  $set.permissions = permissionsForDatasetContext(datasetFull.permissions ?? [], datasetContext(converted))
+  converted.permissions = $set.permissions
+
+  const update: any = mergeIndexUpdate({ $set, $unset }, await indexAndCompletenessPatch(converted))
+  if (datasetFull.integrity?.active) integrityOps.stampHistorize(update, { operation: 'changeType', origin: 'user', ...(who ? { who } : {}) })
+  const patchedDataset: any = await mongo.db.collection('datasets')
+    .findOneAndUpdate({ id: datasetFull.id }, update, { returnDocument: 'after' })
+
+  if (target === 'metaOnly') {
+    if (from === 'rest') await restDatasetsUtils.deleteDataset(datasetFull)
+    await deleteIndex(datasetFull)
+    for (const d of [loadingDir(datasetFull), dataFilesDir(datasetFull), attachmentsDir(datasetFull)]) {
+      await filesStorage.removeDir(d)
+    }
+    await updateStorage(patchedDataset)
+  }
+
+  log.info(`changed dataset type ${datasetFull.slug} (${datasetFull.id}), ${from} -> ${target}`, { code: 'df.datasets.changeType', ...resourceLogFields('datasets', datasetFull) })
+  return { dataset: patchedDataset, from }
 }
 
 export const applyPatch = async (dataset: any, patch: any, removedRestProps?: any[], attemptMappingUpdate?: boolean, who?: integrityOps.WhoHint) => {
