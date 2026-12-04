@@ -36,7 +36,7 @@
       <!-- Grid view -->
       <v-row
         v-if="viewMode === 'grid'"
-        class="d-flex align-stretch"
+        class="d-flex align-stretch df-card-grid"
       >
         <v-col
           v-for="application in catalog.displayedItems.value"
@@ -68,12 +68,18 @@
       <v-list
         v-else
         lines="two"
+        class="border rounded py-0"
       >
-        <application-list-item
-          v-for="application in catalog.displayedItems.value"
+        <template
+          v-for="(application, i) in catalog.displayedItems.value"
           :key="application.id"
-          :application="application"
-        />
+        >
+          <v-divider v-if="i > 0" />
+          <application-list-row
+            :application="application"
+            :columns="listColumns"
+          />
+        </template>
         <template v-if="catalog.loading.value && catalog.initialized.value">
           <v-skeleton-loader
             v-for="i in 12"
@@ -231,7 +237,7 @@ const ownerParam = computed(() => {
 
 const applicationsQuery = computed(() => {
   const params: Record<string, any> = {
-    select: 'title,description,status,updatedAt,publicationSites,topics,visibility,owner,url,partOf',
+    select: 'title,description,status,updatedAt,createdAt,publicationSites,requestedPublicationSites,topics,visibility,owner,url,partOf',
   }
   if (q.value) params.q = q.value
   else params.sort = sort.value
@@ -257,6 +263,15 @@ const catalog = useCatalogList<Application>({
 watch(() => catalog.totalCount.value, (count) => {
   breadcrumbs.receive({ breadcrumbs: [{ text: t('applications', { count }) }] })
 }, { immediate: true })
+
+// optional columns of the list mode, left out when empty on every displayed row (same owner rule as the rows)
+const listColumns = computed(() => {
+  const items = catalog.displayedItems.value
+  return {
+    topics: items.some(a => a.topics?.length),
+    owner: showAll.value === 'true' || (!session.state.account?.department && items.some(a => a.owner?.department))
+  }
+})
 
 const sortItems = computed(() => [
   { title: t('sortCreatedAt'), value: 'createdAt' },
