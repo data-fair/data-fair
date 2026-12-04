@@ -4,7 +4,7 @@ import path from 'path'
 import fs, { ensureFile } from 'fs-extra'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import pump from '../../misc/utils/pipe.ts'
-import { Readable, compose } from 'node:stream'
+import { compose } from 'node:stream'
 import tmp from 'tmp-promise'
 import mime from 'mime-types'
 import resolvePath from 'resolve-path'
@@ -248,10 +248,10 @@ export default async function (dataset: FileDataset) {
       await pump((await filesStorage.readStream(originalFilePath)).body, fs.createWriteStream(tmpFile.path))
       await fsyncFile(tmpFile.path)
       const filePath = resolvePath(datasetUtils.dataFilesDir(dataset), baseName + '.csv')
-      await filesStorage.writeStream(
-        Readable.from(xlsx.iterCSV(tmpFile.path, dataset.originalFile.normalizeOptions)),
-        filePath
-      )
+      const csvTmpFile = await tmp.file({ tmpdir: tmpDir })
+      await xlsx.sheetToCsv(tmpFile.path, csvTmpFile.path, dataset.originalFile.normalizeOptions)
+      await filesStorage.writeStream(fs.createReadStream(csvTmpFile.path), filePath)
+      await csvTmpFile.cleanup()
       const stats = await filesStorage.fileStats(filePath)
       dataset.file = {
         name: path.parse(dataset.originalFile.name).name + '.csv',
