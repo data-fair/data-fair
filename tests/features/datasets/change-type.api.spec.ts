@@ -1,7 +1,7 @@
 import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import { axiosAuth, clean, checkPendingTasks, mockAppUrl } from '../../support/axios.ts'
-import { doAndWaitForFinalize, sendDataset } from '../../support/workers.ts'
+import { doAndWaitForFinalize, sendDataset, patchRawDataset } from '../../support/workers.ts'
 import { collectNotifs, expectNotif } from '../../support/notifications.ts'
 import fs from 'fs-extra'
 import FormData from 'form-data'
@@ -153,6 +153,17 @@ test.describe('datasets - change type', () => {
 
     await doAndWaitForFinalize(ax, rest.id, () => ax.post(`/api/v1/datasets/${rest.id}/type`, { type: 'rest' }))
     assert.equal((await ax.get(`/api/v1/datasets/${rest.id}/lines`)).data.total, 0)
+  })
+
+  test('a REST dataset changed between two worker steps becomes REST again', async () => {
+    const ax = testUser1
+    const rest = (await ax.post('/api/v1/datasets', { isRest: true, title: 'rest', schema: [{ key: 'name', type: 'string' }] })).data
+    await doAndWaitForFinalize(ax, rest.id, () => ax.post(`/api/v1/datasets/${rest.id}/lines`, { name: 'a line' }))
+    // the state a REST dataset is in after a line write, before the worker indexes it
+    await patchRawDataset(rest.id, { _partialRestStatus: 'updated', _needsHistorizingLines: true })
+    await ax.post(`/api/v1/datasets/${rest.id}/type`, { type: 'metaOnly' })
+    const dataset = await doAndWaitForFinalize(ax, rest.id, () => ax.post(`/api/v1/datasets/${rest.id}/type`, { type: 'rest' }))
+    assert.equal(dataset.status, 'finalized')
   })
 
   test('refuses to remove the data a virtual dataset uses', async () => {

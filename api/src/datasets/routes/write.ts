@@ -269,11 +269,11 @@ const changeTypeRoute = async (req: DfRequest, res: Response) => {
     const attachmentsFile = files?.find(f => f.fieldname === 'attachments')
     const target = uploadUtils.getFormBody(req.body)?.type as DatasetType
 
-    if (target === 'file' && !datasetFile) throw httpError(400, req.__('errors.datasets.changeType.fileRequired'))
-    if (target !== 'file' && files?.length) throw httpError(400, req.__('errors.datasets.changeType.noFile'))
     const related = { fragments: await countFragments('dataset', datasetFull.id), ...(await typeChangeDependents(datasetFull.id)) }
     const refusal = datasetTypeChangeRefusal(datasetFull, target, related)
     if (refusal) throw httpError(refusal === 'unsupported' ? 400 : 409, req.__('errors.datasets.changeType.' + refusal))
+    if (target === 'file' && !datasetFile) throw httpError(400, req.__('errors.datasets.changeType.fileRequired'))
+    if (target !== 'file' && files?.length) throw httpError(400, req.__('errors.datasets.changeType.noFile'))
 
     const { dataset, from } = await changeDatasetType({ sessionState }, datasetFull, target, datasetFile, attachmentsFile, whoFromReq(req))
 
