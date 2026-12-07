@@ -162,7 +162,10 @@
               max-width="500"
               hide-details="auto"
             />
-            <dataset-rest-params v-model="restParams" />
+            <dataset-rest-params
+              v-model="restParams"
+              with-attachments
+            />
           </template>
 
           <!-- VIRTUAL params -->

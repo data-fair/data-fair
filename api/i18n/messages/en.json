@@ -181,6 +181,7 @@
 				"unsupported": "This dataset cannot change to the requested type. A metadata-only dataset can become \"file\" or \"rest\", a file dataset can become \"rest\" or \"metaOnly\", an editable dataset can become \"metaOnly\".",
 				"fileRequired": "A data file is required to change to the file type.",
 				"noFile": "Only the change to the file type takes a file.",
+				"options": "These options do not apply to the requested type.",
 				"notFinalized": "The dataset must be finalized, with no draft in progress, to change its type.",
 				"integrity": "Integrity control is active on this dataset: disable it before changing its type.",
 				"attachments": "This dataset has line attachments, it cannot become editable.",

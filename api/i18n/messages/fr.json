@@ -181,6 +181,7 @@
 				"unsupported": "Ce jeu de données ne peut pas passer au type demandé. Un jeu « métadonnées seules » peut devenir « file » ou « rest », un jeu fichier peut devenir « rest » ou « metaOnly », un jeu éditable peut devenir « metaOnly ».",
 				"fileRequired": "Un fichier de données est requis pour passer au type fichier.",
 				"noFile": "Seul le passage au type fichier reçoit un fichier.",
+				"options": "Ces options ne s'appliquent pas au type demandé.",
 				"notFinalized": "Le jeu de données doit être finalisé et sans brouillon en cours pour changer de type.",
 				"integrity": "Le contrôle d'intégrité est actif sur ce jeu de données : désactivez-le avant de changer son type.",
 				"attachments": "Ce jeu de données a des pièces jointes de lignes, il ne peut pas devenir éditable.",

@@ -25,8 +25,8 @@ import * as notifications from '../../misc/utils/notifications.ts'
 import * as publicationSites from '../../misc/utils/publication-sites.ts'
 import { emit as workerPing } from '../../workers/ping.ts'
 import { syncDataset as syncRemoteService } from '../../remote-services/service.ts'
-import { createDataset, applyPatch, cancelDraft, deleteDataset, changeDatasetType, typeChangeDependents } from '../service.ts'
-import { datasetTypeChangeRefusal, type DatasetType } from '@data-fair/data-fair-shared/permissions/operations.ts'
+import { createDataset, applyPatch, cancelDraft, deleteDataset, changeDatasetType, typeChangeDependents, typeChangeOptions } from '../service.ts'
+import { datasetTypeChangeRefusal, datasetContext, datasetTypeOf, type DatasetType } from '@data-fair/data-fair-shared/permissions/operations.ts'
 import { countFragments } from '../../fragments/service.ts'
 import catalogsPublicationQueue from '../../misc/utils/catalogs-publication-queue.ts'
 import filesStorage from '#files-storage'
@@ -267,15 +267,18 @@ const changeTypeRoute = async (req: DfRequest, res: Response) => {
     if (files) await clamav.checkFiles(files, sessionState.user)
     const datasetFile = files?.find(f => f.fieldname === 'file' || f.fieldname === 'dataset')
     const attachmentsFile = files?.find(f => f.fieldname === 'attachments')
-    const target = uploadUtils.getFormBody(req.body)?.type as DatasetType
+    const body = uploadUtils.getFormBody(req.body) ?? {}
+    const target = body.type as DatasetType
 
     const related = { fragments: await countFragments('dataset', datasetFull.id), ...(await typeChangeDependents(datasetFull.id)) }
     const refusal = datasetTypeChangeRefusal(datasetFull, target, related)
     if (refusal) throw httpError(refusal === 'unsupported' ? 400 : 409, req.__('errors.datasets.changeType.' + refusal))
     if (target === 'file' && !datasetFile) throw httpError(400, req.__('errors.datasets.changeType.fileRequired'))
     if (target !== 'file' && files?.length) throw httpError(400, req.__('errors.datasets.changeType.noFile'))
+    const options = await typeChangeOptions(datasetTypeOf(datasetContext(datasetFull)), target, body)
+    if (!options) throw httpError(400, req.__('errors.datasets.changeType.options'))
 
-    const { dataset, from } = await changeDatasetType({ sessionState }, datasetFull, target, datasetFile, attachmentsFile, whoFromReq(req))
+    const { dataset, from } = await changeDatasetType({ sessionState }, datasetFull, target, options, datasetFile, attachmentsFile, whoFromReq(req))
 
     await journals.log('datasets', dataset, { type: 'type-changed' } as Event)
     await notifications.sendResourceEvent('datasets', dataset, sessionState, 'type-changed', { i18nKey: `type-changed-${from}-${target}` })

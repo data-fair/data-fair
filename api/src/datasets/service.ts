@@ -312,6 +312,26 @@ export const getDatasetFresh = async (datasetId: string, publicationSite: string
   return cached
 }
 
+/** The fields of a first load of data from a file, at creation and at a change of type. */
+const fileLoadFields = (datasetFile: any, attachmentsFile: any | undefined, by: { id: string }, date: string) => ({
+  status: 'created',
+  dataUpdatedBy: by,
+  dataUpdatedAt: date,
+  loaded: {
+    dataset: {
+      md5: datasetFile.md5,
+      name: datasetFile.originalname,
+      size: datasetFile.size,
+      mimetype: datasetFile.mimetype,
+      explicitEncoding: datasetFile.explicitEncoding,
+      normalizeOptions: datasetFile.normalizeOptions
+    },
+    attachments: !!attachmentsFile
+  }
+})
+
+const restWithDefaults = (rest: any = {}) => ({ ...rest, primaryKeyMode: rest.primaryKeyMode || 'sha256', indiceMode: rest.indiceMode || 'timestamp3' })
+
 export const createDataset = async (db: Db, es: Client, locale: string, sessionState: SessionStateAuthenticated, owner: any, body: any, files: any[] | undefined, draft: boolean, onClose: (callback: () => void) => void): Promise<any> => {
   const datasetFile = files?.find(f => f.fieldname === 'file' || f.fieldname === 'dataset')
   const attachmentsFile = files?.find(f => f.fieldname === 'attachments')
@@ -358,23 +378,7 @@ export const createDataset = async (db: Db, es: Client, locale: string, sessionS
 
   if (datasetFile) {
     dataset.title = dataset.title || titleFromFileName(datasetFile.originalname)
-    const md5 = datasetFile.md5
-    const filePatch: any = {
-      status: 'created',
-      dataUpdatedBy: dataset.updatedBy,
-      dataUpdatedAt: dataset.updatedAt,
-      loaded: {
-        dataset: {
-          md5,
-          name: datasetFile.originalname,
-          size: datasetFile.size,
-          mimetype: datasetFile.mimetype,
-          explicitEncoding: datasetFile.explicitEncoding,
-          normalizeOptions: datasetFile.normalizeOptions
-        },
-        attachments: !!attachmentsFile
-      }
-    }
+    const filePatch: any = fileLoadFields(datasetFile, attachmentsFile, dataset.updatedBy, dataset.updatedAt)
     if (draft) {
       dataset.status = 'draft'
       filePatch.draftReason = { key: 'file-new', message: 'Nouveau jeu de données chargé en mode brouillon', validationMode: 'never' }
@@ -398,9 +402,7 @@ export const createDataset = async (db: Db, es: Client, locale: string, sessionS
   } else if (body.isRest) {
     if (!body.title) throw i18nHttpError(400, 'errors.datasets.restTitleRequired')
     if (attachmentsFile) throw i18nHttpError(400, 'errors.datasets.restNoAttachments')
-    dataset.rest = dataset.rest || {}
-    dataset.rest.primaryKeyMode = dataset.rest.primaryKeyMode || 'sha256'
-    dataset.rest.indiceMode = dataset.rest.indiceMode || 'timestamp3'
+    dataset.rest = restWithDefaults(dataset.rest)
     dataset.schema = dataset.schema || []
     if (dataset.initFrom) {
       // case where we go through the full workers sequence
@@ -593,6 +595,25 @@ export const typeChangeDependents = async (datasetId: string) => ({
   masterDataConsumers: await mongo.datasets.countDocuments({ 'extensions.remoteService': 'dataset:' + datasetId, ...notShelved })
 })
 
+// the creation options a type change accepts, per target: the same keys as POST /datasets
+const typeChangeOptionKeys: Record<DatasetType, string[]> = {
+  file: ['attachmentsAsImage', 'analysis'],
+  rest: ['rest', 'schema', 'attachmentsAsImage'],
+  metaOnly: []
+}
+export type TypeChangeOptions = { rest?: any, schema?: any[], attachmentsAsImage?: boolean, analysis?: any }
+
+/** The options of a type change, checked as the body of a dataset creation; null when a key does not apply to the target. */
+export const typeChangeOptions = async (from: DatasetType | null, target: DatasetType, body: Record<string, any>): Promise<TypeChangeOptions | null> => {
+  const { type, ...options } = body
+  // a file changed into a REST dataset keeps its own columns
+  const allowed = typeChangeOptionKeys[target].filter(key => !(key === 'schema' && from !== 'metaOnly'))
+  if (Object.keys(options).some(key => !allowed.includes(key))) return null
+  const valid = (await import('#doc/datasets/post-req/index.js')).returnValid({ body: options }).body as TypeChangeOptions
+  if (valid.schema) checkSchemaKeys(valid.schema, [])
+  return valid
+}
+
 /**
  * Change the type of a dataset in place. Towards file or REST, the document goes back to `created`, as
  * a new dataset of that type would, and the workers run the usual pipeline from there (from a file, the
@@ -600,7 +621,7 @@ export const typeChangeDependents = async (datasetId: string) => ({
  * metadata only, the data is removed here. The caller checks permissions and preconditions; for 'file'
  * the uploaded file is already in the dataset's loading directory.
  */
-export const changeDatasetType = async (ctx: { sessionState: SessionStateAuthenticated }, datasetFull: any, target: DatasetType, datasetFile: any | undefined, attachmentsFile: any | undefined, who?: integrityOps.WhoHint) => {
+export const changeDatasetType = async (ctx: { sessionState: SessionStateAuthenticated }, datasetFull: any, target: DatasetType, options: TypeChangeOptions, datasetFile: any | undefined, attachmentsFile: any | undefined, who?: integrityOps.WhoHint) => {
   const { sessionState } = ctx
   const from = datasetTypeOf(datasetContext(datasetFull))
   const date = moment().toISOString()
@@ -617,23 +638,14 @@ export const changeDatasetType = async (ctx: { sessionState: SessionStateAuthent
     $set.status = 'created'
     $unset.isMetaOnly = ''
   }
+  if (options.attachmentsAsImage) $set.attachmentsAsImage = true
   if (target === 'file') {
-    $set.dataUpdatedBy = $set.updatedBy
-    $set.dataUpdatedAt = date
-    $set.loaded = {
-      dataset: {
-        md5: datasetFile.md5,
-        name: datasetFile.originalname,
-        size: datasetFile.size,
-        mimetype: datasetFile.mimetype,
-        explicitEncoding: datasetFile.explicitEncoding,
-        normalizeOptions: datasetFile.normalizeOptions
-      },
-      attachments: !!attachmentsFile
-    }
+    Object.assign($set, fileLoadFields(datasetFile, attachmentsFile, $set.updatedBy, date))
+    if (options.analysis) $set.analysis = options.analysis
   } else if (target === 'rest') {
     $set.isRest = true
-    $set.rest = { primaryKeyMode: 'sha256', indiceMode: 'timestamp3' }
+    $set.rest = restWithDefaults(options.rest)
+    if (options.schema) $set.schema = options.schema
     if (from === 'file') {
       $set.initFrom = { dataset: datasetFull.id, parts: ['schema', 'data'], role: 'admin', ...(datasetFull.owner.department ? { department: datasetFull.owner.department } : {}) }
     }

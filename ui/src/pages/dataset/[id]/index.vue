@@ -832,7 +832,7 @@ en:
   changeOwner: Change owner
   changeOwnerDesc: Transfer this dataset to another owner.
   changeType: Change the type
-  changeTypeDesc: Turn this dataset into a file, editable or metadata-only dataset, keeping its address and metadata.
+  changeTypeDesc: Turn this dataset into a file, editable or metadata-only dataset, keeping its URL and metadata.
   detach: Detach from parent
   detachDesc: This resource becomes an independent dataset again, with the permissions it currently carries.
   detachSuccess: The dataset was detached.
@@ -915,7 +915,7 @@ fr:
   changeOwner: Changer le propriétaire
   changeOwnerDesc: Transférer ce jeu de données à un autre propriétaire.
   changeType: Changer le type
-  changeTypeDesc: Transformer ce jeu de données en jeu fichier, éditable ou métadonnées seules, en gardant son adresse et ses métadonnées.
+  changeTypeDesc: Transformer ce jeu de données en jeu fichier, éditable ou métadonnées seules, en gardant son URL et ses métadonnées.
   detach: Détacher du parent
   detachDesc: Cette ressource redevient un jeu de données indépendant, avec les permissions qu'elle porte actuellement.
   detachSuccess: Le jeu de données a été détaché.

@@ -25,7 +25,7 @@ test.describe('dataset change type dialog', () => {
 
     await dialog.getByRole('radio', { name: /^Fichier/ }).click()
     await expect(dialog.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
-    await dialog.locator('input[type="file"]').setInputFiles(testFile)
+    await dialog.locator('input[type="file"]').first().setInputFiles(testFile)
     await dialog.getByRole('button', { name: 'Confirmer' }).click()
 
     await expect(dialog).not.toBeVisible({ timeout: 30000 })

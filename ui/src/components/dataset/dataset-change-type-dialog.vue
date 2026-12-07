@@ -24,7 +24,7 @@
             <v-radio
               :label="t('to.' + type)"
               :value="type"
-              :disabled="!!refusals[type]"
+              :disabled="!!refusals[type] || upload.uploading.value"
             />
             <p
               v-if="refusals[type]"
@@ -35,24 +35,34 @@
           </template>
         </v-radio-group>
 
-        <v-file-input
+        <dataset-file-params
           v-if="target === 'file'"
-          v-model="file"
-          :label="t('selectFile')"
-          :prepend-inner-icon="mdiPaperclip"
-          :accept="accepted.join(', ')"
-          variant="outlined"
-          density="compact"
+          v-model="fileParams"
+          :disabled="upload.uploading.value"
           class="mb-4"
-          prepend-icon=""
-          hide-details
+          initial
+          with-attachments
+        />
+        <dataset-rest-params
+          v-if="target === 'rest'"
+          v-model="restParams"
+          :with-attachments="from === 'metaOnly'"
+          :disabled="changeType.loading.value"
+          class="mb-4"
         />
 
-        <file-upload-progress
-          v-if="target === 'file' && changeType.loading.value"
-          :percent="uploadPercent"
-          :total="uploadProgress.total"
-        />
+        <div
+          v-if="upload.uploading.value"
+          class="mb-4"
+        >
+          <p class="text-body-medium mb-2">
+            {{ t('uploading') }}
+          </p>
+          <file-upload-progress
+            :percent="upload.percent.value"
+            :total="upload.progress.value.total"
+          />
+        </div>
 
         <v-progress-linear
           v-if="dependentsFetch.loading.value"
@@ -62,7 +72,8 @@
         <template v-else-if="target">
           <v-alert
             v-if="lost"
-            type="error"
+            :type="target === 'metaOnly' ? 'error' : 'warning'"
+            :icon="mdiAlert"
             variant="outlined"
             class="mb-4"
           >
@@ -111,8 +122,8 @@
       <v-card-actions>
         <v-spacer />
         <v-btn
-          :disabled="changeType.loading.value"
-          @click="showDialog = false"
+          :disabled="changeType.loading.value && !upload.uploading.value"
+          @click="upload.uploading.value ? upload.cancel() : (showDialog = false)"
         >
           {{ t('cancel') }}
         </v-btn>
@@ -141,7 +152,8 @@ en:
     file: File, the data comes from a file to upload
     rest: Editable, the lines are entered in the interface or through the API
     metaOnly: Metadata only, the data is deleted
-  selectFile: Data file
+  uploading: Sending the file, the dialog closes once it is received and the analysis starts.
+  attachment: Attachment
   lost:
     rest: The lines of the file are copied into the editable dataset, then the original file is deleted.
     metaOnly: All the data is deleted (lines, data files, line attachments, read API key, line history). This cannot be undone.
@@ -154,7 +166,7 @@ en:
     hasFragments: Not possible while datasets are attached to this one, detach them first.
     dependents: Not possible while other datasets use this data, remove these links first.
   applications: "These applications use this dataset, they will show no data:"
-  kept: The address, metadata, metadata attachments, publications, permission profiles and traceability of the dataset are kept.
+  kept: The URL, metadata, attachments, publications, permissions and traceability of the dataset are kept.
   cancel: Cancel
   confirm: Confirm
   successMsg: The dataset type was changed
@@ -169,10 +181,11 @@ fr:
     file: Fichier, les données viennent d'un fichier à charger
     rest: Éditable, les lignes sont saisies dans l'interface ou par l'API
     metaOnly: Métadonnées seules, les données sont supprimées
-  selectFile: Fichier de données
+  uploading: Envoi du fichier, la fenêtre se ferme une fois le fichier reçu, au début de l'analyse.
+  attachment: Document numérique attaché
   lost:
     rest: Les lignes du fichier sont copiées dans le jeu éditable, puis le fichier d'origine est supprimé.
-    metaOnly: Toutes les données sont supprimées (lignes, fichiers de données, pièces jointes des lignes, clé d'API en lecture, historique des lignes). Cette opération est définitive.
+    metaOnly: Toutes les données sont supprimées (lignes, fichiers de données, pièces jointes de lignes, clé d'API en lecture, historique des lignes). Cette opération est définitive.
   blocking: "Ces jeux de données utilisent les données de ce jeu :"
   refusal:
     unsupported: Ce changement n'est pas possible.
@@ -182,7 +195,7 @@ fr:
     hasFragments: Impossible tant que des jeux de données sont rattachés à celui-ci, détachez-les d'abord.
     dependents: Impossible tant que d'autres jeux de données utilisent ces données, retirez d'abord ces liens.
   applications: "Ces applications utilisent ce jeu de données, elles n'afficheront plus de données :"
-  kept: L'adresse, les métadonnées, les pièces jointes de métadonnées, les publications, les profils de permissions et la traçabilité du jeu de données sont conservées.
+  kept: L'URL, les métadonnées, les pièces jointes, les publications, les permissions et la traçabilité du jeu de données sont conservées.
   cancel: Annuler
   confirm: Confirmer
   successMsg: Le type du jeu de données a changé
@@ -191,10 +204,10 @@ fr:
 
 <script setup lang="ts">
 import type { DatasetType, DatasetTypeChangeRefusal } from '@data-fair/data-fair-shared/permissions/operations.ts'
-import { mdiPaperclip } from '@mdi/js'
-import axios from 'axios'
+import { mdiAlert } from '@mdi/js'
 import { datasetContext, datasetTypeOf, datasetTypeTargets, datasetTypeChangeRefusal } from '@data-fair/data-fair-shared/permissions/operations.ts'
-import { accepted } from '~/utils/dataset'
+import { useFileUpload } from '~/composables/dataset/file-upload'
+import { appendDatasetFileParams, datasetFileParamsBody, datasetRestParamsBody, newDatasetFileParams, newDatasetRestParams } from '~/utils/dataset-params'
 
 type Dependent = { id: string, title: string }
 
@@ -207,16 +220,16 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { sendUiNotif } = useUiNotif()
 
 const showDialog = defineModel<boolean>({ default: false })
 const from = computed(() => datasetTypeOf(datasetContext(props.dataset as any)) ?? 'metaOnly')
 const targets = computed(() => datasetTypeTargets(datasetContext(props.dataset as any)))
 const target = ref<DatasetType | null>(null)
-const file = ref<File | File[] | null>(null)
-const selectedFile = computed(() => (Array.isArray(file.value) ? file.value[0] : file.value) ?? null)
-const uploadProgress = ref<{ loaded: number, total?: number }>({ loaded: 0 })
-const uploadPercent = computed(() => uploadProgress.value.total ? (uploadProgress.value.loaded / uploadProgress.value.total) * 100 : 0)
+const fileParams = ref(newDatasetFileParams())
+const restParams = ref(newDatasetRestParams())
+const upload = useFileUpload(locale)
 const lost = computed(() => target.value && from.value !== 'metaOnly' ? t('lost.' + target.value) : null)
 
 // only what the user can see is listed, the API also refuses for datasets hidden from them
@@ -244,34 +257,34 @@ const refusals = computed(() => {
 watch(showDialog, (val) => {
   if (!val) return
   target.value = null
-  file.value = null
-  uploadProgress.value = { loaded: 0 }
+  fileParams.value = newDatasetFileParams()
+  restParams.value = newDatasetRestParams()
   if (targets.value.includes('metaOnly')) dependentsFetch.execute()
 })
 
-const canConfirm = computed(() => !!target.value && !refusals.value[target.value] && !dependentsFetch.loading.value && (target.value !== 'file' || !!selectedFile.value))
+const canConfirm = computed(() => !!target.value && !refusals.value[target.value] && !dependentsFetch.loading.value && (target.value !== 'file' || !!fileParams.value.file))
 
 const changeType = useAsyncAction(
   async () => {
     const url = `${$apiPath}/datasets/${props.dataset.id}/type`
     if (target.value === 'file') {
-      if (!selectedFile.value) return
       const formData = new FormData()
-      formData.append('type', 'file')
-      formData.append('dataset', selectedFile.value)
-      await axios.post(url, formData, {
-        onUploadProgress: (e) => {
-          if (e.lengthComputable) uploadProgress.value = { loaded: e.loaded, total: e.total }
-        }
-      })
+      appendDatasetFileParams(formData, fileParams.value)
+      formData.append('body', JSON.stringify({ type: 'file', ...datasetFileParamsBody(fileParams.value) }))
+      if (!await upload.post(url, formData)) return
+    } else if (target.value === 'rest') {
+      const { schema, attachmentsAsImage, rest } = datasetRestParamsBody(restParams.value, t('attachment'))
+      // a file dataset keeps its own columns
+      const body = from.value === 'metaOnly' ? { schema, attachmentsAsImage, rest } : { rest }
+      await $fetch(url, { method: 'POST', body: { type: 'rest', ...body } })
     } else {
-      await $fetch(`datasets/${props.dataset.id}/type`, { method: 'POST', body: { type: target.value } })
+      await $fetch(url, { method: 'POST', body: { type: target.value } })
     }
     showDialog.value = false
     emit('changed')
+    sendUiNotif({ type: 'success', msg: t('successMsg') })
   },
   {
-    success: t('successMsg'),
     error: t('errorMsg')
   }
 )

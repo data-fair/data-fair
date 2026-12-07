@@ -81,6 +81,30 @@ test.describe('datasets - change type', () => {
     assert.equal(permissions.length, 3)
   })
 
+  test('takes the creation options of the target type', async () => {
+    const ax = testUser1
+    await createMetaOnly('meta2restopts')
+    const attachmentColumn = { key: 'attachmentPath', type: 'string', title: 'Attachment', 'x-refersTo': 'http://schema.org/DigitalDocument' }
+    const dataset = await doAndWaitForFinalize(ax, 'meta2restopts', () => ax.post('/api/v1/datasets/meta2restopts/type', {
+      type: 'rest', rest: { history: true, lineOwnership: true }, schema: [attachmentColumn], attachmentsAsImage: true
+    }))
+    assert.equal(dataset.rest.history, true)
+    assert.equal(dataset.rest.lineOwnership, true)
+    assert.equal(dataset.attachmentsAsImage, true)
+    assert.ok(dataset.schema.find((p: any) => p.key === 'attachmentPath' && p['x-refersTo'] === 'http://schema.org/DigitalDocument'))
+
+    await createMetaOnly('meta2fileopts')
+    const form = new FormData()
+    form.append('body', JSON.stringify({ type: 'file', analysis: { escapeKeyAlgorithm: 'compat-ods' } }))
+    form.append('file', fs.readFileSync('./tests/resources/datasets/dataset1.csv'), 'dataset1.csv')
+    const fileDataset = await doAndWaitForFinalize(ax, 'meta2fileopts', () => ax.post('/api/v1/datasets/meta2fileopts/type', form, { headers: { 'Content-Length': form.getLengthSync(), ...form.getHeaders() } }))
+    assert.equal(fileDataset.analysis.escapeKeyAlgorithm, 'compat-ods')
+
+    await createMetaOnly('meta-badopts')
+    await assert.rejects(ax.post('/api/v1/datasets/meta-badopts/type', { type: 'rest', analysis: { escapeKeyAlgorithm: 'slug' } }), { status: 400 })
+    await assert.rejects(ax.post('/api/v1/datasets/meta-badopts/type', { type: 'rest', rest: { history: 'yes' } }), { status: 400 })
+  })
+
   test('refuses an unsupported conversion', async () => {
     const ax = testUser1
     await createMetaOnly('meta-refused')
