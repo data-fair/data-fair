@@ -92,7 +92,7 @@ router.put('/:type/:id/publication-sites/:siteType/:siteId/owner', portalsSecret
   const { siteType, siteId } = req.params
   if (typeof siteType !== 'string' || typeof siteId !== 'string') throw httpError(400, 'invalid path parameters')
   const { type, id, department } = req.body ?? {}
-  if (typeof type !== 'string' || typeof id !== 'string' || (department !== undefined && typeof department !== 'string')) throw httpError(400, 'invalid owner')
+  if ((type !== 'user' && type !== 'organization') || typeof id !== 'string' || (department !== undefined && typeof department !== 'string')) throw httpError(400, 'invalid owner')
   const newOwner: AccountKeys = department ? { type, id, department } : { type, id }
   const ctx = reqWriteContext(req)
   const portalsSecret = reqPortalsSecret(req)
