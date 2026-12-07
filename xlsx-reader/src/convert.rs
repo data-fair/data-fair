@@ -1,11 +1,17 @@
 // The CSV output reproduces the conversion it replaces, so that datasets are parsed identically:
 // xlsx files used to go through ExcelJS (ISO dates, hyperlink targets), the other formats
 // through SheetJS ("YYYY-MM-DD HH:mm:ss" dates, hyperlink texts).
-use calamine::{open_workbook_auto_from_rs, Data, DataRef, ExcelDateTime, Reader, Xlsx};
+use calamine::{
+  open_workbook_auto_from_rs, Data, DataRef, ExcelDateTime, Ods, Reader, Sheets, Xlsx,
+};
 use chrono::{DateTime, NaiveDate, NaiveDateTime};
+use quick_xml::events::Event;
+use quick_xml::{Reader as XmlReader, Writer as XmlWriter};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufReader, BufWriter, Cursor, Read};
+use std::io::{BufReader, BufWriter, Cursor, Read, Write};
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 pub struct Options {
   pub worksheet_index: usize,
@@ -415,13 +421,73 @@ fn xlsx_to_csv(
   Ok(count)
 }
 
+// calamine 0.38 refuses any text between the cells of a row, so an ods with indented XML (as
+// SheetJS writes them) fails: drop the white space between elements, except inside text:* content.
+// Fixed upstream in 0.39 (tafia/calamine#744), whose stricter zip check refuses some xlsx (tafia/calamine#844)
+fn strip_ods_indentation(bytes: &[u8]) -> Option<Vec<u8>> {
+  let mut archive = ZipArchive::new(Cursor::new(bytes)).ok()?;
+  archive.index_for_name("content.xml")?;
+  let mut out = ZipWriter::new(Cursor::new(Vec::new()));
+  for i in 0..archive.len() {
+    let mut entry = archive.by_index(i).ok()?;
+    let name = entry.name().ok()?.to_string();
+    let mut data = Vec::new();
+    entry.read_to_end(&mut data).ok()?;
+    if name == "content.xml" {
+      data = strip_xml_indentation(&data)?;
+    }
+    out
+      .start_file(
+        name,
+        SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+      )
+      .ok()?;
+    out.write_all(&data).ok()?;
+  }
+  Some(out.finish().ok()?.into_inner())
+}
+
+fn strip_xml_indentation(xml: &[u8]) -> Option<Vec<u8>> {
+  let mut reader = XmlReader::from_reader(xml);
+  reader.config_mut().trim_text(false);
+  let mut writer = XmlWriter::new(Vec::with_capacity(xml.len()));
+  let mut text_depth = 0usize;
+  loop {
+    match reader.read_event().ok()? {
+      Event::Eof => break,
+      Event::Start(e) => {
+        if e.name().as_ref().starts_with("text:") {
+          text_depth += 1;
+        }
+        writer.write_event(Event::Start(e)).ok()?;
+      }
+      Event::End(e) => {
+        if e.name().as_ref().starts_with("text:") {
+          text_depth = text_depth.saturating_sub(1);
+        }
+        writer.write_event(Event::End(e)).ok()?;
+      }
+      Event::Text(t) if text_depth == 0 && t.trim_ascii().is_empty() => {}
+      e => writer.write_event(e).ok()?,
+    }
+  }
+  Some(writer.into_inner())
+}
+
 fn other_to_csv(source: &str, destination: &str, options: &Options) -> Result<u32, String> {
   // these formats are not streamed by calamine, the sheet is read whole as SheetJS did
   let mut bytes = Vec::new();
   File::open(source)
     .and_then(|mut f| f.read_to_end(&mut bytes))
     .map_err(|e| e.to_string())?;
-  let mut workbook = open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|e| e.to_string())?;
+  let cursor = Cursor::new(bytes);
+  let mut workbook = match open_workbook_auto_from_rs(cursor.clone()) {
+    Ok(workbook) => workbook,
+    Err(e) => strip_ods_indentation(cursor.get_ref())
+      .and_then(|stripped| Ods::new(Cursor::new(stripped)).ok())
+      .map(Sheets::Ods)
+      .ok_or_else(|| e.to_string())?,
+  };
   let no_table = || {
     format!(
       "The sheet {} of the workbook in the file does not contain a table.",

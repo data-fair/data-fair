@@ -13,6 +13,8 @@ calamine = { version = "0.38", features = ["chrono"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 csv = "1"
 ryu-js = "1"
+quick-xml = "0.42"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 napi-build = "2"
