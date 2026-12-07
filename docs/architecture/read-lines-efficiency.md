@@ -160,8 +160,9 @@ untouched), but reads it from ES in **chunks of bounded byte size** chained behi
   transferred as is and the worker assembles each response and concatenates their hits
   (`parseRawEsResponses`). The first response is kept whole for `hits.total`, aggregations and the
   pagination values, the next ones contribute only their hits. Nothing is concatenated on the main
-  thread: a 16 MiB buffer per chunk cost one full GC of the main heap each (its external memory triggers
-  it), up to 15 per large page; the parts alone stay at the floor the socket reads cost anyway.
+  thread, whose CPU on a large xlsx page is back at the single-read level. One full GC of the main heap
+  per chunk remains during the read (external memory, short pauses, about +0.6 s of GC helper CPU per
+  250 MB page): its trigger is per ES request, not identified (`benchmark/INVESTIGATIONS.md` §18).
 - **Other readers.** `iterHits` (`es/iter-hits.ts`) and the ODS export loop, which page through ES with
   `search_after` themselves, size each request the same way (`iterRequestSize`: the first at their maximum,
   then from the previous response's bytes per row) through `searchBuffered` `iterHits` bills each request to the compute

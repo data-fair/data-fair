@@ -1346,11 +1346,28 @@ arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS 
   | 25 KB | 15 full GCs, 173 ms of pauses | 17, 393 ms; 742 ms in all | 25, 482 ms; 1099 ms in all |
   | 1.3 KB | 19, 465 ms; 724 ms in all | 20, 532 ms; 1574 ms in all | 38, 1006 ms; 2990 ms in all |
 
-  The full GCs added per chunk are gone. Copying the parts into one reused buffer (a pool) was measured
-  too: it removes fewer of them (13 full GCs against 21 for concat, 12 for the floor), since the parts
-  themselves remain. The scan, per 16 MiB chunk in 64 KB parts (`raw-chunk-scan.bench.ts`): 1.2 ms with
-  25 KB rows, 2.7 ms with 6 KB rows, 11 ms with 1.3 KB rows, 7.3 ms on the escape-heavy text, about 2.4×
-  faster than the JS splitter. The server-side effect on the xlsx pages is still to be measured.
+  In this simulation the full GCs added per chunk are gone. Copying the parts into one reused buffer (a
+  pool) was measured too: it removes fewer of them (13 full GCs against 21 for concat, 12 for the
+  floor), since the parts themselves remain. The scan, per 16 MiB chunk in 64 KB parts
+  (`raw-chunk-scan.bench.ts`): 1.2 ms with 25 KB rows, 2.7 ms with 6 KB rows, 11 ms with 1.3 KB rows,
+  7.3 ms on the escape-heavy text, about 2.4× faster than the JS splitter.
+
+  **In the server, the per-chunk full GCs remain** (same e2e setup as above, xlsx page of 10,000 rows of
+  25 KB, master and the branch in alternation, 3 arms each, warm pages 1–6):
+
+  | arm | latency | main thread CPU | GC helper threads CPU | main-heap full GCs |
+  |---|---|---|---|---|
+  | master (×3) | 10.8 – 11.3 s | 0.70 – 0.76 s | 1.39 – 1.47 s | 4.7 – 4.8 |
+  | branch, 2 arms | 10.7 and 10.1 s | 0.82 and 0.75 s | 2.13 and 2.00 s | 13.7 – 13.8 |
+  | branch, 1 arm | 14.3 s | 1.13 s | 2.62 s | 15.0 |
+
+  The main thread's own CPU is back at master's level (+0.05 s) and latency equal or better, except in
+  the arm with the slow alternating pages already seen (render worker, cause not established). The
+  full GCs still come one per chunk during the read phase, "GC in old space requested" (external
+  memory), short (about 4 ms of pause each) but +0.6 s of GC helper CPU per page. They are not the
+  concatenation, which the main thread no longer does: something else allocated per ES request
+  triggers them, not reproduced by the simulation (which allocates only the parts). Not investigated
+  further; the render worker's full GCs doubled too (13 against 6), from its assembly of 15 chunks.
 
 **Fixed cost per page** (`benchmark/src/micro/chunked-page-overhead.bench.ts`, no ES: one in-memory
 response read by the base's single streamed read and by the chunked path with its page budget, 7
