@@ -2,7 +2,7 @@ import neostandard from 'neostandard'
 import dfLibRecommended from '@data-fair/lib-utils/eslint/recommended.js'
 
 export default [
-  { ignores: ['ui/', '**/.type/', 'data/', 'dev/', 'docs/', 'parquet-writer/', 'benchmark/.cache/', '**/*.peg.js', '**/*.d.ts', 'agent-tools/**/*.js', '.claude/'] },
+  { ignores: ['ui/', '**/.type/', 'data/', 'dev/', 'docs/', 'parquet-writer/', 'xlsx-reader/', 'benchmark/.cache/', '**/*.peg.js', '**/*.d.ts', 'agent-tools/**/*.js'] },
   ...dfLibRecommended,
   ...neostandard({ ts: true }),
   {

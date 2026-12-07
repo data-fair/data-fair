@@ -68,7 +68,7 @@ const datasetsQueryParams = computed(() => {
   if (dataset.owner.department) ownerFilter += `:${dataset.owner.department}`
   // WARNING: order is important here, extraParams can overwrite the owner filter
   const query: Record<string, any> = {
-    size: 20,
+    size: 50,
     select: datasetListSelect,
     owner: ownerFilter
   }

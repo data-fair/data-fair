@@ -87,6 +87,6 @@ An `x-agent` entry may narrow the security of its tool (`agentSecurity(family, t
 ## Testing
 
 - `tests/support/nhi.ts`: `nhiSession(scope?)` exchanges an assertion of the test NHI (key in `tests/resources/nhi/`) and returns `cookieAx`, `bearerAx` and the token; no scope gives an unrestricted session.
-- The local simple-directory image that issues scoped tokens: see [testing.md](testing.md#scope-tests-and-the-local-simple-directory-image).
+- simple-directory issues the scoped tokens and publishes their key set at `/.well-known/scoped-jwks.json`; the test NHI is one of the suite's accounts ([testing.md](testing.md#test-accounts-the-test_datafair_-sub-space)).
 - `tests/features/scopes/`: unit tests of the vocabulary and permissions, API tests of the gates, marks, refusals and websocket channels.
 - `npx playwright test tests/features/scopes/ --project api`, and the unit file with `--project unit --no-deps`.
