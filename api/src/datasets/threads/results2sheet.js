@@ -53,7 +53,7 @@ function fitToColumn (arrayOfArray) {
  */
 export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadUrl, labels, datasetsMetadata }) => {
   // Zero-copy path: the main thread transferred the RAW ES response bytes (one response per chunk of the
-  // page) — parse here (wrap without copying, see parseRawEsResponses) and run the SAME per-hit preparation read.ts used to run.
+  // page, as the parts read) — assemble and parse here (see parseRawEsResponses) and run the SAME per-hit preparation read.ts used to run.
   // ctx.rewriteAttachmentUrl reproduces search()'s _attachment_url rewrite (same shared function, same
   // URLs — the contract the streamed json/csv/geojson modes already rely on). count + lastHitSort go
   // back so read.ts reproduces the exact Link header the buffered path emitted.

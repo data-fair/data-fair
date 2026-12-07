@@ -2,9 +2,9 @@
 // (used by tiles.geojson2pbfFromBuffer and outputs' …FromBuffer helpers — keep it in ONE place: the
 // pooled-Buffer reasoning and the compileFlatten field contract below are subtle and must not drift).
 
-// Transfer the Buffer's own ArrayBuffer when the Buffer owns it exclusively (Buffer.concat results larger
-// than Buffer.poolSize/2 = 4KB are allocated unpooled at offset 0 with an exact-size backing store — the
-// common case for real ES responses): zero copies. Small pooled Buffers share their ArrayBuffer with
+// Transfer the Buffer's own ArrayBuffer when the Buffer owns it exclusively (offset 0, exact-size backing
+// store — the common case for the parts read from the ES socket): zero copies. Small pooled Buffers and
+// slices share their ArrayBuffer with
 // unrelated buffers, so transferring it would detach memory we don't own — copy those into a standalone
 // ArrayBuffer first. Either way the caller must NOT touch the payload/rawBuffer after piscina.run — the
 // transferred ArrayBuffer is detached on this thread.

@@ -54,7 +54,7 @@ const pageClock = (opts: ChunkedOptions) => {
 
 type ChunkStats = { rows: number, bytes: number, lastSort?: any[] }
 // Reads one chunk's response. It yields the items the consumer of the chain gets (batches of hits for the
-// streamed source, the whole response once for the raw formats) and returns what the planner needs to
+// streamed source, the response's parts once for the raw formats) and returns what the planner needs to
 // open the next chunk. A generator because both happen: items out to the consumer, stats back to the chain.
 type ChunkReader<T> = (stream: Readable, first: boolean) => AsyncGenerator<T, ChunkStats>
 

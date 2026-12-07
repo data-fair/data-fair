@@ -1305,9 +1305,9 @@ arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS 
 
 - The cost is the chunking, nothing else of the branch: read in one chunk, the branch is the base.
 - The two arms produce byte-identical xlsx files: same work, same output.
-- Main thread, +0.19 s per page, of which the scan of the raw chunks is a small part: 1.6 ms per 16 MiB
+- Main thread, +0.19 s per page, of which the scan of the raw chunks (the JS splitter then) is a small part: 1.6 ms per 16 MiB
   chunk of the benchmark's 25 KB rows, about 23 ms for the page's 15 chunks (4.1 ms per chunk of 6 KB
-  rows, 17 ms of 1.3 KB rows). `raw-chunk-scan.bench.ts` measures 13.6 ms per chunk on synthetic text with
+  rows, 17 ms of 1.3 KB rows). The first version of `raw-chunk-scan.bench.ts` measured 13.6 ms per chunk on synthetic text with
   an escaped quote every 52 bytes, the splitter's worst case; it is not the benchmark's data. The rest
   of the main thread's extra is the 15 requests and buffer assemblies, and the main-thread GC per chunk
   (below).

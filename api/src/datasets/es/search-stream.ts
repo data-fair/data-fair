@@ -102,8 +102,8 @@ export const chunkedSearchSource = async (client: Client, dataset: any, query: a
 
 // The same chained read for the formats rendered by a worker from the RAW ES response bytes (geojson2pbf
 // for the neighbors/non-vtPrepared vector tiles, geojson2shp for shp and wkt, results2sheet for xlsx/ods):
-// one decoded response per chunk, transferred as is (zero-copy) to the worker, which parses them and
-// concatenates their hits (parseRawEsResponses) — no main-thread parse, no structured clone of the page.
+// one decoded response per chunk, as the parts read, transferred as is (zero-copy) to the worker, which
+// assembles and parses them and concatenates their hits (parseRawEsResponses) — no main-thread parse, no structured clone of the page.
 // The chunks are read whole before the call returns: every error rejects it raw, for the caller's manageESError.
 export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget): Promise<Buffer[][]> => {
   const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget)
