@@ -12,28 +12,28 @@ import type { ApiConfig } from '#config'
 // no #config in this thread: it would validate again what the main process already validated
 const config = _config as unknown as ApiConfig
 
-type Params = { geojson?: string, rawBuffer?: Uint8Array, bbox?: any, baseName: string, tmpDir: string, dataset?: any }
+type Params = { geojson?: string, rawBuffers?: Uint8Array[][], bbox?: any, baseName: string, tmpDir: string, dataset?: any }
 
 // format=wkt render (named piscina export sharing this pool, run via { name: 'wkt' }): parse the
-// TRANSFERRED raw ES bytes and serialize the page to WKT exactly like geo.result2wkt did on the main
+// TRANSFERRED raw ES responses (one per chunk of the page) and serialize the page to WKT exactly like geo.result2wkt did on the main
 // thread (~220ms of sync CPU for a 10k-polygon page). count + lastHitSort go back so read.ts reproduces
 // the exact Link header the buffered path emitted.
-export const wkt = ({ rawBuffer }: { rawBuffer: Uint8Array }) => rawEsBuffer2wkt(rawBuffer)
+export const wkt = ({ rawBuffers }: { rawBuffers: Uint8Array[][] }) => rawEsBuffer2wkt(rawBuffers)
 
 export default async (params: Params) => {
   if (config.ogr2ogr.skip) {
     throw httpError(400, '[noretry] Shapefile files are not supported on this service.')
   }
 
-  // Zero-copy raw-buffer path (mirror of geojson2pbf's rawBuffer branch): the main thread transferred the
+  // Zero-copy raw-buffer path (mirror of geojson2pbf's rawBuffers branch): the main thread transferred the
   // raw ES response bytes here — parse them, build geojson (rawEsBuffer2geojson is config-free, safe in a
   // worker) then JSON.stringify with bbox appended LAST. This yields a string byte-identical to the old
   // main-thread `JSON.stringify({ ...result2geojson(esResponse, flatten), bbox })`, so ogr2ogr's input (and
   // thus the shapefile) is unchanged.
   let geojsonStr: string
-  if (params.rawBuffer) {
+  if (params.rawBuffers) {
     // shapefile has no list field type (GDAL >= 3.13 aborts on it): join multi-valued columns with their separator
-    const { geojson } = rawEsBuffer2geojson(params.rawBuffer, params.dataset, false)
+    const { geojson } = rawEsBuffer2geojson(params.rawBuffers, params.dataset, false)
     geojson.bbox = params.bbox // appended LAST — matches the old main-thread key order (type/total/features/bbox)
     geojsonStr = JSON.stringify(geojson)
   } else {

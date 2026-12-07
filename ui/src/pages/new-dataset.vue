@@ -132,39 +132,11 @@
               <p class="text-body-large mb-4">
                 {{ t('loadMainFile') }}
               </p>
-              <v-file-input
-                v-model="fileInputValue"
-                :label="t('selectFile')"
-                :prepend-inner-icon="mdiPaperclip"
-                variant="outlined"
-                density="compact"
-                style="max-width: 500px;"
-                prepend-icon=""
-                @update:model-value="onFileChange"
+              <dataset-file-params
+                v-model="fileParams"
+                :with-attachments="!isSimple"
+                initial
               />
-
-              <v-file-input
-                v-if="!isSimple"
-                v-model="attachmentsInputValue"
-                :label="t('selectAttachments')"
-                :prepend-inner-icon="mdiZipBox"
-                variant="outlined"
-                density="compact"
-                accept=".zip"
-                class="mt-4"
-                style="max-width: 500px;"
-                prepend-icon=""
-                clearable
-              />
-
-              <v-alert
-                v-if="suggestArchive"
-                type="info"
-                variant="outlined"
-                class="mt-2 mb-2"
-              >
-                {{ t('suggestArchive', { name: file?.name }) }}
-              </v-alert>
             </template>
 
             <v-text-field
@@ -176,59 +148,6 @@
               max-width="500"
               class="my-4"
             />
-
-            <template v-if="!initFromData">
-              <v-checkbox
-                v-if="attachments"
-                v-model="attachmentsAsImage"
-                :label="t('attachmentsAsImage')"
-                density="compact"
-              />
-
-              <dataset-normalize-options
-                v-if="isSpreadsheet"
-                v-model="normalizeOptions"
-              />
-
-              <!-- Advanced options -->
-              <div
-                class="text-title-small mt-4 mb-2 d-flex align-center"
-                style="cursor: pointer"
-                @click="showAdvanced = !showAdvanced"
-              >
-                {{ t('advancedOptions') }}
-                <v-icon
-                  :icon="showAdvanced ? mdiChevronUp : mdiChevronDown"
-                  class="ml-1"
-                />
-              </div>
-              <template v-if="showAdvanced">
-                <v-select
-                  v-model="escapeKeyAlgorithm"
-                  :label="t('escapeKeyAlgorithm')"
-                  :items="escapeKeyOptions"
-                  :hint="t('escapeKeyAlgorithmHint')"
-                  variant="outlined"
-                  density="compact"
-                  style="max-width: 500px;"
-                  class="mb-4"
-                  clearable
-                  persistent-hint
-                />
-                <v-combobox
-                  v-if="isTextFile"
-                  v-model="fileEncoding"
-                  :label="t('encoding')"
-                  :items="commonEncodings"
-                  :hint="t('encodingHint')"
-                  variant="outlined"
-                  density="compact"
-                  style="max-width: 500px;"
-                  clearable
-                  persistent-hint
-                />
-              </template>
-            </template>
           </template>
 
           <!-- REST params -->
@@ -242,27 +161,7 @@
               density="compact"
               max-width="500"
             />
-            <v-checkbox
-              v-model="restHistory"
-              :label="t('history')"
-              density="comfortable"
-            />
-            <v-checkbox
-              v-model="restLineOwnership"
-              :label="t('lineOwnership')"
-              density="comfortable"
-            />
-            <v-checkbox
-              v-model="restAttachments"
-              :label="t('attachments')"
-              density="comfortable"
-            />
-            <v-checkbox
-              v-if="restAttachments"
-              v-model="restAttachmentsAsImage"
-              :label="t('attachmentsAsImage')"
-              density="comfortable"
-            />
+            <dataset-rest-params v-model="restParams" />
           </template>
 
           <!-- VIRTUAL params -->
@@ -375,8 +274,8 @@
             style="max-width: 500px;"
           >
             <file-upload-progress
-              :percent="uploadPercent"
-              :total="uploadProgress.total"
+              :percent="upload.percent.value"
+              :total="upload.progress.value.total"
               class="flex-grow-1"
             />
             <v-btn
@@ -386,7 +285,7 @@
               density="compact"
               variant="text"
               class="ml-2"
-              @click="cancelUpload"
+              @click="upload.cancel()"
             />
           </div>
         </v-stepper-window-item>
@@ -445,8 +344,6 @@ en:
   type_desc_metaOnly: Create a pseudo dataset without any local data, only other information (description, attachments, etc).
   optionalStep: This step is optional.
   loadMainFile: Load the main data file.
-  selectFile: Select or drag and drop a file
-  selectAttachments: Attachments (zip archive, optional)
   title: Dataset title
   recapType: "Type:"
   recapTitle: "Title:"
@@ -456,16 +353,7 @@ en:
   recapChildren: "Source datasets:"
   recapEnabled: enabled
   titleTooShort: Title must be at least 4 characters
-  attachmentsAsImage: Process the attachments as images
   formats: Supported formats
-  advancedOptions: Advanced options
-  escapeKeyAlgorithm: Key normalization algorithm
-  escapeKeyAlgorithmHint: Only useful for advanced API backward-compatibility management.
-  encoding: File encoding
-  encodingHint: Leave empty to use automatic encoding detection.
-  history: Keep a full history of the revisions of the lines of the dataset
-  lineOwnership: Accept giving ownership of lines to users (collaborative use-cases)
-  attachments: Accept attachments
   attachment: Attachment
   children: Children datasets
   virtualDatasetFill: Initialize the schema with all columns from children
@@ -478,10 +366,7 @@ en:
   import: Proceed with import
   createDataset: Create the dataset
   cancel: Cancel
-  cancelled: Loading cancelled by user
-  fileTooLarge: The file is too large to be imported
   creationError: "Error while creating the dataset"
-  suggestArchive: The file "{name}" is large. Consider compressing it to .gz or .zip before uploading to reduce transfer time.
 fr:
   home: Accueil
   datasets: Jeux de données
@@ -503,8 +388,6 @@ fr:
   type_desc_metaOnly: "Créez un pseudo jeu de données sans données locales, uniquement les autres informations (description, pièces jointes, etc)."
   optionalStep: Cette étape est optionnelle.
   loadMainFile: Chargez un fichier de données principal.
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  selectAttachments: Pièces jointes (archive zip, optionnel)
   title: Titre du jeu de données
   recapType: "Type :"
   recapTitle: "Titre :"
@@ -514,16 +397,7 @@ fr:
   recapChildren: "Jeux de données sources :"
   recapEnabled: activé
   titleTooShort: Le titre doit contenir au moins 4 caractères
-  attachmentsAsImage: Traiter les pièces jointes comme des images
   formats: Formats supportés
-  advancedOptions: Paramètres avancés
-  escapeKeyAlgorithm: Algorithme de normalisation des clés
-  escapeKeyAlgorithmHint: Paramètre utile uniquement pour une gestion avancée de la rétro-compatibilité d'API.
-  encoding: Encodage du fichier
-  encodingHint: Laissez vide pour utiliser un algorithme de détection automatique de l'encodage.
-  history: Conserver un historique complet des révisions des lignes du jeu de données
-  lineOwnership: Permet de donner la propriété d'une ligne à des utilisateurs (scénarios collaboratifs)
-  attachments: Accepter des pièces jointes
   attachment: Document numérique attaché
   children: Jeux enfants
   virtualDatasetFill: Initialiser le schéma avec toutes les colonnes des jeux enfants
@@ -536,18 +410,13 @@ fr:
   import: Lancer l'import
   createDataset: Créer le jeu de données
   cancel: Annuler
-  cancelled: Chargement annulé par l'utilisateur
-  fileTooLarge: Le fichier est trop volumineux pour être importé
   creationError: "Erreur pendant la création du jeu de données"
-  suggestArchive: Le fichier "{name}" est volumineux. Pensez à le compresser en .gz ou .zip avant l'envoi pour réduire le temps de transfert.
 </i18n>
 
 <script setup lang="ts">
 import type { AccountKeys } from '@data-fair/lib-vue/session'
 import type { ListedDataset } from '~/components/dataset/select/utils'
-import { isTextFileName } from '~/utils/dataset'
-import { mdiAllInclusive, mdiCancel, mdiCheckAll, mdiChevronDown, mdiChevronUp, mdiCog, mdiContentCopy, mdiFileUpload, mdiInformationVariant, mdiPaperclip, mdiPictureInPictureBottomRightOutline, mdiShape, mdiZipBox } from '@mdi/js'
-import axios, { type CancelTokenSource } from 'axios'
+import { mdiAllInclusive, mdiCancel, mdiCheckAll, mdiCog, mdiContentCopy, mdiFileUpload, mdiInformationVariant, mdiPictureInPictureBottomRightOutline, mdiShape } from '@mdi/js'
 import { $apiPath } from '~/context'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import { useAgentDatasetCreationTools } from '~/composables/dataset/agent-creation-tools'
@@ -555,7 +424,8 @@ import { DATASET_WIZARD_GUIDANCE, DATASET_WIZARD_GUIDANCE_KEY } from '~/composab
 import { useAgentState, emitAgentEvent } from '@data-fair/lib-vue-agents'
 import { buildDatasetWizardState } from '~/composables/agent/host-state'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
-import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
+import { useFileUpload } from '~/composables/dataset/file-upload'
+import { appendDatasetFileParams, datasetFileParamsBody, datasetRestParamsBody, newDatasetFileParams, newDatasetRestParams } from '~/utils/dataset-params'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -602,13 +472,6 @@ const datasetTypeIcons: Record<DatasetType, string> = {
   virtual: mdiPictureInPictureBottomRightOutline,
   metaOnly: mdiInformationVariant
 }
-
-const commonEncodings = ['UTF-8', 'ISO-8859-1', 'Windows-1252', 'ISO-8859-15', 'US-ASCII']
-
-const escapeKeyOptions = [
-  { title: 'Slug strict', value: 'slug' },
-  { title: 'Slug custom (compat-ods)', value: 'compat-ods' }
-]
 
 // ---- Step management ----
 type StepName = 'type' | 'init' | 'params' | 'action'
@@ -679,59 +542,27 @@ function onInitFromNext () {
 }
 
 // ---- File params ----
-const fileInputValue = ref<File[]>([])
-const file = ref<File | null>(null)
-const attachmentsInputValue = ref<File | null>(null)
-const attachments = computed(() => attachmentsInputValue.value ?? null)
+const fileParams = ref(newDatasetFileParams())
+const file = computed(() => fileParams.value.file)
 const fileTitle = ref('')
 // a new file only replaces a title taken from the previous file, not one from the source dataset or typed by the user
 const lastFileTitle = ref('')
 const lastSourceTitle = ref('')
-const attachmentsAsImage = ref(false)
-const showAdvanced = ref(false)
-const escapeKeyAlgorithm = ref<string | null>(null)
-const fileEncoding = ref<string | null>(null)
 
-const isTextFile = computed(() => !!file.value && isTextFileName(file.value.name))
-
-const isSpreadsheet = computed(() => {
-  if (!file.value) return false
-  const name = file.value.name.toLowerCase()
-  return name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.ods') || name.endsWith('.fods')
+watch(file, (file) => {
+  if (!file) return
+  const title = file.name.replace(/\.[^/.]+$/, '')
+  if (!fileTitle.value || fileTitle.value === lastFileTitle.value) fileTitle.value = title
+  lastFileTitle.value = title
 })
-
-const suggestArchive = computed(() => {
-  if (!file.value) return false
-  return file.value.size > 50_000_000 && /\.(csv|tsv|txt|geojson)$/i.test(file.value.name)
-})
-
-const normalizeOptions = ref<Record<string, any>>({})
-
-function fileNameWithoutExt (name: string) {
-  return name.replace(/\.[^/.]+$/, '')
-}
-
-function onFileChange (val: File | File[]) {
-  if (Array.isArray(val)) {
-    file.value = val[0] ?? null
-  } else {
-    file.value = val ?? null
-  }
-  if (file.value) {
-    const title = fileNameWithoutExt(file.value.name)
-    if (!fileTitle.value || fileTitle.value === lastFileTitle.value) {
-      fileTitle.value = title
-    }
-    lastFileTitle.value = title
-  }
-}
 
 // ---- REST params ----
 const restTitle = ref('')
-const restHistory = ref(false)
-const restLineOwnership = ref(false)
-const restAttachments = ref(false)
-const restAttachmentsAsImage = ref(false)
+const restParams = ref(newDatasetRestParams())
+// the assistant's tools set these fields one by one
+const restHistory = toRef(restParams.value, 'history')
+const restAttachments = toRef(restParams.value, 'attachments')
+const restAttachmentsAsImage = toRef(restParams.value, 'attachmentsAsImage')
 
 // ---- Virtual params ----
 const virtualTitle = ref('')
@@ -886,72 +717,29 @@ useAgentDatasetCreationTools(locale, {
 // The action button sends the same text as its hidden context: one source.
 const createDatasetContext = computed(() => DATASET_WIZARD_GUIDANCE)
 
-// ---- Upload progress ----
-const uploading = ref(false)
-const uploadProgress = ref<{ loaded: number, total?: number }>({ loaded: 0 })
-const uploadPercent = computed(() => {
-  if (!uploadProgress.value.total) return 0
-  return (uploadProgress.value.loaded / uploadProgress.value.total) * 100
-})
-let cancelSource: CancelTokenSource | null = null
-function cancelUpload () { cancelSource?.cancel(t('cancelled')) }
+const upload = useFileUpload(locale)
 
 // ---- Create ----
 const createAction = useAsyncAction(async () => {
-  try {
-    if (datasetType.value === 'file') {
-      await createFileDataset()
-    } else if (datasetType.value === 'rest') {
-      await createRestDataset()
-    } else if (datasetType.value === 'virtual') {
-      await createVirtualDataset()
-    } else if (datasetType.value === 'metaOnly') {
-      await createMetaOnlyDataset()
-    }
-  } catch (error: any) {
-    if (error.response?.status === 413) throw new Error(t('fileTooLarge'))
-    throw error
+  if (datasetType.value === 'file') {
+    await createFileDataset()
+  } else if (datasetType.value === 'rest') {
+    await createRestDataset()
+  } else if (datasetType.value === 'virtual') {
+    await createVirtualDataset()
+  } else if (datasetType.value === 'metaOnly') {
+    await createMetaOnlyDataset()
   }
 }, { catch: 'all' })
 
-// Warn before leaving while a file upload is running, and cancel it on confirm.
-useUploadLeaveGuard(() => uploading.value, { locale, onConfirmLeave: cancelUpload })
-
 async function createFileDataset () {
-  cancelSource = axios.CancelToken.source()
   const formData = new FormData()
+  if (!initFromData.value) appendDatasetFileParams(formData, fileParams.value)
 
-  if (!initFromData.value && file.value) {
-    formData.append('dataset', file.value)
-    if (attachments.value) {
-      formData.append('attachments', attachments.value)
-    }
-  }
-
-  if (isTextFile.value && fileEncoding.value) {
-    formData.append('dataset_encoding', fileEncoding.value)
-  }
-
-  if (Object.keys(normalizeOptions.value).length) {
-    formData.append('dataset_normalizeOptions', JSON.stringify(normalizeOptions.value))
-  }
-
-  const body: Record<string, any> = {}
-  if (initFrom.value) {
-    body.initFrom = initFrom.value
-  }
-  body.title = fileTitle.value
+  const body: Record<string, any> = { ...(initFromData.value ? {} : datasetFileParamsBody(fileParams.value)), title: fileTitle.value }
+  if (initFrom.value) body.initFrom = initFrom.value
   if (partOf.value) body.partOf = partOf.value
-  if (attachments.value && attachmentsAsImage.value) {
-    body.attachmentsAsImage = true
-  }
-  if (escapeKeyAlgorithm.value) {
-    body.analysis = { escapeKeyAlgorithm: escapeKeyAlgorithm.value }
-  }
-  if (owner.value) {
-    body.owner = owner.value
-  }
-
+  if (owner.value) body.owner = owner.value
   formData.append('body', JSON.stringify(body))
 
   const params: Record<string, string> = {}
@@ -959,27 +747,8 @@ async function createFileDataset () {
     params.draft = 'true'
   }
 
-  uploading.value = true
-  let res
-  try {
-    res = await axios.post(
-      `${$apiPath}/datasets`,
-      formData,
-      {
-        params,
-        cancelToken: cancelSource.token,
-        onUploadProgress: (e) => {
-          if (e.lengthComputable) {
-            uploadProgress.value = { loaded: e.loaded, total: e.total }
-          }
-        }
-      }
-    )
-  } finally {
-    uploading.value = false
-  }
-
-  const dataset = res.data
+  const dataset = await upload.post(`${$apiPath}/datasets`, formData, params)
+  if (!dataset) return
   if (dataset.error) throw new Error(dataset.error)
   await goToCreated(dataset)
 }
@@ -988,27 +757,12 @@ async function createRestDataset () {
   const body: Record<string, any> = {
     isRest: true,
     title: restTitle.value,
-    rest: {
-      history: restHistory.value,
-      lineOwnership: restLineOwnership.value
-    },
-    schema: [] as any[]
+    ...datasetRestParamsBody(restParams.value, t('attachment'))
   }
   if (partOf.value) body.partOf = partOf.value
 
   if (initFrom.value) {
     body.initFrom = initFrom.value
-  }
-  if (restAttachments.value) {
-    body.schema.push({
-      key: 'attachmentPath',
-      type: 'string',
-      title: t('attachment'),
-      'x-refersTo': 'http://schema.org/DigitalDocument'
-    })
-    if (restAttachmentsAsImage.value) {
-      body.attachmentsAsImage = true
-    }
   }
   if (owner.value) {
     body.owner = owner.value

@@ -111,6 +111,7 @@ export default {
     },
     singleLineOpRefresh: 'wait_for',
     searchTimeout: '45s', // bound search complexity, TODO: measure actual requests and lower this to a more reasonable value
+    chunkBytes: 16 * 1024 * 1024, // target byte size of one Elasticsearch read chunk when a large /lines page is read in several chunks
     diagnose: {
       segmentsPerShardWarn: 30,
       deletedRatioWarn: 0.2,
@@ -122,6 +123,9 @@ export default {
     }
   },
   indicesPrefix: 'dataset-' + (process.env.NODE_ENV || 'development'),
+  readBytesBudget: null, // bytes of ES responses held by the /lines pages in progress in a process, 503 beyond; null = half the memory of the container (or host)
+  readBytesMaxPage: null, // bytes of ES responses of a single /lines page, 400 beyond; null = half the readBytesBudget
+  readBytesBlocking: false, // true: the two limits above refuse the pages; false: their refusals are counted (enforced="false"), the pages served
   info: {
     termsOfService: '',
     contact: {
