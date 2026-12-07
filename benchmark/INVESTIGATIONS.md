@@ -1305,8 +1305,12 @@ arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS 
 
 - The cost is the chunking, nothing else of the branch: read in one chunk, the branch is the base.
 - The two arms produce byte-identical xlsx files: same work, same output.
-- Main thread, +0.19 s per page: the scan of the raw chunks (13 ms per 16 MiB chunk,
-  `raw-chunk-scan.bench.ts`).
+- Main thread, +0.19 s per page, of which the scan of the raw chunks is a small part: 1.6 ms per 16 MiB
+  chunk of the benchmark's 25 KB rows, about 23 ms for the page's 15 chunks (4.1 ms per chunk of 6 KB
+  rows, 17 ms of 1.3 KB rows). `raw-chunk-scan.bench.ts` measures 13.6 ms per chunk on synthetic text with
+  an escaped quote every 52 bytes, the splitter's worst case; it is not the benchmark's data. The rest
+  of the main thread's extra is the 15 requests and buffer assemblies, and the main-thread GC per chunk
+  (below).
 - Render worker, +0.78 s per page: almost all in SheetJS's deflate (`write_huff_fixed`, 18.5 → 23.1 s
   over 7 pages), which works on the generated XML and never sees the hits. The parse of the chunks is
   not it: 16 chunks parse faster than one response (257 against 321 ms,
