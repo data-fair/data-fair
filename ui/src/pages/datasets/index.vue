@@ -12,11 +12,7 @@
         sm="6"
         md="4"
       >
-        <v-skeleton-loader
-          class="w-100"
-          height="200"
-          type="article"
-        />
+        <card-skeleton />
       </v-col>
     </v-row>
 
@@ -58,11 +54,7 @@
             sm="6"
             md="4"
           >
-            <v-skeleton-loader
-              class="w-100"
-              height="200"
-              type="article"
-            />
+            <card-skeleton />
           </v-col>
         </template>
       </v-row>
@@ -205,6 +197,7 @@ import { mdiDatabaseOff, mdiPlusCircle } from '@mdi/js'
 import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import dfSearchField from '@data-fair/lib-vuetify/search-field.vue'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
+import cardSkeleton from '~/components/card/card-skeleton.vue'
 
 const { t } = useI18n()
 const session = useSession()

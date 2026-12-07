@@ -15,7 +15,6 @@
         <card-meta-line
           :icon="type.icon"
           :text="t(type.label)"
-          color="primary"
         />
       </span>
       <card-meta-line
