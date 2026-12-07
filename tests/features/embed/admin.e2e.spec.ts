@@ -16,6 +16,8 @@ test.describe('admin pages', () => {
   })
 
   test('displays info page with status and services', async ({ page, goToAsAdmin }) => {
+    // the version badges come from img.shields.io: a slow answer delays the load event past the goto timeout
+    await page.route('https://img.shields.io/**', route => route.abort())
     await goToAsAdmin('/data-fair/admin/info')
     await expect(page.getByRole('columnheader', { name: 'Statut' })).toBeVisible({ timeout: 10000 })
     await expect(page.getByRole('columnheader', { name: 'Version installée' })).toBeVisible({ timeout: 10000 })
