@@ -20,40 +20,27 @@
         <v-divider />
         <v-stepper-item
           :value="2"
-          :complete="!!file"
+          :complete="!!fileParams.file"
           :color="currentStep === 2 ? 'primary' : ''"
           :icon="mdiPaperclip"
           :title="t('stepFile')"
-          :subtitle="file && truncateMiddle(file.name, 26, 4, '...')"
+          :subtitle="fileParams.file ? truncateMiddle(fileParams.file.name, 26, 4, '...') : undefined"
           editable
         />
         <v-divider />
 
-        <template v-if="digitalDocumentField">
-          <v-stepper-item
-            :value="3"
-            :complete="!!attachments"
-            :color="currentStep === 3 ? 'primary' : ''"
-            :icon="mdiZipBox"
-            :title="t('stepAttachment')"
-            :subtitle="attachments && t('loaded')"
-            editable
-          />
-          <v-divider />
-        </template>
-
         <v-stepper-item
-          :value="digitalDocumentField ? 4 : 3"
+          :value="3"
           :complete="!!imported"
-          :editable="!!file"
-          :color="currentStep === (digitalDocumentField ? 4 : 3) ? 'primary' : ''"
+          :editable="!!fileParams.file"
+          :color="currentStep === 3 ? 'primary' : ''"
           :icon="mdiCheckAll"
           :title="t('stepAction')"
         />
         <v-divider />
 
         <v-stepper-item
-          :value="digitalDocumentField ? 5 : 4"
+          :value="4"
           :editable="!!imported"
           :title="t('stepReview')"
           color="primary"
@@ -132,37 +119,22 @@
               :value="2"
               class="pa-6"
             >
-              <p>
+              <p class="mb-3">
                 {{ t('loadMainFile') }}
               </p>
-              <div
-                class="mt-3 mb-3"
-                @drop.prevent="e => {file = e.dataTransfer?.files[0]; if (!suggestArchive) currentStep += 3}"
-                @dragover.prevent
+              <dataset-file-params
+                v-model="fileParams"
+                :with-attachments="!!digitalDocumentField"
+              />
+              <p
+                v-if="digitalDocumentField"
+                class="text-body-medium mt-2"
               >
-                <v-file-input
-                  v-model="file"
-                  :label="t('selectFile')"
-                  :accept="accepted.join(', ')"
-                  variant="outlined"
-                  density="compact"
-                  max-width="400"
-                  hide-details
-                  @change="currentStep += 1"
-                />
-              </div>
-              <v-alert
-                v-if="file && file.size > 50000000 && (file.name.endsWith('.csv') || file.name.endsWith('.tsv') || file.name.endsWith('.txt') || file.name.endsWith('.geojson'))"
-                variant="outlined"
-                type="info"
-                density="compact"
-              >
-                <p>{{ t('suggestArchive.part1') }}</p>
-                <p>{{ t('suggestArchive.part2', {name: file.name}) }}</p>
-              </v-alert>
+                {{ t('attachmentsMsg2') }}
+              </p>
               <v-btn
-                :disabled="!file"
-                class="mt-2"
+                :disabled="!fileParams.file"
+                class="mt-4"
                 color="primary"
                 @click="currentStep += 1"
               >
@@ -178,56 +150,10 @@
             </v-stepper-window-item>
 
             <v-stepper-window-item
-              v-if="digitalDocumentField"
               :value="3"
               class="pa-6"
             >
-              <v-alert
-                type="info"
-                variant="outlined"
-                density="compact"
-                max-width="400"
-              >
-                {{ t('attachmentInfo') }}
-              </v-alert>
-              <p>
-                {{ t('attachmentsMsg1') }}
-              </p>
-
-              <p>
-                {{ t('attachmentsMsg2') }}
-              </p>
-              <div
-                class="mt-3 mb-3"
-                @drop.prevent="e => {attachments = e.dataTransfer?.files[0]; currentStep += 5}"
-                @dragover.prevent
-              >
-                <v-file-input
-                  v-model="attachments"
-                  :label="t('selectFile')"
-                  variant="outlined"
-                  density="compact"
-                  max-width="400"
-                  accept=".zip"
-                  hide-details
-                  clearable
-                  @change="currentStep += 1"
-                />
-              </div>
-              <v-btn
-                color="primary"
-                class="mt-4"
-                @click="currentStep += 1"
-              >
-                {{ t('continue') }}
-              </v-btn>
-            </v-stepper-window-item>
-
-            <v-stepper-window-item
-              :value="digitalDocumentField ? 4 : 3"
-              class="pa-6"
-            >
-              <template v-if="file">
+              <template v-if="fileParams.file">
                 <p class="mb-3">
                   {{ t('updateMsg') }}
                 </p>
@@ -237,9 +163,8 @@
                   style="max-width: 600px;"
                 >
                   <file-upload-progress
-                    v-if="uploadProgress"
-                    :percent="uploadProgress.percent"
-                    :total="uploadProgress.total"
+                    :percent="upload.percent.value"
+                    :total="upload.progress.value.total"
                     class="flex-grow-1"
                   />
                   <v-btn
@@ -248,7 +173,7 @@
                     color="warning"
                     density="compact"
                     class="ml-2"
-                    @click="cancelUpdateDataset"
+                    @click="upload.cancel()"
                   />
                 </div>
                 <v-btn
@@ -261,7 +186,7 @@
               </template>
             </v-stepper-window-item>
 
-            <v-stepper-window-item :value="digitalDocumentField ? 5 : 4">
+            <v-stepper-window-item :value="4">
               <template v-if="imported">
                 <div class="mx-4 mb-4">
                   <journal-view
@@ -332,22 +257,14 @@ en:
   stepFile: File
   stepDataset: Dataset
   stepAction: Confirmation
-  stepAttachment: Attachments
   stepReview: Review
   continue: Continue
   cancel: Cancel
   loadMainFile: Load the main data file
-  selectFile: Select or drag and drop a file
   formats: Supported formats
-  attachmentInfo: This step is optional
-  attachmentsMsg1: You can load a zip archive containing files to be used as attachments to the lines of the main dataset file.
   attachmentsMsg2: The main data file must have a column that contains paths of the attachments in the archive.
-  suggestArchive:
-    part1: "This file is large. To save time and energy you can if you wish send a compressed version of it."
-    part2: 'To do so you must create a file "{name}.gz" or a zip archive containing only this file.'
   updateMsg: After submitting you will be be able to review the changes and you will be warned if there is an incompatibility.
   update: Update
-  loaded: loaded
   editTable: Edit lines
   missingPermissions: "You seem to be able to load data on this dataset, but you lack some of the permissions necessary for this page. Missing permissions:"
   permissions:
@@ -368,22 +285,14 @@ fr:
   stepFile: Fichier
   stepDataset: Jeu de données
   stepAction: Confirmation
-  stepAttachment: Pièces jointes
   stepReview: Résultat
   continue: Continuer
   cancel: Annuler
   loadMainFile: Chargez un fichier de données principal.
-  selectFile: Sélectionnez ou glissez/déposez un fichier
   formats: Formats supportés
-  attachmentInfo: Cette étape est optionnelle
-  attachmentsMsg1: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces à joindre aux lignes du fichier principal.
   attachmentsMsg2: Le fichier principal doit avoir une colonne qui contient les chemins des pièces jointes dans l'archive.
-  suggestArchive:
-    part1: "Ce fichier est volumineux. Pour économiser du temps et de l'énergie vous pouvez si vous le souhaitez le charger sous forme compressée."
-    part2: 'Pour ce faire vous devez créer soit un fichier "{name}.gz" soit une archive .zip contenant uniquement ce fichier.'
   updateMsg: Après la soumission vous pourrez observer les changements et vous serez averti si il y a un risque d'incompatibilité.
   update: Mettre à jour
-  loaded: chargées
   editTable: Édition des lignes
   missingPermissions: "Vous semblez pouvoir charger des données sur ce jeu de données, mais il vous manque une partie des permissions nécessaires au fonctionnement complet de cette page. Permissions manquantes :"
   permissions:
@@ -396,14 +305,13 @@ fr:
 
 <script setup lang="ts">
 import truncateMiddle from 'truncate-middle'
-import { accepted } from '~/utils/dataset'
-import axios, { AxiosRequestConfig, CancelTokenSource } from 'axios'
 import { type ListedDataset } from '../dataset/select/utils'
 import { type DatasetStore } from '~/composables/dataset/dataset-store'
+import { useFileUpload } from '~/composables/dataset/file-upload'
+import { appendDatasetFileParams, newDatasetFileParams } from '~/utils/dataset-params'
 import DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
-import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
 import Debug from 'debug'
-import { mdiCancel, mdiCheckAll, mdiCog, mdiDatabase, mdiPaperclip, mdiTable, mdiZipBox } from '@mdi/js'
+import { mdiCancel, mdiCheckAll, mdiCog, mdiDatabase, mdiPaperclip, mdiTable } from '@mdi/js'
 import { useWindowSize } from '@vueuse/core'
 
 const debug = Debug('workflow-update-dataset')
@@ -417,10 +325,7 @@ const { height } = useWindowSize()
 
 const currentStep = ref(1)
 
-const file = ref<File>()
-const attachments = ref<File>()
-
-const suggestArchive = computed(() => file.value && file.value.size > 50000000 && (file.value.name.endsWith('.csv') || file.value.name.endsWith('.tsv') || file.value.name.endsWith('.txt') || file.value.name.endsWith('.geojson')))
+const fileParams = ref(newDatasetFileParams())
 
 const datasetsFilter = computed(() => ({
   ...props.datasetParams,
@@ -477,54 +382,23 @@ const apiDocHref = computed(() => {
   return `${$sitePath}/openapi-viewer/?drawerLocation=right&urlType=${urlType}&id=${currentDataset.value.id}`
 })
 
-let cancelUpdate: CancelTokenSource
-const uploadProgress = ref<{ loaded: number, total?: number, percent?: number }>()
+const upload = useFileUpload(locale)
 const imported = ref<string>()
 
 const updateDataset = useAsyncAction(async () => {
-  if (!file.value) return
+  if (!fileParams.value.file) return
   if (!currentDataset.value) return
-  cancelUpdate = axios.CancelToken.source()
-  const options: AxiosRequestConfig = {
-    onUploadProgress: (e) => {
-      if (e.lengthComputable) {
-        uploadProgress.value = {
-          loaded: e.loaded,
-          total: e.total,
-          percent: e.total && ((e.loaded / e.total) * 100)
-        }
-      }
-    },
-    cancelToken: cancelUpdate.token,
-    params: { draft: 'compatibleOrCancel' }
-  }
   const formData = new FormData()
-  formData.append('dataset', file.value)
-  if (attachments.value) {
-    formData.append('attachments', attachments.value)
-  }
+  appendDatasetFileParams(formData, fileParams.value)
   try {
-    const res = await axios.post(`${$apiPath}/datasets/` + currentDataset.value.id, formData, options)
-    imported.value = res.data.updatedAt
+    const res = await upload.post(`${$apiPath}/datasets/` + currentDataset.value.id, formData, { draft: 'compatibleOrCancel' })
+    if (!res) return
+    imported.value = res.updatedAt
     currentStep.value += 1
-    // updated.value = currentDataset.value.id
   } catch (error: any) {
-    const status = error.response && error.response.status
-    if (status === 413) {
-      sendUiNotif({ type: 'error', msg: t('fileTooLarge') })
-    } else {
-      sendUiNotif({ type: 'error', msg: t('importError') })
-    }
+    sendUiNotif({ type: 'error', msg: error.response ? t('importError') : error.message })
   }
 })
-
-const cancelUpdateDataset = () => {
-  if (!cancelUpdate) return
-  cancelUpdate.cancel(t('cancelled'))
-}
-
-// Warn before leaving while a file upload is running, and cancel it on confirm.
-useUploadLeaveGuard(() => updateDataset.loading.value, { locale, onConfirmLeave: cancelUpdateDataset })
 
 /*
 export default {
