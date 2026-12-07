@@ -178,7 +178,7 @@
 			"datasetStorageLimit": "Vous avez atteint la limite d'espace disque pour ce jeu de données.",
 			"datasetIndexedLimit": "Vous dépassez le volume autorisé pour ce jeu de données.",
 			"changeType": {
-				"unsupported": "Ce jeu de données ne peut pas passer au type demandé. Un jeu « métadonnées seules » peut devenir « file » ou « rest », un jeu fichier peut devenir « rest » ou « metaOnly », un jeu éditable peut devenir « metaOnly ».",
+				"unsupported": "Ce jeu de données ne peut pas passer au type demandé. Un jeu « métadonnées seules » peut devenir fichier (file) ou éditable (rest), un jeu fichier peut devenir éditable (rest) ou « métadonnées seules » (metaOnly), un jeu éditable peut devenir « métadonnées seules » (metaOnly).",
 				"fileRequired": "Un fichier de données est requis pour passer au type fichier.",
 				"noFile": "Seul le passage au type fichier reçoit un fichier.",
 				"options": "Ces options ne s'appliquent pas au type demandé.",

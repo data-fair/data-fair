@@ -178,7 +178,7 @@
 			"datasetStorageLimit": "You reached the disk space limit for this dataset.",
 			"datasetIndexedLimit": "You exceed the volume allowed for this dataset.",
 			"changeType": {
-				"unsupported": "This dataset cannot change to the requested type. A metadata-only dataset can become \"file\" or \"rest\", a file dataset can become \"rest\" or \"metaOnly\", an editable dataset can become \"metaOnly\".",
+				"unsupported": "This dataset cannot change to the requested type. A metadata-only dataset can become a file (file) or editable (rest) dataset, a file dataset can become editable (rest) or metadata-only (metaOnly), an editable dataset can become metadata-only (metaOnly).",
 				"fileRequired": "A data file is required to change to the file type.",
 				"noFile": "Only the change to the file type takes a file.",
 				"options": "These options do not apply to the requested type.",
