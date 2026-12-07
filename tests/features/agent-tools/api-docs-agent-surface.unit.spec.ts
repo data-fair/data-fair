@@ -291,7 +291,14 @@ test.describe('agent surface of the root document', () => {
     assert.deepEqual(tool('form_saveForm').inputSchema.properties.form.enum, ['datafair_application_config'])
     assert.ok(tool('form_saveForm').inputSchema.required.includes('id'))
     assert.match(tool('form_saveForm').inputSchema.properties.id.description, /list_account_applications/)
+    // a read token gets describe_application but no form tool
+    assert.match(tool('datafair_describe_application').description, /write scope/)
+    const form = toolSet.skills.find(s => s.name === 'form')!
+    assert.match(form.body!, /datasets read scope/)
     const create = tool('datafair_create_application')
+    // at creation: no detach advice, never a fragment of a dataset (refused 400)
+    assert.deepEqual(create.inputSchema.properties.partOf.properties.type.enum, ['application'])
+    assert.ok(!/detach/i.test(create.inputSchema.properties.partOf.description), create.inputSchema.properties.partOf.description)
     assert.deepEqual(Object.keys(create.inputSchema.properties).filter(k => k !== 'response_format').sort(), ['description', 'partOf', 'summary', 'title', 'url'])
   })
 

@@ -287,7 +287,10 @@
 		"oneOfTypes": "un des types {{{types}}}",
 		"orJoin": " ou ",
 		"requires": "Nécessite ",
-		"requiresJoin": " et "
+		"requiresJoin": " et ",
+		"aDatasetWith": "une source de données avec {{{requirements}}}",
+		"nDatasets": "{{{count}}} sources de données : ",
+		"slotsJoin": " ; "
 	},
 	"hasBreakingChanges": "Le jeu de données \"{{{title}}}\" a des ruptures de compatibilité :",
 	"breakingChanges": {

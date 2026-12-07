@@ -287,7 +287,10 @@
 		"oneOfTypes": "one of the types {{{types}}}",
 		"orJoin": " or ",
 		"requires": "Requires ",
-		"requiresJoin": " and "
+		"requiresJoin": " and ",
+		"aDatasetWith": "a dataset with {{{requirements}}}",
+		"nDatasets": "{{{count}}} datasets: ",
+		"slotsJoin": "; "
 	},
 	"hasBreakingChanges": "The dataset \"{{{title}}}\" has breaking changes:",
 	"breakingChanges": {

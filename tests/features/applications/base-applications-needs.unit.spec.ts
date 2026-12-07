@@ -8,7 +8,7 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 
 process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
-const { datasetsNeeds } = await import('../../../api/src/base-applications/operations.ts')
+const { datasetsNeeds, slotRequirements } = await import('../../../api/src/base-applications/operations.ts')
 
 const messages = JSON.parse(readFileSync(new URL('../../../api/i18n/messages/en.json', import.meta.url), 'utf8'))
 const __ = (key: string, params: Record<string, string> = {}) => {
@@ -28,11 +28,24 @@ test.describe('base applications needs', () => {
     assert.equal(datasetsNeeds([{ select: ['id'], fromUrl: 'api/v1/datasets' }], __, conceptTitle), 'Requires a dataset.')
   })
 
-  test('geolocalized data, concepts and types, slot by slot', () => {
+  test('one slot with constraints', () => {
+    const needs = datasetsNeeds([{ concepts: ['http://rdf.insee.fr/def/geo#codeCommune'], 'field-type': ['integer', 'number'] }], __, conceptTitle)
+    assert.equal(needs, 'Requires a dataset with the concept Code commune and one of the types integer or number.')
+  })
+
+  // joined like the constraints of one slot, two datasets read like one with two constraints
+  test('several slots are counted and told apart', () => {
     const needs = datasetsNeeds([
       { bbox: ['true'] },
       { concepts: ['http://rdf.insee.fr/def/geo#codeCommune'], 'field-type': ['integer', 'number'] }
     ], __, conceptTitle)
-    assert.equal(needs, 'Requires geolocalized data (latitude/longitude concepts) and the concept Code commune and one of the types integer or number.')
+    assert.equal(needs, 'Requires 2 datasets: 1) a dataset with geolocalized data (latitude/longitude concepts); 2) a dataset with the concept Code commune and one of the types integer or number.')
+    assert.equal(datasetsNeeds([{}, {}], __, conceptTitle), 'Requires 2 datasets: 1) a dataset; 2) a dataset.')
+  })
+
+  test('the slot requirements an account already meets are left out (the ?dataset= check)', () => {
+    const available = { bbox: true, concepts: ['http://rdf.insee.fr/def/geo#codeCommune'], types: ['string'] }
+    assert.deepEqual(slotRequirements({ bbox: ['true'], concepts: ['http://rdf.insee.fr/def/geo#codeCommune'] }, __, conceptTitle, available), [])
+    assert.deepEqual(slotRequirements({ 'field-type': ['integer'] }, __, conceptTitle, available), ['the type integer'])
   })
 })

@@ -4,7 +4,7 @@ import express from 'express'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import * as i18nUtils from '../../i18n/utils.ts'
 import * as findUtils from '../misc/utils/find.ts'
-import { clean, datasetsNeeds } from './operations.ts'
+import { clean, datasetsNeeds, slotRequirements } from './operations.ts'
 import * as cacheHeaders from '../misc/utils/cache-headers.ts'
 import { getThumbnail } from '../misc/utils/thumbnails.ts'
 import { reqAdminMode, reqUser, reqUserAuthenticated, reqSession, allowAnyScope } from '@data-fair/lib-express'
@@ -143,34 +143,9 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
         if (application.datasetsFilters && application.datasetsFilters.length && !datasetCount) {
           requirements.push(req.__('appRequire.aDataset'))
         } else {
+          const available = { bbox: !!datasetBBox, concepts: datasetVocabulary ?? [], types: datasetTypes ?? [] }
           for (const filter of application.datasetsFilters || []) {
-            if (filter.bbox && !datasetBBox) {
-              requirements.push(req.__('appRequire.geoData'))
-            }
-            if (filter.concepts) {
-              const concepts = filter.concepts as string[]
-              const foundConcepts: string[] = []
-              for (const concept of concepts) {
-                if (datasetVocabulary.includes(concept)) {
-                  foundConcepts.push(concept)
-                }
-              }
-              if (!foundConcepts.length) {
-                if (concepts.length === 1) {
-                  requirements.push(req.__('appRequire.aConcept', { concept: vocabulary[filter.concepts[0]].title }))
-                } else {
-                  requirements.push(req.__('appRequire.oneOfConcepts', { concepts: concepts.map(concept => vocabulary[concept].title).join(req.__('appRequire.orJoin')) }))
-                }
-              }
-            }
-            const fieldTypes = filter['field-type'] as string[]
-            if (fieldTypes && !datasetTypes.find(t => fieldTypes.includes(t))) {
-              if (fieldTypes.length === 1) {
-                requirements.push(req.__('appRequire.aType', { type: fieldTypes[0] }))
-              } else {
-                requirements.push(req.__('appRequire.oneOfTypes', { types: fieldTypes.join(req.__('appRequire.orJoin')) }))
-              }
-            }
+            requirements.push(...slotRequirements(filter, translate, concept => vocabulary[concept]?.title ?? concept, available))
           }
         }
         if (requirements.length) {

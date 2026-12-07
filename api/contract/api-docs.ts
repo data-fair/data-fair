@@ -136,6 +136,12 @@ const annotateApplicationPost = (schema: any) => {
   const out = structuredClone(schema)
   const { deprecated, ...url } = out.properties.url
   out.properties.url = { ...url, description: 'The url of the base application the application is created from: a url of datafair_list_base_applications.' }
+  // at creation: the stored schema's text is about detaching (an admin act), and an application is never a fragment of a dataset (400)
+  out.properties.partOf = {
+    ...out.properties.partOf,
+    description: 'Creates the application as a sub-application (fragment) of a dashboard: { "type": "application", "id": <the dashboard\'s id> }. The dashboard must be the account\'s and writable by you.',
+    properties: { ...out.properties.partOf.properties, type: { type: 'string', enum: ['application'] } }
+  }
   return out
 }
 

@@ -683,7 +683,7 @@
           },
           "partOf": {
             "type": "object",
-            "description": "Declares this application as a fragment of another application. A fragment inherits a derived ACL from its parent, is hidden from listings by default and is deleted with its parent. Only its parent and the parent's other fragments should use it: the readers of any other application get no access to it and lose it when the parent is deleted. To reuse it elsewhere, detach it first (partOf: null).",
+            "description": "Creates the application as a sub-application (fragment) of a dashboard: { \"type\": \"application\", \"id\": <the dashboard's id> }. The dashboard must be the account's and writable by you.",
             "additionalProperties": false,
             "required": [
               "type",
@@ -693,7 +693,6 @@
               "type": {
                 "type": "string",
                 "enum": [
-                  "dataset",
                   "application"
                 ]
               },
@@ -926,7 +925,7 @@
     },
     {
       "name": "datafair_describe_application",
-      "description": "Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). Its configuration is not part of the result: read and write it with the form \"datafair_application_config\" (form_* tools).",
+      "description": "Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). Its configuration is not part of the result: it is read and written with the form \"datafair_application_config\" (form_* tools), offered with the applications write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3183,12 +3182,12 @@
     {
       "name": "datafair-applications",
       "description": "How to build an application or a dashboard from the account's datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application; the form mechanics are in the form skill.",
-      "digest": "sha256:dea307df27d1ee84782e4381b0515cdb053c729a4c0e98d05945eea7f52423fb"
+      "digest": "sha256:8915d8312564bd62cb6c60b22f458021c8f7d5cad3b0fabca5d51b428bab35ef"
     },
     {
       "name": "form",
       "description": "How to use the form_* tools. Forms: \"datafair_application_config\": Configuration of an application.",
-      "digest": "sha256:556f0ec9b3d228f67a2de89461e793e506a6369714928aa2fa8ac2aa0266e241"
+      "digest": "sha256:5471002e2e8c63c612fc75e3b8c5e93c50a7d8be911c30a4e57d8331ad1d6cab"
     }
   ],
   "guides": []

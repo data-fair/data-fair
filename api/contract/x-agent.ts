@@ -401,7 +401,7 @@ export const operations = {
     name: 'describe_application',
     annotations: { openWorldHint: false },
     title: { fr: 'Décrire une application', en: 'Describe an application' },
-    description: `Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). Its configuration is not part of the result: read and write it with ${configForm}.`,
+    description: `Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). Its configuration is not part of the result: it is read and written with ${configForm}, offered with the applications write scope.`,
     params: { id: applicationId },
     // baseApp keeps its id, url and meta (its title) here: its datasetsFilters are excluded in api-docs.ts
     response: { concise: ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status', 'partOf'], detailed: true }
@@ -453,7 +453,7 @@ export const operations = {
     name: 'application_config',
     title: { fr: 'Configuration d\'une application', en: 'Configuration of an application' },
     // goes to the form skill's list of forms: what is about this one form, not about the workflow
-    description: 'The configuration of an application, as its configuration screen edits it, with the form of its base application: the datasets it uses, then what it shows. Saving puts it live at once (no draft). Do not change datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; keep it as you read it.',
+    description: 'The configuration of an application, as its configuration screen edits it, with the form of its base application: the datasets it uses, then what it shows. Saving puts it live at once (no draft). Reading it also needs the datasets read scope when it uses datasets. Do not change datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; keep it as you read it.',
     annotations: { openWorldHint: false },
     params: { id: applicationFormId },
     editor: { schemaOperation: 'readConfigSchema', readOperation: 'readConfig' }
