@@ -71,6 +71,8 @@ Cache headers: `Cache-Control: no-store` while any service has never answered (n
 
 - `api/contract/x-agent.ts` annotates the operations. Tool names in the texts (descriptions, skills) are the platform names, `datafair_…`. `publish_dataset` and `publish_application` are narrowed to the admin tier with `agentSecurity`.
 - The `workflow` skill has no `tools` binding, so it is offered to every token.
+- The `applications` skill lists its tools, so it goes with an applications token. The configuration form `datafair_application_config` joins the platform's single `form_*` group (with the portals' forms when merged), and openapi-mcp's `form` skill with it.
+- Per-application operations (configuration form, permissions) are mounted from `application-api-docs.ts` under `/applications/{id}`, as the per-dataset ones under `/datasets/{id}`.
 - Per-dataset documents (`/datasets/{id}/api-docs.json`) share these annotations. Their own tools are unprefixed (`search_data`) while the texts use platform names; no tool consumer reads them today.
 - `GET /api/v1/agents/skills/:file` stays: skills' `href` points at it.
 - The human document `GET /api/v1/api-docs.json` is unchanged (session-aware, for openapi-viewer and developers).

@@ -657,6 +657,20 @@ publication tools (`publish_dataset`, `publish_application`) are narrowed to the
 server (`data-fair/mcp`), by coding agents and by the agents service's autonomous runs; the
 browser assistant does not use them yet.
 
+Applications: `list_base_applications`, `create_application` (write tier, `partOf` included: creating
+a fragment under a parent the caller can write takes over no prior state; changing the `partOf` of an
+existing application stays `publish_application`'s, admin tier) and `get/set_application_permissions`
+(admin). The configuration is written through one json-layout form of openapi-mcp's `form_*` tools,
+`datafair_application_config` (`x-agent.editor` on `PUT /applications/{id}/configuration`, its schema
+`readConfigSchema`, the base application's schema resolved for the application, its document
+`readConfig`), never through `update_application`, which no longer takes `configuration`
+(`applicationPatchFields.form`). These per-application operations are annotated in
+`application-api-docs.ts` and mounted on the root document under `/applications/{id}` (only those and
+the two operations the form reads; the permissions operations as `get/setApplicationPermissions`,
+the dataset ones keeping `get/setPermissions`). The API-doc skill `applications`
+(`agent-skills/applications.md`) carries the workflow across these tools and how a dashboard composes
+sub-applications.
+
 Every operation also declares a `title` in French and English: it is the MCP tool's display name,
 which a client shows to the person where the call appears (the agents chat's tool chips), while
 the model reads the name and description. The mcp server renders it in its `LOCALE`. The French

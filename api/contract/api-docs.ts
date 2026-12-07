@@ -8,12 +8,13 @@ import { resolvedSchema as application } from '../types/application/.type/index.
 import { resolvedSchema as applicationPatchReq } from '../doc/applications/patch-req/.type/index.js'
 import { resolvedSchema as applicationPostReq } from '../doc/applications/post-req/.type/index.js'
 import privateDatasetAPIDocs from './dataset-private-api-docs.ts'
+import applicationAPIDocs from './application-api-docs.ts'
 import { withAgentTextProperty } from './dataset-api-docs.ts'
 import * as utils from './utils.js'
 import { oauth2Scheme, applyOauth2Security, agentSecurity } from './scopes-security.ts'
 import publicationSitesSchema from './publication-sites.js'
 import pJson from './p-json.js'
-import { root as xAgentRoot, operations as xAgent, datasetSchemaKeyHint, datasetSchemaCalculatedHint, withDatasetLabels } from './x-agent.ts'
+import { root as xAgentRoot, operations as xAgent, datasetSchemaKeyHint, datasetSchemaCalculatedHint, withDatasetLabels, withApplicationLabels } from './x-agent.ts'
 import { consistencyGuide } from './consistency-guide.ts'
 
 // a publication site as the settings return it: the fields of the settings schema a publication uses
@@ -128,6 +129,50 @@ const annotateApplicationSchema = (schema: any) => {
 }
 
 /**
+ * The creation body of an application: `url` is the schema's deprecated stored field (replaced by baseApp.url in
+ * the stored application), but it is how a creation names its base application.
+ */
+const annotateApplicationPost = (schema: any) => {
+  const out = structuredClone(schema)
+  const { deprecated, ...url } = out.properties.url
+  out.properties.url = { ...url, description: 'The url of the base application the application is created from: a url of datafair_list_base_applications.' }
+  return out
+}
+
+/** A base application as the listing returns it (api/src/base-applications/router.ts), with the agent hints. */
+const baseApplicationSchema = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    url: { type: 'string', description: "URL de l'application de base, à donner à la création d'une application." },
+    applicationName: { type: 'string' },
+    version: { type: 'string' },
+    category: { type: 'string' },
+    needs: { type: 'string', description: 'Les jeux de données que sa configuration demande, en une phrase.' },
+    meta: {
+      type: 'object',
+      description: "Les balises meta de l'application de base (df:filter-concepts, df:sync-state, df:overflow…).",
+      // the metas an agent choosing a base application needs; the others are rendering details
+      properties: Object.fromEntries(['title', 'description', 'viewport', 'application-name', 'df:vjsf', 'df:sync-config', 'df:capture-delay', 'thumbnail']
+        .map(key => [key, { type: 'string', 'x-agent': { exclude: true } }])),
+      additionalProperties: { type: 'string' }
+    },
+    image: { type: 'string', 'x-agent': { exclude: true } },
+    thumbnail: { type: 'string', 'x-agent': { exclude: true } },
+    datasetsFilters: { type: 'array', 'x-agent': { exclude: true } },
+    privateAccess: { type: 'array', 'x-agent': { exclude: true } },
+    _id: { type: 'string', 'x-agent': { exclude: true } }
+  }
+}
+
+/** The operations of the per-application document mounted on the root one: the tools, and the operations their forms read. */
+const mountedApplicationOperations = ['readConfig', 'writeConfig', 'readConfigSchema', 'getPermissions', 'setPermissions']
+/** operationIds the root document already gives to the dataset operations */
+const applicationOperationIds: Record<string, string> = { getPermissions: 'getApplicationPermissions', setPermissions: 'setApplicationPermissions' }
+
+/**
  * The multipart body of POST /datasets and PUT /datasets/{id}, as the upload routes read it
  * (api/src/datasets/utils/upload.ts, getFiles and getFormBody): the data file, an attachments
  * archive, and the metadata — one `body` part holding JSON, or one part per property. Nothing is
@@ -183,7 +228,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
         datasetPost: datasetPostMultipart,
         application: annotateApplicationSchema(application),
         applicationPatch: applicationPatchReq.properties.body,
-        applicationPost: applicationPostReq.properties.body,
+        applicationPost: annotateApplicationPost(applicationPostReq.properties.body),
       },
       securitySchemes: {
         apiKey: {
@@ -513,6 +558,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
           summary: 'Configurer une application',
           description: 'Créer une nouvelle application.',
           operationId: 'postApplication',
+          'x-agent': xAgent.postApplication,
           tags: ['Applications'],
           requestBody: {
             description: "Les informations de configuration de l'application.",
@@ -533,6 +579,40 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
               }
             },
             ...writeErrorResponses
+          }
+        }
+      },
+      '/base-applications': {
+        get: {
+          summary: 'Lister les applications de base',
+          description: "Récupérer les applications de base (modèles d'applications) à partir desquelles une application peut être créée : publiques, et réservées aux comptes de `privateAccess`.",
+          operationId: 'listBaseApplications',
+          'x-agent': xAgent.listBaseApplications,
+          tags: ['Applications'],
+          // the catalog of base applications is read with any scope (allowAnyScope): its tool goes with the applications family
+          security: agentSecurity('applications', 'read'),
+          parameters: [
+            { in: 'query', name: 'q', description: 'Recherche textuelle.', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'privateAccess', description: 'Comptes `<type>:<id>` séparés par des virgules : ajoute les applications de base réservées à ces comptes (membres seulement).', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'size', description: 'Nombre de résultats par page.', required: false, schema: { type: 'integer', default: 10 } },
+            { in: 'query', name: 'page', description: 'Numéro de page.', required: false, schema: { type: 'integer', default: 1 } }
+          ],
+          responses: {
+            200: {
+              description: 'Les applications de base.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      count: { type: 'integer' },
+                      results: { type: 'array', items: baseApplicationSchema }
+                    }
+                  }
+                }
+              }
+            },
+            ...readErrorResponses
           }
         }
       },
@@ -810,6 +890,24 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
         api.paths[fullPath][method] = { ...operation, 'x-agent': withDatasetLabels(operation['x-agent'], method) }
       } else {
         api.paths[fullPath][method] = operation
+      }
+    }
+  }
+
+  // The per-application operations the agents need, from the per-application document (served at
+  // /applications/{id}/api-docs.json), under /applications/{id} as the dataset ones above: its writes carry
+  // the application's checked title. The others stay in that document.
+  const applicationApi = applicationAPIDocs({ id: '{id}', title: '' } as any, {}, publicUrl)
+  for (const [path, methods] of Object.entries(applicationApi.paths) as [string, any][]) {
+    for (const [method, operation] of Object.entries(methods) as [string, any][]) {
+      if (!mountedApplicationOperations.includes(operation?.operationId)) continue
+      const fullPath = `/applications/{id}${path === '/' ? '' : path}`
+      api.paths[fullPath] ??= { parameters: [applicationIdParam] }
+      api.paths[fullPath][method] = {
+        ...operation,
+        operationId: applicationOperationIds[operation.operationId] ?? operation.operationId,
+        tags: ['Applications'],
+        ...(operation['x-agent'] ? { 'x-agent': withApplicationLabels(operation['x-agent'], method) } : {})
       }
     }
   }

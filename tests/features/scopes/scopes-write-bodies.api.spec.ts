@@ -135,6 +135,27 @@ test.describe('application creation applies the publication checks', () => {
   })
 })
 
+// partOf in a creation body takes over no prior state: it is a write tier key, checked against the
+// parent (writeConfig); changing it on an existing application stays an admin tier act (PATCH only)
+test.describe('application creation as a fragment', () => {
+  test.beforeEach(async () => { await clean() })
+
+  test('applications:write creates a fragment through POST and PUT, applications:read cannot', async () => {
+    const parent = (await orgAdmin.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'Parent' })).data
+    const partOf = { type: 'application', id: parent.id }
+    const body = { url: mockAppUrl('monapp1'), title: 'Fragment', partOf }
+    const read = (await nhiSession('applications:read')).bearerAx
+    assert.equal(await status(read.post('/api/v1/applications', body)), 403)
+    const write = (await nhiSession('applications:write')).bearerAx
+    const created = await write.post('/api/v1/applications', body)
+    assert.equal(created.status, 201)
+    assert.deepEqual(created.data.partOf, partOf)
+    assert.equal(await status(write.put('/api/v1/applications/scope-fragment', body)), 201)
+    assert.deepEqual((await orgAdmin.get('/api/v1/applications/scope-fragment')).data.partOf, partOf)
+    assert.equal(await status(write.patch(`/api/v1/applications/${created.data.id}`, { partOf: null })), 403)
+  })
+})
+
 test.describe('application configuration referencing datasets', () => {
   test.beforeEach(async () => { await clean() })
 

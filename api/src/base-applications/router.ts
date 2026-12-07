@@ -4,7 +4,7 @@ import express from 'express'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import * as i18nUtils from '../../i18n/utils.ts'
 import * as findUtils from '../misc/utils/find.ts'
-import { clean } from './operations.ts'
+import { clean, datasetsNeeds } from './operations.ts'
 import * as cacheHeaders from '../misc/utils/cache-headers.ts'
 import { getThumbnail } from '../misc/utils/thumbnails.ts'
 import { reqAdminMode, reqUser, reqUserAuthenticated, reqSession, allowAnyScope } from '@data-fair/lib-express'
@@ -86,8 +86,12 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
     .toArray()
   const countPromise = baseApplications.countDocuments(query)
   const [results, count] = await Promise.all([findPromise, countPromise])
+  // what the datasets of each must hold, said once for any reader (the dataset param below checks it against the account's)
+  const needsVocabulary = i18nUtils.vocabulary[req.getLocale() as keyof typeof i18nUtils.vocabulary]
+  const translate = (key: string, params?: Record<string, string>) => params ? req.__(key, params) : req.__(key)
   for (const result of results) {
     clean(reqPublicBaseUrl(req), result, req.query.thumbnail, req.query.html === 'true')
+    ;(result as typeof result & { needs?: string }).needs = datasetsNeeds(result.datasetsFilters, translate, concept => needsVocabulary[concept]?.title ?? concept)
     // keep only the private access that concerns the current request
     result.privateAccess = (result.privateAccess || []).filter(p => privateAccess.find(p2 => p2.type === p.type && p2.id === p.id))
   }

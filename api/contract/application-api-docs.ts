@@ -7,6 +7,7 @@ import { resolvedSchema as applicationPatchReq } from '../doc/applications/patch
 import journalSchema from './journal.js'
 import { apiDoc as permissionsDoc } from '../src/misc/utils/permissions.ts'
 import pJson from './p-json.js'
+import { operations as xAgent } from './x-agent.ts'
 
 type ApplicationApiDocsInfo = NonNullable<Settings['info']>
 
@@ -151,6 +152,8 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           description: "Mettre à jour la configuration de l'application.",
           operationId: 'writeConfig',
           'x-permissionClass': 'write',
+          // a form of the json-layout editor tools: its schema is readConfigSchema's, its document readConfig's
+          'x-agent': xAgent.writeConfig,
           tags: ['Paramétrage'],
           requestBody: {
             description: "La configuration de l'application.",
@@ -471,7 +474,11 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           }
         }
       },
-      '/permissions': structuredClone(permissionsDoc)
+      // a clone annotated here: permissionsDoc is a module-level object the dataset documents share
+      '/permissions': {
+        get: { ...structuredClone(permissionsDoc.get), 'x-agent': xAgent.getApplicationPermissions },
+        put: { ...structuredClone(permissionsDoc.put), 'x-agent': xAgent.setApplicationPermissions }
+      }
     },
     tags: [] as { name: string }[],
     externalDocs: {

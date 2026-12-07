@@ -98,7 +98,7 @@ test.describe('agent text of the data queries (unit)', () => {
 
   test('x-agent: describe_application is concise, without the base application\'s form rules', async () => {
     const { operations } = await import('../../../api/contract/x-agent.ts')
-    assert.deepEqual((operations.getApplication as any).response.concise, ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status'])
+    assert.deepEqual((operations.getApplication as any).response.concise, ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status', 'partOf'])
     const apiDocs = (await import('../../../api/contract/api-docs.ts')).default
     const baseApp = apiDocs('https://example.test/data-fair').components.schemas.application.properties.baseApp
     assert.equal(baseApp.properties.datasetsFilters['x-agent'].exclude, true)

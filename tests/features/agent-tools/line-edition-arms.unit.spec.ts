@@ -106,7 +106,7 @@ test.describe('line edition arms', () => {
     for (const verb of ['getFieldSuggestions', 'saveForm']) {
       const tool = toolSet.tools.find(t => t.name === `form_${verb}`)
       assert.ok(tool, names.join(', '))
-      assert.deepEqual([...tool.inputSchema.properties.form.enum].sort(), ['datafair_create_line', 'datafair_edit_line'])
+      assert.deepEqual([...tool.inputSchema.properties.form.enum].sort(), ['datafair_application_config', 'datafair_create_line', 'datafair_edit_line'])
     }
     for (const name of ['read_line', 'delete_line']) assert.ok(names.includes(`datafair_${name}`), name)
     for (const name of ['write_line', 'patch_line', 'bulk_lines']) assert.ok(!names.includes(`datafair_${name}`), name)

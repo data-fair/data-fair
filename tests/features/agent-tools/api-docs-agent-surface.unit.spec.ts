@@ -60,9 +60,11 @@ const FILES = { urlPrefixes: ['https://files.example.test/agent-files/'] }
 const datasetsRead = [...datasetReads, ...datasetFileReads, ...prefixed('list_datasets', 'list_account_datasets', 'list_publication_sites')]
 const datasetsWrite = [...datasetsRead, ...datasetFileWrites, ...prefixed('update_dataset')]
 const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions')]
-const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application')
-const applicationsWrite = [...applicationsRead, ...prefixed('update_application')]
-const applicationsAdmin = [...applicationsWrite, ...prefixed('publish_application', 'delete_application')]
+const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application', 'list_base_applications')
+/** the json-layout form tools of the platform document (openapi-mcp editor group), offered with the form datafair_application_config */
+const formTools = ['describeState', 'getData', 'setFieldValue', 'setData', 'getFieldSuggestions', 'editArray', 'saveForm', 'reloadForm'].map(verb => `form_${verb}`)
+const applicationsWrite = [...applicationsRead, ...prefixed('update_application', 'create_application'), ...formTools]
+const applicationsAdmin = [...applicationsWrite, ...prefixed('publish_application', 'delete_application', 'get_application_permissions', 'set_application_permissions')]
 
 /** The tools a token with these scopes reaches, with a file store. */
 const expectedTools: Record<string, string[]> = {
@@ -162,9 +164,11 @@ test.describe('agent surface of the root document', () => {
     const doc = await platformDoc()
     for (const locale of ['fr', 'en']) {
       const toolSet = await load(doc, { fetch: skillFetch, files: FILES, locale })
-      const untitled = toolSet.tools.filter(t => !t.title).map(t => t.name)
+      // the form tools carry theirs in annotations.title (openapi-mcp: "<form title> — <verb>")
+      const title = (t: any) => t.title ?? t.annotations?.title
+      const untitled = toolSet.tools.filter(t => !title(t)).map(t => t.name)
       assert.deepEqual(untitled, [], `untitled in ${locale}`)
-      const titles = toolSet.tools.map(t => t.title)
+      const titles = toolSet.tools.map(title)
       assert.equal(new Set(titles).size, titles.length, `two tools share a title in ${locale}`)
     }
     const fr = await load(doc, { fetch: skillFetch, files: FILES, locale: 'fr' })
@@ -182,9 +186,10 @@ test.describe('agent surface of the root document', () => {
   test('places every application PATCH body field in exactly one view', async () => {
     const { apiDocs, xAgent } = await generators()
     const body = apiDocs(PUBLIC_URL).components.schemas.applicationPatch
-    const placed = [...xAgent.applicationPatchFields.write, ...xAgent.applicationPatchFields.manage]
+    // form: written through the configuration form only, offered by no view of the PATCH
+    const placed = [...xAgent.applicationPatchFields.write, ...xAgent.applicationPatchFields.manage, ...xAgent.applicationPatchFields.form]
     assert.equal(new Set(placed).size, placed.length, 'no field is in two views')
-    assert.deepEqual([...placed].sort(), Object.keys(body.properties).sort(), 'a new PATCH field must be placed in write or manage')
+    assert.deepEqual([...placed].sort(), Object.keys(body.properties).sort(), 'a new PATCH field must be placed in write, manage or form')
   })
 
   test('fields that change who can access a resource are offered in manage only', async () => {
@@ -255,23 +260,46 @@ test.describe('agent surface of the root document', () => {
     }
   })
 
-  test('update_application asks not to change application key permissions unless asked', async () => {
+  test('the configuration form asks not to change application key permissions unless asked', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch })
-    assert.match(toolSet.tools.find(t => t.name === 'datafair_update_application')!.description, /Do not change configuration\.datasets\[\]\.applicationKeyPermissions unless explicitly asked/)
+    const form = toolSet.skills.find(s => s.name === 'form')!
+    assert.match(form.body!, /Do not change datasets\[\]\.applicationKeyPermissions unless explicitly asked/)
   })
 
   test('the workflow skill is offered with its linked body, to a read token too', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch })
-    assert.deepEqual(toolSet.skills.map(s => s.name), ['datafair-workflow'])
-    assert.equal(toolSet.skills[0].error, undefined, 'the linked body is read, so the golden pins its real digest')
+    assert.deepEqual(toolSet.skills.map(s => s.name).sort(), ['datafair-applications', 'datafair-workflow', 'form'])
+    for (const skill of toolSet.skills) assert.equal(skill.error, undefined, `${skill.name}: the linked body is read, so the golden pins its real digest`)
     assert.deepEqual(toolsForScopes(toolSet, ['datasets:read']).skills.map(s => s.name), ['datafair-workflow'])
+  })
+
+  test('the applications skill goes with the application tools, the form skill with the write tier', async () => {
+    const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES })
+    const skills = (scopes: string[]) => toolsForScopes(toolSet, scopes).skills.map(s => s.name).sort()
+    assert.deepEqual(skills(['applications:read']), ['datafair-applications', 'datafair-workflow'])
+    assert.deepEqual(skills(['applications:write']), ['datafair-applications', 'datafair-workflow', 'form'])
+  })
+
+  test('the configuration of an application is written through the form, never through update_application', async () => {
+    const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
+    const tool = (name: string) => toolSet.tools.find(t => t.name === name)!
+    const update = tool('datafair_update_application')
+    assert.ok(!JSON.stringify(update.inputSchema).includes('"configuration"'), 'no configuration field')
+    for (const name of ['datafair_describe_application', 'datafair_update_application', 'datafair_create_application']) {
+      assert.match(tool(name).description, /form "datafair_application_config"/, name)
+    }
+    assert.deepEqual(tool('form_saveForm').inputSchema.properties.form.enum, ['datafair_application_config'])
+    assert.ok(tool('form_saveForm').inputSchema.required.includes('id'))
+    assert.match(tool('form_saveForm').inputSchema.properties.id.description, /list_account_applications/)
+    const create = tool('datafair_create_application')
+    assert.deepEqual(Object.keys(create.inputSchema.properties).filter(k => k !== 'response_format').sort(), ['description', 'partOf', 'summary', 'title', 'url'])
   })
 
   test('tool descriptions and skill bodies name tools by their platform names', async () => {
     // the platform document is where the tools come from: a text naming `search_data` sends the
     // agent to a tool that does not exist there
     const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES })
-    const baseNames = toolSet.tools.map(t => t.name.replace(/^datafair_/, ''))
+    const baseNames = toolSet.tools.filter(t => t.name.startsWith('datafair_')).map(t => t.name.replace(/^datafair_/, ''))
     const unprefixed = new RegExp(`(?<![A-Za-z0-9_])(${baseNames.join('|')})(?![A-Za-z0-9_])`, 'g')
     const texts = [
       ...toolSet.tools.map(t => ({ where: t.name, text: JSON.stringify({ description: t.description, inputSchema: t.inputSchema }) })),
@@ -324,7 +352,8 @@ test.describe('agent surface of the root document', () => {
       datafair_set_dataset_permissions: 'datasetTitle ← datasetId /title',
       datafair_update_application: 'applicationTitle ← applicationId /title',
       datafair_publish_application: 'applicationTitle ← applicationId /title',
-      datafair_delete_application: 'applicationTitle ← applicationId /title'
+      datafair_delete_application: 'applicationTitle ← applicationId /title',
+      datafair_set_application_permissions: 'applicationTitle ← applicationId /title'
     })
   })
 

@@ -12,6 +12,26 @@ export const clean = (publicUrl: string, baseApp: any, thumbnail?: string, html 
   return baseApp
 }
 
+/**
+ * One sentence saying what datasets a base application's configuration asks for, from its datasetsFilters
+ * (one entry per dataset slot): for a reader choosing a base application, before any dataset is picked.
+ */
+export const datasetsNeeds = (datasetsFilters: any[] | undefined, __: (key: string, params?: Record<string, string>) => string, conceptTitle: (concept: string) => string): string => {
+  if (!datasetsFilters?.length) return __('appRequire.noDataset')
+  const slots = datasetsFilters.map(filter => {
+    const requirements: string[] = []
+    if (filter.bbox) requirements.push(__('appRequire.geoData'))
+    const concepts: string[] = filter.concepts ?? []
+    if (concepts.length === 1) requirements.push(__('appRequire.aConcept', { concept: conceptTitle(concepts[0]) }))
+    else if (concepts.length > 1) requirements.push(__('appRequire.oneOfConcepts', { concepts: concepts.map(conceptTitle).join(__('appRequire.orJoin')) }))
+    const types: string[] = filter['field-type'] ?? []
+    if (types.length === 1) requirements.push(__('appRequire.aType', { type: types[0] }))
+    else if (types.length > 1) requirements.push(__('appRequire.oneOfTypes', { types: types.join(__('appRequire.orJoin')) }))
+    return requirements.length ? requirements.join(__('appRequire.requiresJoin')) : __('appRequire.aDataset')
+  })
+  return `${__('appRequire.requires')}${slots.join(__('appRequire.requiresJoin'))}.`
+}
+
 export const prepareQuery = (query: URLSearchParams) => {
   return [...query.entries()]
     .filter(entry => !['skip', 'size', 'q', 'status', '{context.datasetFilter}', 'owner'].includes(entry[0]) && !entry[0].startsWith('${'))
