@@ -36,7 +36,6 @@ import indexStream from '../es/index-stream.ts'
 import { initDatasetIndex, switchAlias } from '../es/manage-indices.ts'
 import { NEW_INDEX_SHAPE } from '../es/operations.ts'
 import { tabularTypes } from './types.ts'
-import { sheetToCsv } from '../../misc/utils/xlsx.ts'
 import log from '@data-fair/lib-node/log.js'
 import { resourceLogFields } from '../../misc/utils/log-fields.ts'
 import type { DatasetLineAction, DatasetLine, RestDataset, DatasetInternal, DatasetLineRevision, RestActionsSummary, HistorizeContextHint, WhoHint } from '#types'
@@ -75,6 +74,9 @@ dayjs.extend(duration)
 const restFixedFormBody = defineReqContext<boolean>('restFixedFormBody')
 const setReqFixedFormBody = restFixedFormBody.set
 const reqFixedFormBodyOptional = restFixedFormBody.getOptional
+
+// one spreadsheet conversion at a time in the API process: each one holds a thread of the libuv pool shared with fs, zlib and crypto
+let sheetToCsvQueue: Promise<unknown> = Promise.resolve()
 
 const actions = ['create', 'update', 'createOrUpdate', 'patch', 'delete']
 
@@ -1463,7 +1465,10 @@ export const bulkLines = async (req: RequestWithRestDataset & { files?: { attach
       } else if (tabularTypes.has(req.files.actions[0].mimetype)) {
         const actionFile = req.files.actions[0]
         const destination = actionFile.path + '.csv'
-        await sheetToCsv(req.files.actions[0].path, destination)
+        const { sheetToCsv } = await import('../../../../xlsx-reader/index.js')
+        const conversion = sheetToCsvQueue.then(() => sheetToCsv(actionFile.path, destination))
+        sheetToCsvQueue = conversion.catch(() => {})
+        await conversion
         req.files.actions.push({
           originalname: actionFile.originalname + '.csv',
           filename: actionFile.filename + '.csv',

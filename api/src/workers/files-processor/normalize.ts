@@ -187,14 +187,14 @@ export default async function (dataset: FileDataset) {
       if (dataset.originalFile.size > config.defaultLimits.maxSpreadsheetSize) {
         throw httpError(400, `[noretry] A file in this format cannot exceed ${displayBytes(config.defaultLimits.maxSpreadsheetSize)}. You can however convert it to CSV with an external tool and upload it again.`)
       }
-      const xlsx = await import('../../misc/utils/xlsx.ts')
+      const { sheetToCsv } = await import('../../../../xlsx-reader/index.js')
       const tmpFile = await tmp.file({ tmpdir: tmpDir })
       await fs.ensureFile(tmpFile.path)
       await pump((await filesStorage.readStream(originalFilePath)).body, fs.createWriteStream(tmpFile.path))
       await fsyncFile(tmpFile.path)
       const filePath = resolvePath(datasetUtils.dataFilesDir(dataset), baseName + '.csv')
       const csvTmpFile = await tmp.file({ tmpdir: tmpDir })
-      await xlsx.sheetToCsv(tmpFile.path, csvTmpFile.path, dataset.originalFile.normalizeOptions)
+      await sheetToCsv(tmpFile.path, csvTmpFile.path, dataset.originalFile.normalizeOptions)
       await filesStorage.writeStream(fs.createReadStream(csvTmpFile.path), filePath)
       await csvTmpFile.cleanup()
       const stats = await filesStorage.fileStats(filePath)

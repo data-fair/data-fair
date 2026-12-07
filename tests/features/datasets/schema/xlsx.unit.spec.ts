@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import * as xlsx from '../../../../api/src/misc/utils/xlsx.ts'
+import { sheetToCsv } from '../../../../xlsx-reader/index.js'
 
 const toLines = async (file: string, normalizeOptions = {}) => {
   const destination = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'xlsx-')), 'out.csv')
-  await xlsx.sheetToCsv(`./tests/resources/datasets/${file}`, destination, normalizeOptions)
+  await sheetToCsv(`./tests/resources/datasets/${file}`, destination, normalizeOptions)
   return fs.readFileSync(destination, 'utf8').split('\n')
 }
 
