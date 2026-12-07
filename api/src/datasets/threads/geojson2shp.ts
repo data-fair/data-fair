@@ -12,13 +12,13 @@ import type { ApiConfig } from '#config'
 // no #config in this thread: it would validate again what the main process already validated
 const config = _config as unknown as ApiConfig
 
-type Params = { geojson?: string, rawBuffers?: Uint8Array[], bbox?: any, baseName: string, tmpDir: string, dataset?: any }
+type Params = { geojson?: string, rawBuffers?: Uint8Array[][], bbox?: any, baseName: string, tmpDir: string, dataset?: any }
 
 // format=wkt render (named piscina export sharing this pool, run via { name: 'wkt' }): parse the
 // TRANSFERRED raw ES responses (one per chunk of the page) and serialize the page to WKT exactly like geo.result2wkt did on the main
 // thread (~220ms of sync CPU for a 10k-polygon page). count + lastHitSort go back so read.ts reproduces
 // the exact Link header the buffered path emitted.
-export const wkt = ({ rawBuffers }: { rawBuffers: Uint8Array[] }) => rawEsBuffer2wkt(rawBuffers)
+export const wkt = ({ rawBuffers }: { rawBuffers: Uint8Array[][] }) => rawEsBuffer2wkt(rawBuffers)
 
 export default async (params: Params) => {
   if (config.ogr2ogr.skip) {

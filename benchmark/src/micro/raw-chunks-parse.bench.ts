@@ -32,7 +32,8 @@ for (let i = 0; i < ROWS; i += PER_CHUNK) chunks.push(response(i, Math.min(ROWS,
 let gcMs = 0
 new PerformanceObserver(list => { for (const e of list.getEntries()) gcMs += e.duration }).observe({ entryTypes: ['gc'] })
 
-const run = (label: string, raw: Uint8Array[]) => {
+const run = (label: string, responses: Uint8Array[]) => {
+  const raw = responses.map(r => [r]) // each response in one part
   const times: number[] = []; const gcs: number[] = []
   for (let r = 0; r < 6; r++) {
     (globalThis as any).gc()

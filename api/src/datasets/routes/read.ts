@@ -251,11 +251,11 @@ const readLines: RequestHandler = async (req, res) => {
   const eligible = streamEligible(query)
 
   let esResponse: any
-  let rawTileBuffers: Buffer[] | undefined
-  let rawShpBuffers: Buffer[] | undefined
+  let rawTileBuffers: Buffer[][] | undefined
+  let rawShpBuffers: Buffer[][] | undefined
   let rawShpBbox: any
-  let rawWktBuffers: Buffer[] | undefined
-  let rawSheetBuffers: Buffer[] | undefined
+  let rawWktBuffers: Buffer[][] | undefined
+  let rawSheetBuffers: Buffer[][] | undefined
   let streamedSource: LinesSource | undefined
   const esSearchStart = Date.now()
   if (eligible) {

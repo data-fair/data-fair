@@ -11,7 +11,7 @@ import type { ApiConfig } from '#config'
 // no #config in this thread: it would validate again what the main process already validated
 const config = _config as unknown as ApiConfig
 
-type Params = { geojson?: any, xyz: number[], vtPrepared?: any, rawBuffers?: Uint8Array[], dataset?: any }
+type Params = { geojson?: any, xyz: number[], vtPrepared?: any, rawBuffers?: Uint8Array[][], dataset?: any }
 
 export default ({ geojson, xyz, vtPrepared, rawBuffers, dataset }: Params) => {
   // Zero-copy raw-buffer path (neighbors/non-vtPrepared vector tiles): the main thread transferred the raw

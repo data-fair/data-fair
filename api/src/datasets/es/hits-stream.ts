@@ -25,6 +25,7 @@ import type { LinesSource } from '../routes/lines-source.ts'
 // collapse to one hit per batch, skinny rows pack many. See benchmark/results/streaming-threshold-sweep.md.
 const BATCH_BYTES = 20 * 1024
 const OPEN = Buffer.from('['); const CLOSE = Buffer.from(']'); const COMMA = Buffer.from(',')
+const END = Buffer.alloc(0)
 
 export interface StreamSource extends LinesSource {
   /** decoded bytes fed to the splitter so far */
@@ -33,8 +34,15 @@ export interface StreamSource extends LinesSource {
 
 export function streamToSource (stream: Readable): StreamSource {
   let bytes = 0
+  // pieces of the complete hits fed so far, each hit followed by END; pieces of the hit still open at the
+  // end of the last part wait in `open` (pieces are views on the parts: nothing copied until a batch)
   const pending: Buffer[] = []
-  const splitter = createHitSplitter(b => pending.push(b))
+  const open: Buffer[] = []
+  const splitter = createHitSplitter((piece, complete) => {
+    if (!complete) { open.push(piece); return }
+    if (open.length) { for (const o of open) pending.push(o); open.length = 0 }
+    pending.push(piece, END)
+  })
   const iter = stream[Symbol.asyncIterator]()
   let ended = false
 
@@ -53,16 +61,14 @@ export function streamToSource (stream: Readable): StreamSource {
     let cursor = 0
     for (;;) {
       while (cursor < pending.length) {
-        // Assemble the batch as a single Buffer (`[h0,h1,…]`) then decode + parse once. Each slice is a
-        // complete hit object (`{…}`); interleaving COMMA buffers makes a valid JSON array. This avoids the
+        // Assemble the batch as a single Buffer (`[h0,h1,…]`) then decode + parse once. The pieces up to an
+        // END make a complete hit object (`{…}`); interleaving COMMA buffers makes a valid JSON array. This avoids the
         // N intermediate substrings + join that `batch.map(b => b.toString()).join(',')` allocated.
         const parts: Buffer[] = [OPEN]
         let bytes = 0
         while (cursor < pending.length && bytes < BATCH_BYTES) {
-          const b = pending[cursor++]
-          bytes += b.length
           if (parts.length > 1) parts.push(COMMA)
-          parts.push(b)
+          for (let b = pending[cursor++]; b !== END; b = pending[cursor++]) { bytes += b.length; parts.push(b) }
         }
         parts.push(CLOSE)
         yield JSON.parse(Buffer.concat(parts).toString())

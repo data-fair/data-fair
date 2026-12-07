@@ -9,7 +9,7 @@
 //     --disable-warning=ExperimentalWarning benchmark/src/micro/sheet-chunks.bench.ts <one|chunks> [pages]
 
 import fs from 'node:fs'
-import Piscina from 'piscina'
+import { Piscina } from 'piscina'
 import { generateRow } from '../large-pages/rows.ts'
 import { e2eSchema } from '../large-pages/e2e.ts'
 import { transferableRawBuffers } from '../../../api/src/datasets/utils/worker-transfer.ts'
@@ -58,7 +58,7 @@ let before: Record<string, number> = {}
 for (let p = 0; p < pages; p++) {
   if (p === 2) before = threadCpu() // 2 warm-up pages
   const copies = buffers.map(b => Buffer.from(b)) // what a read gives each page: fresh buffers, transferred
-  const { payload, transferList } = transferableRawBuffers(copies)
+  const { payload, transferList } = transferableRawBuffers(copies.map(b => [b])) // each response in one part
   const r: any = await pool.run({ rawBuffers: payload, bookType: 'xlsx', query: {}, dataset, publicBaseUrl: 'http://localhost', downloadUrl: 'http://localhost/data-fair/api/v1/datasets/lp-e2e-25k/lines?format=xlsx', datasetsMetadata: {} }, { transferList })
   const gc = Object.entries(r.gc as Record<string, any>).map(([k, s]) => `${k} ${s.count}×/${s.ms.toFixed(0)}ms(${s.inWrite} in write)`).join(', ')
   console.log(`page ${p}${p < 2 ? ' (warm-up)' : ''}: ${r.ms.toFixed(0)} ms, worker cpu ${r.cpuMs.toFixed(0)} ms, write ${r.writeMs.toFixed(0)} ms, heap ${r.heapMb.toFixed(0)} MB | ${gc}`)

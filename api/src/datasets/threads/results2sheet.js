@@ -49,7 +49,7 @@ function fitToColumn (arrayOfArray) {
 }
 
 /**
- * @param {{ rawBuffers: Uint8Array[], bookType: string, query: any, dataset: any, publicBaseUrl: string, downloadUrl: string, labels: any, datasetsMetadata: any }} params
+ * @param {{ rawBuffers: Uint8Array[][], bookType: string, query: any, dataset: any, publicBaseUrl: string, downloadUrl: string, labels: any, datasetsMetadata: any }} params
  */
 export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadUrl, labels, datasetsMetadata }) => {
   // Zero-copy path: the main thread transferred the RAW ES response bytes (one response per chunk of the

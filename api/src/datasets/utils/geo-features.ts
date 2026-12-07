@@ -33,14 +33,17 @@ export const result2geojson = (esResponse: any, flatten: (o: Record<string, any>
   }
 }
 
-// Shared prelude of the zero-copy workers (geojson2pbf, geojson2shp, results2sheet): wrap the TRANSFERRED
-// bytes without copying (after transfer the worker owns the ArrayBuffer exclusively — Buffer.from(uint8)
-// would memcpy the whole response a second time) and parse. A large page arrives as one raw response per
-// chunk (searchRawChunks): the first response is kept whole (hits.total, aggregations and the other envelope
-// keys come from it — later chunks run with track_total_hits:false) and every later chunk's hits are
-// appended to its hits.hits, so the page parses to what one response would have given.
-const parseRawEsResponse = (raw: Uint8Array) => JSON.parse(Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString())
-export const parseRawEsResponses = (raw: Uint8Array[]): any => {
+// Shared prelude of the zero-copy workers (geojson2pbf, geojson2shp, results2sheet): the TRANSFERRED bytes
+// (after transfer the worker owns them exclusively) assembled and parsed here, off the main thread. A page
+// arrives as one raw response per chunk (searchRawChunks), each as the parts read from ES: a response in
+// one part is wrapped without copying, a response in several is concatenated once. The first response
+// is kept whole (hits.total, aggregations and the other envelope keys come from it — later chunks run with
+// track_total_hits:false) and every later chunk's hits are appended to its hits.hits, so the page parses to
+// what one response would have given.
+export type RawResponse = Uint8Array[]
+const asBuffer = (part: Uint8Array) => Buffer.from(part.buffer, part.byteOffset, part.byteLength)
+const parseRawEsResponse = (parts: RawResponse) => JSON.parse((parts.length === 1 ? asBuffer(parts[0]) : Buffer.concat(parts)).toString())
+export const parseRawEsResponses = (raw: RawResponse[]): any => {
   const esResponse = parseRawEsResponse(raw[0])
   const hits = esResponse.hits.hits
   for (let i = 1; i < raw.length; i++) {
@@ -50,7 +53,7 @@ export const parseRawEsResponses = (raw: Uint8Array[]): any => {
 }
 
 // parse the raw responses and build the FeatureCollection
-export const rawEsBuffer2geojson = (raw: Uint8Array[], dataset: any, preserveArrays = true): { esResponse: any, geojson: any } => {
+export const rawEsBuffer2geojson = (raw: RawResponse[], dataset: any, preserveArrays = true): { esResponse: any, geojson: any } => {
   const esResponse = parseRawEsResponses(raw)
   return { esResponse, geojson: result2geojson(esResponse, getFlatten(dataset, preserveArrays)) }
 }
@@ -75,7 +78,7 @@ export const result2wkt = (esResponse: any): string => {
 // Zero-copy format=wkt prelude: parse the TRANSFERRED raw responses (see parseRawEsResponses) and
 // serialize the page to WKT. count + lastHitSort go back to read.ts so it reproduces the exact
 // Link header the buffered path built from esResponse.
-export const rawEsBuffer2wkt = (raw: Uint8Array[]): { wkt: Buffer, count: number, lastHitSort?: any[] } => {
+export const rawEsBuffer2wkt = (raw: RawResponse[]): { wkt: Buffer, count: number, lastHitSort?: any[] } => {
   const esResponse = parseRawEsResponses(raw)
   const hits = esResponse.hits.hits
   return { wkt: Buffer.from(result2wkt(esResponse)), count: hits.length, lastHitSort: hits[hits.length - 1]?.sort }

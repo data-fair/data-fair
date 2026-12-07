@@ -2,6 +2,9 @@ import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 
+// a response arrives in the worker as the parts read from ES: cut it in three, at arbitrary offsets
+const asParts = (b: Buffer) => [b.subarray(0, 7), b.subarray(7, Math.floor(b.length / 2)), b.subarray(Math.floor(b.length / 2))].map(p => new Uint8Array(p))
+
 // Row-identity gate for the zero-copy xlsx/ods path. OLD: read.ts prepared rows on the main thread from
 // search()'s esResponse, whose _attachment_url was already rewritten (ctx.rewriteAttachmentUrl unset).
 // NEW: the sheet worker prepares rows from the RAW hits with ctx.rewriteAttachmentUrl = true — the same
@@ -37,10 +40,10 @@ const makeHits = (rawAttachmentUrl: string) => ([
 
 // A large page read in chunks: the first response keeps the envelope, a later one (track_total_hits:false)
 // has no hits.total — the hits only are concatenated.
-const splitInTwo = (esResponse: any): Uint8Array[] => {
+const splitInTwo = (esResponse: any): Uint8Array[][] => {
   const first = { ...esResponse, hits: { ...esResponse.hits, hits: esResponse.hits.hits.slice(0, 1) } }
   const second = { took: 1, timed_out: false, hits: { max_score: null, hits: esResponse.hits.hits.slice(1) } }
-  return [first, second].map(r => new Uint8Array(Buffer.from(JSON.stringify(r))))
+  return [first, second].map(r => asParts(Buffer.from(JSON.stringify(r))))
 }
 
 // the workbook zip embeds timestamps: compare every sheet's cells instead of the bytes
@@ -67,7 +70,7 @@ test.describe('zero-copy sheet export row identity', () => {
       labels,
       datasetsMetadata: {}
     }
-    const single = results2sheet({ ...params, rawBuffers: [new Uint8Array(Buffer.from(JSON.stringify(esResponse)))] })
+    const single = results2sheet({ ...params, rawBuffers: [asParts(Buffer.from(JSON.stringify(esResponse)))] })
     const split = results2sheet({ ...params, rawBuffers: splitInTwo(esResponse) })
     assert.equal(split.count, 3)
     assert.equal(split.count, single.count)

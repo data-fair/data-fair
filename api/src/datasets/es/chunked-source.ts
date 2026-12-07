@@ -140,26 +140,34 @@ export const readWhole = async (stream: Readable): Promise<Buffer> => {
   return Buffer.concat(parts)
 }
 
-// the stats of a response read whole: its hits counted by the splitter, the sort of the last one parsed
-const wholeResponseStats = (response: Buffer): ChunkStats => {
+// the reader of the raw formats: one item per chunk, its response as the parts read (a render worker
+// assembles and parses them, nothing is copied here). The splitter gives the stats on the way: the hits
+// counted, the last one kept as its pieces for its sort.
+async function * wholeResponse (stream: Readable): AsyncGenerator<Buffer[], ChunkStats> {
+  const parts: Buffer[] = []
+  let bytes = 0
   let rows = 0
-  let lastHit: Buffer | undefined
-  const splitter = createHitSplitter(hit => { rows++; lastHit = hit })
-  splitter.write(response)
+  let last: Buffer[] = []
+  let open = false
+  const splitter = createHitSplitter((piece, complete) => {
+    if (!open) last = []
+    last.push(piece)
+    open = !complete
+    if (complete) rows++
+  })
+  for await (const part of stream) {
+    parts.push(part as Buffer)
+    bytes += (part as Buffer).length
+    splitter.write(part as Buffer)
+  }
   splitter.end()
-  return { rows, bytes: response.length, lastSort: lastHit && JSON.parse(lastHit.toString()).sort }
-}
-
-// the reader of the raw formats: one item per chunk, its whole response
-async function * wholeResponse (stream: Readable): AsyncGenerator<Buffer, ChunkStats> {
-  const response = await readWhole(stream)
-  yield response
-  return wholeResponseStats(response)
+  yield parts
+  return { rows, bytes, lastSort: rows ? JSON.parse(Buffer.concat(last).toString()).sort : undefined }
 }
 
 // The same chain for the formats served from raw ES response bytes (a render worker parses them): the
-// decoded response of each chunk, whole, read before the call returns (every error rejects it raw).
-export const collectChunks = async (open: OpenChunk, esQuery: any, opts: Omit<ChunkedOptions, 'mapError'>): Promise<Buffer[]> => {
+// decoded response of each chunk, as its parts, read before the call returns (every error rejects it raw).
+export const collectChunks = async (open: OpenChunk, esQuery: any, opts: Omit<ChunkedOptions, 'mapError'>): Promise<Buffer[][]> => {
   const chain = await startChain(open, esQuery, { ...opts, mapError: err => Promise.reject(err) }, wholeResponse)
   return await Array.fromAsync(chain.items)
 }

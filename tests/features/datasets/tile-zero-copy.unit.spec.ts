@@ -6,6 +6,9 @@ import vtpbf from 'vt-pbf'
 import { result2geojson } from '../../../api/src/datasets/utils/geo-features.ts'
 import { getFlatten } from '../../../api/src/datasets/utils/flatten.ts'
 
+// a response arrives in the worker as the parts read from ES: cut it in three, at arbitrary offsets
+const asParts = (b: Buffer) => [b.subarray(0, 7), b.subarray(7, Math.floor(b.length / 2)), b.subarray(Math.floor(b.length / 2))].map(p => new Uint8Array(p))
+
 // Byte-identity gate for the zero-copy vector-tile path. The NEW path parses the RAW ES response buffer in
 // the worker (JSON.parse(rawBuffer)) then runs result2geojson -> geojson-vt -> vt-pbf; the OLD path runs the
 // same render over the esResponse object produced by search(). Both MUST yield byte-identical tiles. Uses a
@@ -17,10 +20,10 @@ process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/
 
 // A large page read in chunks: the first response keeps the envelope, a later one (track_total_hits:false)
 // has no hits.total — the hits only are concatenated.
-const splitInTwo = (esResponse: any): Uint8Array[] => {
+const splitInTwo = (esResponse: any): Uint8Array[][] => {
   const first = { ...esResponse, hits: { ...esResponse.hits, hits: esResponse.hits.hits.slice(0, 1) } }
   const second = { took: 1, timed_out: false, hits: { max_score: null, hits: esResponse.hits.hits.slice(1) } }
-  return [first, second].map(r => new Uint8Array(Buffer.from(JSON.stringify(r))))
+  return [first, second].map(r => asParts(Buffer.from(JSON.stringify(r))))
 }
 
 const dataset: any = {
@@ -87,7 +90,7 @@ test.describe('zero-copy vector tile byte-identity', () => {
   test('a response split in two raw chunks renders the same bytes as the single response', async () => {
     const geojson2pbf = (await import('../../../api/src/datasets/threads/geojson2pbf.ts')).default as any
     const xyz = [0, 0, 0]
-    const single = geojson2pbf({ rawBuffers: [new Uint8Array(Buffer.from(JSON.stringify(makeEsResponse())))], xyz, dataset })
+    const single = geojson2pbf({ rawBuffers: [asParts(Buffer.from(JSON.stringify(makeEsResponse())))], xyz, dataset })
     const split = geojson2pbf({ rawBuffers: splitInTwo(makeEsResponse()), xyz, dataset })
     assert.ok(single.pbf.length > 0)
     assert.ok(split.pbf.equals(single.pbf), 'tiles must be byte-identical')

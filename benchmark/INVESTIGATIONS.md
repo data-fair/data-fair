@@ -1335,6 +1335,22 @@ arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS 
     deoptimizations of the deflate loop are the next thing to trace).
 - In the 2026-12-03 runs the base's median was its warm state and the branch's was not: on average
   over warm pages, +0.7 s of latency (+7 %) and +1.7 s of CPU (+25 %).
+- **Follow-up (2026-12-07): the chunks go to the worker as the parts read.** The main thread no longer
+  concatenates a chunk: the native hit scanner (`native-utils`) gives the chunk's stats straight from
+  the socket's parts, without copying a byte, and the parts are transferred (348 of 356 own their
+  memory, measured on a real ES response; the others are copied). Simulated main thread, 5 pages of 15
+  chunks of 16 MiB in 64 KB parts with a 140 MB live heap (`--trace-gc`):
+
+  | rows | parts kept, nothing else (floor) | parts + native scanner (now) | concat + JS splitter (before) |
+  |---|---|---|---|
+  | 25 KB | 15 full GCs, 173 ms of pauses | 17, 393 ms; 742 ms in all | 25, 482 ms; 1099 ms in all |
+  | 1.3 KB | 19, 465 ms; 724 ms in all | 20, 532 ms; 1574 ms in all | 38, 1006 ms; 2990 ms in all |
+
+  The full GCs added per chunk are gone. Copying the parts into one reused buffer (a pool) was measured
+  too: it removes fewer of them (13 full GCs against 21 for concat, 12 for the floor), since the parts
+  themselves remain. The scan, per 16 MiB chunk in 64 KB parts (`raw-chunk-scan.bench.ts`): 1.2 ms with
+  25 KB rows, 2.7 ms with 6 KB rows, 11 ms with 1.3 KB rows, 7.3 ms on the escape-heavy text, about 2.4×
+  faster than the JS splitter. The server-side effect on the xlsx pages is still to be measured.
 
 **Fixed cost per page** (`benchmark/src/micro/chunked-page-overhead.bench.ts`, no ES: one in-memory
 response read by the base's single streamed read and by the chunked path with its page budget, 7

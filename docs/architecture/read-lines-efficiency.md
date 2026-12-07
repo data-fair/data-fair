@@ -70,17 +70,22 @@ the splitter overhead is negligible for small responses, so eligible requests al
 
 ## The streamed source
 
-- **Splitter** (`es/hits-splitter.ts`, the only custom-parsing surface): slices the byte stream into a
-  prefix (through `"hits":[` — located with a string/depth-aware scan that fails loudly on an unexpected
-  envelope), each hit's bytes, and a tail. **The envelope is never parsed incrementally**: prefix ends `[`,
-  tail starts `]`, so `JSON.parse(prefix + tail)` at end of consumption recovers the whole skeleton
-  (`hits.total`, `aggregations`, …) with an empty hits array. Inside the hits array it skips string
-  contents (an inline loop for the first 24 bytes, the native `Buffer.indexOf` beyond; a quote after an
-  odd run of backslashes is escaped) and walks only the bytes between strings: on 16 MB responses this
-  brings the scan from ~50 ms to ~1.5 ms with 25 KB rows and ~5 ms with 6 KB rows, and from ~160 ms to
-  ~48 ms on 42 MB of narrow ~1.3 KB rows. A Rust version of the same scan (memchr) measured 3× faster
-  still (16.8 / 1.6 / 0.5 ms on the same three responses); a plain byte-by-byte state machine in Rust
-  measured 54 / 22 / 21 ms, so the gain comes from the string skipping, not from the language.
+- **Splitter** (`es/hits-splitter.ts`, the only custom-parsing surface, its scan native in
+  `native-utils/src/hits.rs`): slices the byte stream into a prefix (through `"hits":[` — located with a
+  string/depth-aware scan; an unexpected envelope fails loudly), the hits, and a tail. **The envelope is
+  never parsed incrementally**: prefix ends `[`, tail starts `]`, so `JSON.parse(prefix + tail)` at end of
+  consumption recovers the whole skeleton (`hits.total`, `aggregations`, …) with an empty hits array.
+  The Rust `HitScanner` writes the boundaries it finds in each part (where the hits array opens and
+  closes, hit starts and ends) into an `Int32Array` the JS side reuses: no copy in, no allocation out.
+  Its state (inside a string, after a backslash, brace depth, partial `hits` key) carries across parts.
+  String contents are skipped with an inline look at their first 16 bytes, then `memchr`; the gaps
+  between strings the same way. **No hit byte is copied**: each hit reaches the consumer as pieces,
+  views on the parts read from the socket (a hit spanning parts comes as one piece per part, the last
+  flagged complete). On 16 MiB chunks in 64 KB parts (`benchmark/src/micro/raw-chunk-scan.bench.ts`):
+  1.2 ms with 25 KB rows, 2.7 ms with 6 KB rows, 11 ms with narrow 1.3 KB rows, about 2.4× faster than
+  the JS splitter it replaced (which also copied every hit spanning two parts). Strings are most of the
+  bytes, and skipping them is where the speed comes from: a byte-by-byte state machine in Rust measured
+  slower than the JS version that skipped strings with `Buffer.indexOf`.
 - **Batched parse** (`es/hits-stream.ts`): complete hit slices accumulate to ~20 KB, then one
   `Buffer.concat` + one `JSON.parse` yields the batch as a bulk — amortizes per-parse overhead (CPU flat
   ~4–100 KB, degrades past ~256 KB per the threshold sweep) while keeping peak at one batch of bytes.
@@ -148,11 +153,15 @@ untouched), but reads it from ES in **chunks of bounded byte size** chained behi
 - **Consistency without a point-in-time.** Each chunk sees the index as it is when it runs, exactly like a
   client following `next` today: a write between two chunks can shift rows (one shown twice or missed).
   Accepted rather than holding a point-in-time search context per request.
-- **The workers get chunk lists.** The formats rendered by a worker from raw bytes (tiles, shp, wkt,
-  xlsx/ods) read through `searchRawChunks`, which returns one decoded response per chunk; each buffer is
-  transferred as is and the worker parses them and concatenates their hits (`parseRawEsResponses`). The
-  first response is kept whole for `hits.total`, aggregations and the pagination values, the next ones
-  contribute only their hits. No buffer is ever concatenated with another on the main thread.
+- **The workers get chunk lists, as the parts read.** The formats rendered by a worker from raw bytes
+  (tiles, shp, wkt, xlsx/ods) read through `searchRawChunks`, which returns one decoded response per
+  chunk, as the parts the socket handed over (`Buffer[][]`). The main thread only feeds them to the
+  splitter for the chunk's stats (hits counted, the last hit's pieces kept for its `sort`); each part is
+  transferred as is and the worker assembles each response and concatenates their hits
+  (`parseRawEsResponses`). The first response is kept whole for `hits.total`, aggregations and the
+  pagination values, the next ones contribute only their hits. Nothing is concatenated on the main
+  thread: a 16 MiB buffer per chunk cost one full GC of the main heap each (its external memory triggers
+  it), up to 15 per large page; the parts alone stay at the floor the socket reads cost anyway.
 - **Other readers.** `iterHits` (`es/iter-hits.ts`) and the ODS export loop, which page through ES with
   `search_after` themselves, size each request the same way (`iterRequestSize`: the first at their maximum,
   then from the previous response's bytes per row) through `searchBuffered` `iterHits` bills each request to the compute
@@ -205,9 +214,9 @@ values for a deployment come from its capacity model, not from this document.
   on, byte-identical). These render/serialize whole pages, so the main thread used to parse ES and either
   run the serialization itself (wkt: one monolithic `geojsonToWKT`, ~220ms at 10k polygons) or
   structured-clone a big object graph across the thread boundary (tiles/shp: the geojson; sheets: the
-  prepared rows array, 38–234ms at 10k rows). Now `searchRawChunks` keeps the raw bytes (one buffer per chunk, see below) and transfers the
-  Buffer's own ArrayBuffer (`utils/worker-transfer.ts`; copy only for small pooled buffers), and the worker
-  wraps the transferred bytes without copying — the main thread does no parse, no per-row prep and no
+  prepared rows array, 38–234ms at 10k rows). Now `searchRawChunks` keeps the raw bytes (the parts of each chunk's response, see below) and
+  transfers each part's own ArrayBuffer (`utils/worker-transfer.ts`; copy only for parts sharing theirs),
+  and the worker assembles the transferred bytes — the main thread does no parse, no per-row prep and no
   clone. Two flavors of the `_attachment_url` question: shp/tiles are *gated off* requests selecting it
   (their geojson build can't rewrite it → buffered fallback), while the sheet worker runs the full
   `prepareResultItem` with `ctx.rewriteAttachmentUrl = true` — the same shared-function contract the
@@ -235,7 +244,7 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 |---|---|---|
 | Stream the HTTP response | **Rejected** | Loses `Link: next` + the content-derived ETag — the response contract is worth more than the last ~1× of peak. This rejection is about streaming *while consuming ES* (headers before the body is known); writing the assembled parts sequentially **after** the body is fully determined (`sendPreparedParts`, 2026-07) keeps every header byte-identical and does not contradict it — it refines it. |
 | Streaming/SIMD JSON parsers (`@streamparser/json`, `jsonparse`, `stream-json`, `simdjson`) | **Negative** | V8 allocates least and is fastest on total bytes — `benchmark/results/streaming-parse-bakeoff.md`. Total-bytes was the wrong axis; peak-live was the right one (same code, opposite conclusion). |
-| Rust napi hot path | **Negative** | v1 ~2.3× slower; `serde_json::Value` can't beat V8. |
+| Rust napi hot path | **Negative** | v1 ~2.3× slower; `serde_json::Value` can't beat V8. Rust pays where it returns offsets, not objects: the hit scanner (`native-utils`) does. |
 | Compiled fused `(hit)→jsonString` serializer | **Shelved** | ~1.41× on the plain slice only; rich requests are dominated by `marked`/`sanitize-html` — `benchmark/results/compiled-serializer.md`. |
 | Size threshold for streaming (500 KB content-length gate, `streamReadLinesMinBytes`) | **Dropped** | The gate was designed for the earlier streamed-*output* model, where streaming a response also changed its HTTP semantics — small responses were spared that plus streaming's *relative* CPU tax (~1.0–1.3× fat rows … ~2.7–4× tiny rows, `benchmark/results/streaming-threshold-sweep.md`). The assemble-then-send pivot removed the semantics difference entirely, and the only responses a threshold can exempt are small ones — where the absolute overhead is negligible. The relative tax on *large* tiny-row responses exists with or without a gate (it's the memory-for-CPU trade itself; CPU was watched in the staging measurement). No gate also means one single code path per format now that the flag is retired. |
 | Synthetic pre-query ETag (skip ES on `If-None-Match`) | **Shelved** | The pre-query `finalizedAt`/`Last-Modified` 304 already covers most of it. |
@@ -247,7 +256,8 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 `es/hits-splitter.ts` · `es/hits-stream.ts` · `es/search-stream.ts` (`openEsSearch`, the one low-level opener, shared by
 `chunkedSearchSource`, `searchRawChunks` and `iterHits`'s `searchBuffered`) · `es/chunked-source.ts` ·
 `es/chunk-plan.ts` · `es/read-budget.ts` · `es/iter-hits.ts` · `es/metrics.ts` · `es/pool-metrics.ts` · `routes/lines-source.ts` · `routes/lines-pipeline.ts` ·
-`routes/lines-body.ts` · `utils/worker-transfer.ts` · `routes/read.ts` (`readLines` mode selection).
+`routes/lines-body.ts` · `utils/worker-transfer.ts` · `routes/read.ts` (`readLines` mode selection) ·
+`native-utils/src/hits.rs` (the scan of the splitter).
 
 ## Monitoring
 

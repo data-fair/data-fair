@@ -38,7 +38,7 @@ export const geojson2pbf = async (geojson: any, xyz: any, vtPrepared?: any) => {
 // buffer to the worker (which parses + builds geojson + renders), rather than parsing/structured-cloning a
 // geojson object graph on the main thread. Returns the ES count/total alongside the tile so the caller can
 // set the same x-tilesampling header and VT cache entry the esResponse path produced.
-export const geojson2pbfFromBuffer = async (rawBuffers: Buffer[], xyz: any, dataset: any): Promise<{ tile: Buffer | null, count: number, total: number | undefined }> => {
+export const geojson2pbfFromBuffer = async (rawBuffers: Buffer[][], xyz: any, dataset: any): Promise<{ tile: Buffer | null, count: number, total: number | undefined }> => {
   const { payload, transferList } = transferableRawBuffers(rawBuffers)
   const { pbf, count, total } = await geojson2pbfPiscina.run({ rawBuffers: payload, xyz, dataset: slimDatasetForFlatten(dataset) }, { transferList })
   return { tile: count ? Buffer.from(pbf) : null, count, total }

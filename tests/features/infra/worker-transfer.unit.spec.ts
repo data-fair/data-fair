@@ -23,16 +23,19 @@ test.describe('worker-transfer (pure, config-free)', () => {
     assert.equal(Buffer.from(payload).toString(), '0123456789')
   })
 
-  test('a list of buffers: the own-or-copy rule applies to each one', () => {
+  test('a page of responses, each as its parts: the own-or-copy rule applies to each part', () => {
     const owned = Buffer.from(new ArrayBuffer(16 * 1024))
     const pooled = Buffer.from('0123456789')
-    const { payload, transferList } = transferableRawBuffers([owned, pooled])
-    assert.equal(payload.length, 2)
-    assert.equal(payload[0], owned)
+    const ownedToo = Buffer.from(new ArrayBuffer(1024))
+    const { payload, transferList } = transferableRawBuffers([[owned, pooled], [ownedToo]])
+    assert.deepEqual(payload.map(parts => parts.length), [2, 1])
+    assert.equal(payload[0][0], owned)
+    assert.equal(payload[1][0], ownedToo)
     assert.equal(transferList[0], owned.buffer)
     assert.notEqual(transferList[1], pooled.buffer)
-    assert.equal(Buffer.from(payload[1]).toString(), '0123456789')
-    assert.equal(transferList.length, 2)
+    assert.equal(Buffer.from(payload[0][1]).toString(), '0123456789')
+    assert.equal(transferList[2], ownedToo.buffer)
+    assert.equal(transferList.length, 3)
   })
 
   test('slimDatasetForFlatten keeps only what compileFlatten reads', () => {

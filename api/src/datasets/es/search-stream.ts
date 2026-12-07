@@ -105,7 +105,7 @@ export const chunkedSearchSource = async (client: Client, dataset: any, query: a
 // one decoded response per chunk, transferred as is (zero-copy) to the worker, which parses them and
 // concatenates their hits (parseRawEsResponses) — no main-thread parse, no structured clone of the page.
 // The chunks are read whole before the call returns: every error rejects it raw, for the caller's manageESError.
-export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget): Promise<Buffer[]> => {
+export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget): Promise<Buffer[][]> => {
   const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget)
   return collectChunks(open, esQuery, options)
 }

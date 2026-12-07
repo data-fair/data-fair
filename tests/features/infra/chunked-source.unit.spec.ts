@@ -229,14 +229,17 @@ test.describe('chunked-source', () => {
     assert.deepEqual(raw.queries.map(q => q.size), [2500])
   })
 
-  test('collectChunks returns each chunk raw, chained the same way', async () => {
+  test('collectChunks returns each chunk raw, as the parts read, chained the same way', async () => {
     const streamed = fakeIndex(2500)
     await drain(await createChunkedSource(streamed.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000, mapError: mapper().mapError }))
     const raw = fakeIndex(2500)
-    const bufs = await collectChunks(raw.open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000 })
-    assert.ok(bufs.every(b => Buffer.isBuffer(b)))
-    assert.equal(bufs.length, raw.queries.length)
-    assert.deepEqual(bufs.flatMap(b => JSON.parse(b.toString()).hits.hits.map((h: any) => h.sort[0])), range(0, 2500))
+    const readParts = new Set<Buffer>()
+    const open: OpenChunk = async (q, o) => (await raw.open(q, o)).on('data', (p: Buffer) => readParts.add(p))
+    const chunks = await collectChunks(open, bigPage(), { chunkBytes: 64 * 1024, timeoutMs: 5000 })
+    assert.equal(chunks.length, raw.queries.length)
+    // no copy on the main thread: the parts are the stream's own buffers
+    assert.ok(chunks.every(parts => parts.length > 1 && parts.every(p => readParts.has(p))))
+    assert.deepEqual(chunks.flatMap(parts => JSON.parse(Buffer.concat(parts).toString()).hits.hits.map((h: any) => h.sort[0])), range(0, 2500))
     assert.deepEqual(raw.queries, streamed.queries)
   })
 

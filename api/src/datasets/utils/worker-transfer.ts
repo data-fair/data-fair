@@ -18,14 +18,19 @@ export const transferableRawBuffer = (rawBuffer: Buffer): { payload: Uint8Array,
   return { payload: view, transferList: [standalone] }
 }
 
-// A large page read in chunks (searchRawChunks) gives one raw response per chunk: the same rule per buffer.
-export const transferableRawBuffers = (rawBuffers: Buffer[]): { payload: Uint8Array[], transferList: ArrayBuffer[] } => {
-  const payload: Uint8Array[] = []
+// A page read from ES (searchRawChunks) is one raw response per chunk, each as the parts read from the
+// socket (they own their memory, as a rule: transferred without copying): the same rule per part.
+export const transferableRawBuffers = (responses: Buffer[][]): { payload: Uint8Array[][], transferList: ArrayBuffer[] } => {
+  const payload: Uint8Array[][] = []
   const transferList: ArrayBuffer[] = []
-  for (const rawBuffer of rawBuffers) {
-    const t = transferableRawBuffer(rawBuffer)
-    payload.push(t.payload)
-    transferList.push(...t.transferList)
+  for (const parts of responses) {
+    const transferred: Uint8Array[] = []
+    for (const part of parts) {
+      const t = transferableRawBuffer(part)
+      transferred.push(t.payload)
+      transferList.push(...t.transferList)
+    }
+    payload.push(transferred)
   }
   return { payload, transferList }
 }

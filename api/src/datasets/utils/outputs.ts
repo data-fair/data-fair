@@ -103,7 +103,7 @@ export const csvStreams = (dataset: Dataset, query: Record<string, string> = {},
 // shared ctx.rewriteAttachmentUrl contract) before building the workbook — both the structured clone of
 // the prepared rows array (~40-230ms at 10k rows) and the per-row prep leave the main thread entirely.
 // count + lastHitSort let read.ts reproduce the exact Link header the buffered path built from esResponse.
-export const results2sheetFromBuffer = async (req: ReqWithDataset, rawBuffers: Buffer[], bookType: string = 'xlsx'): Promise<{ sheet: Buffer, count: number, lastHitSort?: any[] }> => {
+export const results2sheetFromBuffer = async (req: ReqWithDataset, rawBuffers: Buffer[][], bookType: string = 'xlsx'): Promise<{ sheet: Buffer, count: number, lastHitSort?: any[] }> => {
   const rawDataset = reqDataset(req) as Dataset & { __isProxy?: boolean, __proxyTarget?: Dataset }
   const dataset = rawDataset.__isProxy ? rawDataset.__proxyTarget as Dataset : rawDataset
   const settings = await mongo.db.collection('settings')
@@ -130,7 +130,7 @@ export const geojson2shp = async (geojson: any, baseName: string): Promise<any> 
 // worker (named `wkt` export sharing the shp pool) which parses + builds the GeometryCollection +
 // geojsonToWKTs — the monolithic WKT serialize leaves the main thread entirely. count + lastHitSort let
 // read.ts reproduce the exact Link header the buffered path built from esResponse.
-export const result2wktFromBuffer = async (rawBuffers: Buffer[]): Promise<{ wkt: Buffer, count: number, lastHitSort?: any[] }> => {
+export const result2wktFromBuffer = async (rawBuffers: Buffer[][]): Promise<{ wkt: Buffer, count: number, lastHitSort?: any[] }> => {
   const { payload, transferList } = transferableRawBuffers(rawBuffers)
   const res = await geojson2shpPiscina.run({ rawBuffers: payload }, { name: 'wkt', transferList })
   return { wkt: Buffer.from(res.wkt), count: res.count, lastHitSort: res.lastHitSort }
@@ -140,7 +140,7 @@ export const result2wktFromBuffer = async (rawBuffers: Buffer[]): Promise<{ wkt:
 // response buffer to the worker (which parses + builds geojson + JSON.stringifies + feeds ogr2ogr), rather
 // than parsing/structured-cloning a geojson object graph on the main thread. bbox is a separate agg computed
 // by the caller and appended to the geojson LAST (matching the old read.ts key order type/total/features/bbox).
-export const geojson2shpFromBuffer = async (rawBuffers: Buffer[], bbox: any, baseName: string, dataset: any): Promise<any> => {
+export const geojson2shpFromBuffer = async (rawBuffers: Buffer[][], bbox: any, baseName: string, dataset: any): Promise<any> => {
   const { payload, transferList } = transferableRawBuffers(rawBuffers)
   return geojson2shpPiscina.run({ rawBuffers: payload, bbox, baseName, tmpDir, dataset: slimDatasetForFlatten(dataset) }, { transferList })
 }
