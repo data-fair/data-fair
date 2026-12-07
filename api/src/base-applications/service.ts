@@ -8,7 +8,9 @@ import log from '@data-fair/lib-node/log.js'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { clean, prepareQuery, getFragmentFetchUrl } from './operations.ts'
 import { resolveLocalRefs } from '../misc/utils/json-refs.ts'
-import type { BaseApp } from '#types'
+import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
+import { completeConfigSchema, resolveConfigSchemaContext, applicationConfigContext } from '@data-fair/data-fair-shared/application-config-schema.ts'
+import type { Application, BaseApp } from '#types'
 
 // Meta field names that may appear multiple times with a lang attribute.
 // For these we pick the variant matching the requester's locale, with fallback.
@@ -145,6 +147,26 @@ export async function initBaseApp (app, locale?: string) {
     .findOneAndUpdate({ id: patch.id }, { $set: patch }, { upsert: true, returnDocument: 'after' })
   clean(config.publicUrl, storedBaseApp)
   return storedBaseApp as BaseApp
+}
+
+/**
+ * The configuration schema of an application, as its configuration form sees it: the base application's
+ * schema completed like the back-office form does, with the form's context resolved for the application
+ * (pickers filtered on its owner and family, fetch URLs absolute on publicUrl). Never cached: the schema
+ * of a base application changes with its deployments. 502 when the base application does not serve it.
+ */
+export async function readApplicationConfigSchema (application: Pick<Application, 'id' | 'url' | 'owner' | 'partOf'>, publicUrl: string) {
+  const url = application.url.endsWith('/') ? application.url : application.url + '/'
+  let schema: any
+  try {
+    schema = (await axios.get(url + 'config-schema.json')).data
+  } catch (err: any) {
+    throw i18nHttpError(502, 'errors.baseAppConfigSchemaUnavailable', { url, reason: err.status ? `HTTP ${err.status}` : (err.message ?? String(err)) })
+  }
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+    throw i18nHttpError(502, 'errors.baseAppConfigSchemaUnavailable', { url, reason: 'not a JSON object' })
+  }
+  return resolveConfigSchemaContext(completeConfigSchema(schema), { ...applicationConfigContext(application), publicUrl })
 }
 
 export async function syncBaseApp (baseApp: BaseApp) {

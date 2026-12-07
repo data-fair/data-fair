@@ -9,6 +9,7 @@ import applicationAPIDocs from '../../contract/application-api-docs.ts'
 import * as ajv from '../misc/utils/ajv.ts'
 import applicationKeys from '../../contract/application-keys.js'
 import { clean as cleanBaseApp } from '../base-applications/operations.ts'
+import { readApplicationConfigSchema } from '../base-applications/service.ts'
 import * as permissions from '../misc/utils/permissions.ts'
 import * as usersUtils from '../misc/utils/users.ts'
 import * as capture from '../misc/utils/capture.ts'
@@ -257,6 +258,11 @@ router.delete('/:applicationId/configuration-draft', readApplication, permission
 
 router.get('/:applicationId/base-application', readApplication, permissionMiddleware('readBaseApp', 'read'), readBaseApp, cacheHeaders.noCache, async (req, res) => {
   res.send(cleanBaseApp(reqPublicBaseUrl(req), reqBaseApp(req), reqPublicBaseUrl(req), req.query.html as unknown as boolean))
+})
+
+// the configuration schema resolved for this application, for a form that runs outside the back-office
+router.get('/:applicationId/config-schema', readApplication, permissionMiddleware('readConfig', 'read'), cacheHeaders.noCache, async (req, res) => {
+  res.send(await readApplicationConfigSchema(reqApplication(req), reqPublicBaseUrl(req)))
 })
 
 router.get('/:applicationId/api-docs.json', readApplication, permissionMiddleware('readApiDoc', 'read'), cacheHeaders.resourceBased(), async (req, res) => {

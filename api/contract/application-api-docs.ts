@@ -174,6 +174,27 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           }
         }
       },
+      '/config-schema': {
+        get: {
+          summary: 'Lire le schéma de configuration',
+          description: "Récupérer le schéma JSON de la configuration de l'application, tel que le formulaire de configuration l'utilise : le schéma de l'application de base complété, son contexte résolu pour cette application (listes de jeux de données et d'applications filtrées sur son propriétaire, URLs absolues). Jamais mis en cache.",
+          operationId: 'readConfigSchema',
+          'x-permissionClass': 'read',
+          tags: ['Paramétrage'],
+          responses: {
+            200: {
+              description: "Le schéma de configuration de l'application.",
+              content: {
+                'application/json': {
+                  schema: { type: 'object' }
+                }
+              }
+            },
+            502: textPlainResponse("Le schéma de configuration de l'application de base n'a pas pu être lu."),
+            ...readErrorResponses
+          }
+        }
+      },
       '/configuration-draft': {
         get: {
           summary: 'Lire le brouillon',
