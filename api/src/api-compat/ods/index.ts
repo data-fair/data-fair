@@ -1,5 +1,6 @@
 import express from 'express'
 import { Readable, Stream, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import * as permissions from '../../misc/utils/permissions.ts'
 import { readDataset, reqDataset } from '../../datasets/middlewares.ts'
 import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
@@ -250,24 +251,15 @@ const exports = (version: '2.0' | '2.1') => async (req, res, next) => {
     // res.setHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     res.type('xlsx')
     res.setHeader('content-disposition', contentDisposition(dataset.slug + '.xlsx'))
-    const { default: Excel } = await import('exceljs')
+    const { writeXlsxStream } = await import('hucre/xlsx')
     try {
-      const workbookWriter = new Excel.stream.xlsx.WorkbookWriter({
-        stream: res,
-        useStyles: true,
-        useSharedStrings: true
-      })
-      const worksheet = workbookWriter.addWorksheet('Feuille 1')
-      // Define columns (optional)
-      worksheet.columns = columns
       const iter = iterHits(esClient, dataset, esQuery, aliases, selectSource, selectAggs, selectTransforms, query.limit ? Number(query.limit) : -1, grouped, composite, query.timezone, false, esAbortContext)
-      for await (const items of iter) {
-        for (const item of items) {
-          worksheet.addRow(item).commit()
+      const rows = async function * () {
+        for await (const items of iter) {
+          for (const item of items) yield columns.map(c => item[c.key])
         }
       }
-      worksheet.commit()
-      await workbookWriter.commit()
+      await pipeline(Readable.fromWeb(writeXlsxStream(rows(), { name: 'Feuille 1', columns }) as any), res)
       // compatReqCounter.inc({ route: 'exports', status: 'ok' })
     } catch (err) {
       const { message, status } = localizedESError(err, req)

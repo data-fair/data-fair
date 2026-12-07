@@ -1,14 +1,11 @@
 // this is run in a thread as it is quite cpu and memory intensive
 
-// It is strongly recommended to use CommonJS in NodeJS.
-// https://docs.sheetjs.com/docs/getting-started/installation/nodejs#usage
-import Module from 'node:module'
+import { writeXlsx } from 'hucre/xlsx'
+import { writeOds } from 'hucre/ods'
 import { prepareResultItem, prepareResultContext } from '../es/commons.ts'
 import { getFlatten } from '../utils/flatten.ts'
 import { parseRawEsResponses } from '../utils/geo-features.ts'
 import { formatCustomMetadata } from '../../../types/custom-metadata.ts'
-const require = Module.createRequire(import.meta.url)
-const XLSX = require('@e965/xlsx')
 
 // Excel hard limit: a cell may not hold more than 32767 characters.
 export const MAX_CELL_LENGTH = 32767
@@ -37,21 +34,25 @@ export const truncateCells = (/** @type {any[][]} */ dataArray) => {
   return { count, columns: [...columns] }
 }
 
-// cf https://stackoverflow.com/a/57673262
-const val2string = (val) => {
-  val = val ?? ''
-  return typeof val.toLocaleString === 'function' ? val.toLocaleString() : val + ''
+// Column widths from the header and a sample of rows: measuring every cell cost ~0.4s at 10k x 50
+const WIDTH_SAMPLE_ROWS = 1000
+const cellWidth = (/** @type {any} */ val, /** @type {string | undefined} */ numFmt) => {
+  if (val == null) return 0
+  if (val instanceof Date) return numFmt?.length ?? 19
+  return String(val).length
 }
-
-function fitToColumn (arrayOfArray) {
-  // get maximum character of each column
-  return arrayOfArray[0].map((a, i) => ({ wch: Math.min(100, Math.max(...arrayOfArray.map(a2 => val2string(a2[i]).length))) }))
+const fitColumns = (/** @type {any[][]} */ aoa, /** @type {(string | undefined)[]} */ numFmts = []) => {
+  const sample = aoa.slice(0, WIDTH_SAMPLE_ROWS + 1)
+  return aoa[0].map((_, i) => ({
+    width: Math.min(100, Math.max(...sample.map(row => cellWidth(row[i], numFmts[i])))),
+    numFmt: numFmts[i]
+  }))
 }
 
 /**
  * @param {{ rawBuffers: Uint8Array[][], bookType: string, query: any, dataset: any, publicBaseUrl: string, downloadUrl: string, labels: any, datasetsMetadata: any }} params
  */
-export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadUrl, labels, datasetsMetadata }) => {
+export default async ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadUrl, labels, datasetsMetadata }) => {
   // Zero-copy path: the main thread transferred the RAW ES response bytes (one response per chunk of the
   // page, as the parts read) — assemble and parse here (see parseRawEsResponses) and run the SAME per-hit preparation read.ts used to run.
   // ctx.rewriteAttachmentUrl reproduces search()'s _attachment_url rewrite (same shared function, same
@@ -72,10 +73,10 @@ export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadU
   const dateProperties = properties
     .filter(p => p.format === 'date' || p.format === 'date-time')
     .map(prop => prop.key)
+  const numFmts = properties.map(p => p.format === 'date' ? 'yyyy-mm-dd' : p.format === 'date-time' ? 'yyyy-mm-dd hh:mm:ss' : undefined)
 
-  const workbook = XLSX.utils.book_new()
-  workbook.Props = {}
-  workbook.Props.Title = dataset.title
+  /** @type {{ name: string, rows: any[][], columns: any[] }[]} */
+  const sheets = []
 
   // --- Sheet 1: data ---
   const dataArray = [properties.map(prop => prop['x-originalName'] || prop.key)]
@@ -88,9 +89,7 @@ export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadU
   }
   const truncate = bookType !== 'ods'
   const truncation = truncate ? truncateCells(dataArray) : { count: 0, columns: [] }
-  const dataSheet = XLSX.utils.aoa_to_sheet(dataArray, { cellDates: true })
-  dataSheet['!cols'] = fitToColumn(dataArray)
-  XLSX.utils.book_append_sheet(workbook, dataSheet, labels.data)
+  sheets.push({ name: labels.data, rows: dataArray, columns: fitColumns(dataArray, numFmts) })
 
   // --- Sheet 2: metadata ---
   const ownerName = dataset.owner.department
@@ -150,9 +149,7 @@ export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadU
     ])
   }
   if (truncate) truncateCells(metadataArray)
-  const metadataSheet = XLSX.utils.aoa_to_sheet(metadataArray, { cellDates: true })
-  metadataSheet['!cols'] = fitToColumn(metadataArray)
-  XLSX.utils.book_append_sheet(workbook, metadataSheet, labels.metadata)
+  sheets.push({ name: labels.metadata, rows: metadataArray, columns: fitColumns(metadataArray) })
 
   // --- Sheet 3: schema ---
   const schemaArray = [
@@ -172,9 +169,7 @@ export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadU
     ])
   }
   if (truncate) truncateCells(schemaArray)
-  const schemaSheet = XLSX.utils.aoa_to_sheet(schemaArray, { cellDates: true })
-  schemaSheet['!cols'] = fitToColumn(schemaArray)
-  XLSX.utils.book_append_sheet(workbook, schemaSheet, labels.schema)
+  sheets.push({ name: labels.schema, rows: schemaArray, columns: fitColumns(schemaArray) })
 
   // --- Sheet 4: labels ---
   const labelsArray = [
@@ -188,9 +183,7 @@ export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadU
     }
   }
   if (truncate) truncateCells(labelsArray)
-  const labelsSheet = XLSX.utils.aoa_to_sheet(labelsArray, { cellDates: true })
-  labelsSheet['!cols'] = fitToColumn(labelsArray)
-  XLSX.utils.book_append_sheet(workbook, labelsSheet, labels.labels)
+  sheets.push({ name: labels.labels, rows: labelsArray, columns: fitColumns(labelsArray) })
 
   // --- Sheet 5: query ---
   const url = new URL(downloadUrl)
@@ -202,10 +195,9 @@ export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadU
     [labels.q, query.q]
   ]
   if (truncate) truncateCells(queryArray)
-  const querySheet = XLSX.utils.aoa_to_sheet(queryArray, { cellDates: true })
-  querySheet['!cols'] = fitToColumn(queryArray)
-  XLSX.utils.book_append_sheet(workbook, querySheet, labels.query)
+  sheets.push({ name: labels.query, rows: queryArray, columns: fitColumns(queryArray) })
 
-  const result = XLSX.write(workbook, { type: 'buffer', cellDates: true, bookType, compression: true })
+  const write = bookType === 'ods' ? writeOds : writeXlsx
+  const result = await write({ sheets, properties: { title: dataset.title } })
   return { sheet: result, count, lastHitSort }
 }

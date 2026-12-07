@@ -1,7 +1,7 @@
 import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import parquetjs from '@dsnp/parquetjs'
-import Excel from 'exceljs'
+import { readXlsx } from 'hucre/xlsx'
 import { axiosAuth, clean, config, checkPendingTasks, waitForWorkerIdle } from '../../../support/axios.ts'
 import { waitForFinalize, sendDataset, clearDatasetCache } from '../../../support/workers.ts'
 
@@ -242,12 +242,8 @@ bidule;1;22.2
     assert.equal(res.headers['content-type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     assert.equal(res.status, 200)
     assert.equal(typeof res.data, 'object')
-    const workbook = new Excel.Workbook()
-    await workbook.xlsx.load(res.data)
-    const worksheet = workbook.getWorksheet(1)
-    const json = worksheet?.getSheetValues()
-    // @ts-ignore
-    assert.equal(json.pop().pop(), 22.2)
+    const workbook = await readXlsx(new Uint8Array(res.data))
+    assert.equal(workbook.sheets[0].rows.at(-1)?.at(-1), 22.2)
 
     // parquet export
     res = await ax.get(`/api/v1/datasets/${dataset.id}/compat-ods/exports/parquet`, { responseType: 'arraybuffer' })

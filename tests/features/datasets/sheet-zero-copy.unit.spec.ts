@@ -47,17 +47,16 @@ const splitInTwo = (esResponse: any): Uint8Array[][] => {
 }
 
 // the workbook zip embeds timestamps: compare every sheet's cells instead of the bytes
-const readSheets = (XLSX: any, sheet: Buffer) => {
-  const wb = XLSX.read(sheet, { type: 'buffer' })
-  return wb.SheetNames.map((name: string) => [name, XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true })])
+const readSheets = async (sheet: Uint8Array) => {
+  const { readXlsx } = await import('hucre/xlsx')
+  const wb = await readXlsx(sheet)
+  return wb.sheets.map(s => [s.name, s.rows] as const)
 }
 
 test.describe('zero-copy sheet export row identity', () => {
   test('a response split in two raw chunks renders the same bytes as the single response', async () => {
     const results2sheet = (await import('../../../api/src/datasets/threads/results2sheet.js')).default as any
     const config = (await import('config')).default as any
-    const { createRequire } = await import('node:module')
-    const XLSX = createRequire(import.meta.url)('@e965/xlsx')
     const esResponse = { took: 2, timed_out: false, hits: { total: { value: 3, relation: 'eq' }, max_score: null, hits: makeHits(`${config.publicUrl}/api/v1/datasets/sheet-ds/attachments/doc.pdf`) } }
     const labels = Object.fromEntries(['data', 'metadata', 'schema', 'labels', 'query'].map(k => [k, 'sheet-' + k]))
     labels.truncatedValue = '{count} {columns}'
@@ -70,13 +69,13 @@ test.describe('zero-copy sheet export row identity', () => {
       labels,
       datasetsMetadata: {}
     }
-    const single = results2sheet({ ...params, rawBuffers: [asParts(Buffer.from(JSON.stringify(esResponse)))] })
-    const split = results2sheet({ ...params, rawBuffers: splitInTwo(esResponse) })
+    const single = await results2sheet({ ...params, rawBuffers: [asParts(Buffer.from(JSON.stringify(esResponse)))] })
+    const split = await results2sheet({ ...params, rawBuffers: splitInTwo(esResponse) })
     assert.equal(split.count, 3)
     assert.equal(split.count, single.count)
     assert.deepEqual(split.lastHitSort, single.lastHitSort)
-    assert.deepEqual(readSheets(XLSX, split.sheet), readSheets(XLSX, single.sheet))
-    assert.equal(readSheets(XLSX, split.sheet)[0][1].length, 4, 'header + 3 rows')
+    assert.deepEqual(await readSheets(split.sheet), await readSheets(single.sheet))
+    assert.equal((await readSheets(split.sheet))[0][1].length, 4, 'header + 3 rows')
   })
 
   test('in-worker prepared rows (raw hits + rewrite flag) equal main-thread rows (pre-rewritten hits)', async () => {
