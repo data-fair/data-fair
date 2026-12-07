@@ -68,21 +68,6 @@ export const portalsSecretOrOwnerAdmin: RequestHandler = (req, res, next) => {
   next()
 }
 
-// a move rewrites the settings of every department of the organization: org root admin only
-export const portalsSecretOrOrgAdmin: RequestHandler = (req, res, next) => {
-  if (secretKeyMatches(req.get('x-secret-key'), config.secretKeys.portals)) {
-    portalsSecretOrOwnerAdmin(req, res, next)
-    return
-  }
-  const { owner } = reqSettingsParams(req)
-  const sessionState = reqSessionAuthenticated(req)
-  if (!sessionState.user.adminMode && permissions.getOwnerRole({ type: owner.type, id: owner.id }, sessionState) !== 'admin') {
-    res.sendStatus(403)
-    return
-  }
-  next()
-}
-
 export const reqWriteContext = (req: Request): SettingsWriteContext => {
   const secretSession = portalsSecretSession.getOptional(req)
   // a call on the private url has no x-forwarded-host, the public host stands for it

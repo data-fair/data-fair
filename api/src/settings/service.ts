@@ -21,7 +21,7 @@ import { markStale } from '../misc/utils/text-search/mark-stale.ts'
 import { scoreInputs } from '#types/metadata-completeness.ts'
 import * as notifications from '../misc/utils/notifications.ts'
 import { getProjection } from '../projections/registry.ts'
-import { validateSettings, cleanSettings, fillSettings, cleanDatasetsMetadata, trimSettings, isMainSettings, isDepartmentSettings, rootSettingsFilter, matchAgentChatAudience, type SettingsParams } from './operations.ts'
+import { validateSettings, cleanSettings, fillSettings, cleanDatasetsMetadata, trimSettings, isMainSettings, isDepartmentSettings, rootSettingsFilter, matchAgentChatAudience, parseOwnerParams, type SettingsParams } from './operations.ts'
 import { stampHistorizeMany } from '../integrity/outbox.ts'
 
 const debugPublicationSites = debugLib('publication-sites')
@@ -406,16 +406,30 @@ export const upsertPublicationSite = async (ctx: SettingsWriteContext, body: any
 }
 
 // a site that changes owner inside its organization: unlike delete + post, the datasets and applications keep their publications
-export const moveOrgPublicationSite = async (ctx: SettingsWriteContext, body: any): Promise<{ created: boolean }> => {
+// orgWide (portals secret key or org root admin): also take a copy left in another department when the source has none, and remove every other copy
+export const changePublicationSiteOwner = async (ctx: SettingsWriteContext, siteType: string, siteId: string, newOwner: AccountKeys, orgWide: boolean) => {
   const { owner } = ctx
-  if (owner.type !== 'organization') throw httpError(400, 'a publication site can only be moved inside an organization')
-  debugPublicationSites('move site', { owner, type: body.type, id: body.id })
-  const result = await upsertPublicationSite(ctx, body)
-  await mongo.settings.updateMany(
-    { type: 'organization', id: owner.id, department: owner.department ? { $ne: owner.department } : { $exists: true } },
-    { $pull: { publicationSites: { type: body.type, id: body.id } } }
-  )
-  return result
+  if (owner.type !== 'organization' || newOwner.type !== 'organization' || newOwner.id !== owner.id) {
+    throw httpError(400, 'a publication site can only change owner inside its organization')
+  }
+  debugPublicationSites('change site owner', { owner, newOwner, siteType, siteId })
+  const siteFilter = { publicationSites: { $elemMatch: { type: siteType, id: siteId } } }
+  const holder = (await mongo.settings.findOne({ ...ctx.ownerFilter, ...siteFilter })) ??
+    (orgWide ? await mongo.settings.findOne({ type: 'organization', id: owner.id, ...siteFilter }) : null)
+  const site = holder?.publicationSites?.find(ps => ps.type === siteType && ps.id === siteId)
+  if (!site) throw httpError(404, 'publication site not found')
+  // only an org-root site can have contributor departments
+  if (newOwner.department && site.settings?.contributorDepartments) site.settings = { ...site.settings, contributorDepartments: [] }
+
+  const target = parseOwnerParams('organization', newOwner.department ? `${owner.id}:${newOwner.department}` : owner.id)
+  const result = await upsertPublicationSite({ ...ctx, ...target }, site)
+  const pull = { $pull: { publicationSites: { type: siteType, id: siteId } } }
+  if (orgWide) {
+    await mongo.settings.updateMany({ type: 'organization', id: owner.id, department: newOwner.department ? { $ne: newOwner.department } : { $exists: true } }, pull)
+  } else if ((owner.department ?? null) !== (newOwner.department ?? null)) {
+    await mongo.settings.updateOne(ctx.ownerFilter, pull)
+  }
+  return { site, ...result }
 }
 
 export const deletePublicationSite = async (ctx: SettingsWriteContext, siteType: string, siteId: string) => {
