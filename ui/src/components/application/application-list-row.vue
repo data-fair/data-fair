@@ -76,7 +76,7 @@
           v-if="columns.owner"
           style="min-width: 28px"
         >
-          <owner-avatar
+          <df-owner-avatar
             v-if="showOwner"
             :owner="application.owner"
             :omit-owner-name="!showAll"
@@ -117,7 +117,6 @@ fr:
 <script setup lang="ts">
 import type { Application } from '#api/types'
 import { mdiAlert, mdiImageOffOutline, mdiProgressWrench } from '@mdi/js'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 
 const { t, locale } = useI18n()
 const session = useSession()

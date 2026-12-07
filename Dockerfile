@@ -117,14 +117,17 @@ RUN mkdir -p /app/api/node_modules
 RUN mkdir -p /app/shared/node_modules
 
 ##########################
-FROM base AS parquet-writer-builder
+FROM base AS rust-builder
 RUN apk add --no-cache curl build-base gcc
 RUN curl https://sh.rustup.rs -sSf | sh -s -- --default-toolchain stable -y
 ENV PATH=/root/.cargo/bin:$PATH
 RUN npm i -g @napi-rs/cli@3.9.0
 ADD /parquet-writer parquet-writer
-WORKDIR /app/parquet-writer
-RUN npm run build
+RUN cd parquet-writer && npm run build
+ADD /xlsx-reader xlsx-reader
+RUN cd xlsx-reader && npm run build
+ADD /native-utils native-utils
+RUN cd native-utils && npm run build
 
 ##########################
 FROM nativedeps AS main
@@ -137,11 +140,19 @@ COPY --from=api-installer /app/api/doc /app/api/doc
 COPY --from=api-installer /app/api/config /app/api/config
 COPY --from=api-installer /app/shared/node_modules /app/shared/node_modules
 COPY --from=builder /app/ui/dist /app/ui/dist
-COPY --from=parquet-writer-builder /app/parquet-writer/package.json parquet-writer/
-COPY --from=parquet-writer-builder /app/parquet-writer/*.js parquet-writer/
-COPY --from=parquet-writer-builder /app/parquet-writer/*.d.ts parquet-writer/
-COPY --from=parquet-writer-builder /app/parquet-writer/*.mts parquet-writer/
-COPY --from=parquet-writer-builder /app/parquet-writer/*.node parquet-writer/
+COPY --from=rust-builder /app/parquet-writer/package.json parquet-writer/
+COPY --from=rust-builder /app/parquet-writer/*.js parquet-writer/
+COPY --from=rust-builder /app/parquet-writer/*.d.ts parquet-writer/
+COPY --from=rust-builder /app/parquet-writer/*.mts parquet-writer/
+COPY --from=rust-builder /app/parquet-writer/*.node parquet-writer/
+COPY --from=rust-builder /app/xlsx-reader/package.json xlsx-reader/
+COPY --from=rust-builder /app/xlsx-reader/*.js xlsx-reader/
+COPY --from=rust-builder /app/xlsx-reader/*.d.ts xlsx-reader/
+COPY --from=rust-builder /app/xlsx-reader/*.node xlsx-reader/
+COPY --from=rust-builder /app/native-utils/package.json native-utils/
+COPY --from=rust-builder /app/native-utils/*.js native-utils/
+COPY --from=rust-builder /app/native-utils/*.d.ts native-utils/
+COPY --from=rust-builder /app/native-utils/*.node native-utils/
 ADD /api api
 ADD /shared shared
 

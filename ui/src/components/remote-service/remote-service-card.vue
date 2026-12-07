@@ -22,7 +22,7 @@
           :key="owner.type + owner.id"
           class="d-flex align-center ga-2 mt-1"
         >
-          <owner-avatar
+          <df-owner-avatar
             :owner="owner"
             :size="18"
             :show-tooltip="false"
@@ -44,8 +44,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { RemoteService } from '#api/types'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
+import type { RemoteService } from '#api/types'
 
 defineProps<{ remoteService: RemoteService }>()
 const { t } = useI18n()

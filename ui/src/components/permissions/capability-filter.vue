@@ -8,7 +8,6 @@
     rounded="md"
     multiple
     clearable
-    hide-details
   />
 </template>
 

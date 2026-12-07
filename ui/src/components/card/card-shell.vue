@@ -22,7 +22,7 @@
         class="d-inline-flex flex-shrink-0"
         style="margin: -3px -3px 0 0"
       >
-        <owner-avatar
+        <df-owner-avatar
           :owner="owner"
           :omit-owner-name="omitOwnerName"
         />
@@ -60,7 +60,6 @@
 </template>
 
 <script setup lang="ts">
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 
 defineProps<{
   title: string

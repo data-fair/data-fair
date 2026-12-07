@@ -905,6 +905,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Permission } from '#api/types'
 import type { ViewMode } from '~/composables/use-view-mode'
 import informationsSvg from '~/assets/svg/data-process-two-color.svg?raw'
 import buildingSvg from '~/assets/svg/team-building-two-color.svg?raw'
@@ -914,7 +915,6 @@ import shareSvg from '~/assets/svg/share-two-color.svg?raw'
 import activitySvg from '~/assets/svg/progress-two-color.svg?raw'
 import securitySvg from '~/assets/svg/security-two-color.svg?raw'
 import dataMaintenanceSvg from '~/assets/svg/data-maintenance-two-color.svg?raw'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import DatasetRestConfig from '~/components/dataset/rest/dataset-rest-config.vue'
 import { mdiAccountSwitch, mdiAlertCircle, mdiAllInclusive, mdiAttachment, mdiBell, mdiCalendarText, mdiCancel, mdiChartBar, mdiClipboardTextClock, mdiCodeJson, mdiCodeTags, mdiContentCopy, mdiDatabaseSearch, mdiDelete, mdiDeleteSweep, mdiEarth, mdiFingerprint, mdiHistory, mdiImage, mdiImageMultiple, mdiInformation, mdiKey, mdiLock, mdiMap, mdiPictureInPictureBottomRightOutline, mdiPlus, mdiPresentation, mdiPuzzle, mdiRefresh, mdiSecurity, mdiShapeOutline, mdiShieldKey, mdiStarFourPoints, mdiTable, mdiTableCog, mdiTableColumnPlusAfter, mdiTransitConnection, mdiWebhook } from '@mdi/js'
@@ -982,7 +982,7 @@ const ownerTopicsFetch = useFetch<any[]>(() => {
   return o && fieldGroup(datasetsMetadata.value, 'topics') !== 'informations' ? `${$apiPath}/settings/${o.type}/${o.id}/topics` : null
 })
 
-const onSavePermissions = async (newPermissions: import('#api/types').Permission[]) => {
+const onSavePermissions = async (newPermissions: Permission[]) => {
   await savePermissions(newPermissions)
   sendUiNotif({ type: 'success', msg: t('permissionsUpdated') })
 }

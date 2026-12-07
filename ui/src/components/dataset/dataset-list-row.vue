@@ -75,7 +75,7 @@
           v-if="columns.owner"
           style="min-width: 28px"
         >
-          <owner-avatar
+          <df-owner-avatar
             v-if="showOwner"
             :owner="dataset.owner"
             :omit-owner-name="!showAll"
@@ -128,7 +128,6 @@ fr:
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
 import truncateMiddle from 'truncate-middle'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 import {
   mdiAlert,
   mdiAllInclusive,

@@ -79,7 +79,7 @@ const setNextLink = (res: any, ctx: NextContext, count: number, lastHit: any): s
 
 export interface StreamJsonContext extends NextContext {
   esSearchDurationMs: number
-  // Source came from searchStream (its hits still hold the raw stored `_attachment_url`) → prepareResultItem
+  // Source came from chunkedSearchSource (its hits still hold the raw stored `_attachment_url`) → prepareResultItem
   // must rewrite it. False when the source is search()'s esResponse (already rewritten). See commons.ts.
   rewriteAttachmentUrl?: boolean
   // Approximate-count mode (see es/approx-count.ts): when the capped ranked search overflows
@@ -248,7 +248,7 @@ export async function streamGeojson (req: any, res: any, source: LinesSource, ct
   let sep = ''
   const { count, lastHit } = await consumeHits(source, hit => {
     const feature = hit2feature(hit, flatten)
-    // like json/csv: a searchStream source holds the raw stored _attachment_url → rewrite here (buffered
+    // like json/csv: a chunkedSearchSource source holds the raw stored _attachment_url → rewrite here (buffered
     // esResponse from search() already rewrote it, so ctx.rewriteAttachmentUrl is false there).
     if (ctx.rewriteAttachmentUrl && feature.properties._attachment_url) {
       feature.properties._attachment_url = rewriteAttachmentUrl(feature.properties._attachment_url, dataset, publicBaseUrl)

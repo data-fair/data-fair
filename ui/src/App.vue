@@ -5,14 +5,13 @@
         <RouterView />
       </template>
     </component>
-    <ui-notif />
+    <df-ui-notif />
   </v-app>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import uiNotif from '@data-fair/lib-vuetify/ui-notif.vue'
 import DefaultLayout from './layouts/default.vue'
 import EmbedLayout from './layouts/embed.vue'
 import { useFrameServer } from '@data-fair/lib-vue-agents'

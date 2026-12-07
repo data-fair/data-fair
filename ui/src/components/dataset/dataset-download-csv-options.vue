@@ -8,7 +8,6 @@
       style="width: 120px"
       class="mt-1"
       variant="plain"
-      hide-details
       template
     />
     <template #append>

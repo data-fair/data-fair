@@ -17,18 +17,16 @@
       </template>
     </i18n-t>
   </p>
-  <v-defaults-provider
+  <v-form
     v-else
-    :defaults="{ global: { hideDetails: 'auto' } }"
+    v-model="valid"
   >
-    <v-form v-model="valid">
-      <vjsf
-        v-model="editPublicationSites"
-        :schema="schema"
-        :options="vjsfOptions"
-      />
-    </v-form>
-  </v-defaults-provider>
+    <vjsf
+      v-model="editPublicationSites"
+      :schema="schema"
+      :options="vjsfOptions"
+    />
+  </v-form>
 </template>
 
 <i18n lang="yaml">
@@ -43,8 +41,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Settings } from '#api/types'
 import publicationSitesContract from '~/../../api/contract/publication-sites'
-import { type Settings } from '#api/types'
 import Vjsf, { type Options as VjsfOptions } from '@koumoul/vjsf'
 import { localizedMetadata } from '~/utils/settings-metadata-form'
 

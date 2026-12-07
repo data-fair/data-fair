@@ -1,6 +1,6 @@
 name: Quality checks
 
-# The full gate. One build job (types, UI, parquet-writer) shared as an artifact; static checks
+# The full gate. One build job (types, UI, the rust modules) shared as an artifact; static checks
 # and unit tests in one job; api tests and two e2e shards in three parallel jobs. Each test job is
 # a fresh runner with its own services, so the suite's single-worker constraint (tests share one
 # dev env state) holds inside each one. Split by project first: --shard over the whole suite
@@ -40,14 +40,23 @@ jobs:
     - name: Install dependencies
       run: npm ci
 
-    # a cold release build of the rust module is the most expensive build step (~1.5 min);
-    # the cache only rebuilds it when the rust sources change
+    # a cold release build of the rust modules is the most expensive build step (~1.5 min each);
+    # the cache only rebuilds them when the rust sources change
     - uses: Swatinem/rust-cache@v2
       with:
-        workspaces: parquet-writer
+        workspaces: |
+          parquet-writer
+          xlsx-reader
+          native-utils
 
     - name: Build parquet-writer
       run: npm -w parquet-writer run build
+
+    - name: Build xlsx-reader
+      run: npm -w xlsx-reader run build
+
+    - name: Build native-utils
+      run: npm -w native-utils run build
 
     # the generated .type modules are imported by the API, the tests and the UI build
     - name: Build types
@@ -70,6 +79,8 @@ jobs:
           ui/dist/
           ui/dts/
           parquet-writer/*.node
+          xlsx-reader/*.node
+          native-utils/*.node
 
   static:
     needs: build
