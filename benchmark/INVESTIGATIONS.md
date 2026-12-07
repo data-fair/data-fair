@@ -1311,9 +1311,24 @@ arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS 
   over 7 pages), which works on the generated XML and never sees the hits. The parse of the chunks is
   not it: 16 chunks parse faster than one response (257 against 321 ms,
   `raw-chunks-parse.bench.ts`).
-- V8 GC threads, +0.7 s per page, and the latency alternating between the base's and +1.8 s: the
-  likely reading (not proven) is that the heap built from 15 parses moves the worker's major GC into
-  the sheet's compression, where concurrent marking slows the deflate loop.
+- GC, traced (2026-12-07, `--trace-gc` with per-thread CPU sampled every 0.5 s, the branch with 16 MiB
+  chunks against the branch with one chunk, warm pages):
+  - **The main thread runs one full GC per chunk**: 15–16 Mark-Compacts per page ("GC in old space
+    requested", started by the external memory of each chunk's buffer) against 4–5 for one chunk.
+    Their pauses are short (61–68 ms per page against 16–21 ms) but each marks the whole main heap on
+    the GC helper threads: +0.9 s of CPU per page (2.2–2.4 s against 1.35–1.56 s). All of it happens
+    while the chunks are read, before the worker starts. It grows with the number of chunks and with
+    the size of the main heap.
+  - **The worker's GC is unchanged**: 9 Mark-Compacts and 270–408 ms of pauses per page, against 6
+    and 262–289 ms, the same on its fast and slow pages.
+  - **The latency gap is not GC**: on the slow pages the worker thread runs alone at one full core,
+    with the main thread and the GC helper threads idle, for 7.2 s instead of 5.5 s (worker CPU 7.4–7.6 s
+    against 5.6–5.8 s on the fast pages and 5.3–5.4 s with one chunk). The same deflate code is simply
+    slower on one page in two. Run in isolation (`sheet-chunks.bench.ts`: the production worker in a
+    real Piscina thread, the same page transferred as 1 response or as 15 chunks, no ES nor HTTP), the
+    two inputs cost the same (5.0–5.4 s per page, same `XLSX.write` time, same GC pauses), and both
+    modes show occasional slow pages. Cause of the alternation in the server: not established (JIT
+    deoptimizations of the deflate loop are the next thing to trace).
 - In the 2026-12-03 runs the base's median was its warm state and the branch's was not: on average
   over warm pages, +0.7 s of latency (+7 %) and +1.7 s of CPU (+25 %).
 
