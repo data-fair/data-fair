@@ -99,8 +99,6 @@ fr:
 <script lang="ts" setup>
 import type { createBreadcrumbs, BreadcrumbItem } from '~/composables/layout/use-breadcrumbs'
 import DfNotificationQueue from '@data-fair/lib-vuetify-events/DfNotificationQueue.vue'
-import DfPersonalMenu from '@data-fair/lib-vuetify/personal-menu.vue'
-import DfThemeSwitcher from '@data-fair/lib-vuetify/theme-switcher.vue'
 import DfAgentChatToggle from '@data-fair/lib-vuetify-agents/DfAgentChatToggle.vue'
 import { useDisplay } from 'vuetify'
 import { useRoute } from 'vue-router'

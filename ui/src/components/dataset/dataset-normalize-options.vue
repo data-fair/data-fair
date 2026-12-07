@@ -8,7 +8,7 @@
       placeholder="1"
       type="number"
       max-width="500"
-      class="mb-2"
+      class="mb-4"
       clearable
       @update:model-value="update('spreadsheetWorksheetIndex', $event)"
     />
@@ -20,7 +20,7 @@
       placeholder="1"
       type="number"
       max-width="500"
-      class="mb-2"
+      class="mb-4"
       clearable
       @update:model-value="update('spreadsheetHeaderLine', $event)"
     />

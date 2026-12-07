@@ -76,7 +76,7 @@
           v-if="showTopics && dataset.topics?.length"
           :topics="dataset.topics"
         />
-        <owner-avatar
+        <df-owner-avatar
           v-if="showOwner && dataset.owner"
           :owner="dataset.owner"
           :omit-owner-name="!showAll"
@@ -116,7 +116,6 @@ import {
   mdiProgressWrench,
   mdiShieldAlert
 } from '@mdi/js'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 import { foreignReferences, type ReferencingResource } from '~/utils/fragments'
 
 const { t, locale } = useI18n()

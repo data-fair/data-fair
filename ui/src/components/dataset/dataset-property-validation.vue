@@ -46,7 +46,6 @@
             :label="t('required')"
             :disabled="!editable"
             density="comfortable"
-            hide-details
           />
 
           <v-checkbox
@@ -55,7 +54,6 @@
             :label="t('restricted')"
             :disabled="!editable"
             density="comfortable"
-            hide-details
           />
 
           <v-text-field
@@ -67,7 +65,6 @@
             variant="outlined"
             density="compact"
             class="mt-2"
-            hide-details
             clearable
             @update:model-value="setNumberProp('minimum', $event)"
           />
@@ -81,7 +78,6 @@
             variant="outlined"
             density="compact"
             class="mt-2"
-            hide-details
             clearable
             @update:model-value="setNumberProp('maximum', $event)"
           />
@@ -96,7 +92,6 @@
             variant="outlined"
             density="compact"
             class="mt-2"
-            hide-details
             clearable
             @update:model-value="setNumberProp('minLength', $event)"
           />
@@ -111,7 +106,6 @@
             variant="outlined"
             density="compact"
             class="mt-2"
-            hide-details
             clearable
             @update:model-value="setNumberProp('maxLength', $event)"
           />
@@ -130,7 +124,6 @@
               :rules="[checkRegexp]"
               variant="outlined"
               density="compact"
-              hide-details="auto"
               clearable
               @click:clear="delete property.pattern"
             />
@@ -198,7 +191,6 @@
             class="mt-2"
             return-object
             clearable
-            hide-details
             @update:model-value="setMasterData"
           />
         </v-form>

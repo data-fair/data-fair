@@ -16,7 +16,6 @@
       :model-value="application.preferLargeDisplay"
       :label="t('preferLargeDisplay')"
       density="compact"
-      hide-details
       @update:model-value="(val: boolean | null) => patch({ preferLargeDisplay: !!val })"
     />
 
@@ -76,7 +75,6 @@
                 density="compact"
                 class="mt-0 ml-6"
                 color="primary"
-                hide-details
                 @update:model-value="(val: boolean | null) => togglePublish(site, !!val)"
               />
               <v-switch
@@ -86,7 +84,6 @@
                 :label="t('publicationRequested')"
                 density="compact"
                 class="mt-0 ml-6"
-                hide-details
                 @update:model-value="(val: boolean | null) => toggleRequested(site, !!val)"
               />
             </v-list-item-subtitle>

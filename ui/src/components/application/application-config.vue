@@ -33,87 +33,85 @@
         md="5"
         lg="4"
       >
-        <v-defaults-provider :defaults="{ global: { hideDetails: 'auto' } }">
-          <v-form
-            v-if="draftSchema"
-            v-model="formValid"
+        <v-form
+          v-if="draftSchema"
+          v-model="formValid"
+        >
+          <template v-if="configDraftFetch.error.value">
+            <v-alert
+              :text="configDraftFetch.error.value"
+              type="error"
+              class="ma-2"
+              variant="outlined"
+            />
+          </template>
+          <v-sheet
+            v-else-if="editConfig"
+            :max-height="windowHeight - 110"
+            class="pa-4"
+            color="rgb(0,0,0,0)"
+            style="overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;"
           >
-            <template v-if="configDraftFetch.error.value">
-              <v-alert
-                :text="configDraftFetch.error.value"
-                type="error"
-                class="ma-2"
-                variant="outlined"
-              />
-            </template>
-            <v-sheet
-              v-else-if="editConfig"
-              :max-height="windowHeight - 110"
-              class="pa-4"
-              color="rgb(0,0,0,0)"
-              style="overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;"
+            <v-select
+              v-if="availableVersions"
+              :model-value="editUrl"
+              :disabled="!canWriteConfig"
+              :loading="!availableVersions"
+              :label="t('changeVersion')"
+              :items="availableVersions"
+              :item-title="(baseApp => `${baseApp.title} (${baseApp.version})`)"
+              item-value="url"
+              class="mb-2"
+              @update:model-value="changeVersion"
+            />
+
+            <v-checkbox
+              v-if="application.owner?.department"
+              v-model="showFullOrg"
+              :label="`Voir les sources de données de l'organisation ${application.owner.name} entière`"
+            />
+            <div
+              v-if="canWriteConfig"
+              class="d-flex justify-end mb-1"
             >
-              <v-select
-                v-if="availableVersions"
-                :model-value="editUrl"
-                :disabled="!canWriteConfig"
-                :loading="!availableVersions"
-                :label="t('changeVersion')"
-                :items="availableVersions"
-                :item-title="(baseApp => `${baseApp.title} (${baseApp.version})`)"
-                item-value="url"
-                class="mb-2"
-                @update:model-value="changeVersion"
+              <df-agent-chat-action
+                :visible-prompt="t('configurePrompt')"
+                :hidden-context="configureContext"
+                :title="t('configurePrompt')"
+                action-id="configure-application"
               />
-
-              <v-checkbox
-                v-if="application.owner?.department"
-                v-model="showFullOrg"
-                :label="`Voir les sources de données de l'organisation ${application.owner.name} entière`"
-              />
-              <div
-                v-if="canWriteConfig"
-                class="d-flex justify-end mb-1"
-              >
-                <df-agent-chat-action
-                  :visible-prompt="t('configurePrompt')"
-                  :hidden-context="configureContext"
-                  :title="t('configurePrompt')"
-                  action-id="configure-application"
-                />
-              </div>
-              <vjsf
-                v-if="vjsfOptions"
-                v-model="editConfig"
-                :schema="draftSchema"
-                :options="vjsfOptions"
-                :data-title="t('appConfig')"
-                prefix-name="appConfig_"
-                @update:model-value="saveDraft()"
-              />
-            </v-sheet>
-
-            <div class="d-flex justify-center mt-3 ga-2">
-              <confirm-menu
-                :label="t('cancel')"
-                :title="t('removeDraft')"
-                :text="t('removeDraftWarning')"
-                :btn-props="{ color: 'warning', variant: 'flat', disabled: !hasDraft }"
-                alert="warning"
-                yes-color="warning"
-                @confirm="cancelDraft.execute()"
-              />
-              <v-btn
-                v-if="editConfig"
-                :disabled="hasModification || !hasDraft || !!application?.errorMessageDraft"
-                color="accent"
-                @click="validateDraft.execute()"
-              >
-                {{ t('validate') }}
-              </v-btn>
             </div>
-          </v-form>
-        </v-defaults-provider>
+            <vjsf
+              v-if="vjsfOptions"
+              v-model="editConfig"
+              :schema="draftSchema"
+              :options="vjsfOptions"
+              :data-title="t('appConfig')"
+              prefix-name="appConfig_"
+              @update:model-value="saveDraft()"
+            />
+          </v-sheet>
+
+          <div class="d-flex justify-center mt-3 ga-2">
+            <confirm-menu
+              :label="t('cancel')"
+              :title="t('removeDraft')"
+              :text="t('removeDraftWarning')"
+              :btn-props="{ color: 'warning', variant: 'flat', disabled: !hasDraft }"
+              alert="warning"
+              yes-color="warning"
+              @confirm="cancelDraft.execute()"
+            />
+            <v-btn
+              v-if="editConfig"
+              :disabled="hasModification || !hasDraft || !!application?.errorMessageDraft"
+              color="accent"
+              @click="validateDraft.execute()"
+            >
+              {{ t('validate') }}
+            </v-btn>
+          </div>
+        </v-form>
       </v-col>
     </v-row>
   </v-container>
@@ -139,16 +137,16 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Options as VjsfOptions } from '@koumoul/vjsf'
+import type { AppConfig } from '#api/types'
 import { useWindowSize } from '@vueuse/core'
 import { useTheme } from 'vuetify'
 import '@data-fair/frame/lib/d-frame.js'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import { useAgentState } from '@data-fair/lib-vue-agents'
-import type { Options as VjsfOptions } from '@koumoul/vjsf'
 import Vjsf from '@koumoul/vjsf/webmcp'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
 import { clone } from '@json-layout/core'
-import type { AppConfig } from '#api/types'
 import { setProperty } from 'dot-prop'
 import equal from 'fast-deep-equal'
 import Debug from 'debug'

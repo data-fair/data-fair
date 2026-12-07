@@ -26,14 +26,12 @@
     </template>
 
     <v-card :title="index === -1 ? t('addAttachment') : t('editAttachment')">
-      <v-card-text>
+      <v-card-text class="d-flex flex-column ga-4">
         <v-text-field
           v-model="editTitle"
           :label="t('title')"
           variant="outlined"
           density="compact"
-          class="mb-2"
-          hide-details
         />
 
         <markdown-editor
@@ -49,8 +47,6 @@
           v-model="editIncludeInCatalog"
           :label="t('includeInCatalog')"
           density="compact"
-          class="mb-2"
-          hide-details
         />
 
         <v-select
@@ -60,8 +56,6 @@
           :label="t('type')"
           variant="outlined"
           density="compact"
-          class="mb-4"
-          hide-details
         />
 
         <template v-if="type === 'application' || editType === 'file'">
@@ -72,8 +66,6 @@
             :persistent-placeholder="!!editName"
             variant="outlined"
             density="compact"
-            class="mb-4"
-            hide-details
             @update:model-value="setFileInfo"
           />
           <v-alert
@@ -81,14 +73,12 @@
             type="warning"
             variant="outlined"
             density="compact"
-            class="mb-4"
           >
             {{ t('attachmentNameWarning', { name: editName }) }}
           </v-alert>
           <v-progress-linear
             v-if="uploadProgress > 0"
             :model-value="uploadProgress"
-            class="mb-4"
           />
         </template>
 
@@ -98,8 +88,6 @@
           :label="t('url')"
           variant="outlined"
           density="compact"
-          class="mb-4"
-          hide-details
         />
 
         <template v-if="type === 'dataset' && editType === 'remoteFile'">
@@ -111,8 +99,6 @@
               :label="t('fileName')"
               variant="outlined"
               density="compact"
-              class="mb-4"
-              hide-details
             />
           </help-tooltip>
           <help-tooltip
@@ -123,7 +109,6 @@
               :label="t('targetUrl')"
               variant="outlined"
               density="compact"
-              hide-details
             />
           </help-tooltip>
         </template>

@@ -304,12 +304,12 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { ListedDataset } from '../dataset/select/utils'
+import type { DatasetStore } from '~/composables/dataset/dataset-store'
+import type DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
 import truncateMiddle from 'truncate-middle'
-import { type ListedDataset } from '../dataset/select/utils'
-import { type DatasetStore } from '~/composables/dataset/dataset-store'
 import { useFileUpload } from '~/composables/dataset/file-upload'
 import { appendDatasetFileParams, newDatasetFileParams } from '~/utils/dataset-params'
-import DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
 import Debug from 'debug'
 import { mdiCancel, mdiCheckAll, mdiCog, mdiDatabase, mdiPaperclip, mdiTable } from '@mdi/js'
 import { useWindowSize } from '@vueuse/core'

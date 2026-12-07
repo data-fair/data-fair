@@ -4,26 +4,22 @@
       v-model="params.history"
       :label="t('history')"
       density="comfortable"
-      hide-details
     />
     <v-checkbox
       v-model="params.lineOwnership"
       :label="t('lineOwnership')"
       density="comfortable"
-      hide-details
     />
     <v-checkbox
       v-model="params.attachments"
       :label="t('attachments')"
       density="comfortable"
-      hide-details
     />
     <v-checkbox
       v-if="params.attachments"
       v-model="params.attachmentsAsImage"
       :label="t('attachmentsAsImage')"
       density="comfortable"
-      hide-details
     />
   </div>
 </template>

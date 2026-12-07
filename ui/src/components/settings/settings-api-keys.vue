@@ -29,7 +29,6 @@
             :rules="[v => !!v?.trim() || t('required')]"
             :label="t('title')"
             density="comfortable"
-            hide-details="auto"
             required
           />
           <v-checkbox
@@ -39,7 +38,6 @@
             color="admin"
             class="text-admin"
             density="comfortable"
-            hide-details
           />
           <v-checkbox
             v-if="session.state.user.adminMode && newApiKey.adminMode"
@@ -48,7 +46,6 @@
             color="admin"
             class="text-admin"
             density="comfortable"
-            hide-details
           />
           <df-tutorial-alert
             id="api-key-scope"
@@ -65,13 +62,14 @@
             :item-value="v => v"
             :item-props="v => (v.startsWith('datasets-') && newApiKey.scopes.includes('datasets')) ? {disabled: true} : {}"
             density="comfortable"
+            class="mb-4"
             multiple
           />
 
           <v-date-input
             v-model="expireDate"
             :label="t('expireAt')"
-            :rules="[v => !!v || '']"
+            :rules="[v => !!v || t('required')]"
             :min="new Date()"
             :max="new Date(maxDate)"
             density="comfortable"

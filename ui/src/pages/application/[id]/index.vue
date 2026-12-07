@@ -668,8 +668,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Permission } from '#api/types'
 import type { ViewMode } from '~/composables/use-view-mode'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import ConfirmMenu from '~/components/confirm-menu.vue'
 import { useAgentLeaveGuard } from '~/composables/use-agent-leave-guard'
 import { useTheme } from 'vuetify'
@@ -709,7 +709,7 @@ const childrenAppsViewMode = ref<ViewMode>('grid')
 
 const { sendUiNotif } = useUiNotif()
 
-const onSavePermissions = async (newPermissions: import('#api/types').Permission[]) => {
+const onSavePermissions = async (newPermissions: Permission[]) => {
   await savePermissions(newPermissions)
   sendUiNotif({ type: 'success', msg: t('permissionsUpdated') })
 }
