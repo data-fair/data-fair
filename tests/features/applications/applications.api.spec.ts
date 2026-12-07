@@ -16,6 +16,8 @@ const captureUrl = `http://localhost:${process.env.NGINX_PORT}/capture`
 // specs only look at the ones of the dev config (monapp1, monapp2, monapp3)
 const ownBaseAppUrls = ['monapp1', 'monapp2', 'monapp3'].map(mockAppUrl)
 const ours = (results: any[]) => results.filter((a: any) => ownBaseAppUrls.includes(a.url))
+// the refusal of a base application named by an id the owner may not use, not another 400
+const unknownBaseApp = (err: any) => err.status === 400 && /unknown base application/.test(JSON.stringify(err.data))
 
 const sendAttachment = async (ax: any, appId: string, attachmentName: string) => {
   const attachmentForm = new FormData()
@@ -92,10 +94,13 @@ test.describe('Applications', () => {
     assert.equal(res.data.url, mockAppUrl('monapp1'))
     assert.equal(res.data.baseApp.id, mockAppId('monapp1'))
 
-    await assert.rejects(ax.post('/api/v1/applications', { title: 'unknown', baseApp: { id: 'unknown-base-app' } }), { status: 400 })
+    await assert.rejects(ax.post('/api/v1/applications', { title: 'unknown', baseApp: { id: 'unknown-base-app' } }), unknownBaseApp)
     await assert.rejects(ax.post('/api/v1/applications', { title: 'none' }), { status: 400 })
+    // for an owner the caller cannot create for, the permission answers before the base application: no probing
+    const otherOwner = { type: 'organization', id: 'test_datafair_org2', name: 'Test Org 2' }
+    await assert.rejects(ax.post('/api/v1/applications', { title: 'probe', owner: otherOwner, baseApp: { id: 'unknown-base-app' } }), { status: 403 })
     // monapp2 is private: refused until the account is given access to it
-    await assert.rejects(ax.post('/api/v1/applications', { title: 'private', baseApp: { id: mockAppId('monapp2') } }), { status: 400 })
+    await assert.rejects(ax.post('/api/v1/applications', { title: 'private', baseApp: { id: mockAppId('monapp2') } }), unknownBaseApp)
     await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp2')}`, { privateAccess: [{ type: 'user', id: 'test_datafair_user1' }] })
     const priv = await ax.post('/api/v1/applications', { title: 'private', baseApp: { id: mockAppId('monapp2') } })
     assert.equal(priv.data.url, mockAppUrl('monapp2'))
@@ -104,6 +109,43 @@ test.describe('Applications', () => {
     const put = await ax.put('/api/v1/applications/test_datafair_by_base_app_id', { title: 'put by id', baseApp: { id: mockAppId('monapp1') } })
     assert.equal(put.status, 201)
     assert.equal(put.data.url, mockAppUrl('monapp1'))
+  })
+
+  test('A base application by id is checked for the application\'s owner: organization, department, deprecated', async () => {
+    const org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
+    const dep = await axiosAuth('test_datafair_user6@test.com', 'test_datafair_org1')
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp2')}`, { privateAccess: [{ type: 'organization', id: 'test_datafair_org1' }] })
+    const byOrg = await org.post('/api/v1/applications', { title: 'org', baseApp: { id: mockAppId('monapp2') } })
+    assert.equal(byOrg.data.owner.type, 'organization')
+    assert.equal(byOrg.data.url, mockAppUrl('monapp2'))
+    const byDep = await dep.post('/api/v1/applications', { title: 'dep', baseApp: { id: mockAppId('monapp2') } })
+    assert.equal(byDep.data.owner.department, 'dep1')
+    assert.equal(byDep.data.url, mockAppUrl('monapp2'))
+    // the user's own account is not in the private access
+    await assert.rejects(testUser1.post('/api/v1/applications', { title: 'user', baseApp: { id: mockAppId('monapp2') } }), unknownBaseApp)
+
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp3')}`, { deprecated: true })
+    try {
+      await assert.rejects(testUser1.post('/api/v1/applications', { title: 'deprecated', baseApp: { id: mockAppId('monapp3') } }), unknownBaseApp)
+    } finally {
+      await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp3')}`, { deprecated: false })
+    }
+  })
+
+  test('A PUT update switching base application by id checks the existing owner and keeps url and baseApp together', async () => {
+    const org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
+    const { data: app } = await org.post('/api/v1/applications', { title: 'org app', url: mockAppUrl('monapp1') })
+    // reserved to the user's own account, not to the application's owner: the owner of the body does not count
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp2')}`, { privateAccess: [{ type: 'user', id: 'test_datafair_user1' }] })
+    await assert.rejects(org.put(`/api/v1/applications/${app.id}`, { title: 'org app', baseApp: { id: mockAppId('monapp2') }, owner: { type: 'user', id: 'test_datafair_user1', name: 'Test User1' } }), unknownBaseApp)
+
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp2')}`, { privateAccess: [{ type: 'organization', id: 'test_datafair_org1' }] })
+    const put = await org.put(`/api/v1/applications/${app.id}`, { title: 'org app', baseApp: { id: mockAppId('monapp2') } })
+    assert.equal(put.status, 200)
+    const read = (await org.get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.url, mockAppUrl('monapp2'))
+    assert.equal(read.baseApp.id, mockAppId('monapp2'))
+    assert.equal(read.baseApp.url, mockAppUrl('monapp2'))
   })
 
   test('Get base apps completed with contextual dataset', async () => {

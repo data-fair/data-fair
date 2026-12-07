@@ -82,8 +82,12 @@ router.get('', cacheHeaders.listBased, async (req, res) => {
 router.post('', async (req, res) => {
   const sessionState = reqSession(req)
   const { body } = (await import('#doc/applications/post-req/index.js')).returnValid(req)
-  const application = await service.initNewApplication(body, usersUtils.owner(req) as AccountKeys, reqUserAuthenticated(req))
-  if (!permissions.canDoForOwner(application.owner, 'applications', 'post', sessionState)) return res.status(403).type('text/plain').send()
+  const owner = usersUtils.owner(req) as AccountKeys
+  const user = reqUserAuthenticated(req)
+  // the permission first: the base application's access is checked for this owner, and must not be probed for another's
+  if (!permissions.canDoForOwner(owner, 'applications', 'post', sessionState)) return res.status(403).type('text/plain').send()
+  await service.resolveBodyUrl(body, owner)
+  const application = await service.initNewApplication(body, owner, user)
   await assertCreateBodyPermissions(application.owner, body, reqSessionAuthenticated(req))
   if ((await limits.remainingApplications(application.owner)) === 0) throw httpError(429, req.__('errors.exceedLimitNbApplications'))
 

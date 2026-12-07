@@ -186,9 +186,12 @@ export const resolveBaseAppUrl = async (baseAppId: unknown, owner: AccountKeys) 
   return baseApp.url
 }
 
-export const initNewApplication = async (body: any, owner: AccountKeys, user: { id: string }, id?: string) => {
-  // written on the body itself: a PUT that turns out to update an existing application reads it next
+/** The url a write body names its base application by: its url, else baseApp.id checked for the application's owner. */
+export const resolveBodyUrl = async (body: any, owner: AccountKeys) => {
   if (!body.url) body.url = await resolveBaseAppUrl(body.baseApp?.id, owner)
+}
+
+export const initNewApplication = async (body: any, owner: AccountKeys, user: { id: string }, id?: string) => {
   const application = { ...body }
   // the bin marker is set by DELETE only (the body schema already refuses it, defense in depth)
   delete application.shelved
@@ -291,6 +294,8 @@ export const tryInsertApplication = async (ctx: ApplicationWriteContext, newAppl
 export const replaceApplication = async (ctx: ApplicationWriteContext, existingApplication: Application, newApplication: any, isNew: boolean) => {
   // the bin marker is set by DELETE only, never by a body (a shelved application 404s before here)
   delete newApplication.shelved
+  // a base application named by its id is one the application's owner may use (not the caller's account)
+  await resolveBodyUrl(newApplication, existingApplication.owner)
   // preserve all readonly properties, the rest is overwritten
   for (const key of Object.keys(existingApplication)) {
     if (!(patchKeys as string[]).includes(key)) {
@@ -305,6 +310,9 @@ export const replaceApplication = async (ctx: ApplicationWriteContext, existingA
   // upstream by the shared fragmentWriteGuard mounted on the route (fragments/middlewares.ts),
   // which also refuses the publication keys on a fragment
   if (existingApplication.partOf) newApplication.partOf = existingApplication.partOf
+
+  // baseApp is preserved above (not a patch key) while url may change: derive it from url again, as PATCH does
+  await curateApplication(newApplication)
 
   assignIndexFields(newApplication, indexPatch(applicationsTextSearch, newApplication))
 
