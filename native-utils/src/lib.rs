@@ -5,6 +5,7 @@
 
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 mod hits;
 
@@ -12,6 +13,8 @@ mod hits;
 #[napi]
 pub struct HitScanner {
   inner: hits::Scanner,
+  // set by a panic: the scan state may be inconsistent, every later call fails
+  broken: bool,
 }
 
 #[napi]
@@ -21,6 +24,7 @@ impl HitScanner {
   pub fn new() -> Self {
     HitScanner {
       inner: hits::Scanner::default(),
+      broken: false,
     }
   }
 
@@ -43,6 +47,18 @@ impl HitScanner {
         "hit scanner: from is past the end of the part",
       ));
     }
-    Ok(self.inner.scan(part, from, out) as u32)
+    if self.broken {
+      return Err(Error::from_reason("hit scanner: unusable after a panic"));
+    }
+    // a panic must surface as a JS exception (failing one request): unwinding across the FFI boundary
+    // would abort the Node process
+    let inner = &mut self.inner;
+    match catch_unwind(AssertUnwindSafe(|| inner.scan(part, from, out))) {
+      Ok(n) => Ok(n as u32),
+      Err(_) => {
+        self.broken = true;
+        Err(Error::from_reason("hit scanner: panicked"))
+      }
+    }
   }
 }
