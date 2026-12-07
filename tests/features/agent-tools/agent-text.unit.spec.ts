@@ -48,6 +48,19 @@ test.describe('agent text of the data queries (unit)', () => {
     assert.ok(!/your tools/i.test(text), text)
   })
 
+  test('describe_dataset cuts long column descriptions and keeps each column on one table row', async () => {
+    // a 115-column dataset documented column by column gave a 60 KB schema table, most of it descriptions
+    const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const description = 'Code de la catégorie | juridique.\n\n' + 'Nomenclature des catégories juridiques retenue dans la gestion du répertoire Sirene. '.repeat(10)
+    const schema = [{ key: 'cat', type: 'string', title: 'Catégorie', description }]
+    const { text } = formatDescribeDataset({ id: 'd', title: 'D', status: 'finalized', schema })
+    const row = text.split('\n').find(line => line.startsWith('| `cat`'))
+    assert.ok(row, text)
+    assert.ok(row.includes('Code de la catégorie \\| juridique. Nomenclature'), row)
+    assert.ok(row.length < 300, row)
+    assert.ok(row.includes('…'), row)
+  })
+
   test('describe_dataset says nothing of editing without an editPage (the caller cannot write)', async () => {
     // the API sets editPage only for a caller who may write the rows, on the back-office host
     const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
