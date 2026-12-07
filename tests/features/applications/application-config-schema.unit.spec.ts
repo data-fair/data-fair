@@ -105,6 +105,20 @@ test.describe('resolveConfigSchemaContext', () => {
     assert.equal(schema.properties.datasets.items[0]['x-fromUrl'], 'api/v1/datasets?q={q}&{context.datasetFilter}')
   })
 
+  test('turns an expression that is a context value alone into its literal', () => {
+    const attachments = [{ name: 'logo.png', title: 'Logo' }]
+    const schema = {
+      type: 'object',
+      properties: {
+        image: { type: 'string', layout: { getItems: { expr: 'context.attachments', itemKey: 'data.name' } } },
+        other: { type: 'string', layout: { getItems: { expr: 'context.attachments.filter(a => a.title)' } } }
+      }
+    }
+    const resolved = resolveConfigSchemaContext(schema, { ...ctx, attachments })
+    assert.deepEqual(resolved.properties.image.layout.getItems, { expr: JSON.stringify(attachments), itemKey: 'data.name' })
+    assert.equal(resolved.properties.other.layout.getItems.expr, 'context.attachments.filter(a => a.title)')
+  })
+
   test('opens the root to additional properties unless the schema decides', () => {
     assert.equal(resolveConfigSchemaContext({ type: 'object' }, ctx).additionalProperties, true)
     assert.equal(resolveConfigSchemaContext({ type: 'object', additionalProperties: false }, ctx).additionalProperties, false)
@@ -118,7 +132,8 @@ test.describe('applicationConfigContext', () => {
       owner,
       ownerFilter: 'organization:o1:d1',
       datasetFilter: 'owner=organization:o1:d1&partOf=false,application:a1',
-      remoteServiceFilter: 'privateAccess=organization:o1:d1'
+      remoteServiceFilter: 'privateAccess=organization:o1:d1',
+      attachments: []
     })
     const fragment = applicationConfigContext({ id: 'a2', owner, partOf: { type: 'application', id: 'a1' } }, { fullOrg: true })
     assert.equal(fragment.datasetFilter, 'owner=organization:o1&partOf=false,application:a1')

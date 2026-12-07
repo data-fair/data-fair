@@ -1,5 +1,7 @@
 import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import FormData from 'form-data'
 import { axiosAuth, clean, checkPendingTasks, mockAppUrl, mockAppId } from '../../support/axios.ts'
 import { setupMockRoute, clearMockRoutes } from '../../support/workers.ts'
 
@@ -33,6 +35,51 @@ test.describe('Application configuration schema', () => {
   test('requires the permission to read the configuration', async () => {
     const { data: app } = await testUser1Org.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'config schema' })
     await assert.rejects(testUser3.get(`/api/v1/applications/${app.id}/config-schema`), { status: 403 })
+  })
+
+  test('lists the attachments of the application in its pickers', async () => {
+    // a base application with an attachment picker, like the metrics or catalog applications
+    const html = '<html><head><title>Attachments</title></head><body>Attachments</body></html>'
+    const schema = {
+      type: 'object',
+      properties: {
+        datasets: { type: 'array', items: { type: 'object' } },
+        image: { type: 'string', layout: { getItems: { expr: 'context.attachments', itemKey: 'data.name', itemTitle: 'data.title' } } }
+      }
+    }
+    await setupMockRoute({ path: '/test_datafair_attachments/index.html', body: html, contentType: 'text/html' })
+    await setupMockRoute({ path: '/test_datafair_attachments/config-schema.json', body: schema })
+    try {
+      const superadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
+      await superadmin.post('/api/v1/base-applications', { url: mockAppUrl('test_datafair_attachments') })
+      await superadmin.patch(`/api/v1/base-applications/${mockAppId('test_datafair_attachments')}`, { public: true })
+      const { data: app } = await testUser1Org.post('/api/v1/applications', { url: mockAppUrl('test_datafair_attachments'), title: 'attachments' })
+      const form = new FormData()
+      form.append('attachment', fs.readFileSync('./tests/resources/avatar.jpeg'), 'avatar.jpeg')
+      await testUser1Org.post(`/api/v1/applications/${app.id}/attachments`, form, { headers: { 'Content-Length': form.getLengthSync(), ...form.getHeaders() } })
+      await testUser1Org.patch(`/api/v1/applications/${app.id}`, { attachments: [{ type: 'file', name: 'avatar.jpeg', title: 'Avatar' }] })
+      const res = await testUser1Org.get(`/api/v1/applications/${app.id}/config-schema`)
+      const attachments = JSON.parse(res.data.properties.image.layout.getItems.expr)
+      assert.deepEqual(attachments.map((a: any) => [a.name, a.title]), [['avatar.jpeg', 'Avatar']])
+    } finally {
+      await clearMockRoutes()
+    }
+  })
+
+  test('refuses a base application schema too large to serve', async () => {
+    const html = '<html><head><title>Large</title><meta name="application-name" content="large"></head><body>Large</body></html>'
+    await setupMockRoute({ path: '/test_datafair_largeschema/index.html', body: html, contentType: 'text/html' })
+    try {
+      const superadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
+      await superadmin.post('/api/v1/base-applications', { url: mockAppUrl('test_datafair_largeschema') })
+      await superadmin.patch(`/api/v1/base-applications/${mockAppId('test_datafair_largeschema')}`, { public: true })
+      const { data: app } = await testUser1Org.post('/api/v1/applications', { url: mockAppUrl('test_datafair_largeschema'), title: 'large schema' })
+      // served after the registration, which would read it too
+      await setupMockRoute({ path: '/test_datafair_largeschema/config-schema.json', body: { type: 'object', description: 'x'.repeat(3 * 1024 * 1024) } })
+      await assert.rejects(testUser1Org.get(`/api/v1/applications/${app.id}/config-schema`), { status: 502 })
+    } finally {
+      await clearMockRoutes()
+    }
   })
 
   test('reports a base application whose schema cannot be read', async () => {

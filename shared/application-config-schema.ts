@@ -20,7 +20,7 @@ export const pickerPartOf = (type: PartOf['type'], resource: { id: string, partO
  * The context of the configuration form of an application: its pickers list the resources of the
  * application's owner (its department unless fullOrg) and of the application's family.
  */
-export const applicationConfigContext = (application: { id: string, owner: Owner, partOf?: PartOf }, opts: { fullOrg?: boolean } = {}) => {
+export const applicationConfigContext = (application: { id: string, owner: Owner, partOf?: PartOf, attachments?: any[] }, opts: { fullOrg?: boolean } = {}) => {
   const owner = application.owner
   let ownerFilter = `${owner.type}:${owner.id}`
   if (owner.department && !opts.fullOrg) ownerFilter += ':' + owner.department
@@ -28,7 +28,9 @@ export const applicationConfigContext = (application: { id: string, owner: Owner
     owner,
     ownerFilter,
     datasetFilter: `owner=${ownerFilter}&partOf=${pickerPartOf('application', application)}`,
-    remoteServiceFilter: `privateAccess=${ownerFilter}`
+    remoteServiceFilter: `privateAccess=${ownerFilter}`,
+    // the attachments pickers (getItems.expr: context.attachments) list name and title
+    attachments: application.attachments ?? []
   }
 }
 
@@ -69,10 +71,14 @@ export const completeConfigSchema = (schema: any, opts: { roDataset?: boolean } 
   return schema
 }
 
-export type ConfigSchemaContext = ReturnType<typeof applicationConfigContext> & { publicUrl: string }
+export type ConfigSchemaContext = Omit<ReturnType<typeof applicationConfigContext>, 'attachments'> & { attachments?: any[], publicUrl: string }
 
 // {context.key}, ${context.key} and \${context.key} (an escaped js template some schemas carry), key a dotted path
 const contextExpr = /(?:\\?\$)?\{context\.([\w.]+)\}/g
+// a js expression that is a context value alone (getItems.expr: context.attachments)
+const wholeContextExpr = /^\s*context\.([\w.]+)\s*$/
+
+const isJsExprPath = (path: string[]) => path[path.length - 1] === 'expr' && path[path.length - 2] !== 'url'
 // a URL with a scheme, protocol-relative or root-relative, or an expression left to the form
 const notRelative = /^([a-z][a-z\d+.-]*:|\/|\$|\{)/i
 
@@ -85,18 +91,28 @@ const isFetchUrlPath = (path: string[]) => {
 
 /**
  * The schema as the form sees it with the given context: every {context.<key>} / ${context.<key>} in
- * a string replaced by its value, every relative fetch URL made absolute on the data-fair public URL.
+ * a string replaced by its value, an expression that is a context value alone (`expr: context.attachments`)
+ * replaced by its JSON literal, every relative fetch URL made absolute on the data-fair public URL.
  * The root accepts additional properties unless the schema decides: the form keeps what it does not know.
  * Returns a new schema.
  */
 export const resolveConfigSchemaContext = (schema: any, ctx: ConfigSchemaContext): any => {
-  const contextValue = (key: string) => {
+  const rawContextValue = (key: string) => {
     let value: any = ctx
     for (const part of key.split('.')) value = value?.[part]
+    return value
+  }
+  const contextValue = (key: string) => {
+    const value = rawContextValue(key)
     return ['string', 'number', 'boolean'].includes(typeof value) ? String(value) : undefined
   }
   const resolve = (node: any, path: string[]): any => {
     if (typeof node === 'string') {
+      const whole = isJsExprPath(path) && node.match(wholeContextExpr)
+      if (whole) {
+        const value = rawContextValue(whole[1])
+        return value === undefined ? node : JSON.stringify(value)
+      }
       const resolved = node.replace(contextExpr, (match, key) => contextValue(key) ?? match)
       if (isFetchUrlPath(path) && !notRelative.test(resolved)) return `${ctx.publicUrl}/${resolved}`
       return resolved

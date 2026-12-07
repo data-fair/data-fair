@@ -155,11 +155,12 @@ export async function initBaseApp (app, locale?: string) {
  * (pickers filtered on its owner and family, fetch URLs absolute on publicUrl). Never cached: the schema
  * of a base application changes with its deployments. 502 when the base application does not serve it.
  */
-export async function readApplicationConfigSchema (application: Pick<Application, 'id' | 'url' | 'owner' | 'partOf'>, publicUrl: string) {
+export async function readApplicationConfigSchema (application: Pick<Application, 'id' | 'url' | 'owner' | 'partOf' | 'attachments'>, publicUrl: string) {
   const url = application.url.endsWith('/') ? application.url : application.url + '/'
   let schema: any
   try {
-    schema = (await axios.get(url + 'config-schema.json')).data
+    // an uncached read, anonymous on a public application: bound what one request may cost
+    schema = (await axios.get(url + 'config-schema.json', { timeout: 10000, maxContentLength: 2 * 1024 * 1024 })).data
   } catch (err: any) {
     throw i18nHttpError(502, 'errors.baseAppConfigSchemaUnavailable', { url, reason: err.status ? `HTTP ${err.status}` : (err.message ?? String(err)) })
   }
