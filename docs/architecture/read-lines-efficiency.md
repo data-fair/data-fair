@@ -175,7 +175,8 @@ read: a page slow on its later chunks does not trigger the hint.
 ### The bytes budget
 
 `es/read-budget.ts` holds one counter per process: the ES bytes read by the pages in progress, added chunk
-by chunk and released when the response closes (sent, failed or abandoned). It never waits; it refuses:
+by chunk and released when the response closes (sent, failed or abandoned). It never waits; it refuses
+(with `READ_BYTES_BLOCKING=true`, see below for the default):
 
 - over the **process budget** (`readBytesBudget`, `READ_BYTES_BUDGET`): `503` with `Retry-After: 10` and its
   message as body (an exposed error: a 5xx body is otherwise empty in production). The
@@ -195,10 +196,11 @@ budget: memory / 2 / 18, about 100 MB of ES bytes on a 3.5 GiB pod. It depends o
 Two gauges, reset at each scrape, keep the spikes between scrapes: `df_read_bytes_held_peak` and
 `df_read_bytes_page_peak{kind="lines"|"sheet"}` (the largest page).
 
-To roll the budget out without refusing anything, `READ_BYTES_BLOCKING=false` keeps the real thresholds
-but serves the pages: a page that would be refused is counted in `df_read_bytes_refused_total` with
+By default (`readBytesBlocking: false`) the two limits refuse nothing: they keep their real thresholds
+but serve the pages. A page that would be refused is counted in `df_read_bytes_refused_total` with
 `enforced="false"`, and its bytes leave the budget as a refused page's would, so the counts and the held
-bytes follow what enforcement would do. The sheet cap always refuses: past it, the workbook risks the process.
+bytes follow what enforcement would do. `READ_BYTES_BLOCKING=true` enforces them, once those counts show
+the thresholds fit the deployment. The sheet cap always refuses: past it, the workbook risks the process.
 
 By default the budget is half of the memory the process may use: the cgroup limit when there is one, else the
 host's memory (`process.constrainedMemory()` reports 0 or a huge value when unconstrained, so it is capped by

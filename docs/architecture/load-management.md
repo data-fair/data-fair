@@ -408,7 +408,7 @@ observer port with the other metrics:
   pages in progress in the process, with `df_read_bytes_held_peak` and `df_read_bytes_page_peak{kind}` (the
   largest page, `lines` or `sheet`) since the last scrape; `df_read_bytes_refused_total{reason,enforced}` — pages refused by the process
   budget (`budget`, `503`) or by their own cap (`page`, `400`); `enforced="false"` when only counted
-  (`READ_BYTES_BLOCKING=false`, the page was served).
+  (the default, `READ_BYTES_BLOCKING=false`: the page was served).
 
 Alert thresholds and capacity values belong to the deployment (its capacity model), not to this repository.
 
