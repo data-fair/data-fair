@@ -37,4 +37,13 @@ test.describe('XLSX parsing', () => {
   test('should select the worksheet by its position, not its internal id', async () => {
     assert.deepEqual(await toLines('sheet-order.xlsx', { spreadsheetWorksheetIndex: 2 }), ['sheet', 'second', ''])
   })
+
+  test('should read an ODS file written with indented XML, as SheetJS exports do', async () => {
+    assert.deepEqual(await toLines('sheetjs.ods'), [
+      'name,count,text',
+      'a,1,first line',
+      'b,2.5,second',
+      ''
+    ])
+  })
 })
