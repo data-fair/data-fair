@@ -1,9 +1,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import Module from 'node:module'
+import { readXlsx } from 'hucre/xlsx'
 import { axiosAuth, clean, checkPendingTasks } from '../../support/axios.ts'
-
-const XLSX = Module.createRequire(import.meta.url)('@e965/xlsx')
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
 const settingsUrl = '/api/v1/settings/user/test_datafair_user1'
@@ -138,8 +136,8 @@ test.describe('typed custom metadata', () => {
     const ds = (await testUser1.post('/api/v1/datasets', restDataset({ customMetadata: { service: 'Autre', domaines: ['a', 'b'], contact: { url: 'https://a.fr', title: 'A' } } }))).data
     await testUser1.put(settingsUrl, settingsWith(DEFS))
     const res = await testUser1.get(`/api/v1/datasets/${ds.id}/lines`, { params: { format: 'xlsx' }, responseType: 'arraybuffer' })
-    const workbook = XLSX.read(res.data)
-    const rows: string[][] = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[1]], { header: 1 })
+    const workbook = await readXlsx(new Uint8Array(res.data))
+    const rows = workbook.sheets[1].rows as string[][]
     const valueOf = (key: string) => rows.find(row => row[0] === key)?.[2] ?? ''
     assert.equal(valueOf('service'), '')
     assert.equal(valueOf('domaines'), 'a, b')

@@ -1,5 +1,7 @@
 import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
+import { readXlsx } from 'hucre/xlsx'
+import { readOds } from 'hucre/ods'
 import { axiosAuth, clean, checkPendingTasks } from '../../../support/axios.ts'
 import { waitForFinalize, doAndWaitForFinalize, sendDataset, setConfig } from '../../../support/workers.ts'
 
@@ -143,14 +145,16 @@ test.describe('search - basic', () => {
     res = await ax.get(`/api/v1/datasets/${dataset.id}/lines?format=csv&sep=;`)
     lines = res.data.split('\n')
     assert.equal(lines[0].trim(), '"id";"adr";"some date";"loc";"bool";"nb"')
-    res = await ax.get(`/api/v1/datasets/${dataset.id}/lines?format=xlsx`)
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/lines?format=xlsx`, { responseType: 'arraybuffer' })
     assert.equal(res.headers['content-disposition'], 'attachment; filename="dataset1.xlsx"')
     assert.equal(res.headers['content-type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    assert.ok(Number(res.headers['content-length']) > 5000)
-    res = await ax.get(`/api/v1/datasets/${dataset.id}/lines?format=ods`)
+    const xlsxRows = (await readXlsx(new Uint8Array(res.data))).sheets[0].rows
+    assert.deepEqual(xlsxRows[0], ['id', 'adr', 'some date', 'loc', 'bool', 'nb'])
+    assert.equal(xlsxRows.length, 1 + dataset.count)
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/lines?format=ods`, { responseType: 'arraybuffer' })
     assert.equal(res.headers['content-disposition'], 'attachment; filename="dataset1.ods"')
     assert.equal(res.headers['content-type'], 'application/vnd.oasis.opendocument.spreadsheet')
-    assert.ok(Number(res.headers['content-length']) > 5000)
+    assert.equal((await readOds(new Uint8Array(res.data))).sheets[0].rows.length, 1 + dataset.count)
     // ogr2ogr test skipped in this environment
   })
 
