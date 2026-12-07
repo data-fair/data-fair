@@ -126,6 +126,8 @@ ADD /parquet-writer parquet-writer
 RUN cd parquet-writer && npm run build
 ADD /xlsx-reader xlsx-reader
 RUN cd xlsx-reader && npm run build
+ADD /native-utils native-utils
+RUN cd native-utils && npm run build
 
 ##########################
 FROM nativedeps AS main
@@ -147,6 +149,10 @@ COPY --from=rust-builder /app/xlsx-reader/package.json xlsx-reader/
 COPY --from=rust-builder /app/xlsx-reader/*.js xlsx-reader/
 COPY --from=rust-builder /app/xlsx-reader/*.d.ts xlsx-reader/
 COPY --from=rust-builder /app/xlsx-reader/*.node xlsx-reader/
+COPY --from=rust-builder /app/native-utils/package.json native-utils/
+COPY --from=rust-builder /app/native-utils/*.js native-utils/
+COPY --from=rust-builder /app/native-utils/*.d.ts native-utils/
+COPY --from=rust-builder /app/native-utils/*.node native-utils/
 ADD /api api
 ADD /shared shared
 

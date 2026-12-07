@@ -11,15 +11,15 @@ import type { ApiConfig } from '#config'
 // no #config in this thread: it would validate again what the main process already validated
 const config = _config as unknown as ApiConfig
 
-type Params = { geojson?: any, xyz: number[], vtPrepared?: any, rawBuffer?: Uint8Array, dataset?: any }
+type Params = { geojson?: any, xyz: number[], vtPrepared?: any, rawBuffers?: Uint8Array[][], dataset?: any }
 
-export default ({ geojson, xyz, vtPrepared, rawBuffer, dataset }: Params) => {
+export default ({ geojson, xyz, vtPrepared, rawBuffers, dataset }: Params) => {
   // Zero-copy raw-buffer path (neighbors/non-vtPrepared vector tiles): the main thread transferred the raw
-  // ES response bytes here — parse them, build geojson (rawEsBuffer2geojson is config-free, safe in a
+  // ES response bytes here (one response per chunk of the page) — parse them, build geojson (rawEsBuffer2geojson is config-free, safe in a
   // worker) and render with the SAME non-vtPrepared geojson-vt + vt-pbf pipeline used below, returning a
   // plain result object so the wrapper can reuse the ES count/total for headers + cache.
-  if (rawBuffer) {
-    const { esResponse, geojson: geojsonFC } = rawEsBuffer2geojson(rawBuffer, dataset)
+  if (rawBuffers) {
+    const { esResponse, geojson: geojsonFC } = rawEsBuffer2geojson(rawBuffers, dataset)
     const tile = new GeoJSONVT(geojsonFC, { indexMaxZoom: 0, tolerance: config.tiles.geojsonvtTolerance, maxZoom: xyz[2] })
       .getTile(xyz[2], xyz[0], xyz[1])
     const layers: Record<string, any> = {}
