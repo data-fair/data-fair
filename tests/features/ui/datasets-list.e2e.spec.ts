@@ -30,7 +30,7 @@ test.describe('datasets list page', () => {
     await expect(page.getByText(/jeux de données/)).toBeVisible()
 
     // Right-nav controls
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     await expect(navRight.getByRole('textbox', { name: 'Rechercher' })).toBeVisible()
     await expect(navRight.locator('.v-select').filter({ hasText: 'Trier par' })).toBeVisible()
 
@@ -43,7 +43,7 @@ test.describe('datasets list page', () => {
 
   test('search filters results (q param appears in URL)', async ({ page, goToWithAuth }) => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
-    const searchField = page.locator('#navigation-right-local').getByRole('textbox', { name: 'Rechercher' })
+    const searchField = page.locator('#df-navigation-right-target').getByRole('textbox', { name: 'Rechercher' })
     await expect(searchField).toBeVisible({ timeout: 10000 })
 
     await searchField.fill('Alpha')
@@ -55,7 +55,7 @@ test.describe('datasets list page', () => {
 
   test('search with no match shows empty state', async ({ page, goToWithAuth }) => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
-    const searchField = page.locator('#navigation-right-local').getByRole('textbox', { name: 'Rechercher' })
+    const searchField = page.locator('#df-navigation-right-target').getByRole('textbox', { name: 'Rechercher' })
     await expect(searchField).toBeVisible({ timeout: 10000 })
 
     await searchField.fill('__no_match_xyz_12345__')
@@ -66,12 +66,12 @@ test.describe('datasets list page', () => {
 
   test('sort changes URL param', async ({ page, goToWithAuth }) => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
-    const sortSelect = page.locator('#navigation-right-local .v-select').filter({ hasText: 'Trier par' })
+    const sortSelect = page.locator('#df-navigation-right-target .v-select').filter({ hasText: 'Trier par' })
     await expect(sortSelect).toBeVisible({ timeout: 10000 })
 
     await sortSelect.click()
     await page.getByRole('option', { name: 'Titre', exact: true }).click()
-    await page.locator('#navigation-right-local').getByRole('button', { name: 'Ordre croissant' }).click()
+    await page.locator('#df-navigation-right-target').getByRole('button', { name: 'Ordre croissant' }).click()
 
     await page.waitForURL(/sort=title%3A1|sort=title:1/, { timeout: 5000 })
     await expect(page).toHaveURL(/sort=title/)
@@ -82,7 +82,7 @@ test.describe('datasets list page', () => {
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
     // Toggle to list view (button is in the right navigation)
-    const listToggle = page.locator('#navigation-right-local button[value="list"]')
+    const listToggle = page.locator('#df-navigation-right-target button[value="list"]')
     await listToggle.click()
 
     // In list view the items should be rendered in a v-list
@@ -91,7 +91,7 @@ test.describe('datasets list page', () => {
 
   test('"Créer un nouveau jeu de données" action navigates to new-dataset page', async ({ page, goToWithAuth }) => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
-    await page.locator('#navigation-right-local').getByText('Créer un nouveau jeu de données').click()
+    await page.locator('#df-navigation-right-target').getByText('Créer un nouveau jeu de données').click()
     await page.waitForURL(/new-dataset/, { timeout: 10000 })
   })
 
@@ -105,7 +105,7 @@ test.describe('datasets list page', () => {
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
     // Switch to list view
-    await page.locator('#navigation-right-local button[value="list"]').click()
+    await page.locator('#df-navigation-right-target button[value="list"]').click()
     await expect(page.locator('.v-container .v-list .v-list-item').first()).toBeVisible({ timeout: 5000 })
 
     // Reload and verify list view persists
@@ -117,7 +117,7 @@ test.describe('datasets list page', () => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const searchField = page.locator('#navigation-right-local').getByRole('textbox', { name: 'Rechercher' })
+    const searchField = page.locator('#df-navigation-right-target').getByRole('textbox', { name: 'Rechercher' })
     await searchField.fill('Alpha')
     await page.waitForURL(/[?&]q=Alpha/, { timeout: 5000 })
     // Wait for results to update (count is in breadcrumbs)
@@ -135,10 +135,10 @@ test.describe('datasets list page', () => {
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
     // Sort by title A→Z
-    const sortSelect = page.locator('#navigation-right-local .v-select').filter({ hasText: 'Trier par' })
+    const sortSelect = page.locator('#df-navigation-right-target .v-select').filter({ hasText: 'Trier par' })
     await sortSelect.click()
     await page.getByRole('option', { name: 'Titre', exact: true }).click()
-    await page.locator('#navigation-right-local').getByRole('button', { name: 'Ordre croissant' }).click()
+    await page.locator('#df-navigation-right-target').getByRole('button', { name: 'Ordre croissant' }).click()
     await page.waitForURL(/sort=title(%3A|:)1/, { timeout: 5000 })
 
     // Wait for results to re-render
@@ -150,7 +150,7 @@ test.describe('datasets list page', () => {
     // Initially should show all datasets (count is in breadcrumbs)
     await expect(page.getByText('3 jeux de données')).toBeVisible({ timeout: 10000 })
 
-    const searchField = page.locator('#navigation-right-local').getByRole('textbox', { name: 'Rechercher' })
+    const searchField = page.locator('#df-navigation-right-target').getByRole('textbox', { name: 'Rechercher' })
     await searchField.fill('Beta')
     await page.waitForURL(/[?&]q=Beta/, { timeout: 5000 })
 
@@ -169,7 +169,7 @@ test.describe('datasets list page', () => {
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
     // Switch to list view
-    await page.locator('#navigation-right-local button[value="list"]').click()
+    await page.locator('#df-navigation-right-target button[value="list"]').click()
     await expect(page.locator('.v-container .v-list .v-list-item').first()).toBeVisible({ timeout: 5000 })
 
     // Visibility icon should be present in list items
@@ -196,7 +196,7 @@ test.describe('owner facet filtering', () => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1', { org: 'test_datafair_org1' })
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const ownerFacet = navRight.getByRole('combobox').first()
     await expect(ownerFacet).toBeVisible({ timeout: 5000 })
 
@@ -218,7 +218,7 @@ test.describe('owner facet filtering', () => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1', { org: 'test_datafair_org1' })
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const ownerFacet = navRight.getByRole('combobox').first()
     await expect(ownerFacet).toBeVisible({ timeout: 5000 })
 
@@ -273,7 +273,7 @@ test.describe('publication sites facet', () => {
 
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const pubSitesFacet = navRight.getByRole('combobox', { name: 'Sites de publication' })
     await expect(pubSitesFacet).toBeVisible({ timeout: 5000 })
     await pubSitesFacet.click()
@@ -318,7 +318,7 @@ test.describe('topics facet display', () => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const topicsFacet = navRight.getByRole('combobox', { name: 'Thématiques' })
     await expect(topicsFacet).toBeVisible({ timeout: 5000 })
     await topicsFacet.click()
@@ -342,7 +342,7 @@ test.describe('topics facet display', () => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
     await expect(page.getByText('2 jeux de données')).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const topicsFacet = navRight.getByRole('combobox', { name: 'Thématiques' })
     await expect(topicsFacet).toBeVisible({ timeout: 5000 })
     // the menu can close on its own about 150ms after opening while the page is still settling

@@ -2,13 +2,13 @@
 
 ## Project Overview
 
-Data FAIR (Findable, Accessible, Interoperable, Reusable Data) is an open-source data management platform developed by Koumoul. It provides a web-based interface for publishing, exploring, and sharing datasets.
+Data FAIR (Findable, Accessible, Interoperable, Reusable Data) is the core service of Data Fair, the open-source data platform developed by Koumoul. It provides a web-based interface for publishing, exploring, and sharing datasets.
 
 ## Dev environment
 
 Quick start without any tooling: `npm ci && npm run dev` (fixed ports from `dev/default.env`, overridden by `.env`), then `npm test`.
 
-The environment is started by the user, in a terminal: `npm run dev` starts the containers, the mock server, the api and the ui, logs in `dev/logs` (`mock.log`, `api.log`, `ui.log`). Read the logs before restarting anything: nodemon (api) and vite (ui) already reload on file changes. Agents do not kill the processes or containers they did not start.
+`npm run dev` starts the containers, the mock server, the api and the ui, logs in `dev/logs` (`mock.log`, `api.log`, `ui.log`); nodemon (api) and vite (ui) reload on file changes.
 
 Each dev process also has its own npm script, reading its settings from environment variables (`dev/default.env` overridden by `.env`): `npm run dev-deps` (containers only), `npm run dev-setup` (idempotent builds), `npm run dev:api`, `npm run dev:ui`, `npm run dev:mock`.
 
@@ -109,7 +109,7 @@ In-depth documentation for complex subsystems lives in `docs/architecture/`:
 
 ## Common Development Tasks
 
-### Debug Rust native modules (parquet-writer)
+### Debug Rust native modules (parquet-writer, xlsx-reader, native-utils)
 ```bash
 npm -w parquet-writer run build:debug && RUST_BACKTRACE=1 npm test
 ```

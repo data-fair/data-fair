@@ -2,7 +2,7 @@ import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import parquetjs from '@dsnp/parquetjs'
 import Excel from 'exceljs'
-import { axiosAuth, clean, checkPendingTasks, waitForWorkerIdle } from '../../../support/axios.ts'
+import { axiosAuth, clean, config, checkPendingTasks, waitForWorkerIdle } from '../../../support/axios.ts'
 import { waitForFinalize, sendDataset, clearDatasetCache } from '../../../support/workers.ts'
 
 const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
@@ -523,6 +523,36 @@ val 1;val 1, val 2
     assert.deepEqual(res.data.results.map((result: any) => result.str1), ['Test2', 'test1', 'test2', 'test3'])
     res = await ax.get('/api/v1/datasets/rest-insensitive/compat-ods/records', { params: { order_by: 'str1' } })
     assert.deepEqual(res.data.results.map((result: any) => result.str1), ['Test2', 'test1', 'test2', 'test3'])
+  })
+
+  test('a json export larger than one request returns every row once', async () => {
+    const ax = testUser1Org
+    await ax.put('/api/v1/settings/organization/test_datafair_org1', { compatODS: true })
+
+    // the 2500 wide rows exceed the default store_bytes limit
+    await ax.post('/api/v1/limits/organization/test_datafair_org1',
+      { store_bytes: { limit: 100000000, consumption: 0 }, lastUpdate: new Date().toISOString() },
+      { params: { key: config.secretKeys.limits } })
+    await ax.post('/api/v1/datasets/rest-export-large', {
+      isRest: true,
+      title: 'rest-export-large',
+      schema: [{ key: 'n', type: 'integer' }, { key: 'str1', type: 'string' }]
+    })
+    // about 250 bytes per row: more than one development chunkBytes (64 KB) for the first 1000 rows
+    const padding = 'x'.repeat(200)
+    const total = 2500
+    for (let start = 0; start < total; start += 500) {
+      await ax.post('/api/v1/datasets/rest-export-large/_bulk_lines', Array.from({ length: 500 }, (_, i) => ({ n: start + i, str1: padding })))
+    }
+    await waitForFinalize(ax, 'rest-export-large')
+
+    let res = await ax.get('/api/v1/datasets/rest-export-large/compat-ods/exports/json', { params: { order_by: 'n' } })
+    assert.equal(res.data.length, total)
+    assert.deepEqual(res.data.map((r: any) => r.n), Array.from({ length: total }, (_, i) => i))
+
+    // the row limit still caps the sum of the requests
+    res = await ax.get('/api/v1/datasets/rest-export-large/compat-ods/exports/json', { params: { order_by: 'n', limit: 1234 } })
+    assert.deepEqual(res.data.map((r: any) => r.n), Array.from({ length: 1234 }, (_, i) => i))
   })
 
   test('is activated at the organization level only, departments included', async () => {

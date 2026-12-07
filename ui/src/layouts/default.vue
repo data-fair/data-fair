@@ -22,19 +22,7 @@
       <layout-auth-required v-if="!user" />
       <slot v-else />
     </div>
-    <!--
-      Cible du Teleport de navigation-right-local.vue
-      position-sticky top-0: reste visible en haut pendant le scroll du contenu
-      flex-shrink-0: ne se réduit jamais, garde sa largeur fixe
-      align-self-start: aligné en haut du conteneur flex
-      overflow-y-auto: scroll interne si le contenu dépasse la hauteur de l'écran
-      Largeur d'un v-navigation-drawer Vuetify (256px), hauteur max celle de la zone de défilement (100vh moins la barre du haut)
-    -->
-    <div
-      id="navigation-right-local"
-      class="position-sticky top-0 flex-shrink-0 align-self-start overflow-y-auto pt-6"
-      style="width: 256px; max-height: 100%"
-    />
+    <df-navigation-right-target />
   </v-main>
 
   <!-- Agent chat drawer: order=1 to render after the v-main scrollbar -->
@@ -141,16 +129,7 @@ const agentChatState = shallowRef<ReturnType<typeof useAgentChatDrawer> | null>(
 // Scroll to top on route change
 watch(() => route.path, () => {
   document.querySelector('.v-main__scroller')?.scrollTo({ top: 0 })
-  document.getElementById('navigation-right-local')?.scrollTo({ top: 0 })
+  document.getElementById('df-navigation-right-target')?.scrollTo({ top: 0 })
 })
 
 </script>
-
-<style scoped>
-:deep(.v-main__scroller) {
-  display: flex !important;
-}
-#navigation-right-local:empty {
-  display: none;
-}
-</style>

@@ -14,7 +14,7 @@
       v-if="permission && showDialog"
     >
       <v-card-title>{{ t('editPermission') }}</v-card-title>
-      <v-card-text>
+      <v-card-text class="d-flex flex-column ga-4">
         <v-select
           v-model="permission.type"
           :items="permissionTypes"
@@ -208,8 +208,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import MemberSelect from './member-select.vue'
 import type { Permission } from '#api/types'
+import MemberSelect from './member-select.vue'
 import { operations as allOperations } from '@data-fair/data-fair-shared/permissions/operations.ts'
 
 // Mutable working copy — allows null for fields being cleared in the UI before save

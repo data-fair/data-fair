@@ -1,43 +1,41 @@
 <template>
-  <v-defaults-provider :defaults="{ global: { hideDetails: 'auto' } }">
-    <vjsf
-      v-if="dataset"
-      :key="schemaVersion"
-      :model-value="vjsfModel"
-      :schema="schema"
-      :options="vjsfOptions"
-      @update:model-value="onUpdate"
-    >
-      <!-- named slots: the agent chat buttons are components, a schema cannot express them -->
-      <template #summary-action>
-        <df-agent-chat-action
-          :visible-prompt="t('summarizePrompt')"
-          :hidden-context="summarizeContext"
-          :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
-          :title="t('summarizePrompt')"
-          action-id="summarize-dataset"
-        />
-      </template>
-      <template #describe-action>
-        <df-agent-chat-action
-          :visible-prompt="t('describePrompt')"
-          :hidden-context="describeContext"
-          :btn-props="{ class: 'ml-n2 mt-6', style: 'max-width: none' }"
-          :title="t('describePrompt')"
-          action-id="describe-dataset"
-        />
-      </template>
-      <template #search-terms-action>
-        <df-agent-chat-action
-          :visible-prompt="t('searchTermsPrompt')"
-          :hidden-context="searchTermsContext"
-          :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
-          :title="t('searchTermsPrompt')"
-          action-id="suggest-search-terms"
-        />
-      </template>
-    </vjsf>
-  </v-defaults-provider>
+  <vjsf
+    v-if="dataset"
+    :key="schemaVersion"
+    :model-value="vjsfModel"
+    :schema="schema"
+    :options="vjsfOptions"
+    @update:model-value="onUpdate"
+  >
+    <!-- named slots: the agent chat buttons are components, a schema cannot express them -->
+    <template #summary-action>
+      <df-agent-chat-action
+        :visible-prompt="t('summarizePrompt')"
+        :hidden-context="summarizeContext"
+        :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
+        :title="t('summarizePrompt')"
+        action-id="summarize-dataset"
+      />
+    </template>
+    <template #describe-action>
+      <df-agent-chat-action
+        :visible-prompt="t('describePrompt')"
+        :hidden-context="describeContext"
+        :btn-props="{ class: 'ml-n2 mt-6', style: 'max-width: none' }"
+        :title="t('describePrompt')"
+        action-id="describe-dataset"
+      />
+    </template>
+    <template #search-terms-action>
+      <df-agent-chat-action
+        :visible-prompt="t('searchTermsPrompt')"
+        :hidden-context="searchTermsContext"
+        :btn-props="{ class: 'ml-n2', style: 'max-width: none' }"
+        :title="t('searchTermsPrompt')"
+        action-id="suggest-search-terms"
+      />
+    </template>
+  </vjsf>
 </template>
 
 <i18n lang="yaml">

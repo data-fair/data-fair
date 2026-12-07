@@ -1,19 +1,17 @@
 <template>
-  <v-defaults-provider :defaults="{ global: { hideDetails: 'auto' } }">
-    <v-form v-model="valid">
-      <vjsf
-        v-model="editDatasetsMetadata"
-        :schema="metadataFormSchema"
-        :options="vjsfOptions"
-      >
-        <template #metadata-info="{ node }">
-          <div class="text-body-small">
-            {{ metadataByKey[node.data.key]?.info }}
-          </div>
-        </template>
-      </vjsf>
-    </v-form>
-  </v-defaults-provider>
+  <v-form v-model="valid">
+    <vjsf
+      v-model="editDatasetsMetadata"
+      :schema="metadataFormSchema"
+      :options="vjsfOptions"
+    >
+      <template #metadata-info="{ node }">
+        <div class="text-body-small">
+          {{ metadataByKey[node.data.key]?.info }}
+        </div>
+      </template>
+    </vjsf>
+  </v-form>
 </template>
 
 <i18n lang="yaml">

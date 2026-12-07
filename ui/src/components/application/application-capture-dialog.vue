@@ -21,7 +21,6 @@
                 type="number"
                 variant="outlined"
                 density="compact"
-                hide-details
               />
             </v-col>
             <v-col>
@@ -31,7 +30,6 @@
                 type="number"
                 variant="outlined"
                 density="compact"
-                hide-details
               />
             </v-col>
           </v-row>

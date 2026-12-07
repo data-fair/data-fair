@@ -1147,6 +1147,267 @@ agg-popularity 0 ms rows are cache reads, ignore them).
 
 ---
 
+## 17. Large search responses on a coordinating node (2026-12-02)
+
+**Question.** A `/lines` page of 10,000 wide rows (tens of MB, up to 250 MB) is read from
+Elasticsearch in one response. Several of those at once exhaust the heap of a coordinating-only
+node. Does reading a page in hidden `search_after` chunks (the client still sees one page) hold
+more concurrent pages than one big request? Does an ES 7.17 to 8.19 upgrade alone change it?
+
+**Setup.** `benchmark/README.md`, section "Large pages": a throwaway two-node cluster per ES
+version (7.17 and 8.19), the coordinating node on a 1 GB heap, 50,000 synthetic rows of 6 KB
+(60 MB pages) or 25 KB (250 MB pages), pages of 10,000 rows in `_i` order, concurrency
+1/2/4/8/16, 3 runs per cell (the cell's outcome is its worst run), breakers and heap polled every
+50 ms. Variants: `single`; `chunks-500`, `chunks-1000`, `chunks-2000` (rows per chunk); `chunks-bytes`
+(chunk rows from the dataset's indexed size divided by its document count, 16 MB target). Raw
+results: `benchmark/results/large-pages-2026-12-02.md`.
+
+**Results.** Highest concurrency with all runs ok (the ladder stops at 16):
+
+| variant | 7.17, 6 KB rows (60 MB pages) | 7.17, 25 KB (250 MB) | 8.19, 6 KB | 8.19, 25 KB |
+|---|---|---|---|---|
+| single | 8 | 1 | 8 | 2 |
+| chunks-500 | 16 | 16 | 16 | 16 |
+| chunks-1000 | 16 | 16 | 16 | 16 |
+| chunks-2000 | 16 | 8 | 16 | 16 |
+| chunks-bytes | 16 | 16 | 16 | 16 |
+
+- 16 is the top of the ladder: the chunked variants were not pushed to their limit.
+- Latency, compared at x1 to x4: chunked pages are mostly as fast or faster than `single`
+  (7.17, 6 KB: 913 to 613 ms at x1; 8.19, 6 KB: 612 to 429 ms at x1). Exception: 8.19 with 25 KB
+  rows at x1, `chunks-bytes` 2215 ms against 1835 ms for `single` (+21 %; `chunks-1000` is
+  faster, 1770 ms). One cell is unexplained: 7.17, 25 KB, `chunks-bytes` at x8 took 13971 ms
+  against 7867 ms for `chunks-1000`, with one poll error (the 7.17 phase also had an unexplained
+  overnight stall).
+- Latency at x8 and x16 must not be quoted: the aggregate throughput sits at about 250 to 270 MB/s
+  across variants and row sizes, a ceiling that is likely the benchmark client (one Node thread
+  decoding every chunk at the time of the run), so latencies there compare client throughput more
+  than ES. The client was made cheaper afterwards (raw byte counting, no text decoding): latency
+  must be re-measured before it is quoted.
+- On 7.17 the `request` breaker peak of `single` is about 61 MB per concurrent page (61, 122,
+  244, 487 MB): the response buffers being written, counted and never enforced. On 8.19 it stays at
+  0 (the response is written in chunks). The in-flight breaker stayed at 0 everywhere; it does not
+  appear to account for the fetch results the coordinating node receives (unverified). The heap peak
+  is not a comparable signal (x1 peaks range from 186 to 830 MB within the same family: it depends
+  on when the garbage collector ran). The comparable signals are the outcome (OOM or not) and, on
+  7.17, the `request` breaker (N times the page size for `single`).
+- ES 8.19 alone doubles what `single` holds on 250 MB pages (1 to 2) and changes nothing on 60 MB
+  pages (8 to 8). Hidden pagination holds the whole ladder on both versions.
+- Chunk size matters: 50 MB chunks (`chunks-2000` on 25 KB rows) failed at 16 on 7.17; chunks of
+  about 25 MB or less held. On 8.19, 50 MB chunks held x16 but at a 1046 MB heap peak with 3 old
+  GCs, close to the 1 GB limit: this supports keeping chunks around 16 to 25 MB on both versions.
+- The `chunks-bytes` estimator measured raw chunks of 22.1 and 23.7 MB on 7.17, 11.3 and 22.5 MB on
+  8.19: within a factor 1.5 of the 16 MB target, enough to hold the ladder. A dataset can have no
+  indexed size recorded: a fallback chunk size is needed.
+
+**Conclusion.** Against the decision rules set before the runs:
+the upgrade alone does not fix it (8.19 `single` holds 8 and 2, 7.17 chunks hold 16);
+hidden pagination holds clearly more than `single` at no latency cost on 7.17, and stays clearly
+better on 8.19; the rough per-dataset byte estimate is enough, no tuned fixed size is needed.
+Hidden pagination in `/lines`, targeting chunks of about 16 to 25 MB from a per-dataset estimate
+with a fallback size, is worth implementing independently of an ES upgrade. It protects ES only:
+the data-fair process still assembles the whole body, so a ceiling on response size remains an
+open question.
+
+**Caveats.** 1 GB coordinating heap (absolute levels scale with the heap of a real cluster, which
+is larger); synthetic rows; no TLS; single-shard index; 50 ms polling; 3 runs per cell. The 7.17
+phase stalled for hours for unexplained reasons (the run log had no timestamps; a host suspend is
+suspected), the 8.19 phase took 43 minutes. The throughput ceiling of the client (see Results) limits
+what x8 and x16 latencies mean. The harness was fixed after the run (hung nodes reset, OOM evidence
+recorded, cheaper client, timestamps): the committed results predate it.
+
+---
+
+## 18. Bounded reads end to end (2026-12-03)
+
+**Question.** §17 showed that hidden pagination protects a coordinating node when the benchmark
+itself reads the chunks. Through data-fair (hidden pagination in `/lines`, the connection cap of the
+ES client, the bytes budget of the process), does a 1 GB coordinating node survive concurrency past
+its capacity, with latency, then 504s and 503s, instead of an OOM? What does chunking cost against
+one request per page? How much heap does one request in progress take (`k`, in multiples of the chunk
+size), for the capacity model `connections × k × chunkBytes ≤ ~60 % of the heap`?
+
+**Setup.** `benchmark/README.md`, "End to end": the ES 7.17 two-node cluster of §17 (coordinating
+node 1 GB heap; data node 4 GB heap instead of 8 GB, for the host's memory), a dedicated data-fair
+process (`NODE_ENV=benchmark`, its own db) with `ES_CHUNK_BYTES` 16 MiB and `READ_BYTES_BUDGET`
+4 GB, REST datasets of 20,000 rows of 25 KB (250 MB pages, 15 chunks) and of 6 KB (60 MB pages,
+5 chunks), every client reading the first page `size=10000` in json. Ladder 16/32/64/128, 3 runs per
+level, with the client's connections per node at 256 (the default) and at 18 (the model with `k = 2`
+for one process on a 1 GB heap: 0.6 GB / (2 × 16 MB)). The cluster was recreated after each
+coordination OOM. Raw results: `benchmark/results/large-pages-e2e-2026-12-03.md` (and `.jsonl`).
+
+**Smoke.** On 2,000-row datasets: every page 200, 3 chunks per 25 KB page, the pool and the node
+sampled. Budget 100 MB, 8 concurrent 25 KB pages: 1 served, 7 refused in 503 with `Retry-After: 10`,
+`df_read_bytes_held` back to 0 after the run. `READ_BYTES_MAX_PAGE` 50 MB: one 25 KB page refused in
+400 ("The search response is too large…"), `df_read_bytes_refused_total{reason="page"}` 1. With a
+100 MB budget and no explicit cap, the default cap (half the budget, 50 MB) refuses these pages
+before the budget does. The smoke found the harness's sampler reading a breaker name that ES does not
+have (`inflight_requests` instead of `in_flight_requests`, every poll an error): fixed before the runs.
+
+**Results.** Outcome per level (`ok`; `shed`: some 503 from the bytes budget; `OOM`: the coordinating
+node died), pages served out of all pages of the 3 runs, median latency of the served pages:
+
+| connections | rows | x16 | x32 | x64 | x128 |
+|---|---|---|---|---|---|
+| 256 | 25 KB | ok, 48/48, 22.0 s | shed, 53/96, 37.0 s | **OOM** | — |
+| 18 | 25 KB | ok ×2 + shed ×1, 47/48, 23.2 s | shed, 49/96, 45.5 s | shed, 0/192 (83 × 504, 109 × 503) | shed, 0/384 (186 × 504, 198 × 503) |
+| 256 | 6 KB | ok, 48/48, 6.9 s | ok, 96/96, 12.1 s | ok, 192/192, 24.4 s | **OOM** |
+| 18 | 6 KB | ok, 48/48, 7.0 s | ok, 96/96, 13.3 s | ok, 192/192, 27.0 s | shed, 34/384 (192 × 504, 158 × 503) |
+
+- With the cap at 18, no coordination OOM at any level, on both row sizes; the pool shows 18
+  running and up to 110 queued; the coordinating heap peaked at 947 MB. With 256 connections the node
+  died at x64 on 25 KB rows and at x128 on 6 KB rows.
+- The bytes budget acted at every level where data-fair would otherwise hold more than 4 GB of
+  pages (about 16 pages of 250 MB): no data-fair process ran out of memory (process peak about 4.9 GB
+  RSS for a 4 GB budget, observed during the run, not in the raw results).
+- Below the cap, 18 costs little latency against 256 (6 KB x64: 27.0 s against 24.4 s).
+- Past the cap, on 25 KB rows, nothing is served at all at x64 and x128: every page either waits
+  past the 45 s search timeout (504) or is refused by the budget (503). The connections go to all
+  the pages in progress in turn, a page of 15 chunks waits 15 times, so they all finish late together
+  instead of some finishing in time. At x32 half the pages are served.
+- `k`, from the `request` breaker, per 16 MiB of chunk: about 1.5 on 25 KB rows, at x16 with 256
+  connections, the only 25 KB level where nothing queued and nothing was shed; 0.5 to 0.8 on 6 KB rows
+  at x16 to x64 (their chunks are about 12 MB, so about 0.7 to 1.1 per actual chunk). The heap estimate
+  is noisier (GC timing, as in §17) and in the same range. The OOM boundaries agree: 32 requests of
+  about 16.7 MB held on a 1 GB heap, 64 did not. But at the tested cap (18, from `k = 2`) the
+  coordinating heap still peaked at 947 MB, 92 % of the heap: a larger cap derived from `k = 1.5` was
+  not run.
+
+**Overhead of chunking.** The same pages read by this branch and by data-fair at its base commit
+(one request per page), connections 256, 5 runs, medians (lag: max):
+
+| case | latency base → branch | data-fair CPU | coordinating CPU | event-loop lag p99 |
+|---|---|---|---|---|
+| 25 KB, size=10000, json, x1 (15 chunks) | 5.9 → 5.1 s (−14 %) | −22 % | −59 % | 25 → 22 ms |
+| 25 KB, size=10000, json, x8 | base: the data node died (`OutOfMemoryError`, 4 GB heap) | | | |
+| 500 B, size=5000, json, x1 (2 chunks) | 192 → 184 ms (−4 %) | −4 % | ~0 | 31 → 22 ms |
+| 500 B, size=5000, json, x8 | 705 → 553 ms (−22 %) | −18 % | ~0 | 74 → 65 ms |
+| 25 KB, size=10000, xlsx, x1 | 9.7 → 11.1 s (+15 %) | +31 % | −58 % | 11 → 17 ms |
+
+Chunking costs nothing on json and saves most of the coordinating node's CPU. The one cost is xlsx
+(+31 % data-fair CPU: 6.7 → 8.8 s per page; see "xlsx overhead, dissected" below), with a small event-loop lag
+increase (11 to 17 ms). xlsx ran at x1 only: one 250 MB xlsx page took the process to about 4.6 GB, memory the bytes
+budget does not count (it counts the ES bytes, not the workbook).
+Since these runs, the first chunk is sized from an estimate of the hit weight (stored indexed bytes per
+row, plus the envelope and the keys, doubled), never below 1000 rows: the 500 B `size=5000` page is one
+request again, as on the base, and so are dense vector tiles (`size=10000` of small features), which
+the fixed first chunk had made two or more requests in sequence. The 25 KB rows keep 1000-row first chunks.
+
+**xlsx overhead, dissected** (2026-12-04, same cluster and page: 25 KB rows, `size=10000`, x1). Each
+arm's process warmed by 2 pages, then 5 pages measured, with the CPU of each OS thread read from
+`/proc` and CPU profiles of the process and its render worker:
+
+| arm | latency per page | main thread | V8 GC threads | render worker |
+|---|---|---|---|---|
+| base | 9.4 to 9.9 s | 0.67 s | 1.28 s | 4.94 s |
+| branch, 16 MiB chunks (15 per page) | 9.4 to 9.7 s or 11.3 to 11.5 s, alternating | 0.86 s | 1.98 s | 5.72 s |
+| branch, one chunk (`ES_CHUNK_BYTES` 1 GiB) | 9.5 to 9.7 s | 0.71 s | 1.24 s | 4.94 s |
+
+- The cost is the chunking, nothing else of the branch: read in one chunk, the branch is the base.
+- The two arms produce byte-identical xlsx files: same work, same output.
+- Main thread, +0.19 s per page, of which the scan of the raw chunks (the JS splitter then) is a small part: 1.6 ms per 16 MiB
+  chunk of the benchmark's 25 KB rows, about 23 ms for the page's 15 chunks (4.1 ms per chunk of 6 KB
+  rows, 17 ms of 1.3 KB rows). The first version of `raw-chunk-scan.bench.ts` measured 13.6 ms per chunk on synthetic text with
+  an escaped quote every 52 bytes, the splitter's worst case; it is not the benchmark's data. The rest
+  of the main thread's extra is the 15 requests and buffer assemblies, and the main-thread GC per chunk
+  (below).
+- Render worker, +0.78 s per page: almost all in SheetJS's deflate (`write_huff_fixed`, 18.5 → 23.1 s
+  over 7 pages), which works on the generated XML and never sees the hits. The parse of the chunks is
+  not it: 16 chunks parse faster than one response (257 against 321 ms,
+  `raw-chunks-parse.bench.ts`).
+- GC, traced (2026-12-07, `--trace-gc` with per-thread CPU sampled every 0.5 s, the branch with 16 MiB
+  chunks against the branch with one chunk, warm pages):
+  - **The main thread runs one full GC per chunk**: 15–16 Mark-Compacts per page ("GC in old space
+    requested", started by the external memory of each chunk's buffer) against 4–5 for one chunk.
+    Their pauses are short (61–68 ms per page against 16–21 ms) but each marks the whole main heap on
+    the GC helper threads: +0.9 s of CPU per page (2.2–2.4 s against 1.35–1.56 s). All of it happens
+    while the chunks are read, before the worker starts. It grows with the number of chunks and with
+    the size of the main heap.
+  - **The worker's GC is unchanged**: 9 Mark-Compacts and 270–408 ms of pauses per page, against 6
+    and 262–289 ms, the same on its fast and slow pages.
+  - **The latency gap is not GC**: on the slow pages the worker thread runs alone at one full core,
+    with the main thread and the GC helper threads idle, for 7.2 s instead of 5.5 s (worker CPU 7.4–7.6 s
+    against 5.6–5.8 s on the fast pages and 5.3–5.4 s with one chunk). The same deflate code is simply
+    slower on one page in two. Run in isolation (`sheet-chunks.bench.ts`: the production worker in a
+    real Piscina thread, the same page transferred as 1 response or as 15 chunks, no ES nor HTTP), the
+    two inputs cost the same (5.0–5.4 s per page, same `XLSX.write` time, same GC pauses), and both
+    modes show occasional slow pages. Cause of the alternation in the server: not established (JIT
+    deoptimizations of the deflate loop are the next thing to trace).
+- In the 2026-12-03 runs the base's median was its warm state and the branch's was not: on average
+  over warm pages, +0.7 s of latency (+7 %) and +1.7 s of CPU (+25 %).
+- **Follow-up (2026-12-07): the chunks go to the worker as the parts read.** The main thread no longer
+  concatenates a chunk: the native hit scanner (`native-utils`) gives the chunk's stats straight from
+  the socket's parts, without copying a byte, and the parts are transferred (348 of 356 own their
+  memory, measured on a real ES response; the others are copied). Simulated main thread, 5 pages of 15
+  chunks of 16 MiB in 64 KB parts with a 140 MB live heap (`--trace-gc`):
+
+  | rows | parts kept, nothing else (floor) | parts + native scanner (now) | concat + JS splitter (before) |
+  |---|---|---|---|
+  | 25 KB | 15 full GCs, 173 ms of pauses | 17, 393 ms; 742 ms in all | 25, 482 ms; 1099 ms in all |
+  | 1.3 KB | 19, 465 ms; 724 ms in all | 20, 532 ms; 1574 ms in all | 38, 1006 ms; 2990 ms in all |
+
+  In this simulation the full GCs added per chunk are gone. Copying the parts into one reused buffer (a
+  pool) was measured too: it removes fewer of them (13 full GCs against 21 for concat, 12 for the
+  floor), since the parts themselves remain. The scan, per 16 MiB chunk in 64 KB parts
+  (`raw-chunk-scan.bench.ts`): 1.2 ms with 25 KB rows, 2.7 ms with 6 KB rows, 11 ms with 1.3 KB rows,
+  7.3 ms on the escape-heavy text, about 2.4× faster than the JS splitter.
+
+  **In the server, the per-chunk full GCs remain** (same e2e setup as above, xlsx page of 10,000 rows of
+  25 KB, master and the branch in alternation, 3 arms each, warm pages 1–6):
+
+  | arm | latency | main thread CPU | GC helper threads CPU | main-heap full GCs |
+  |---|---|---|---|---|
+  | master (×3) | 10.8 – 11.3 s | 0.70 – 0.76 s | 1.39 – 1.47 s | 4.7 – 4.8 |
+  | branch, 2 arms | 10.7 and 10.1 s | 0.82 and 0.75 s | 2.13 and 2.00 s | 13.7 – 13.8 |
+  | branch, 1 arm | 14.3 s | 1.13 s | 2.62 s | 15.0 |
+
+  The main thread's own CPU is back at master's level (+0.05 s) and latency equal or better, except in
+  the arm with the slow alternating pages already seen (render worker, cause not established). The
+  full GCs still come one per chunk during the read phase, "GC in old space requested" (external
+  memory), short (about 4 ms of pause each) but +0.6 s of GC helper CPU per page. They are not the
+  concatenation, which the main thread no longer does: something else allocated per ES request
+  triggers them, not reproduced by the simulation (which allocates only the parts). Not investigated
+  further; the render worker's full GCs doubled too (13 against 6), from its assembly of 15 chunks.
+
+**Fixed cost per page** (`benchmark/src/micro/chunked-page-overhead.bench.ts`, no ES: one in-memory
+response read by the base's single streamed read and by the chunked path with its page budget, 7
+interleaved rounds, medians, two runs agreeing within 1 µs on small pages):
+
+| page | base | chunked | Δ |
+|---|---|---|---|
+| size=20 (4 KB) | 30 µs | 38 µs | +8 to 9 µs |
+| size=1000 (200 KB) | 1.19 ms | 1.20 ms | +10 to 12 µs (1 %) |
+| size=10000 (2 MB, one chunk by the estimate) | 12.3 ms | 12.6 ms | +0.3 to 0.4 ms (2.5 to 3 %) |
+
+About 4 µs of the fixed cost is the page clock (AbortController, timer, `AbortSignal.any`); the rest is
+the generator chain and the budget. The per-bulk cost on large pages is the extra async generator layer
+each bulk of hits passes through. Against an ES round trip of a few ms, the small-page cost is under
+1 %. 100,000 chunked pages leave no heap growth and nothing held in the budget.
+
+**Conclusion.** Chunks plus the connection cap keep the coordinating node alive past its capacity;
+the bytes budget keeps data-fair alive. `k` measured at about 1.5 on 25 KB rows, below the assumed 2;
+the cap from `k = 2` already brings the heap to 92 %, so keep `k = 2` until a cap from 1.5 is run.
+Two points remain open: past the cap, large pages fail all together (goodput falls to 0 at x64 on
+25 KB rows), which a fairer order (a page keeps its turn between chunks, or a bound on the pages
+admitted per process) could change; and the memory of the buffered formats (xlsx, ods) is outside
+the budget (since closed: a sheet page has its own cap, sized for one workbook of 18 times its ES bytes,
+`SHEET_WEIGHT`).
+The fairer order is deferred: it would cost a gate in front of the pool, with slots to release on every
+exit path, a size tied to the connections, and a longer wait for one-chunk pages behind the started ones,
+for a gain past the cap only, where the cluster already survives. Build it if production shows
+`df_es_pool_peak{state="queued"}` above 0 together with bursts of 504 and 503 on `/lines` large pages.
+
+**Caveats.** 1 GB coordinating heap, a single data-fair process, synthetic rows, one shard, 4 GB data
+node heap (the base commit's x8 data-node death depends on it), every client reading the same page.
+The `OOM` cells were classified at run time from the container's state and logs; the raw results do
+not carry that evidence (the harness now writes it in the run's note). The 4.6 and 4.9 GB process
+figures were read by hand. Cells of runs invalidated by harness faults (a process ping that reported
+ES, the old logs of a restarted data node) and two one-level probes were removed from the raw results.
+The `data-fair <commit>` heading of each section in the raw results is the harness checkout; the
+label names the process (base: the branch's base commit).
+
+---
+
 ## Recording results
 
 Harness runs save JSON to `benchmark/results/` tagged with the git commit. When an

@@ -123,20 +123,6 @@ via `CLAMD_CONF_DatabaseDirectory`), which holds a single EICAR body signature:
 `Eicar-Test-Signature.UNOFFICIAL FOUND`, which the API treats like any other `FOUND`.
 Real-world malware detection is therefore **not** exercised in dev or CI.
 
-### MCP servers — `.mcp.json`
-
-Each Claude Code session starts its own copy of every project MCP server, and
-`npx`-launched ones cost two processes (the `npm exec` wrapper plus the server).
-The Vuetify docs server was dropped from the shared `.mcp.json` for that reason;
-add it to your own local config when you need it:
-
-```bash
-claude mcp add vuetify -s local -- npx @vuetify/mcp
-```
-
-Closing Claude sessions you are done with frees ~0.3–0.5 GiB each, MCP servers
-included.
-
 ## If it happens anyway
 
 Confirm the mechanism before changing anything:

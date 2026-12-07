@@ -11,6 +11,18 @@ export default {
   tmpDir: 'TMP_DIR',
   filesStorage: 'FILES_STORAGE',
   indicesPrefix: 'INDICES_PREFIX',
+  readBytesBudget: {
+    __name: 'READ_BYTES_BUDGET',
+    __format: 'json'
+  },
+  readBytesMaxPage: {
+    __name: 'READ_BYTES_MAX_PAGE',
+    __format: 'json'
+  },
+  readBytesBlocking: {
+    __name: 'READ_BYTES_BLOCKING',
+    __format: 'json'
+  },
   s3: {
     region: 'S3_REGION',
     endpoint: 'S3_ENDPOINT',
@@ -178,7 +190,11 @@ export default {
       __name: 'ES_NB_REPLICAS',
       __format: 'json'
     },
-    searchTimeout: 'ES_SEARCH_TIMEOUT'
+    searchTimeout: 'ES_SEARCH_TIMEOUT',
+    chunkBytes: {
+      __name: 'ES_CHUNK_BYTES',
+      __format: 'json'
+    }
   },
   secretKeys: {
     identities: 'SECRET_IDENTITIES',

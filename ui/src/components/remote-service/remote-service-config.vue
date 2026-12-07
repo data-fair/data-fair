@@ -8,12 +8,14 @@
       :label="t('server')"
       item-value="url"
       item-title="description"
+      class="mb-4"
     />
 
     <v-text-field
       v-if="remoteService.apiKey"
       v-model="remoteService.apiKey.value"
       :label="t('apiKey')"
+      class="mb-4"
     />
 
     <!-- Read only, updating can cause problems and confusion.

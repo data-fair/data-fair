@@ -24,7 +24,6 @@
               :label="t('columnName')"
               :rules="[v => !!v || t('required'), v => validNewColumnKey(v)]"
               :hint="newColumnKey && escapeKey(newColumnKey) ? t('keyHint', { key: escapeKey(newColumnKey) }) : undefined"
-              hide-details="auto"
               class="mb-4"
               persistent-hint
               autofocus
@@ -35,7 +34,6 @@
               :items="propertyTypes"
               :item-title="propTypeTitle"
               return-object
-              hide-details
             />
           </v-form>
         </v-card-text>

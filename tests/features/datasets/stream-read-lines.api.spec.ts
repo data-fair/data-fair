@@ -146,6 +146,63 @@ test.describe('streamed /lines read path', () => {
     assert.ok(p2.headers.link, 'the followed page carries its own Link:next header')
   })
 
+  // Large pages are read from ES in chunks (hidden pagination, search_after / offset for collapse). The
+  // development config sets a small `chunkBytes`, so the pages below span several ES requests: these tests
+  // pin the response contract across chunk boundaries.
+  test('chunks: json size=2500 over several chunks, and size=2000 with its next cursor', async () => {
+    const full = await testUser1.get(`${base}?format=json&size=2500&sort=_id`)
+    assert.equal(full.data.total, N)
+    assert.equal(full.data.results.length, N)
+    for (let i = 0; i < N; i++) assert.equal(full.data.results[i]._id, pad(i))
+
+    const page = await testUser1.get(`${base}?format=json&size=2000&sort=_id`)
+    assert.equal(page.data.total, N)
+    assert.equal(page.data.results.length, 2000)
+    for (let i = 0; i < 2000; i++) assert.equal(page.data.results[i]._id, pad(i))
+    assert.ok(page.data.next)
+    assert.equal(page.headers.link, `<${page.data.next}>; rel=next`)
+    // the cursor is the last row's sort: following it continues at row 02000
+    const next = await testUser1.get(page.data.next)
+    assert.equal(next.data.results.length, 500)
+    assert.equal(next.data.results[0]._id, pad(2000))
+  })
+
+  test('chunks: csv size=2500 is byte-identical to the five size=500 pages joined (header once)', async () => {
+    const whole = Buffer.from((await testUser1.get(`${base}?format=csv&size=2500&sort=_id`, { responseType: 'arraybuffer' })).data).toString()
+    const parts: string[] = []
+    let url: string | undefined = `${base}?format=csv&size=500&sort=_id`
+    for (let p = 0; p < 5; p++) {
+      const res: any = await testUser1.get(url!, { responseType: 'arraybuffer' })
+      const body = Buffer.from(res.data).toString()
+      if (p === 0) parts.push(body)
+      else parts.push(body.slice(body.indexOf('\n') + 1)) // drop the repeated header line
+      url = res.headers.link?.match(/^<([^>]+)>/)?.[1]
+    }
+    assert.equal(whole, parts.join(''))
+  })
+
+  test('chunks: collapse over a chunk boundary', async () => {
+    const res = await testUser1.get(`${base}?format=json&size=2500&sort=_id&collapse=n`)
+    assert.equal(res.data.totalCollapse, N)
+    assert.equal(res.data.results.length, N)
+    for (let i = 0; i < N; i++) assert.equal(res.data.results[i]._id, pad(i))
+  })
+
+  test('chunks: after= page beyond the first chunk', async () => {
+    const first = await testUser1.get(`${base}?format=json&size=500&sort=_id`)
+    const res = await testUser1.get(first.data.next.replace('size=500', 'size=1500'))
+    assert.equal(res.data.total, undefined)
+    assert.equal(res.data.results.length, 1500)
+    for (let i = 0; i < 1500; i++) assert.equal(res.data.results[i]._id, pad(500 + i))
+  })
+
+  test('chunks: count=false size=2500', async () => {
+    const res = await testUser1.get(`${base}?format=json&size=2500&sort=_id&count=false`)
+    assert.equal(res.data.total, undefined)
+    assert.equal(res.data.results.length, N)
+    for (let i = 0; i < N; i++) assert.equal(res.data.results[i]._id, pad(i))
+  })
+
   // §C: a streamed request whose ES `_search` ERRORS must surface as a clean HTTP error BEFORE any
   // partial body (never a 200 with a truncated/broken stream, never a hang). We delete the underlying ES
   // index so the streamed `asStream` request gets a non-200 from ES; search-stream.ts must translate that

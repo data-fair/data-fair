@@ -43,7 +43,7 @@ test.describe('dataset detail pages', () => {
     await expect(page.locator('#activity').getByRole('tab', { name: /Journal/ })).toBeVisible()
 
     // Right-nav actions do not repeat the items moved inline
-    const actionsList = page.locator('#navigation-right-local')
+    const actionsList = page.locator('#df-navigation-right-target')
     await expect(actionsList).toBeVisible()
     await expect(actionsList.getByText(/Éditer les métadonnées|Edit metadata/)).not.toBeVisible()
     await expect(actionsList.getByText(/Intégrer dans un site|Embed in a website/)).not.toBeVisible()

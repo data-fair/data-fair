@@ -11,7 +11,6 @@
       density="compact"
       width="250"
       class="ma-2"
-      hide-details
       single-line
       clearable
       @keyup.enter="q = editQ"
@@ -71,11 +70,11 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { ControlPosition } from 'maplibre-gl'
 import { mdiMagnify } from '@mdi/js'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { withQuery } from 'ufo'
 import { useMap } from './use-map'
-import { type ControlPosition } from 'maplibre-gl'
 import { useTheme } from 'vuetify'
 import { MAX_CATEGORY_VALUES, isCategoryEligible, categoryPalette, categoryMatchExpression } from './category'
 

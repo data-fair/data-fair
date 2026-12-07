@@ -105,7 +105,7 @@ test.describe('base-application facet display', () => {
     await goToWithAuth('/data-fair/applications', 'test_datafair_user1')
     await expect(page.locator('.v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const baseAppFacet = navRight.getByRole('combobox', { name: "Modèle d'application" })
     await expect(baseAppFacet).toBeVisible({ timeout: 5000 })
     await baseAppFacet.click()
@@ -143,7 +143,7 @@ test.describe('application topics facet display', () => {
     await goToWithAuth('/data-fair/applications', 'test_datafair_user1')
     await expect(page.locator('.v-card').first()).toBeVisible({ timeout: 10000 })
 
-    const navRight = page.locator('#navigation-right-local')
+    const navRight = page.locator('#df-navigation-right-target')
     const topicsFacet = navRight.getByRole('combobox', { name: 'Thématiques' })
     await expect(topicsFacet).toBeVisible({ timeout: 5000 })
     await topicsFacet.click()

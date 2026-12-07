@@ -3,7 +3,6 @@ import memoizeeProfile from 'memoizee/profile.js'
 import { Gauge } from 'prom-client'
 import { piscinaGauge } from './metrics.ts'
 import { results2sheetPiscina } from '../../datasets/utils/outputs.ts'
-import { sheet2csvPiscina } from '../../datasets/utils/rest.ts'
 import { geojson2pbfPiscina } from '../../datasets/utils/tiles.ts'
 
 // eslint-disable-next-line no-new
@@ -22,6 +21,5 @@ new Gauge({
 
 piscinaGauge({
   results2sheet: results2sheetPiscina,
-  sheet2csv: sheet2csvPiscina,
   geojson2pbf: geojson2pbfPiscina,
 })

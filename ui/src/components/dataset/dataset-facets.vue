@@ -7,7 +7,6 @@
       :label="t('owner')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -18,7 +17,6 @@
       :label="t('status')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -29,7 +27,6 @@
       :label="t('draftStatus')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -40,7 +37,6 @@
       :label="t('visibility')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -51,7 +47,6 @@
       :label="t('topics')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -62,7 +57,6 @@
       :label="t('keywords')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -73,7 +67,6 @@
       :label="t('publicationSites')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -84,7 +77,6 @@
       :label="t('requestedPublicationSites')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -95,7 +87,6 @@
       :label="t('services')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -106,7 +97,6 @@
       :label="t('concepts')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -116,7 +106,6 @@
       :label="t('type')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />

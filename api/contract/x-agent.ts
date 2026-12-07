@@ -129,14 +129,14 @@ export const operations = {
     description: 'List the portals and sites the active account publishes its datasets and applications on. Each entry is the publicationSite object catalogs_create_publication takes (copy its title, url and datasetUrlTemplate), and its key "<type>:<id>" is the one listed in the publicationSites of datafair_describe_dataset.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     params: {
-      type: { description: 'The type of the active account: user or organization.' },
-      id: { description: 'The id of the active account; for a department "<id>:<department>", or "<id>:*" for every department of the organization.' }
+      type: { description: 'The type of the active account (the account of sd_get_session): user or organization.' },
+      id: { description: 'The id of the active account (the account of sd_get_session). For an organization, prefer "<id>:*": its sites and those of every department; "<id>" alone gives only the sites of no department, "<id>:<department>" those of one department.' }
     }
   },
   listDatasets: {
     name: 'list_account_datasets',
     title: { fr: 'Lister les jeux de données du compte', en: 'List the account\'s datasets' },
-    description: 'List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count, last update, and for an editable dataset its editPage: the page where its rows are added and corrected, to give to the person.',
+    description: 'List the datasets owned by the active account (its department included), with optional text search. Without q it lists all of them, page by page (count is the total): prefer that for an inventory, since a keyword can miss a dataset worded differently. Returns id, title, status, row count (absent while a dataset has no data yet), last update, and for an editable dataset its editPage: the page where its rows are added and corrected, to give to the person. Read the columns with datafair_describe_dataset.',
     params: {
       q: { description: 'French keywords for full-text search (simple terms, not sentences). Examples: "élus", "DPE", "entreprises"' },
       publicationSites: publicationSitesFilter('datasets'),

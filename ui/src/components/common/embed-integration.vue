@@ -12,7 +12,6 @@
       density="compact"
       class="mb-4"
       style="max-width: 300px;"
-      hide-details
     />
 
     <template v-if="mode === 'd-frame'">
@@ -33,7 +32,6 @@
         :label="t('syncParams')"
         density="compact"
         class="mb-4"
-        hide-details
       />
     </template>
 
@@ -45,7 +43,6 @@
       style="font-family: monospace;"
       readonly
       auto-grow
-      hide-details
     />
 
     <v-btn

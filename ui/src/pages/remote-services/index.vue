@@ -45,7 +45,7 @@ fr:
 
 <script setup lang="ts">
 import type { ViewMode } from '~/composables/use-view-mode'
-import { RemoteService } from '#api/types'
+import type { RemoteService } from '#api/types'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 
 const { t } = useI18n()

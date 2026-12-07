@@ -17,7 +17,6 @@
     max-width="800"
     clearable
     no-filter
-    hide-details
     return-object
     @update:model-value="dataset => {value = dataset}"
   >
