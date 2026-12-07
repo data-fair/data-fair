@@ -49,20 +49,15 @@
           </template>
         </v-data-table>
 
-        <v-defaults-provider
-          v-else
-          :defaults="{ global: { hideDetails: 'auto' } }"
-        >
-          <v-form>
-            <vjsf
-              v-if="editLabels"
-              v-model="editLabels"
-              :schema="schema"
-              :options="vjsfOptions"
-              @update:model-value="apply"
-            />
-          </v-form>
-        </v-defaults-provider>
+        <v-form v-else>
+          <vjsf
+            v-if="editLabels"
+            v-model="editLabels"
+            :schema="schema"
+            :options="vjsfOptions"
+            @update:model-value="apply"
+          />
+        </v-form>
       </v-card-text>
     </v-card>
   </v-dialog>

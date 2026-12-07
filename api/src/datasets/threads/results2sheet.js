@@ -5,6 +5,7 @@
 import Module from 'node:module'
 import { prepareResultItem, prepareResultContext } from '../es/commons.ts'
 import { getFlatten } from '../utils/flatten.ts'
+import { parseRawEsResponses } from '../utils/geo-features.ts'
 import { formatCustomMetadata } from '../../../types/custom-metadata.ts'
 const require = Module.createRequire(import.meta.url)
 const XLSX = require('@e965/xlsx')
@@ -48,15 +49,15 @@ function fitToColumn (arrayOfArray) {
 }
 
 /**
- * @param {{ rawBuffer: Uint8Array, bookType: string, query: any, dataset: any, publicBaseUrl: string, downloadUrl: string, labels: any, datasetsMetadata: any }} params
+ * @param {{ rawBuffers: Uint8Array[][], bookType: string, query: any, dataset: any, publicBaseUrl: string, downloadUrl: string, labels: any, datasetsMetadata: any }} params
  */
-export default ({ rawBuffer, bookType, query, dataset, publicBaseUrl, downloadUrl, labels, datasetsMetadata }) => {
-  // Zero-copy path: the main thread transferred the RAW ES response bytes — parse here (wrap without
-  // copying, see rawEsBuffer2geojson) and run the SAME per-hit preparation read.ts used to run.
+export default ({ rawBuffers, bookType, query, dataset, publicBaseUrl, downloadUrl, labels, datasetsMetadata }) => {
+  // Zero-copy path: the main thread transferred the RAW ES response bytes (one response per chunk of the
+  // page, as the parts read) — assemble and parse here (see parseRawEsResponses) and run the SAME per-hit preparation read.ts used to run.
   // ctx.rewriteAttachmentUrl reproduces search()'s _attachment_url rewrite (same shared function, same
   // URLs — the contract the streamed json/csv/geojson modes already rely on). count + lastHitSort go
   // back so read.ts reproduces the exact Link header the buffered path emitted.
-  const esResponse = JSON.parse(Buffer.from(rawBuffer.buffer, rawBuffer.byteOffset, rawBuffer.byteLength).toString())
+  const esResponse = parseRawEsResponses(rawBuffers)
   const hits = esResponse.hits.hits
   const flatten = getFlatten(dataset, query.arrays === 'true')
   const resultCtx = prepareResultContext(dataset, query)

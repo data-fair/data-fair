@@ -109,7 +109,7 @@ In-depth documentation for complex subsystems lives in `docs/architecture/`:
 
 ## Common Development Tasks
 
-### Debug Rust native modules (parquet-writer)
+### Debug Rust native modules (parquet-writer, xlsx-reader, native-utils)
 ```bash
 npm -w parquet-writer run build:debug && RUST_BACKTRACE=1 npm test
 ```

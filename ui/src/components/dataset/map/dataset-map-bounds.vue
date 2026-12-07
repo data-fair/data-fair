@@ -17,11 +17,11 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { BBox } from 'geojson'
+import type { LayerSpecification, LngLatBoundsLike } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { type BBox } from 'geojson'
 // maplibre 6 has no default export
 import * as maplibregl from 'maplibre-gl'
-import { LayerSpecification, LngLatBoundsLike } from 'maplibre-gl'
 import { useTheme } from 'vuetify'
 import bbox from '@turf/bbox'
 import bboxPolygon from '@turf/bbox-polygon'

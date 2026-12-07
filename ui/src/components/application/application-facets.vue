@@ -7,7 +7,6 @@
       :label="t('owner')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -18,7 +17,6 @@
       :label="t('baseApplication')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -29,7 +27,6 @@
       :label="t('visibility')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -40,7 +37,6 @@
       :label="t('topics')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -51,7 +47,6 @@
       :label="t('publicationSites')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />
@@ -62,7 +57,6 @@
       :label="t('requestedPublicationSites')"
       density="compact"
       variant="outlined"
-      hide-details
       clearable
       multiple
     />

@@ -12,66 +12,30 @@
     </template>
     <v-card :title="t('title')">
       <v-card-text>
-        <v-file-input
-          v-model="fileInputValue"
-          :label="t('selectFile')"
-          :prepend-inner-icon="mdiPaperclip"
-          :accept="accepted.join(', ')"
-          variant="outlined"
-          density="compact"
-          class="mb-4"
-          prepend-icon=""
-          hide-details
-          @update:model-value="onFileChange"
-        />
-
-        <template v-if="digitalDocumentField">
-          <p class="text-body-medium mb-2">
-            {{ t('attachmentsMsg') }}
-          </p>
-          <v-file-input
-            v-model="attachmentsInputValue"
-            :label="t('selectAttachments')"
-            :prepend-inner-icon="mdiZipBox"
-            variant="outlined"
-            density="compact"
-            accept=".zip"
-            class="mb-4"
-            prepend-icon=""
-            hide-details
-            clearable
-          />
-        </template>
-
-        <v-select
-          v-if="isTextFile"
-          v-model="encoding"
-          :items="encodingOptions"
-          :label="t('encoding')"
-          variant="outlined"
-          density="compact"
-          max-width="400"
-          class="mb-4"
+        <dataset-file-params
+          v-model="fileParams"
+          :with-attachments="!!digitalDocumentField"
+          :disabled="upload.uploading.value"
         />
 
         <file-upload-progress
-          v-if="upload.loading.value"
-          :percent="uploadPercent"
-          :total="uploadProgress.total"
-          class="mb-2"
+          v-if="upload.uploading.value"
+          :percent="upload.percent.value"
+          :total="upload.progress.value.total"
+          class="mt-4"
         />
       </v-card-text>
       <v-card-actions>
         <v-spacer />
-        <v-btn @click="upload.loading.value ? cancelSource?.cancel(t('cancelled')) : (showDialog = false)">
+        <v-btn @click="upload.uploading.value ? upload.cancel() : (showDialog = false)">
           {{ t('cancel') }}
         </v-btn>
         <v-btn
-          :disabled="!file || upload.loading.value"
-          :loading="upload.loading.value"
+          :disabled="!fileParams.file || uploadAction.loading.value"
+          :loading="uploadAction.loading.value"
           color="primary"
           variant="flat"
-          @click="upload.execute()"
+          @click="uploadAction.execute()"
         >
           {{ t('upload') }}
         </v-btn>
@@ -83,122 +47,39 @@
 <i18n lang="yaml">
 en:
   title: Update data file
-  selectFile: Select or drag and drop a file
-  selectAttachments: Attachments (zip archive, optional)
-  attachmentsMsg: You can upload a zip archive containing files to use as attachments.
-  encoding: File encoding
-  encodingAuto: Auto-detection
   cancel: Cancel
-  cancelled: Loading cancelled by user
   upload: Upload
-  close: Close
   uploadSuccess: File uploaded successfully
-  fileTooLarge: The file is too large to be imported
 fr:
   title: Mettre à jour le fichier de données
-  selectFile: Sélectionnez ou glissez/déposez un fichier
-  selectAttachments: Pièces jointes (archive zip, optionnel)
-  attachmentsMsg: Vous pouvez charger une archive zip contenant des fichiers à utiliser comme pièces jointes.
-  encoding: Encodage du fichier
-  encodingAuto: Détection automatique
   cancel: Annuler
-  cancelled: Chargement annulé par l'utilisateur
   upload: Charger
-  close: Fermer
   uploadSuccess: Fichier chargé avec succès
-  fileTooLarge: Le fichier est trop volumineux pour être importé
 </i18n>
 
 <script setup lang="ts">
-import { mdiPaperclip, mdiZipBox } from '@mdi/js'
-import axios, { type AxiosRequestConfig, type CancelTokenSource } from 'axios'
 import useDatasetStore from '~/composables/dataset/dataset-store'
-import { accepted, isTextFileName } from '~/utils/dataset'
-import { useUploadLeaveGuard } from '~/composables/use-upload-leave-guard'
+import { useFileUpload } from '~/composables/dataset/file-upload'
+import { appendDatasetFileParams, newDatasetFileParams } from '~/utils/dataset-params'
 
 const { t, locale } = useI18n()
 const { sendUiNotif } = useUiNotif()
 const { id: datasetId, datasetFetch, digitalDocumentField } = useDatasetStore()
 
 const showDialog = ref(false)
-const fileInputValue = ref<File[]>([])
-const attachmentsInputValue = ref<File | null>(null)
-const file = ref<File | null>(null)
-const attachments = computed(() => attachmentsInputValue.value ?? null)
-const encoding = ref('')
-
-const encodingOptions = [
-  { title: t('encodingAuto'), value: '' },
-  { title: 'UTF-8', value: 'UTF-8' },
-  { title: 'ISO-8859-1 (Latin-1)', value: 'ISO-8859-1' },
-  { title: 'Windows-1252', value: 'Windows-1252' }
-]
-
-const isTextFile = computed(() => !!file.value && isTextFileName(file.value.name))
-
-function onFileChange (val: File | File[]) {
-  if (Array.isArray(val)) {
-    file.value = val[0] ?? null
-  } else {
-    file.value = val ?? null
-  }
-}
+const fileParams = ref(newDatasetFileParams())
+const upload = useFileUpload(locale)
 
 watch(showDialog, (val) => {
-  if (val) {
-    fileInputValue.value = []
-    attachmentsInputValue.value = null
-    file.value = null
-    encoding.value = ''
-    uploadProgress.value = { loaded: 0 }
-  }
+  if (val) fileParams.value = newDatasetFileParams()
 })
 
-let cancelSource: CancelTokenSource
-const uploadProgress = ref<{ loaded: number, total?: number }>({ loaded: 0 })
-const uploadPercent = computed(() => {
-  if (!uploadProgress.value.total) return 0
-  return (uploadProgress.value.loaded / uploadProgress.value.total) * 100
-})
-
-const upload = useAsyncAction(async () => {
-  if (!file.value) return
-  cancelSource = axios.CancelToken.source()
-  const options: AxiosRequestConfig = {
-    onUploadProgress: (e) => {
-      if (e.lengthComputable) {
-        uploadProgress.value = { loaded: e.loaded, total: e.total }
-      }
-    },
-    cancelToken: cancelSource.token,
-    params: { draft: 'true' } as Record<string, string>
-  }
-
+const uploadAction = useAsyncAction(async () => {
   const formData = new FormData()
-  formData.append('dataset', file.value)
-  if (attachments.value) {
-    formData.append('attachments', attachments.value)
-  }
-  if (isTextFile.value && encoding.value) {
-    formData.append('dataset_encoding', encoding.value)
-  }
-
-  try {
-    await axios.post(`${$apiPath}/datasets/${datasetId}`, formData, options)
-    showDialog.value = false
-    datasetFetch.refresh()
-    sendUiNotif({ type: 'success', msg: t('uploadSuccess') })
-  } catch (error: any) {
-    if (axios.isCancel(error)) return
-    const status = error.response && error.response.status
-    if (status === 413) {
-      sendUiNotif({ type: 'error', msg: t('fileTooLarge') })
-    } else {
-      throw error
-    }
-  }
+  appendDatasetFileParams(formData, fileParams.value)
+  if (!await upload.post(`${$apiPath}/datasets/${datasetId}`, formData, { draft: 'true' })) return
+  showDialog.value = false
+  datasetFetch.refresh()
+  sendUiNotif({ type: 'success', msg: t('uploadSuccess') })
 })
-
-// Warn before leaving while a file upload is running, and cancel it on confirm.
-useUploadLeaveGuard(() => upload.loading.value, { locale, onConfirmLeave: () => cancelSource?.cancel(t('cancelled')) })
 </script>

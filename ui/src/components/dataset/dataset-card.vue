@@ -11,7 +11,7 @@
         >{{ dataset.title || dataset.id }}</span>
       </template>
       <template #append>
-        <owner-avatar
+        <df-owner-avatar
           v-if="showAll || !!(dataset.owner?.department && !session.state.account?.department)"
           :owner="dataset.owner"
           :omit-owner-name="!showAll"
@@ -160,7 +160,6 @@ fr:
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
 import truncateMiddle from 'truncate-middle'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 
 import {
   mdiPictureInPictureBottomRightOutline,

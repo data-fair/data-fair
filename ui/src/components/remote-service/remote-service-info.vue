@@ -43,6 +43,7 @@
         v-model="remoteService.title"
         :label="t('title')"
         color="admin"
+        class="mb-4"
       />
       <markdown-editor
         v-model="remoteService.description"

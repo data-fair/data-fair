@@ -16,7 +16,6 @@
           density="compact"
           max-width="600"
           return-object
-          hide-details
           clearable
           @keyup.enter="search = editSearch"
           @click:append-inner="search = editSearch"
@@ -34,7 +33,6 @@
           :items="sorts"
           variant="outlined"
           density="compact"
-          hide-details
         />
       </v-col>
     </v-row>
@@ -85,7 +83,7 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { type AccountKeys } from '@data-fair/lib-vue/session'
+import type { AccountKeys } from '@data-fair/lib-vue/session'
 import { withQuery } from 'ufo'
 import { type ListedDataset, datasetListSelect } from './utils'
 import { mdiMagnify } from '@mdi/js'

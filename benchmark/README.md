@@ -98,6 +98,54 @@ Limits:
   table, so paint and rasterisation probably dominate. These run in software in headless
   Chromium, so treat paint-heavy differences with care.
 
+## Large pages
+
+Measures how many concurrent 10,000-row pages a coordinating-only Elasticsearch node with a 1 GB heap
+holds, on ES 7.17 and 8.19, with a page read in one request (`single`) or in `search_after` chunks
+(`chunks-500`, `chunks-1000`, `chunks-2000`, `chunks-bytes`). It runs its own two-node clusters
+(containers `bench-lp-*`, network `bench-lp-net`), independent of the dev stack.
+
+    npm --prefix benchmark run large-pages -- up --es=8.19 [--data-heap=8g]
+    npm --prefix benchmark run large-pages -- load --es=8.19 [--row-bytes=6000,25000] [--rows=50000]
+    npm --prefix benchmark run large-pages -- run --es=8.19 [--row-bytes=...] [--variants=single,chunks-1000] [--concurrency=1,2,4,8,16] [--runs=3]
+    npm --prefix benchmark run large-pages -- down --es=8.19
+
+- One ES version up at a time (ports 29271 for 7.17, 29281 for 8.19). Always finish with `down`:
+  it removes the containers; nothing else is touched.
+- The data node needs `--data-heap` of RAM (default 8g, `up` only: `up` records it and a reset of the cluster by `run` reuses it); use a smaller one on a small host.
+- Time: the full matrix on ES 8.19 takes about 45 minutes on a laptop, ES 7.17 longer (more failed levels and cluster resets).
+- RAM: the data heap (default 8 GB) + 1 GB of coordinating heap + container overhead + the client; about 11 GB free is recommended with the defaults.
+- Each line of the console log is timestamped (UTC); a run lost to a dead or hung node records the container state and whether its logs show an `OutOfMemoryError` (the `notes` of the report).
+- `load` stores the measured size per document in `results/.large-pages-state.json` (ignored by git),
+  which `run` reads back. `run` recreates and reloads the cluster after an out-of-memory, and a
+  variant's ladder stops after its first failed level.
+- Results are appended to `results/large-pages-<date>.md`.
+
+### End to end
+
+The same pages read through data-fair itself (hidden pagination, connection cap, bytes budget): a
+dedicated data-fair process (`NODE_ENV=benchmark`, its own mongo db, its own api and observer ports)
+pointed at the benchmark cluster with `ES_NODES=["http://localhost:29271"]`, `ES_OPTIONS` (the
+connection cap), `ES_CHUNK_BYTES` and `READ_BYTES_BUDGET`. Start it with `npm run dev-benchmark-prof`
+(no nodemon) next to the dev environment, which keeps running; it is ready when `/api/v1/ping` answers.
+
+    BENCHMARK_URL=http://<DEV_HOST>:<api port> npm --prefix benchmark run large-pages -- e2e-seed --es=7.17 --row-bytes=25000 --rows=20000
+    BENCHMARK_URL=http://<DEV_HOST>:<api port> E2E_OBSERVER_URL=http://localhost:<observer port> \
+      npm --prefix benchmark run large-pages -- e2e-run --es=7.17 --row-bytes=25000 --concurrency=16,32,64,128 --runs=3 \
+      [--size=10000] [--format=json] --label=<connections> --budget=<READ_BYTES_BUDGET>
+
+- `e2e-seed` creates the REST datasets `lp-e2e-<size>` (history off) from the same rows, without their
+  `_` keys; it skips a dataset that already has its rows indexed.
+- Each run scrapes the process's `/metrics` just before and just after (nothing else may scrape it:
+  `df_es_pool_peak` resets on collect), samples the coordination node, reads N identical pages, then
+  checks both containers and the process. Outcomes: `ok`, `timeouts` (504), `shed` (503, the bytes
+  budget), `refusals` (429), `errors`, `OOM` (coordination node), `data-node` (the data node died),
+  `df-oom` (the process stopped answering). The ladder stops after `OOM`, `data-node` or `df-oom`; after
+  an `OOM`, recreate the cluster (`down`, `up`) and seed again; after `data-node`, `docker start` the data
+  container (its indexes are kept).
+- RAM: the cluster's (above) plus the process's baseline (~1 GB) plus `READ_BYTES_BUDGET`.
+- Results are appended to `results/large-pages-e2e-<date>.md`, and the raw cells to `.jsonl` beside it.
+
 ## Results
 
 Experiment and throughput results print to the console and are saved as JSON in

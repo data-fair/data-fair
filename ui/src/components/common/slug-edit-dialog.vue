@@ -27,11 +27,10 @@
           <v-text-field
             v-model="newSlug"
             :label="t('newSlug')"
-            :rules="[val => !!val, val => !!val?.match(slugRegex)]"
+            :rules="[val => !!val || t('required'), val => !!val?.match(slugRegex) || t('invalidSlug')]"
             variant="outlined"
             density="compact"
             autofocus
-            hide-details
           />
         </v-card-text>
         <v-card-actions>
@@ -60,12 +59,16 @@ en:
   editSlug: Edit publication identifier
   slugWarning: "This unique and readable id is used in portal pages URLs, data APIs, etc. Warning: if you modify it you can break existing links and applications. You can only use lowercase unaccented letters, digits and hyphens."
   newSlug: New publication identifier
+  required: Required field
+  invalidSlug: Lowercase unaccented letters, digits and hyphens only, without a hyphen at the start or the end
   cancel: Cancel
   validate: Validate
 fr:
   editSlug: Modifier l'identifiant de publication
   slugWarning: Cet identifiant unique et lisible est utilisé dans les URLs de pages de portails, d'APIs de données, etc. Attention, si vous le modifiez vous pouvez casser des liens et des applications existantes. Vous ne pouvez utiliser que des lettres minuscules non accentuées, des chiffres et des tirets.
   newSlug: Nouvel identifiant de publication
+  required: Champ requis
+  invalidSlug: Lettres minuscules non accentuées, chiffres et tirets uniquement, sans tiret au début ni à la fin
   cancel: Annuler
   validate: Valider
 </i18n>

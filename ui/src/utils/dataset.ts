@@ -58,6 +58,8 @@ export const propTypeIcon = (prop: { type: string, format?: string, 'x-display'?
 // a text file whose encoding the user can choose, possibly gzipped
 export const isTextFileName = (name: string) => /\.(csv|tsv|txt)(\.gz)?$/.test(name.toLowerCase())
 
+export const isSpreadsheetFileName = (name: string) => /\.(xlsx|xls|ods|fods)$/.test(name.toLowerCase())
+
 export const accepted = [
   '.csv',
   '.geojson',

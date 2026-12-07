@@ -81,7 +81,6 @@
                 density="compact"
                 class="mt-0 ml-6"
                 color="primary"
-                hide-details
                 @update:model-value="togglePublicationSites(site)"
               />
               <v-switch
@@ -91,7 +90,6 @@
                 :label="t('publicationRequested')"
                 density="compact"
                 class="mt-0 ml-6"
-                hide-details
                 @update:model-value="toggleRequestedPublicationSites(site)"
               />
             </v-list-item-subtitle>

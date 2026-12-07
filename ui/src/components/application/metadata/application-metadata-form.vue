@@ -15,7 +15,6 @@
         variant="outlined"
         density="compact"
         class="mb-4"
-        hide-details
       />
 
       <div class="d-flex align-start gap-1 mb-4">
@@ -29,7 +28,6 @@
           variant="outlined"
           density="compact"
           class="flex-grow-1"
-          hide-details
         />
         <df-agent-chat-action
           v-if="can('writeDescription')"
@@ -81,7 +79,6 @@
         class="mb-4"
         chips
         multiple
-        hide-details
         return-object
         closable-chips
       />
@@ -94,7 +91,6 @@
         :color="fieldColor('image')"
         class="mb-4"
         clearable
-        hide-details
       />
     </v-col>
   </v-row>

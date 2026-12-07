@@ -4,6 +4,9 @@ import * as permissions from '../../misc/utils/permissions.ts'
 import { readDataset, reqDataset } from '../../datasets/middlewares.ts'
 import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
 import * as esUtils from '../../datasets/es/index.ts'
+import { countEsError } from '../../datasets/es/metrics.ts'
+import { searchBuffered } from '../../datasets/es/iter-hits.ts'
+import { iterRequestSize } from '../../datasets/es/chunk-plan.ts'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { i18nHttpError, i18nMessage } from '../../misc/utils/i18n-errors.ts'
 import { getFlatten } from '../../datasets/utils/flatten.ts'
@@ -24,6 +27,7 @@ import { rootSettingsFilter } from '../../settings/operations.ts'
 // the message of an elasticsearch error in the language of the request, the advice appended to it is too
 const localizedESError = (err: any, req: any) => {
   const { message, status, i18n } = esUtils.extractError(err)
+  countEsError(status)
   return { status, message: i18n ? i18nMessage(i18n.key, i18n.params, req.getLocale()) : message }
 }
 
@@ -124,15 +128,27 @@ async function * iterHits (es, dataset, esQuery, aliases, selectSource, selectAg
   let chunkSize = maxChunkSize
   if (totalSize !== -1 && totalSize < maxChunkSize) chunkSize = totalSize
   let remaining = totalSize
+  let last: { bytes: number, rows: number } | undefined
   while (true) {
     let size = chunkSize
     if (totalSize !== -1 && remaining < chunkSize) size = remaining
-    const esResponse = (await es.search({
-      index: esUtils.aliasName(dataset),
-      body: { ...esQuery, size },
-      timeout: config.elasticsearch.searchTimeout,
-      allow_partial_search_results: false
-    }, abortContext))
+    let esResponse: any
+    if (grouped) {
+      esResponse = await es.search({
+        index: esUtils.aliasName(dataset),
+        body: { ...esQuery, size },
+        timeout: config.elasticsearch.searchTimeout,
+        allow_partial_search_results: false
+      }, abortContext)
+    } else {
+      // hits are read raw and weighed: after the first request each one is sized from the bytes per row
+      // measured on the previous response (never more than the rows left under the export's limit)
+      size = iterRequestSize(chunkSize, config.elasticsearch.chunkBytes, last)
+      if (totalSize !== -1) size = Math.min(size, remaining)
+      const read = await searchBuffered(es, esUtils.aliasName(dataset), { ...esQuery, size }, abortContext)
+      esResponse = read.body
+      last = { bytes: read.bytes, rows: esResponse.hits.hits.length }
+    }
 
     const lines = []
     if (grouped) {
@@ -158,7 +174,8 @@ async function * iterHits (es, dataset, esQuery, aliases, selectSource, selectAg
       esQuery.search_after = hits[hits.length - 1]?.sort
     }
     yield lines
-    if (lines.length < chunkSize) break
+    // a request returning fewer rows than the size asked of that request was the last one
+    if (lines.length < (grouped ? chunkSize : size)) break
     if (totalSize !== -1) {
       remaining -= lines.length
       if (remaining <= 0) break

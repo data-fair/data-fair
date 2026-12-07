@@ -27,7 +27,6 @@
         color="primary"
         density="compact"
         variant="outlined"
-        hide-details="auto"
         class="flex-grow-1"
       />
       <df-agent-chat-action
@@ -77,12 +76,12 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { SyntheticColumn } from '~/components/dataset/table/use-headers'
+import type { ExtendedResult } from '~/composables/dataset/lines'
 import { useWindowSize, useResizeObserver } from '@vueuse/core'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import DatasetExprEvalDoc from './dataset-expr-eval-doc.vue'
 import DatasetTable from '~/components/dataset/table/dataset-table.vue'
-import type { SyntheticColumn } from '~/components/dataset/table/use-headers'
-import type { ExtendedResult } from '~/composables/dataset/lines'
 import useExprEvalValidation from '~/composables/dataset/expr-eval-validation'
 // @ts-ignore -- shared module
 import { getExtensionKey } from '#shared/utils/extensions.js'

@@ -54,7 +54,6 @@
         max-width="300"
         variant="outlined"
         density="compact"
-        hide-details
       />
     </div>
 
