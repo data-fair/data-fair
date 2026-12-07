@@ -12,11 +12,7 @@
         sm="6"
         md="4"
       >
-        <v-skeleton-loader
-          class="w-100"
-          height="200"
-          type="article"
-        />
+        <card-skeleton />
       </v-col>
     </v-row>
 
@@ -36,7 +32,7 @@
       <!-- Grid view -->
       <v-row
         v-if="viewMode === 'grid'"
-        class="d-flex align-stretch"
+        class="d-flex align-stretch df-card-grid"
       >
         <v-col
           v-for="dataset in catalog.displayedItems.value"
@@ -45,7 +41,10 @@
           sm="6"
           md="4"
         >
-          <dataset-card :dataset="dataset" />
+          <dataset-card
+            :dataset="dataset"
+            :datasets-metadata="datasetsMetadataFetch.data.value"
+          />
         </v-col>
         <template v-if="catalog.loading.value && catalog.initialized.value">
           <v-col
@@ -55,11 +54,7 @@
             sm="6"
             md="4"
           >
-            <v-skeleton-loader
-              class="w-100"
-              height="200"
-              type="article"
-            />
+            <card-skeleton />
           </v-col>
         </template>
       </v-row>
@@ -68,12 +63,19 @@
       <v-list
         v-else
         lines="two"
+        class="border rounded py-0"
       >
-        <dataset-list-item
-          v-for="dataset in catalog.displayedItems.value"
+        <template
+          v-for="(dataset, i) in catalog.displayedItems.value"
           :key="dataset.id"
-          :dataset="dataset"
-        />
+        >
+          <v-divider v-if="i > 0" />
+          <dataset-list-row
+            :dataset="dataset"
+            :columns="listColumns"
+            :datasets-metadata="datasetsMetadataFetch.data.value"
+          />
+        </template>
         <template v-if="catalog.loading.value && catalog.initialized.value">
           <v-skeleton-loader
             v-for="i in 12"
@@ -191,6 +193,7 @@ fr:
 import type { Dataset } from '#api/types'
 import { mdiDatabaseOff, mdiPlusCircle } from '@mdi/js'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
+import cardSkeleton from '~/components/card/card-skeleton.vue'
 
 const { t } = useI18n()
 const session = useSession()
@@ -258,7 +261,7 @@ const ownerParam = computed(() => {
 
 const datasetsQuery = computed(() => {
   const params: Record<string, any> = {
-    select: 'title,description,status,topics,isVirtual,isRest,isMetaOnly,file,originalFile,draft.file,draft.originalFile,count,finalizedAt,updatedAt,visibility,owner,draftReason,integrity,partOf,completeness.score',
+    select: 'title,description,status,topics,isVirtual,isRest,isMetaOnly,file,originalFile,draft.file,draft.originalFile,count,finalizedAt,updatedAt,dataUpdatedAt,createdAt,visibility,owner,draftReason,integrity,partOf,publicationSites,requestedPublicationSites,completeness',
   }
   if (q.value) params.q = q.value
   // many datasets share a score: the id keeps the pages from repeating or skipping them
@@ -293,7 +296,17 @@ watch(() => catalog.totalCount.value, (count) => {
 }, { immediate: true })
 
 // the score exists only once the account activated it in its settings
-const datasetsMetadataFetch = useFetch<{ completeness?: { active?: boolean } }>(() => account.value && `${$apiPath}/settings/${account.value.type}/${account.value.id}/datasets-metadata`)
+const datasetsMetadataFetch = useFetch<Record<string, any> & { completeness?: { active?: boolean } }>(() => account.value && `${$apiPath}/settings/${account.value.type}/${account.value.id}/datasets-metadata`)
+
+// optional columns of the list mode, left out when empty on every displayed row (same owner rule as the rows)
+const listColumns = computed(() => {
+  const items = catalog.displayedItems.value
+  return {
+    topics: items.some(d => d.topics?.length),
+    completeness: items.some(d => d.completeness),
+    owner: showAll.value === 'true' || (!session.state.account?.department && items.some(d => d.owner?.department))
+  }
+})
 
 const sortItems = computed(() => [
   { title: t('sortCreatedAt'), value: 'createdAt' },
