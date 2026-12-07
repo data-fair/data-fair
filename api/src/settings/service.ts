@@ -405,8 +405,7 @@ export const upsertPublicationSite = async (ctx: SettingsWriteContext, body: any
   return { created: index === -1 }
 }
 
-// a site that changes owner inside its organization: unlike delete + post, the datasets and applications keep their publications
-// orgWide (portals secret key or org root admin): also take a copy left in another department when the source has none, and remove every other copy
+// unlike delete + post, the datasets and applications keep their publications; orgWide also cleans the copies of other departments
 export const changePublicationSiteOwner = async (ctx: SettingsWriteContext, siteType: string, siteId: string, newOwner: AccountKeys, orgWide: boolean) => {
   const { owner } = ctx
   if (owner.type !== 'organization' || newOwner.type !== 'organization' || newOwner.id !== owner.id) {

@@ -86,8 +86,7 @@ router.post('/:type/:id/publication-sites', portalsSecretOrOwnerAdmin, async (re
   }
   res.status(200).send(req.body)
 })
-// change the owner of a publication site inside its organization, like PUT /datasets/:id/owner: admin of the current
-// owner, and admin of the new one through any of the user's accounts (used by data-fair-portals when a portal changes owner)
+// change the owner of a publication site inside its organization (used by data-fair-portals when a portal changes owner)
 router.put('/:type/:id/publication-sites/:siteType/:siteId/owner', portalsSecretOrOwnerAdmin, async (req, res) => {
   const { siteType, siteId } = req.params
   if (typeof siteType !== 'string' || typeof siteId !== 'string') throw httpError(400, 'invalid path parameters')
