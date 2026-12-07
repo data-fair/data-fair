@@ -76,12 +76,6 @@
               </v-row>
             </v-container>
           </v-tabs-window-item>
-
-          <v-tabs-window-item value="virtual-datasets">
-            <v-container>
-              <remote-service-virtual-datasets v-model="remoteServiceEditFetch.data.value" />
-            </v-container>
-          </v-tabs-window-item>
         </v-tabs-window>
       </template>
     </df-section-tabs>
@@ -120,7 +114,6 @@ en:
   metadata: Metadata
   configuration: Configuration
   share: Share
-  virtualDatasets: Virtual datasets
   save: Save
   saved: changes were saved
 fr:
@@ -134,14 +127,13 @@ fr:
   metadata: Métadonnées
   configuration: Configuration
   share: Partage
-  virtualDatasets: Jeux virtuels
   save: Enregistrer
   saved: les modifications ont été enregistrées
 </i18n>
 
 <script setup lang="ts">
 import type { RemoteService } from '#api/types'
-import { mdiAlert, mdiInformation, mdiMerge, mdiPencil, mdiPictureInPictureBottomRightOutline, mdiSecurity } from '@mdi/js'
+import { mdiAlert, mdiInformation, mdiMerge, mdiPencil, mdiSecurity } from '@mdi/js'
 import checklistSvg from '~/assets/svg/checklist-two-color.svg?raw'
 import settingsSvg from '~/assets/svg/settings-two-color.svg?raw'
 import shareSvg from '~/assets/svg/share-two-color.svg?raw'
@@ -172,7 +164,6 @@ watch(remoteServiceEditFetch.data, (remoteService) => {
 const infoHasDiff = computed(() => remoteServiceEditFetch.data.value?.title !== remoteServiceEditFetch.serverData.value?.title || remoteServiceEditFetch.data.value?.description !== remoteServiceEditFetch.serverData.value?.description)
 const configHasDiff = computed(() => remoteServiceEditFetch.data.value?.server !== remoteServiceEditFetch.serverData.value?.server || !equal(remoteServiceEditFetch.data.value?.apiKey, remoteServiceEditFetch.serverData.value?.apiKey))
 const privateAccessHasDiff = computed(() => remoteServiceEditFetch.data.value?.public !== remoteServiceEditFetch.serverData.value?.public || !equal(remoteServiceEditFetch.data.value?.privateAccess, remoteServiceEditFetch.serverData.value?.privateAccess))
-const virtualDatasetsHasDiff = computed(() => remoteServiceEditFetch.data.value?.virtualDatasets?.storageRatio !== remoteServiceEditFetch.serverData.value?.virtualDatasets?.storageRatio)
 
 const sections = computedDeepDiff(() => {
   return {
@@ -193,10 +184,9 @@ const sections = computedDeepDiff(() => {
     },
     share: {
       title: t('share'),
-      color: (privateAccessHasDiff.value || virtualDatasetsHasDiff.value) ? 'accent' : undefined,
+      color: privateAccessHasDiff.value ? 'accent' : undefined,
       tabs: [
-        { key: 'permissions', title: t('visibility'), icon: mdiSecurity, appendIcon: privateAccessHasDiff.value ? mdiAlert : undefined, color: privateAccessHasDiff.value ? 'accent' : undefined },
-        remoteServiceEditFetch.data.value?.virtualDatasets ? { key: 'virtual-datasets', title: t('virtualDatasets'), icon: mdiPictureInPictureBottomRightOutline, appendIcon: virtualDatasetsHasDiff.value ? mdiAlert : undefined, color: virtualDatasetsHasDiff.value ? 'accent' : undefined } : null
+        { key: 'permissions', title: t('visibility'), icon: mdiSecurity, appendIcon: privateAccessHasDiff.value ? mdiAlert : undefined, color: privateAccessHasDiff.value ? 'accent' : undefined }
       ]
     }
   }

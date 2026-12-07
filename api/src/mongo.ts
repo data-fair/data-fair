@@ -85,9 +85,9 @@ export class DfMongo {
       'remote-services': {
         id_1: [{ id: 1 }, { unique: true }],
         fulltext: [{ title: 'text', description: 'text' }, { weights: { title: 2 } }],
-        'virtualDatasets-active': { 'virtualDatasets.active': 1 },
-        'virtualDatasets-parent': { 'virtualDatasets.parent.id': 1 },
-        'standardSchema-active': { 'standardSchema.active': 1 }
+        'virtualDatasets-active': null,
+        'virtualDatasets-parent': null,
+        'standardSchema-active': null
       },
       'base-applications': {
         url_1: [{ url: 1 }, { unique: true }],

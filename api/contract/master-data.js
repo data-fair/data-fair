@@ -308,6 +308,31 @@ Exemple : ma_colonne,-ma_colonne2`
           type: 'boolean',
           title: 'Virtual datasets creation',
           'x-i18n-title': { fr: 'Création de jeux virtuels' }
+        },
+        freeOrgs: {
+          type: 'array',
+          title: 'Free share',
+          'x-i18n-title': { fr: 'Partage gratuit' },
+          description: 'Organizations whose virtual datasets built on this dataset do not count in their indexed data volume.',
+          'x-i18n-description': { fr: 'Organisations dont les jeux virtuels construits sur ce jeu de données ne comptent pas dans leur volume de données indexées.' },
+          items: {
+            type: 'object',
+            required: ['id'],
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' }
+            }
+          },
+          layout: {
+            if: { type: 'js-eval', expr: 'context.adminMode && parent.data?.active', pure: false },
+            getItems: {
+              // eslint-disable-next-line no-template-curly-in-string
+              url: { type: 'js-tpl', expr: '${context.directoryUrl}/api/organizations?q={q}', pure: true },
+              itemKey: 'data["id"]',
+              itemTitle: 'data["name"]',
+              itemsResults: 'data["results"]'
+            }
+          }
         }
       }
     },
@@ -321,6 +346,16 @@ Exemple : ma_colonne,-ma_colonne2`
           title: 'Editable datasets initialization',
           'x-i18n-title': { fr: 'Initialisation de jeux éditables' }
         }
+      }
+    },
+    visibleToAll: {
+      type: 'boolean',
+      title: 'Visible to all accounts',
+      'x-i18n-title': { fr: 'Visible par tous les comptes' },
+      description: 'List this dataset in the virtual datasets and editable datasets initialization selectors of every account, not only of the owner and the organizations it is shared with. Read permissions still apply.',
+      'x-i18n-description': { fr: 'Lister ce jeu de données dans les sélecteurs de jeux virtuels et d\'initialisation de jeux éditables de tous les comptes, pas seulement du propriétaire et des organisations avec qui il est partagé. Les permissions de lecture s\'appliquent toujours.' },
+      layout: {
+        if: { type: 'js-eval', expr: 'context.adminMode && (parent.data?.virtualDatasets?.active || parent.data?.standardSchema?.active)', pure: false }
       }
     }
   }

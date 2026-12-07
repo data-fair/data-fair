@@ -55,9 +55,7 @@ export const syncDataset = async (dataset: Dataset) => {
   // racing the DELETE, would otherwise re-register it); the restore syncs the unshelved document
   if (!dataset.shelved && dataset.masterData && (
     (dataset.masterData.singleSearchs && dataset.masterData.singleSearchs.length) ||
-    (dataset.masterData.bulkSearchs && dataset.masterData.bulkSearchs.length) ||
-    (dataset.masterData.virtualDatasets && dataset.masterData.virtualDatasets.active) ||
-    (dataset.masterData.standardSchema && dataset.masterData.standardSchema.active)
+    (dataset.masterData.bulkSearchs && dataset.masterData.bulkSearchs.length)
   )) {
     debugMasterData(`sync a dataset with master data to a remote service ${dataset.id} (${dataset.slug}) -> ${id}`, dataset.masterData)
     const settings = await mongo.settings
@@ -71,23 +69,7 @@ export const syncDataset = async (dataset: Dataset) => {
       apiDoc,
       url: `${config.publicUrl}/api/v1/datasets/${dataset.id}/api-docs.json`,
       server: apiDoc.servers && apiDoc.servers.length && apiDoc.servers[0].url,
-      privateAccess: [{ type: dataset.owner.type, id: dataset.owner.id, name: dataset.owner.name }],
-      virtualDatasets: {
-        parent: {
-          id: dataset.id,
-          title: dataset.title,
-          owner: dataset.owner
-        },
-        active: !!(dataset.masterData.virtualDatasets && dataset.masterData.virtualDatasets.active),
-        storageRatio: 0
-      },
-      standardSchema: {
-        dataset: {
-          id: dataset.id,
-          title: dataset.title
-        },
-        active: !!(dataset.masterData.standardSchema && dataset.masterData.standardSchema.active)
-      }
+      privateAccess: [{ type: dataset.owner.type, id: dataset.owner.id, name: dataset.owner.name }]
     })
     if (dataset.masterData.shareOrgs?.length) {
       service.privateAccess = [...service.privateAccess, ...dataset.masterData.shareOrgs.map(p => ({ ...p, type: 'organization' }))]
@@ -95,9 +77,6 @@ export const syncDataset = async (dataset: Dataset) => {
     if (existingService) {
       service.public = !!existingService.public
       // service.privateAccess = existingService.privateAccess || []
-      if (existingService.virtualDatasets) {
-        service.virtualDatasets.storageRatio = existingService.virtualDatasets.storageRatio || 0
-      }
     }
     const { assertValid: validate } = await import('#types/remote-service/index.js')
     validate(service)
@@ -150,15 +129,8 @@ export const init = async () => {
 
 export const findRemoteServices = async (locale: Locale, publicationSite: any, publicBaseUrl: string, reqQuery: Record<string, string>, sessionState: SessionState) => {
   const remoteServices = mongo.remoteServices
-  const extraFilters: any[] = []
-  if (reqQuery['virtual-datasets'] === 'true' || reqQuery.virtualDatasets === 'true') {
-    extraFilters.push({ 'virtualDatasets.active': true })
-  }
-  if (reqQuery['standard-schema'] === 'true' || reqQuery.standardSchema === 'true') {
-    extraFilters.push({ 'standardSchema.active': true })
-  }
   await fixConceptsFilters(locale, reqQuery, sessionState)
-  const query = findUtils.query(reqQuery, locale, sessionState, 'remote-services', filterFieldsMap, true, extraFilters)
+  const query = findUtils.query(reqQuery, locale, sessionState, 'remote-services', filterFieldsMap, true)
 
   delete reqQuery.owner
   query.owner = { $exists: false } // restrict to the newly centralized remote services
