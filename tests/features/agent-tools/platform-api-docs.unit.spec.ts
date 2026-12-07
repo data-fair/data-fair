@@ -169,6 +169,26 @@ test.describe('platform api docs', () => {
     assert.deepEqual(fragment.warnings, ['POST /u/{id}: x-agent labels.id.operation names nope, which is not an operationId of this service'])
   })
 
+  test('change-preview declarations are kept, their operations prefixed like the operationIds they name', () => {
+    const fragment = prepared(sd, {
+      openapi: '3.1.0',
+      paths: {
+        '/r/{id}': { get: { operationId: 'readThing', responses: ok200 } },
+        '/w/{id}': { post: { operationId: 'writeThing', 'x-agent': { name: 'write_thing', before: { operation: 'readThing' }, live: { operation: 'readThing', field: '/title', body: 'thing' } }, responses: ok200 } },
+        '/e/{id}': { post: { operationId: 'editThing', 'x-agent': { name: 'edit_thing', editor: { schemaOperation: 'readThing', readOperation: 'readThing', label: { operation: 'readThing', field: '/title' }, live: { operation: 'readThing', field: '/draft' } } }, responses: ok200 } },
+        '/u/{id}': { post: { operationId: 'lostThing', 'x-agent': { name: 'lost_thing', before: { operation: 'nope' } }, responses: ok200 } }
+      }
+    })
+    const write = fragment.paths['/simple-directory/w/{id}'].post['x-agent']
+    assert.deepEqual(write.before, { operation: 'sd_readThing' })
+    assert.deepEqual(write.live, { operation: 'sd_readThing', field: '/title', body: 'thing' })
+    const editor = fragment.paths['/simple-directory/e/{id}'].post['x-agent'].editor
+    assert.deepEqual(editor.label, { operation: 'sd_readThing', field: '/title' })
+    assert.deepEqual(editor.live, { operation: 'sd_readThing', field: '/draft' })
+    assert.equal(editor.schemaOperation, 'sd_readThing')
+    assert.deepEqual(fragment.warnings, ['POST /u/{id}: x-agent before.operation names nope, which is not an operationId of this service'])
+  })
+
   test('x-agent keys outside the vocabulary are removed, never passed to openapi-mcp', () => {
     const fragment = prepared(metrics, {
       openapi: '3.1.0',
