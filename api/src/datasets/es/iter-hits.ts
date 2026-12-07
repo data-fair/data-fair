@@ -5,7 +5,6 @@ import type { Dataset } from '#types'
 import { prepareQuery, aliasName } from './commons.ts'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
 import { openEsSearch } from './search-stream.ts'
-import { readWhole } from './chunked-source.ts'
 import { durationMs, iterRequestSize } from './chunk-plan.ts'
 
 // One search read raw (not through the client's own deserialization) and weighed: the response is collected
@@ -16,7 +15,9 @@ export const searchBuffered = async (client: Client, index: string, esQuery: any
   const stream = await openEsSearch(client, index, esQuery, abortContext
     ? { signal: abortContext.signal, requestTimeout: abortContext.requestTimeout, esTimeout: searchTimeout }
     : { requestTimeout: durationMs(searchTimeout), esTimeout: searchTimeout })
-  const buf = await readWhole(stream)
+  const parts: Buffer[] = []
+  for await (const part of stream) parts.push(part as Buffer)
+  const buf = Buffer.concat(parts)
   return { body: JSON.parse(buf.toString()), bytes: buf.length }
 }
 

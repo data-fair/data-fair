@@ -62,13 +62,8 @@ const INLINE_SCAN: usize = 16;
 #[inline(always)]
 fn find_in_string(b: &[u8], i: usize) -> Option<usize> {
   let lim = (i + INLINE_SCAN).min(b.len());
-  for (j, &c) in b.iter().enumerate().take(lim).skip(i) {
-    if c == QUOTE || c == BACKSLASH {
-      return Some(j);
-    }
-  }
-  if lim >= b.len() {
-    return None;
+  if let Some(k) = b[i..lim].iter().position(|&c| c == QUOTE || c == BACKSLASH) {
+    return Some(i + k);
   }
   memchr2(QUOTE, BACKSLASH, &b[lim..]).map(|k| lim + k)
 }
@@ -77,13 +72,11 @@ fn find_in_string(b: &[u8], i: usize) -> Option<usize> {
 #[inline(always)]
 fn find_in_hit(b: &[u8], i: usize) -> Option<usize> {
   let lim = (i + INLINE_SCAN).min(b.len());
-  for (j, &c) in b.iter().enumerate().take(lim).skip(i) {
-    if c == QUOTE || c == OBRACE || c == CBRACE {
-      return Some(j);
-    }
-  }
-  if lim >= b.len() {
-    return None;
+  if let Some(k) = b[i..lim]
+    .iter()
+    .position(|&c| c == QUOTE || c == OBRACE || c == CBRACE)
+  {
+    return Some(i + k);
   }
   memchr3(QUOTE, OBRACE, CBRACE, &b[lim..]).map(|k| lim + k)
 }

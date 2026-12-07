@@ -34,7 +34,7 @@ const makeParts = (rowBytes: number, row: (i: number, rowBytes: number) => any) 
   return { rows, bytes: buf.length, parts }
 }
 
-// what the raw path computes per chunk (chunked-source.ts wholeResponse)
+// what the raw path computes per chunk (chunked-source.ts responseParts)
 const chunkStats = (parts: Buffer[]) => {
   let rows = 0; let last: Buffer[] = []; let open = false
   const splitter = createHitSplitter((piece, complete) => {

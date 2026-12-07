@@ -134,16 +134,10 @@ export const createChunkedSource = async (open: OpenChunk, esQuery: any, opts: C
   }
 }
 
-export const readWhole = async (stream: Readable): Promise<Buffer> => {
-  const parts: Buffer[] = []
-  for await (const part of stream) parts.push(part as Buffer)
-  return Buffer.concat(parts)
-}
-
 // the reader of the raw formats: one item per chunk, its response as the parts read (a render worker
 // assembles and parses them, nothing is copied here). The splitter gives the stats on the way: the hits
 // counted, the last one kept as its pieces for its sort.
-async function * wholeResponse (stream: Readable): AsyncGenerator<Buffer[], ChunkStats> {
+async function * responseParts (stream: Readable): AsyncGenerator<Buffer[], ChunkStats> {
   const parts: Buffer[] = []
   let bytes = 0
   let rows = 0
@@ -168,6 +162,6 @@ async function * wholeResponse (stream: Readable): AsyncGenerator<Buffer[], Chun
 // The same chain for the formats served from raw ES response bytes (a render worker parses them): the
 // decoded response of each chunk, as its parts, read before the call returns (every error rejects it raw).
 export const collectChunks = async (open: OpenChunk, esQuery: any, opts: Omit<ChunkedOptions, 'mapError'>): Promise<Buffer[][]> => {
-  const chain = await startChain(open, esQuery, { ...opts, mapError: err => Promise.reject(err) }, wholeResponse)
+  const chain = await startChain(open, esQuery, { ...opts, mapError: err => Promise.reject(err) }, responseParts)
   return await Array.fromAsync(chain.items)
 }

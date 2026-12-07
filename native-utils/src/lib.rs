@@ -41,6 +41,11 @@ impl HitScanner {
         "hit scanner: out needs room for one boundary at least",
       ));
     }
+    if part.len() > i32::MAX as usize {
+      return Err(Error::from_reason(
+        "hit scanner: a part is limited to 2 GiB",
+      ));
+    }
     let from = from as usize;
     if from > part.len() {
       return Err(Error::from_reason(
