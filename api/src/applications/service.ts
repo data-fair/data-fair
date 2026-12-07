@@ -170,7 +170,25 @@ export const syncDatasets = async (newApp: any, oldApp: any = {}) => {
   }
 }
 
+/**
+ * The url of the base application a creation body names by its id (baseApp.id, as the base applications listing
+ * returns it) instead of its url: one the owner may use (public or in its private access, not deprecated).
+ * Unknown and inaccessible are the same 400.
+ */
+export const resolveBaseAppUrl = async (baseAppId: unknown, owner: AccountKeys) => {
+  if (typeof baseAppId !== 'string' || !baseAppId) throw httpError(400, 'the base application is required: its url or baseApp.id')
+  const baseApp = await mongo.baseApplications.findOne({
+    id: baseAppId,
+    deprecated: { $ne: true },
+    $or: [{ public: true }, { privateAccess: { $elemMatch: { type: owner.type, id: owner.id } } }]
+  }, { projection: { url: 1 } })
+  if (!baseApp) throw httpError(400, `unknown base application "${baseAppId}": use the id of a base application listed by GET /base-applications`)
+  return baseApp.url
+}
+
 export const initNewApplication = async (body: any, owner: AccountKeys, user: { id: string }, id?: string) => {
+  // written on the body itself: a PUT that turns out to update an existing application reads it next
+  if (!body.url) body.url = await resolveBaseAppUrl(body.baseApp?.id, owner)
   const application = { ...body }
   // the bin marker is set by DELETE only (the body schema already refuses it, defense in depth)
   delete application.shelved

@@ -129,13 +129,21 @@ const annotateApplicationSchema = (schema: any) => {
 }
 
 /**
- * The creation body of an application: `url` is the schema's deprecated stored field (replaced by baseApp.url in
- * the stored application), but it is how a creation names its base application.
+ * The creation body of an application names its base application by `url` (the schema's deprecated stored
+ * field, replaced by baseApp.url in the stored application) or by `baseApp.id`, which the server resolves to the
+ * url of a base application the owner may use. The agent tool offers only the id: a url is an external address
+ * the automatic call reviewer stops when the person did not give it.
  */
 const annotateApplicationPost = (schema: any) => {
   const out = structuredClone(schema)
   const { deprecated, ...url } = out.properties.url
-  out.properties.url = { ...url, description: 'The url of the base application the application is created from: a url of datafair_list_base_applications.' }
+  out.properties.url = { ...url, description: 'The url of the base application the application is created from, as GET /base-applications lists it. Or give baseApp.id instead.' }
+  out.properties.baseApp = {
+    type: 'object',
+    description: 'The base application the application is created from, by its id: { "id": "<id>" }.',
+    required: ['id'],
+    properties: { id: { type: 'string', description: 'The "id" of a datafair_list_base_applications result.' } }
+  }
   // at creation: the stored schema's text is about detaching (an admin act), and an application is never a fragment of a dataset (400)
   out.properties.partOf = {
     ...out.properties.partOf,
@@ -152,7 +160,7 @@ const baseApplicationSchema = {
     id: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
-    url: { type: 'string', description: "URL de l'application de base, à donner à la création d'une application." },
+    url: { type: 'string', description: "URL de l'application de base, à donner à la création d'une application (ou son id, `baseApp.id`)." },
     applicationName: { type: 'string' },
     version: { type: 'string' },
     category: { type: 'string' },
@@ -612,7 +620,8 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
                     type: 'object',
                     properties: {
                       count: { type: 'integer' },
-                      results: { type: 'array', items: baseApplicationSchema }
+                      results: { type: 'array', items: baseApplicationSchema },
+                      hints: { type: 'array', items: { type: 'string' }, description: 'Conseils (en anglais) quand la recherche `q` ne trouve rien.' }
                     }
                   }
                 }

@@ -660,7 +660,12 @@ browser assistant does not use them yet.
 Applications: `list_base_applications`, `create_application` (write tier, `partOf` included: creating
 a fragment under a parent the caller can write takes over no prior state; changing the `partOf` of an
 existing application stays `publish_application`'s, admin tier) and `get/set_application_permissions`
-(admin). The configuration is written through one json-layout form of openapi-mcp's `form_*` tools,
+(admin). `create_application` names the base application by `baseApp.id` (the id `list_base_applications`
+returns), never by `url`: an agent's call carrying an external address the person did not give is stopped by
+the agents service's call reviewer. `POST /applications` resolves the id to the url of a base application the
+owner may use (public or in its private access; unknown and inaccessible are the same 400) and keeps
+accepting `url`. A `q` that matches no base application answers a `hints` entry sending the agent to the
+unfiltered list. The configuration is written through one json-layout form of openapi-mcp's `form_*` tools,
 `datafair_application_config` (`x-agent.editor` on `PUT /applications/{id}/configuration`, its schema
 `readConfigSchema`, the base application's schema resolved for the application, its document
 `readConfig`), never through `update_application`, which no longer takes `configuration`

@@ -6,17 +6,18 @@ An application is a base application (a chart, a map, key figures, a list, a das
 
 1. Find the data: datafair_list_account_datasets, datafair_describe_dataset (columns, concepts, visibility).
 2. Choose a base application with datafair_list_base_applications: its `needs` says which datasets its form asks for.
-3. Create the application with datafair_create_application (title, url of the base application).
+3. Create the application with datafair_create_application.
 4. Fill the configuration, form "datafair_application_config" with the application's id:
    - form_describeState first;
    - the datasets before the rest: the other fields (columns, filters, sub-applications) list their choices from them;
-   - form_getFieldSuggestions for every picker (datasets, columns, applications), never a value typed from memory;
-   - before form_saveForm, check every figure the configuration will display against an aggregation of the data (datafair_aggregate_data, datafair_calculate_metric): datasets may mix detail rows and total rows (communes and their département's total, a "Total" line): filter the level you mean, or the sums count twice.
-5. datafair_preview_application; fix through the form and preview again. Check a narrow screen too (viewport mobile) for a dashboard.
-6. Who can see it: datafair_get_application_permissions / datafair_set_application_permissions. A visitor also needs to read every dataset it shows: check each one's visibility.
-7. Publish it on a portal with datafair_publish_application (publicationSites from datafair_list_publication_sites).
+   - form_getFieldSuggestions for every picker (datasets, columns, applications), never a value typed from memory.
+5. Check the figures: compute each figure the configuration displays with datafair_aggregate_data or datafair_calculate_metric, under the configuration's own filters and grouping. Datasets may mix detail rows and total rows (communes and their département's total, a "Total" line): filter the level you mean, or the sums count twice. Never read values off the screenshot or the snapshot of datafair_preview_application: a chart drawn on a canvas carries none, and bar heights are misread.
+6. datafair_preview_application; fix through the form and preview again. Check a narrow screen too (viewport mobile) for a dashboard. When it shows several datasets (map layers, series), check that each one renders, and that they differ by more than colour.
+7. Deliver what was asked once the figures are checked: the application's page, and the table of figures from step 5 to compare with the render. A doubt about the data (no source, an odd value, a missing year) is said with the delivery, not a reason to withhold the application.
+8. Who can see it: datafair_get_application_permissions / datafair_set_application_permissions. A visitor also needs to read every dataset it shows: check each one's visibility.
+9. Publish it on a portal with datafair_publish_application (publicationSites from datafair_list_publication_sites).
 
-Steps 6 and 7 need the applications admin scope. Without the tools, end by telling the person what is left for someone with more rights (permissions, publication), with the application's page.
+Steps 8 and 9 need the applications admin scope. Without the tools, end by telling the person what is left for someone with more rights (permissions, publication), with the application's page.
 
 ## Dashboards
 

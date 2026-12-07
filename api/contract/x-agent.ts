@@ -431,22 +431,22 @@ export const operations = {
   listBaseApplications: {
     name: 'list_base_applications',
     title: { fr: 'Lister les applications de base', en: 'List the base applications' },
-    description: 'List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Returns id, title, description, url (what datafair_create_application takes), needs (the datasets its configuration asks for) and meta: df:filter-concepts "true" when it applies the filters a dashboard passes on by concept, df:sync-state "true" when its state (filters, selection) follows its URL, df:overflow "true" when its height grows with its content, "false" when it fills a fixed frame.',
+    description: 'List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Returns id (what datafair_create_application takes), title, description, needs (the datasets its configuration asks for) and meta: df:filter-concepts "true" when it applies the filters a dashboard passes on by concept, df:sync-state "true" when its state (filters, selection) follows its URL, df:overflow "true" when its height grows with its content, "false" when it fills a fixed frame.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     params: {
-      q: { description: 'Keywords searched in the titles and descriptions.' },
+      q: { description: 'Whole words searched in the titles, descriptions and application names, not the kinds of chart or map a model offers: without q, the list is short enough to read.' },
       privateAccess: { description: 'The active account as "<type>:<id>" (the account of sd_get_session), to include the base applications reserved to it.' },
       size: { default: 20, maximum: 100 },
       page: { default: 1 }
     },
-    response: { rows: '/results', concise: ['id', 'title', 'description', 'url', 'needs', 'meta'], detailed: true }
+    response: { rows: '/results', concise: ['id', 'title', 'description', 'needs', 'meta'], detailed: true, hints: '/hints' }
   },
   postApplication: {
     name: 'create_application',
     title: { fr: 'Créer une application', en: 'Create an application' },
-    description: `Create an application of the active account from a base application (url, from datafair_list_base_applications), with an empty configuration: fill it next with ${configForm}, then check the render with datafair_preview_application. Returns its id, slug and page (its back-office screen, the link to give the person). partOf creates it as a sub-application (fragment) of a dashboard you can write: same owner, the dashboard's permissions, hidden from the account's listings, never published on its own, deleted with the dashboard. Only at creation: attaching an existing application is datafair_publish_application's.`,
-    bodyFields: ['title', 'url', 'summary', 'description', 'partOf'],
-    bodyRequired: ['title', 'url'],
+    description: `Create an application of the active account from a base application (baseApp.id, the id of a datafair_list_base_applications result), with an empty configuration: fill it next with ${configForm}, then check the render with datafair_preview_application. Returns its id, slug and page (its back-office screen, the link to give the person). partOf creates it as a sub-application (fragment) of a dashboard you can write: same owner, the dashboard's permissions, hidden from the account's listings, never published on its own, deleted with the dashboard. Only at creation: attaching an existing application is datafair_publish_application's.`,
+    bodyFields: ['title', 'baseApp', 'summary', 'description', 'partOf'],
+    bodyRequired: ['title', 'baseApp'],
     response: { concise: ['id', 'slug', 'title', 'page', 'partOf'], detailed: true }
   },
   writeConfig: {

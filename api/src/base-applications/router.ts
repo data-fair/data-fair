@@ -155,6 +155,12 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
     }
   }
 
+  // an agent searching a kind of chart in its own words ("courbe") finds nothing and concludes no model exists
+  // (plain English, as the data endpoints' meta.hints)
+  if (req.query.q && count === 0) {
+    res.send({ count, results, hints: ['q matched no base application: it searches whole words of their titles, descriptions and application names. List them without q (there are few) and read their descriptions.'] })
+    return
+  }
   res.send({ count, results })
 })
 

@@ -299,7 +299,13 @@ test.describe('agent surface of the root document', () => {
     // at creation: no detach advice, never a fragment of a dataset (refused 400)
     assert.deepEqual(create.inputSchema.properties.partOf.properties.type.enum, ['application'])
     assert.ok(!/detach/i.test(create.inputSchema.properties.partOf.description), create.inputSchema.properties.partOf.description)
-    assert.deepEqual(Object.keys(create.inputSchema.properties).filter(k => k !== 'response_format').sort(), ['description', 'partOf', 'summary', 'title', 'url'])
+    // the base application by its id, never a url: an external address the person did not give stops the call reviewer
+    assert.deepEqual(Object.keys(create.inputSchema.properties).filter(k => k !== 'response_format').sort(), ['baseApp', 'description', 'partOf', 'summary', 'title'])
+    assert.deepEqual(create.inputSchema.required.sort(), ['baseApp', 'title'])
+    assert.deepEqual(Object.keys(create.inputSchema.properties.baseApp.properties), ['id'])
+    assert.match(create.inputSchema.properties.baseApp.properties.id.description, /datafair_list_base_applications/)
+    const list = tool('datafair_list_base_applications')
+    assert.ok(!/\burl\b/.test(list.description), list.description)
   })
 
   test('tool descriptions and skill bodies name tools by their platform names', async () => {

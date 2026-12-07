@@ -661,7 +661,7 @@
     },
     {
       "name": "datafair_create_application",
-      "description": "Create an application of the active account from a base application (url, from datafair_list_base_applications), with an empty configuration: fill it next with the form \"datafair_application_config\" (form_* tools), then check the render with datafair_preview_application. Returns its id, slug and page (its back-office screen, the link to give the person). partOf creates it as a sub-application (fragment) of a dashboard you can write: same owner, the dashboard's permissions, hidden from the account's listings, never published on its own, deleted with the dashboard. Only at creation: attaching an existing application is datafair_publish_application's.",
+      "description": "Create an application of the active account from a base application (baseApp.id, the id of a datafair_list_base_applications result), with an empty configuration: fill it next with the form \"datafair_application_config\" (form_* tools), then check the render with datafair_preview_application. Returns its id, slug and page (its back-office screen, the link to give the person). partOf creates it as a sub-application (fragment) of a dashboard you can write: same owner, the dashboard's permissions, hidden from the account's listings, never published on its own, deleted with the dashboard. Only at creation: attaching an existing application is datafair_publish_application's.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -669,9 +669,18 @@
             "type": "string",
             "description": "Short title of the application"
           },
-          "url": {
-            "type": "string",
-            "description": "The url of the base application the application is created from: a url of datafair_list_base_applications."
+          "baseApp": {
+            "type": "object",
+            "description": "The base application the application is created from, by its id: { \"id\": \"<id>\" }.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The \"id\" of a datafair_list_base_applications result."
+              }
+            }
           },
           "summary": {
             "type": "string",
@@ -714,7 +723,7 @@
         "additionalProperties": false,
         "required": [
           "title",
-          "url"
+          "baseApp"
         ]
       },
       "annotations": {
@@ -757,13 +766,13 @@
     },
     {
       "name": "datafair_list_base_applications",
-      "description": "List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Returns id, title, description, url (what datafair_create_application takes), needs (the datasets its configuration asks for) and meta: df:filter-concepts \"true\" when it applies the filters a dashboard passes on by concept, df:sync-state \"true\" when its state (filters, selection) follows its URL, df:overflow \"true\" when its height grows with its content, \"false\" when it fills a fixed frame.",
+      "description": "List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Returns id (what datafair_create_application takes), title, description, needs (the datasets its configuration asks for) and meta: df:filter-concepts \"true\" when it applies the filters a dashboard passes on by concept, df:sync-state \"true\" when its state (filters, selection) follows its URL, df:overflow \"true\" when its height grows with its content, \"false\" when it fills a fixed frame.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "q": {
             "type": "string",
-            "description": "Keywords searched in the titles and descriptions."
+            "description": "Whole words searched in the titles, descriptions and application names, not the kinds of chart or map a model offers: without q, the list is short enough to read."
           },
           "privateAccess": {
             "type": "string",
@@ -787,7 +796,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, title, description, url, needs, meta. detailed: every field."
+            "description": "concise: id, title, description, needs, meta. detailed: every field."
           }
         },
         "additionalProperties": false
@@ -3182,7 +3191,7 @@
     {
       "name": "datafair-applications",
       "description": "How to build an application or a dashboard from the account's datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application; the form mechanics are in the form skill.",
-      "digest": "sha256:8915d8312564bd62cb6c60b22f458021c8f7d5cad3b0fabca5d51b428bab35ef"
+      "digest": "sha256:4c8d34e23c881a757639fe46c634535cb84b33e3577120aededcdd077f27bb87"
     },
     {
       "name": "form",

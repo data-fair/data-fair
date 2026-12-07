@@ -76,6 +76,36 @@ test.describe('Applications', () => {
     assert.equal(baseApp.privateAccess.length, 1)
   })
 
+  test('A search of base applications that matches nothing hints to list them without q', async () => {
+    const res = await testUser1.get('/api/v1/base-applications', { params: { q: 'zzzunmatchedword' } })
+    assert.equal(res.data.count, 0)
+    assert.equal(res.data.hints.length, 1)
+    assert.match(res.data.hints[0], /without q/)
+    const all = await testUser1.get('/api/v1/base-applications', { params: { size: 100 } })
+    assert.equal(all.data.hints, undefined, 'no hint on a listing without q')
+  })
+
+  test('Create an application from the id of a base application', async () => {
+    const ax = testUser1
+    const res = await ax.post('/api/v1/applications', { title: 'by id', baseApp: { id: mockAppId('monapp1') } })
+    assert.equal(res.status, 201)
+    assert.equal(res.data.url, mockAppUrl('monapp1'))
+    assert.equal(res.data.baseApp.id, mockAppId('monapp1'))
+
+    await assert.rejects(ax.post('/api/v1/applications', { title: 'unknown', baseApp: { id: 'unknown-base-app' } }), { status: 400 })
+    await assert.rejects(ax.post('/api/v1/applications', { title: 'none' }), { status: 400 })
+    // monapp2 is private: refused until the account is given access to it
+    await assert.rejects(ax.post('/api/v1/applications', { title: 'private', baseApp: { id: mockAppId('monapp2') } }), { status: 400 })
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId('monapp2')}`, { privateAccess: [{ type: 'user', id: 'test_datafair_user1' }] })
+    const priv = await ax.post('/api/v1/applications', { title: 'private', baseApp: { id: mockAppId('monapp2') } })
+    assert.equal(priv.data.url, mockAppUrl('monapp2'))
+
+    // a PUT creation names it the same way
+    const put = await ax.put('/api/v1/applications/test_datafair_by_base_app_id', { title: 'put by id', baseApp: { id: mockAppId('monapp1') } })
+    assert.equal(put.status, 201)
+    assert.equal(put.data.url, mockAppUrl('monapp1'))
+  })
+
   test('Get base apps completed with contextual dataset', async () => {
     const ax = testUser1
     const adminAx = testSuperadmin
