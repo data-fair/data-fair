@@ -147,11 +147,13 @@ const readLines: RequestHandler = async (req, res) => {
     query.select = tiles.defaultSelect(dataset).join(',')
   }
 
-  // make sure we have _geoshape and _geopoint for geo formats no matter what is in the select
+  // make sure we have the geometry for geo formats no matter what is in the select: _geoshape when the
+  // dataset has one, _geopoint otherwise (added to a select that already has _geoshape, it would only be
+  // one more property of every feature)
   if (['geojson', 'mvt', 'vt', 'pbf', 'shp'].includes(query.format) && !vtPrepared) {
     const select = query.select ? query.select.split(',') : (dataset.schema ?? []).filter(p => p.key !== '_geocorners' && p['x-refersTo'] !== 'https://purl.org/geojson/vocab#geometry' && p['x-refersTo'] !== 'http://data.ign.fr/def/geometrie#Geometry').map(p => p.key)
-    if (!select.includes('_geoshape') && geoshapeProp) {
-      select.push('_geoshape')
+    if (geoshapeProp) {
+      if (!select.includes('_geoshape')) select.push('_geoshape')
     } else if (!select.includes('_geopoint')) {
       select.push('_geopoint')
     }
