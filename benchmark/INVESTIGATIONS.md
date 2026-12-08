@@ -1457,9 +1457,10 @@ of the byte-identity tests.
 **Simplification.** The worker built its geojson-vt index with `maxZoom` set to the zoom of the tile,
 and geojson-vt applies no tolerance at `maxZoom`: `tiles.geojsonvtTolerance` had no effect on the tiles
 rendered on demand, while the prepared tiles (index of `maxZoom` 10) were simplified below zoom 10. The
-index now has `maxZoom` 14 or the zoom of the tile if higher: a tile below zoom 14 is simplified to its
-own zoom, and from zoom 14 every vertex is kept, for the maps that stop asking for tiles at some zoom
-and keep zooming in. Same render time, smaller tiles (the encoding table above was measured before):
+index now has the next zoom as `maxZoom` below zoom 14, and the zoom of the tile from zoom 14: a tile
+below zoom 14 is simplified to its own zoom, and from zoom 14 every vertex is kept, for the maps that
+stop asking for tiles at some zoom and keep zooming in. Smaller tiles (the encoding table above was
+measured before):
 
 | page | tile before | tile now |
 |---|---|---|
@@ -1471,6 +1472,18 @@ and keep zooming in. Same render time, smaller tiles (the encoding table above w
 
 geojson-vt also drops the polygons smaller than the tolerance (half a pixel of a 512 px tile): 765 of
 the 2,535 buildings at zoom 13.
+
+The cost depends on the `maxZoom` given to the index, for the same tile: geojson-vt ranks the vertices
+down to the precision of `maxZoom` when it builds the index. geojson-vt and encoding, both settings in
+one process, median of 21 runs:
+
+| page | not simplified | `maxZoom` 14 | `maxZoom` z + 1 |
+|---|---|---|---|
+| large polygons, z5 | 63.8 ms | 83.5 ms | 56.2 ms |
+| buildings, z13 | 8.5 ms | 7.3 ms | 7.3 ms |
+| statistical areas, z10 | 12.6 ms | 13.3 ms | 12.8 ms |
+| municipalities, z10 | 3.0 ms | 3.2 ms | 3.1 ms |
+| points, z10 and z13 | 27.2, 34.3 ms | 26.3, 33.5 ms | 26.6, 33.0 ms |
 
 **What remains.** On the point pages `JSON.parse` of the page and garbage collection are about half of
 the render, and the property writer a quarter. On the large polygons the projection and the

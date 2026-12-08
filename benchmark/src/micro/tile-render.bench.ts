@@ -76,7 +76,7 @@ for (const page of pages) {
     const t0 = performance.now()
     const { geojson } = rawEsBuffer2geojson(raw, page.dataset)
     const t1 = performance.now()
-    const index: any = new GeoJSONVT(geojson, { indexMaxZoom: 0, tolerance: TOLERANCE, maxZoom: Math.max(z, FULL_DETAIL_ZOOM) })
+    const index: any = new GeoJSONVT(geojson, { indexMaxZoom: 0, tolerance: TOLERANCE, maxZoom: z < FULL_DETAIL_ZOOM ? z + 1 : z })
     const rawTile = index.getTileRaw(z, x, y)
     const t2 = performance.now()
     const tile = index.getTile(z, x, y)

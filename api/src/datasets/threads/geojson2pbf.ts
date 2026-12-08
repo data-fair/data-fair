@@ -13,6 +13,10 @@ const config = _config as unknown as ApiConfig
 // tile is simplified to its own zoom, from this zoom the geometries are whole: a map that stops asking for
 // tiles at some zoom and keeps zooming in needs every vertex. 14 is geojson-vt's own default.
 const FULL_DETAIL_ZOOM = 14
+// Below it the index gets the next zoom as maxZoom, the lowest that simplifies the tile: a higher one
+// gives the same tile, but geojson-vt then ranks the vertices down to that zoom's precision (twice the
+// time to build the index on 544,000 vertices at zoom 5 with maxZoom 14).
+const indexMaxZoom = (z: number) => z < FULL_DETAIL_ZOOM ? z + 1 : z
 
 // A tile of features that were not prepared at index time. indexMaxZoom=0 -> do not pre-render tiles.
 // The tile is read as geojson-vt stores it (getTileRaw) and encoded from there.
@@ -20,7 +24,7 @@ const renderTile = (geojson: any, xyz: number[]): Uint8Array => {
   const index = new GeoJSONVT(geojson, {
     indexMaxZoom: 0,
     tolerance: config.tiles.geojsonvtTolerance,
-    maxZoom: Math.max(xyz[2], FULL_DETAIL_ZOOM)
+    maxZoom: indexMaxZoom(xyz[2])
   })
   return encodeTile(index.getTileRaw(xyz[2], xyz[0], xyz[1]))
 }
