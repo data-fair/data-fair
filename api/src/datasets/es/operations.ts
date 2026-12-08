@@ -1432,6 +1432,29 @@ export const valuesIncludeClause = (
   return valuesIncludePattern(q, prefix ? 'prefix' : 'contains')
 }
 
+const labelWords = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+// folding is the costly part and the dataset object is memoized: fold each x-labels object once
+const foldedLabels = new WeakMap<Record<string, string>, [string, string[]][]>()
+
+/**
+ * The keys of `x-labels` matched by `q`, on their label or on themselves: every word of `q` starts
+ * a word, case and accents ignored. Labels live in the schema, not in the index, so `q` cannot
+ * reach them through Elasticsearch.
+ */
+export const labelMatchedValues = (labels: Record<string, string>, q: string | undefined): string[] | undefined => {
+  const qWords = q ? labelWords(q) : []
+  if (!qWords.length) return undefined
+  let folded = foldedLabels.get(labels)
+  if (!folded) {
+    folded = Object.entries(labels).map(([value, label]) => [value, [...labelWords(value), ...labelWords(String(label))]])
+    foldedLabels.set(labels, folded)
+  }
+  return folded
+    .filter(([, words]) => qWords.every(qWord => words.some(word => word.startsWith(qWord))))
+    .map(([value]) => value)
+}
+
 // the maximum precision_threshold accepted by Elasticsearch: below it the cardinality agg counts
 // (practically) exactly, above it the count is an HyperLogLog estimate
 export const UNIQUE_VALUES_PRECISION_THRESHOLD = 40000
