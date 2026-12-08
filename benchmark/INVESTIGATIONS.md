@@ -1408,6 +1408,81 @@ label names the process (base: the branch's base commit).
 
 ---
 
+## 19. Render of a vector tile in the worker (2026-12-08)
+
+**Question.** Where does the `geojson2pbf` worker spend its time on a tile of features not prepared at
+index time, and what can change without changing a byte of the tile?
+
+**Method.** `benchmark/src/micro/tile-render.bench.ts`: the raw ES page through the worker's stages
+(parse and features, geojson-vt, encoding), median of 15 runs, on generated pages and on six real pages
+of open data (the bench takes a directory of pages as argument). The encoder of this investigation
+(`api/src/datasets/utils/mvt-encode.ts`) is compared with vt-pbf on the same geojson-vt index, and the
+bench fails if the bytes differ.
+
+**Results.** Encoding stage and whole render, real pages:
+
+| page | features | encode, vt-pbf | encode, `encodeTile` | whole render |
+|---|---|---|---|---|
+| points, about 40 properties, z13 | 10,000 | 45.0 ms | 20.2 ms | 82 -> 58 ms |
+| points, about 40 properties, z10 | 10,000 | 50.4 ms | 21.6 ms | 88 -> 59 ms |
+| buildings, z13 | 2,535 | 11.3 ms | 2.9 ms | 28 -> 19 ms |
+| statistical areas, z10 | 2,389 | 5.1 ms | 1.6 ms | 23 -> 20 ms |
+| municipalities, z10 | 154 | 0.8 ms | 0.3 ms | 5.7 -> 5.1 ms |
+| large polygons (544,000 vertices in), z5 | 82 | 24.0 ms | 6.5 ms | 150 -> 132 ms |
+
+- vt-pbf looks each property value up in a plain object under a key it builds by concatenation
+  (`key + ':' + value`), and wraps the tile to read it as nested coordinate pairs, with one `Point` object
+  per vertex. `encodeTile` reads the tile as geojson-vt 5 stores it (`getTileRaw`, flat typed arrays) and
+  keeps the values in one `Map` per type.
+- `hit2feature` removed `_geoshape` and `_geopoint` from the hit with `delete`, which turns each
+  properties object into a dictionary for everything that reads it afterwards. It now builds the
+  properties with a rest destructuring: a few percent of the whole render.
+
+**Features prepared at index time (`_vt`).** Each line stores a small tile of its geometry for every
+tile it crosses, and the tile of a page puts them back together with the properties of the lines. The
+worker decoded each stored geometry into `Point` objects (`@mapbox/vector-tile`) for vt-pbf to encode it
+again. For lines and polygons the stored commands are the ones to write: `encodePreparedTile` copies
+their bytes. Same bytes out, on generated pages (one-off measure, not in the bench):
+
+| page | before | now |
+|---|---|---|
+| 2,000 polygons of 60 vertices, 10 properties | 12.7 ms | 4.3 ms |
+| 2,000 polygons of 2,000 vertices, 10 properties | 107 ms | 29 ms |
+| 10,000 polygons of 20 vertices, 30 properties | 116 ms | 50 ms |
+
+With the tiles stored at index time written by `encodeTile` as well, vt-pbf (last release in 2021) and
+`@mapbox/vector-tile` are no longer production dependencies: they stay as dev dependencies, the reference
+of the byte-identity tests.
+
+**Simplification.** The worker built its geojson-vt index with `maxZoom` set to the zoom of the tile,
+and geojson-vt applies no tolerance at `maxZoom`: `tiles.geojsonvtTolerance` had no effect on the tiles
+rendered on demand, while the prepared tiles (index of `maxZoom` 10) were simplified below zoom 10. The
+index now has `maxZoom` 14 or the zoom of the tile if higher: a tile below zoom 14 is simplified to its
+own zoom, and from zoom 14 every vertex is kept, for the maps that stop asking for tiles at some zoom
+and keep zooming in. Same render time, smaller tiles (the encoding table above was measured before):
+
+| page | tile before | tile now |
+|---|---|---|
+| large polygons, z5 | 938 kB | 24 kB |
+| buildings, z13 | 313 kB, 2,535 features | 190 kB, 1,770 features |
+| statistical areas, z10 | 239 kB | 178 kB |
+| municipalities, z10 | 34 kB | 22 kB |
+| points | unchanged | unchanged |
+
+geojson-vt also drops the polygons smaller than the tolerance (half a pixel of a 512 px tile): 765 of
+the 2,535 buildings at zoom 13.
+
+**What remains.** On the point pages `JSON.parse` of the page and garbage collection are about half of
+the render, and the property writer a quarter. On the large polygons the projection and the
+simplification of geojson-vt are a third. `getTile` on an empty index builds every ancestor of the tile
+from zoom 0, with their siblings: a single clip to the tile's bounds gives the same tile for 10 to 20 %
+less, but geojson-vt exports no function for it.
+
+**Caveats.** One machine, one thread, pages from memory (no ES, no transfer to the worker). The
+prepared tiles were measured on generated pages only.
+
+---
+
 ## Recording results
 
 Harness runs save JSON to `benchmark/results/` tagged with the git commit. When an

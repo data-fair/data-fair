@@ -52,6 +52,7 @@
     "@data-fair/openapi-mcp": "^0.14.2",
     "@dsnp/parquetjs": "~1.8.8",
     "@json-layout/agents": "^0.5.1",
+    "@mapbox/vector-tile": "^2.0.4",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@playwright/test": "^1.52.0",
     "@reporters/bail": "^2.0.2",
@@ -78,7 +79,8 @@
     "patch-package": "^8.0.0",
     "peggy": "^4.2.0",
     "tableschema": "^1.12.6",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vt-pbf": "^3.1.3"
   },
   "workspaces": [
     "api",

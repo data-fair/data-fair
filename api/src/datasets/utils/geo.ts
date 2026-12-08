@@ -7,7 +7,7 @@ import rewind from '@turf/rewind'
 import cleanCoords from '@turf/clean-coords'
 import unkink from '@turf/unkink-polygon'
 import GeoJSONVT from 'geojson-vt'
-import vtpbf from 'vt-pbf'
+import { encodeTile } from './mvt-encode.ts'
 import { exec as execCb } from 'node:child_process'
 import { promisify } from 'node:util'
 import tmp from 'tmp-promise'
@@ -213,8 +213,7 @@ export const geometry2fields = async (dataset: Dataset, doc: Record<string, any>
     )
     for (const vtTileInfo of Object.values(vt.tiles).filter((f: any) => f.features.length)) {
       const { x, y, z } = vtTileInfo as any
-      const tile = vt.getTile(z, x, y)
-      const pbf = Buffer.from(vtpbf.fromGeojsonVt({ f: tile }, { version: 2 }))
+      const pbf = Buffer.from(encodeTile(vt.getTileRaw(z, x, y), 'f'))
       // console.log(`prepared tile from geojson-vt ${vtTileInfo.z},${vtTileInfo.x},${vtTileInfo.y}\tgeojson=${JSON.stringify(feature.geometry).length.toLocaleString()}\tpbf=${pbf.length.toLocaleString()}\tbase64=${pbf.toString('base64').length.toLocaleString()}`)
       fields._vt_prepared.push({ xyz: `${x}-${y}-${z}`, pbf: pbf.toString('base64') })
     }
