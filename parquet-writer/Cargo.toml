@@ -11,10 +11,13 @@ crate-type = ["cdylib"]
 [dependencies]
 napi = "3.0.0"
 napi-derive = "3.0.0"
-parquet = "56.2.0"
-arrow = {version = "56.2.0", features = []}
-arrow-schema = "56.2.0"
-arrow-array = "56.2.0"
+parquet = "60.2.0"
+arrow = {version = "60.2.0", features = ["json", "chrono-tz"]}
+csv = "1"
+serde_json = "1"
+geozero = {version = "0.15.1", default-features = false, features = ["with-wkb", "with-geojson"]}
+arrow-schema = "60.2.0"
+arrow-array = "60.2.0"
 
 [build-dependencies]
 napi-build = "2"
