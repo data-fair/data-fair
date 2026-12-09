@@ -9,7 +9,7 @@ import es, { attachmentPipelineId } from '#es'
 import log from '@data-fair/lib-node/log.js'
 import type { Dataset } from '#types'
 import { bulkWithRetry } from './bulk-retry.ts'
-import { bulkIndexingError, lineBytes, lineBytesSpec, type LineBytesSpec } from './operations.ts'
+import { bulkIndexingError, lineBytes, lineBytesSpec, type LineBytesSpec, type IndexShape } from './operations.ts'
 
 const debug = debugLib('index-stream')
 
@@ -27,6 +27,9 @@ interface IndexStreamOptions {
   // maps the field accepts it (strict mapping): a fresh index always does, an existing one does
   // iff the dataset carries `_esLineBytes` (see docs/architecture/storage-accounting.md)
   stampBytes: boolean
+  // the shape of the target index when it is not the dataset's current one: a full indexing writes to a
+  // fresh index, always of the new shape, while the dataset still carries the stamp of the one it replaces
+  shape?: IndexShape
 }
 
 // remove some properties that must not be indexed
@@ -67,7 +70,7 @@ class IndexStream extends Transform {
     this.options = options
     this.options.refresh = this.options.refresh || false
     this.options.reemit = this.options.reemit ?? true
-    this.applyCalculations = extensionsUtils.prepareCalculations(options.dataset)
+    this.applyCalculations = extensionsUtils.prepareCalculations(options.dataset, options.shape)
     this.lineBytesSpec = lineBytesSpec(options.dataset)
     this.body = []
     this.items = []

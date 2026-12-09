@@ -22,6 +22,8 @@ export interface ChunkedOptions {
   chunkBytes: number
   // rows of the first chunk (default: firstChunkRows' fixed one), from an estimate of the hit weight
   firstRows?: number
+  // the most rows of one request (default: no other limit than the page)
+  maxRows?: number
   timeoutMs: number
   signal?: AbortSignal
   mapError: (err: unknown) => Promise<never>
@@ -87,7 +89,7 @@ const startChain = async <T>(open: OpenChunk, esQuery: any, opts: ChunkedOptions
         try { opts.onChunk?.(stats.bytes) } catch (err) { refusal = err; throw err }
         if (chunkDone({ rowsRead, pageSize: esQuery.size, lastRequested: requested, lastReturned: stats.rows })) break
         if (clock.signal.aborted) throw new Error('aborted between chunks')
-        requested = nextChunkRows(opts.chunkBytes, esQuery.size - rowsRead, stats)
+        requested = nextChunkRows(opts.chunkBytes, Math.min(esQuery.size - rowsRead, opts.maxRows ?? Infinity), stats)
         current = await openChunk(nextChunkQuery(firstQuery, {
           rowsRead, size: requested, lastSort: stats.lastSort, collapsed: !!esQuery.collapse, pageFrom: esQuery.from ?? 0
         }))

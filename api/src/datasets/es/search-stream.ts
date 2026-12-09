@@ -12,6 +12,7 @@ import { createChunkedSource, collectChunks, type OpenChunk, type ChunkedOptions
 import { durationMs, estimateHitBytes, firstChunkRows } from './chunk-plan.ts'
 import { observeLinesChunks } from './metrics.ts'
 import type { PageBudget } from './read-budget.ts'
+import { selectPreparedTile } from '../utils/prepared-tiles.ts'
 
 export { streamToSource }
 
@@ -21,8 +22,7 @@ export type EsChunkOptions = { signal?: AbortSignal, requestTimeout: number | st
 // One shared low-level opener: same asStream request + querystring, same >=400 error decoding, same gunzip
 // + abort wiring. Takes an already-built esQuery (callers do prepareQuery/applyCollapse and timedEsCall).
 // Under `asStream` the client hands back the response body as a Node stream and does NOT auto-decompress,
-// so we gunzip when the response is gzip-encoded. Vector-tile (`vtXYZ`) requests are a hard/collect format
-// and never use this path, so their script_fields shaping is intentionally omitted.
+// so we gunzip when the response is gzip-encoded.
 export const openEsSearch = async (client: Client, index: string, esQuery: any, options: EsChunkOptions): Promise<Readable> => {
   const clientOptions: Record<string, any> = { meta: true, asStream: true, requestTimeout: options.requestTimeout }
   if (options.signal !== undefined) clientOptions.signal = options.signal
@@ -69,18 +69,34 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
   return decoded
 }
 
+// What the read of a vector tile adds to the read of a page:
+// - pages: the tile is filled from this many pages of `size` rows (sampling=max: `size` is a page size
+//   there, the chain reads them as one page of pages * size rows, no request asking for more than `size`);
+// - preparedKey: each hit comes with the tile prepared for its line at index time (utils/prepared-tiles.ts).
+export type TileRead = { pages: number, preparedKey?: string }
+
 // The chained read shared by the streamed source and the raw chunks: the request of the buffered `search`
 // (prepareQuery + applyCollapse) and the same chunk options for both.
-const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget) => {
+const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget, tile?: TileRead) => {
   const esQuery = prepareQuery(dataset, query)
   applyCollapse(esQuery, dataset, query)
+  let maxRows: number | undefined
+  if (tile?.preparedKey) selectPreparedTile(esQuery, tile.preparedKey, !!dataset._indexShape?.vtPreparedByKey)
+  if (tile && tile.pages > 1) {
+    // `size` stays what one request may ask for (prepareQuery checked it against maxPageSize)
+    maxRows = esQuery.size
+    esQuery.size *= tile.pages
+  }
   const index = aliasName(dataset)
   const open: OpenChunk = (q, options) => openEsSearch(client, index, q, options)
   const chunkBytes = config.elasticsearch.chunkBytes
   const hitBytes = dataset.isVirtual ? undefined : estimateHitBytes(dataset.storage?.indexed?.size, dataset.count, esQuery._source ?? [])
   const options: Omit<ChunkedOptions, 'mapError'> = {
     chunkBytes,
-    firstRows: firstChunkRows(esQuery.size, chunkBytes, hitBytes),
+    // a hit with its prepared tile is a few properties and one small tile (the line's own geometry clipped
+    // and simplified for that tile), far from the stored line the estimate is made from: a full first request
+    firstRows: tile?.preparedKey ? Math.min(esQuery.size, maxRows ?? Infinity) : firstChunkRows(esQuery.size, chunkBytes, hitBytes, maxRows),
+    maxRows,
     timeoutMs: durationMs(config.elasticsearch.searchTimeout),
     signal: abortContext.signal,
     onDone: observeLinesChunks,
@@ -105,7 +121,8 @@ export const chunkedSearchSource = async (client: Client, dataset: any, query: a
 // one decoded response per chunk, as the parts read, transferred as is (zero-copy) to the worker, which
 // assembles and parses them and concatenates their hits (parseRawEsResponses) — no main-thread parse, no structured clone of the page.
 // The chunks are read whole before the call returns: every error rejects it raw, for the caller's manageESError.
-export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget): Promise<Buffer[][]> => {
-  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget)
+// `tile`: see TileRead.
+export const searchRawChunks = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, budget?: PageBudget, tile?: TileRead): Promise<Buffer[][]> => {
+  const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget, tile)
   return collectChunks(open, esQuery, options)
 }

@@ -2,7 +2,9 @@
 
 import GeoJSONVT from 'geojson-vt'
 import _config from 'config'
-import { rawEsBuffer2geojson } from '../utils/geo-features.ts'
+import { rawEsBuffer2geojson, parseRawEsResponses } from '../utils/geo-features.ts'
+import { preparedFeatures } from '../utils/prepared-tiles.ts'
+import { getFlatten } from '../utils/flatten.ts'
 import { encodeTile, encodePreparedTile } from '../utils/mvt-encode.ts'
 import type { ApiConfig } from '#config'
 
@@ -29,18 +31,24 @@ const renderTile = (geojson: any, xyz: number[]): Uint8Array => {
   return encodeTile(index.getTileRaw(xyz[2], xyz[0], xyz[1]))
 }
 
-type Params = { geojson?: any, xyz: number[], vtPrepared?: any, rawBuffers?: Uint8Array[][], dataset?: any }
+type Params = { geojson?: any, xyz: number[], rawBuffers?: Uint8Array[][], dataset?: any, preparedKey?: string }
 
-export default ({ geojson, xyz, vtPrepared, rawBuffers, dataset }: Params) => {
-  // Zero-copy raw-buffer path (neighbors/non-vtPrepared vector tiles): the main thread transferred the raw
-  // ES response bytes here (one response per chunk of the page) — parse them, build geojson (rawEsBuffer2geojson is config-free, safe in a
-  // worker) and render with the SAME non-vtPrepared pipeline used below (renderTile), returning a
-  // plain result object so the wrapper can reuse the ES count/total for headers + cache.
+export default ({ geojson, xyz, rawBuffers, dataset, preparedKey }: Params) => {
+  // Zero-copy raw-buffer path (every vector tile but the two cases read.ts keeps buffered): the main thread
+  // transferred the raw ES response bytes here (one response per chunk of the page) — parse them and build
+  // the tile, returning a plain result object so the wrapper can reuse the ES count/total for headers + cache.
   if (rawBuffers) {
+    if (preparedKey) {
+      // prepared at index time: the tile of each line comes with its hit, nothing to render
+      const esResponse = parseRawEsResponses(rawBuffers)
+      const features = preparedFeatures(esResponse, preparedKey, getFlatten(dataset, true))
+      return { pbf: Buffer.from(encodePreparedTile({ features })), count: features.length, total: esResponse.hits.total?.value }
+    }
+    // rawEsBuffer2geojson is config-free, safe in a worker; the same rendering as below (renderTile)
     const { esResponse, geojson: geojsonFC } = rawEsBuffer2geojson(rawBuffers, dataset)
     const pbf = Buffer.from(renderTile(geojsonFC, xyz))
     return { pbf, count: geojsonFC.features.length, total: esResponse.hits.total?.value }
   }
 
-  return Buffer.from(vtPrepared ? encodePreparedTile(geojson) : renderTile(geojson, xyz))
+  return Buffer.from(renderTile(geojson, xyz))
 }

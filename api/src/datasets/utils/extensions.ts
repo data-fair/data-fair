@@ -28,6 +28,7 @@ import * as fieldsSniffer from './fields-sniffer.ts'
 import { Readable } from 'node:stream'
 import { getFlatten } from './flatten.ts'
 import type { Dataset, DatasetLine } from '#types'
+import { currentIndexShape, type IndexShape } from '../es/operations.ts'
 import type { AnyBulkWriteOperation, Document, Filter, WithId } from 'mongodb'
 import { isRestDataset } from '#types/dataset/index.ts'
 import filesStorage from '#files-storage'
@@ -676,7 +677,9 @@ export const checkExtensions = async (schema: any[], extensions: any[] = []) => 
 // resolved once here instead of once per line — this runs for every line of every
 // indexed dataset. The flattened copy of the line is only built when a consumer
 // (attachment or geo calculation) actually needs it.
-export const prepareCalculations = (dataset: Dataset) => {
+// `shape` is the shape of the index the lines go to: the dataset's current one, or the new one when the
+// index is being rebuilt (it decides the layout of the prepared tiles).
+export const prepareCalculations = (dataset: Dataset, shape: IndexShape = currentIndexShape(dataset as any)) => {
   const attachmentField = dataset.schema?.find(f => f['x-refersTo'] === 'http://schema.org/DigitalDocument')
   const hasGeopoint = geoUtils.schemaHasGeopoint(dataset.schema)
   const hasGeometry = geoUtils.schemaHasGeometry(dataset.schema)
@@ -712,7 +715,7 @@ export const prepareCalculations = (dataset: Dataset) => {
       }
     } else if (hasGeometry) {
       try {
-        Object.assign(item, await geoUtils.geometry2fields(dataset, flatItem!))
+        Object.assign(item, await geoUtils.geometry2fields(dataset, flatItem!, !!shape.vtPreparedByKey))
       } catch (err: any) {
         debug('failure to parse geometry', dataset.id, flatItem, err)
         warning = 'Géométrie non valide - ' + err.message

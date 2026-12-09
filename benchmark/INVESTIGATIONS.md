@@ -1496,6 +1496,93 @@ prepared tiles were measured on generated pages only.
 
 ---
 
+## 20. Read of the prepared tiles (2026-12-09)
+
+**Question.** A map over a dataset with prepared tiles (`vtPrepare`) got 429 responses after a few
+views on a cold tile cache: the compute budget of the rate limiter, which counts the time spent in
+elasticsearch, was spent by the tiles themselves. Where does that time go, and what removes it?
+
+**Data.** 35,200 polygons the size of a French commune (a generated grid over France, 100 vertices
+each, 5 properties), prepared from zoom 0 to 10, one shard, on a laptop. A tile at zoom 5 or below
+holds 17,000 to 24,000 of them: three requests of up to 10,000 hits.
+
+**The key of the tile as a filter: only where geometries are dropped.** The query filtered the lines
+on the bounding box of the tile. `_vt_prepared.xyz` was indexed, and no query used it. A `term` on it
+in place of the bounding box, one page of 10,000 hits:
+
+| zoom | lines, bounding box | lines, key | took, bounding box | took, key |
+|---|---|---|---|---|
+| 3 | 22,560 | 24,640 | 646 ms | 630 ms |
+| 5 | 17,061 | 17,856 | 589 ms | 594 ms |
+| 6 | 7,300 | 7,725 | 405 ms | 439 ms |
+| 8 | 494 | 540 | 28 ms | 32 ms |
+| 10 | 42 | 42 | 4 ms | 3 ms |
+
+From zoom 3 every line that crosses the tile has a prepared tile for it: the filter removes nothing
+(the key matches a few more lines, those that are only in the margin of the tile). Below, it removes
+everything: geojson-vt drops a polygon smaller than its tolerance, these polygons have no tile at zooms
+0 to 2, and the bounding box still matched the 35,200 lines, read in 4 requests of 10,000 to build an
+empty tile. The filter is now added to the bounding box, in both layouts: such a tile answers 204 in
+5 ms.
+
+**Where the time goes: the script.** The tile of each hit was picked by a painless script field
+(`params['_source']['_vt_prepared'].find(...)`): for each hit elasticsearch builds the whole stored
+line in memory, geometry and tiles of every zoom included. Same query at zoom 4, 10,000 hits, `took`
+(median of 6):
+
+| what is fetched for each hit | took |
+|---|---|
+| nothing (filter and sort) | 155 ms |
+| 6 properties from the stored line | 312 ms |
+| 6 properties + the script (before) | 752 ms |
+
+**Layouts tried**, in side indices built from the same lines:
+
+| layout of the prepared tiles | fetch | took |
+|---|---|---|
+| list `[{ xyz, pbf }]` (before) | script | 752 ms |
+| object `{ "x-y-z": base64 }`, not indexed (`enabled: false`) | 6 properties + the key, source filtering | 268 ms |
+| one stored binary field per zoom, out of the stored line | 6 properties + the zoom's field | 299 ms |
+| one binary doc-values field per zoom, out of the stored line | 6 properties + the zoom's field | 307 ms |
+| stored field per zoom | the field, properties from doc values | 175 ms |
+| doc-values field per zoom | the field, properties from doc values | 212 ms |
+
+The object by key is the simplest and as fast as the others as long as the properties come from the
+stored line: the tile itself then costs nothing more (268 ms with it, 270 ms without). It returns the
+one tile asked for, where a field per zoom returns every tile of the line at that zoom. No mapping per
+key, nothing indexed. Kept. What remains above the floor is the read of the properties from the stored
+line (about 115 ms for 10,000 hits); reading them from doc values would remove most of it, for every
+page of `/lines` and not only the tiles, and not every property has doc values: not done.
+
+**Through the API**, one tile over the centre of France per zoom, uncached, median of 6, the read
+chunk and the bandwidth limit of the development configuration lifted (64 kB and 200 kB/s: the first
+makes about 40 requests of a tile of 22,000 hits, the second spreads a tile of 1.4 MB over 4 s). Both
+sides on the new code (chunked read, render worker, key filter); the legacy index is a real one, built
+by the test-env route `es-legacy-prepared-tiles`:
+
+| zoom | lines in the tile | tile | legacy layout | by key |
+|---|---|---|---|---|
+| 1 | 0 | none | 5 ms | 5 ms |
+| 3 | 22,560 | 1.4 MB | 1,610 ms | 692 ms |
+| 4 | 22,560 | 1.5 MB | 1,533 ms | 678 ms |
+| 5 | 17,061 | 1.1 MB | 1,113 ms | 512 ms |
+| 6 | 7,300 | 526 kB | 433 ms | 206 ms |
+| 8 | 494 | 54 kB | 36 ms | 19 ms |
+| 10 | 42 | 10 kB | 8 ms | 6 ms |
+
+The code before this work was not timed through the API: the legacy column has the cost of its script,
+not of its buffered read on the main thread nor of the lines it read for nothing below zoom 3.
+
+**The bandwidth limit counts for the large tiles.** It applies to the bytes of the tile before
+compression: at the default 1 MB/s of a user (500 kB/s anonymous) a tile of 1.4 MB takes at least
+1.4 s (2.8 s) to send once its burst is spent, whatever its read costs. Not measured in production.
+
+**Caveats.** One machine, one shard, generated polygons: real communes have more vertices, so a larger
+stored line, and the script's cost grows with it. The staging dataset that showed the 429 responses was
+not measured directly.
+
+---
+
 ## Recording results
 
 Harness runs save JSON to `benchmark/results/` tagged with the git commit. When an

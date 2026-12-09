@@ -6,8 +6,7 @@ import turfBbox from '@turf/bbox'
 import rewind from '@turf/rewind'
 import cleanCoords from '@turf/clean-coords'
 import unkink from '@turf/unkink-polygon'
-import GeoJSONVT from 'geojson-vt'
-import { encodeTile } from './mvt-encode.ts'
+import { prepareTiles } from './prepared-tiles.ts'
 import { exec as execCb } from 'node:child_process'
 import { promisify } from 'node:util'
 import tmp from 'tmp-promise'
@@ -131,7 +130,8 @@ const projCoordinates = (definition: string, coordinates: any[]): void => {
   }
 }
 
-export const geometry2fields = async (dataset: Dataset, doc: Record<string, any>): Promise<Record<string, any>> => {
+// vtPreparedByKey: the layout of the prepared tiles in the index the line goes to (IndexShape)
+export const geometry2fields = async (dataset: Dataset, doc: Record<string, any>, vtPreparedByKey = false): Promise<Record<string, any>> => {
   // Yield first: the line reaches us synchronously from the read stream, whose frames still reference
   // the geometry as parsed (the json scanner, and a stale interpreter register of the transform that
   // stringified it). Awaiting unwinds them, so that object can be collected before we parse and
@@ -206,17 +206,7 @@ export const geometry2fields = async (dataset: Dataset, doc: Record<string, any>
   }
   fields._geoshape = feature.geometry
   if (capabilities?.vtPrepare) {
-    fields._vt_prepared = []
-    const vt = new GeoJSONVT(
-      { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: feature.geometry }] },
-      { indexMaxZoom: config.tiles.vtPrepareMaxZoom, tolerance: config.tiles.geojsonvtTolerance, maxZoom: config.tiles.vtPrepareMaxZoom, indexMaxPoints: 0 }
-    )
-    for (const vtTileInfo of Object.values(vt.tiles).filter((f: any) => f.features.length)) {
-      const { x, y, z } = vtTileInfo as any
-      const pbf = Buffer.from(encodeTile(vt.getTileRaw(z, x, y), 'f'))
-      // console.log(`prepared tile from geojson-vt ${vtTileInfo.z},${vtTileInfo.x},${vtTileInfo.y}\tgeojson=${JSON.stringify(feature.geometry).length.toLocaleString()}\tpbf=${pbf.length.toLocaleString()}\tbase64=${pbf.toString('base64').length.toLocaleString()}`)
-      fields._vt_prepared.push({ xyz: `${x}-${y}-${z}`, pbf: pbf.toString('base64') })
-    }
+    Object.assign(fields, prepareTiles(feature.geometry, { maxZoom: config.tiles.vtPrepareMaxZoom, tolerance: config.tiles.geojsonvtTolerance }, vtPreparedByKey))
   }
   return fields
 }
