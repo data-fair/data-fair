@@ -350,9 +350,9 @@ watch(currentStep, () => {
   }
 })
 
-const datasetStoreProvider = useTemplateRef<typeof DatasetStoreProvider>('dataset-store-provider')
+const providerRef = useTemplateRef<typeof DatasetStoreProvider>('dataset-store-provider')
 const currentDatasetStore = computed(() => {
-  return datasetStoreProvider.value?.datasetStore as DatasetStore | null
+  return providerRef.value?.datasetStore as DatasetStore | null
 })
 const currentDataset = computed(() => currentDatasetStore.value?.dataset?.value)
 const initialized = computed((oldValue) => {
