@@ -4,21 +4,10 @@ import { tooLongError, extractedHttpError } from './operations.ts'
 import type { Client } from '@elastic/elasticsearch'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
 
-export default async (client: Client, dataset, query, publicBaseUrl?, vtXYZ?, abortContext?: EsAbortContext) => {
+export default async (client: Client, dataset, query, publicBaseUrl?, abortContext?: EsAbortContext) => {
   const esQuery = prepareQuery(dataset, query)
 
   applyCollapse(esQuery, dataset, query)
-
-  if (vtXYZ) {
-    esQuery.script_fields = {
-      _vt: {
-        script: {
-          lang: 'painless',
-          source: `params['_source']['_vt_prepared'].find(p -> p.xyz == "${vtXYZ}")`
-        }
-      }
-    }
-  }
 
   const res = await timedEsCall(abortContext, () => client.transport.request({
     method: 'POST',
@@ -39,9 +28,6 @@ export default async (client: Client, dataset, query, publicBaseUrl?, vtXYZ?, ab
   for (const hit of esResponse.hits.hits) {
     if (hit._source && hit._source._attachment_url) {
       hit._source._attachment_url = rewriteAttachmentUrl(hit._source._attachment_url, dataset, publicBaseUrl)
-    }
-    if (hit.fields?._vt?.[0]) {
-      hit._source._vt = hit.fields?._vt?.[0]?.pbf
     }
   }
 

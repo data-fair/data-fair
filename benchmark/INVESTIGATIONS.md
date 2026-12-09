@@ -1408,6 +1408,181 @@ label names the process (base: the branch's base commit).
 
 ---
 
+## 19. Render of a vector tile in the worker (2026-12-08)
+
+**Question.** Where does the `geojson2pbf` worker spend its time on a tile of features not prepared at
+index time, and what can change without changing a byte of the tile?
+
+**Method.** `benchmark/src/micro/tile-render.bench.ts`: the raw ES page through the worker's stages
+(parse and features, geojson-vt, encoding), median of 15 runs, on generated pages and on six real pages
+of open data (the bench takes a directory of pages as argument). The encoder of this investigation
+(`api/src/datasets/utils/mvt-encode.ts`) is compared with vt-pbf on the same geojson-vt index, and the
+bench fails if the bytes differ.
+
+**Results.** Encoding stage and whole render, real pages:
+
+| page | features | encode, vt-pbf | encode, `encodeTile` | whole render |
+|---|---|---|---|---|
+| points, about 40 properties, z13 | 10,000 | 45.0 ms | 20.2 ms | 82 -> 58 ms |
+| points, about 40 properties, z10 | 10,000 | 50.4 ms | 21.6 ms | 88 -> 59 ms |
+| buildings, z13 | 2,535 | 11.3 ms | 2.9 ms | 28 -> 19 ms |
+| statistical areas, z10 | 2,389 | 5.1 ms | 1.6 ms | 23 -> 20 ms |
+| municipalities, z10 | 154 | 0.8 ms | 0.3 ms | 5.7 -> 5.1 ms |
+| large polygons (544,000 vertices in), z5 | 82 | 24.0 ms | 6.5 ms | 150 -> 132 ms |
+
+- vt-pbf looks each property value up in a plain object under a key it builds by concatenation
+  (`key + ':' + value`), and wraps the tile to read it as nested coordinate pairs, with one `Point` object
+  per vertex. `encodeTile` reads the tile as geojson-vt 5 stores it (`getTileRaw`, flat typed arrays) and
+  keeps the values in one `Map` per type.
+- `hit2feature` removed `_geoshape` and `_geopoint` from the hit with `delete`, which turns each
+  properties object into a dictionary for everything that reads it afterwards. It now builds the
+  properties with a rest destructuring: a few percent of the whole render.
+
+**Features prepared at index time (`_vt`).** Each line stores a small tile of its geometry for every
+tile it crosses, and the tile of a page puts them back together with the properties of the lines. The
+worker decoded each stored geometry into `Point` objects (`@mapbox/vector-tile`) for vt-pbf to encode it
+again. For lines and polygons the stored commands are the ones to write: `encodePreparedTile` copies
+their bytes. Same bytes out, on generated pages (one-off measure, not in the bench):
+
+| page | before | now |
+|---|---|---|
+| 2,000 polygons of 60 vertices, 10 properties | 12.7 ms | 4.3 ms |
+| 2,000 polygons of 2,000 vertices, 10 properties | 107 ms | 29 ms |
+| 10,000 polygons of 20 vertices, 30 properties | 116 ms | 50 ms |
+
+With the tiles stored at index time written by `encodeTile` as well, vt-pbf (last release in 2021) and
+`@mapbox/vector-tile` are no longer production dependencies: they stay as dev dependencies, the reference
+of the byte-identity tests.
+
+**Simplification.** The worker built its geojson-vt index with `maxZoom` set to the zoom of the tile,
+and geojson-vt applies no tolerance at `maxZoom`: `tiles.geojsonvtTolerance` had no effect on the tiles
+rendered on demand, while the prepared tiles (index of `maxZoom` 10) were simplified below zoom 10. The
+index now has the next zoom as `maxZoom` below zoom 14, and the zoom of the tile from zoom 14: a tile
+below zoom 14 is simplified to its own zoom, and from zoom 14 every vertex is kept, for the maps that
+stop asking for tiles at some zoom and keep zooming in. Smaller tiles (the encoding table above was
+measured before):
+
+| page | tile before | tile now |
+|---|---|---|
+| large polygons, z5 | 938 kB | 24 kB |
+| buildings, z13 | 313 kB, 2,535 features | 190 kB, 1,770 features |
+| statistical areas, z10 | 239 kB | 178 kB |
+| municipalities, z10 | 34 kB | 22 kB |
+| points | unchanged | unchanged |
+
+geojson-vt also drops the polygons smaller than the tolerance (half a pixel of a 512 px tile): 765 of
+the 2,535 buildings at zoom 13.
+
+The cost depends on the `maxZoom` given to the index, for the same tile: geojson-vt ranks the vertices
+down to the precision of `maxZoom` when it builds the index. geojson-vt and encoding, both settings in
+one process, median of 21 runs:
+
+| page | not simplified | `maxZoom` 14 | `maxZoom` z + 1 |
+|---|---|---|---|
+| large polygons, z5 | 63.8 ms | 83.5 ms | 56.2 ms |
+| buildings, z13 | 8.5 ms | 7.3 ms | 7.3 ms |
+| statistical areas, z10 | 12.6 ms | 13.3 ms | 12.8 ms |
+| municipalities, z10 | 3.0 ms | 3.2 ms | 3.1 ms |
+| points, z10 and z13 | 27.2, 34.3 ms | 26.3, 33.5 ms | 26.6, 33.0 ms |
+
+**What remains.** On the point pages `JSON.parse` of the page and garbage collection are about half of
+the render, and the property writer a quarter. On the large polygons the projection and the
+simplification of geojson-vt are a third. `getTile` on an empty index builds every ancestor of the tile
+from zoom 0, with their siblings: a single clip to the tile's bounds gives the same tile for 10 to 20 %
+less, but geojson-vt exports no function for it.
+
+**Caveats.** One machine, one thread, pages from memory (no ES, no transfer to the worker). The
+prepared tiles were measured on generated pages only.
+
+---
+
+## 20. Read of the prepared tiles (2026-12-09)
+
+**Question.** A map over a dataset with prepared tiles (`vtPrepare`) got 429 responses after a few
+views on a cold tile cache: the compute budget of the rate limiter, which counts the time spent in
+elasticsearch, was spent by the tiles themselves. Where does that time go, and what removes it?
+
+**Data.** 35,200 polygons the size of a French commune (a generated grid over France, 100 vertices
+each, 5 properties), prepared from zoom 0 to 10, one shard, on a laptop. A tile at zoom 5 or below
+holds 17,000 to 24,000 of them: three requests of up to 10,000 hits.
+
+**The key of the tile as a filter: only where geometries are dropped.** The query filtered the lines
+on the bounding box of the tile. `_vt_prepared.xyz` was indexed, and no query used it. A `term` on it
+in place of the bounding box, one page of 10,000 hits:
+
+| zoom | lines, bounding box | lines, key | took, bounding box | took, key |
+|---|---|---|---|---|
+| 3 | 22,560 | 24,640 | 646 ms | 630 ms |
+| 5 | 17,061 | 17,856 | 589 ms | 594 ms |
+| 6 | 7,300 | 7,725 | 405 ms | 439 ms |
+| 8 | 494 | 540 | 28 ms | 32 ms |
+| 10 | 42 | 42 | 4 ms | 3 ms |
+
+From zoom 3 every line that crosses the tile has a prepared tile for it: the filter removes nothing
+(the key matches a few more lines, those that are only in the margin of the tile). Below, it removes
+everything: geojson-vt drops a polygon smaller than its tolerance, these polygons have no tile at zooms
+0 to 2, and the bounding box still matched the 35,200 lines, read in 4 requests of 10,000 to build an
+empty tile. The filter is now added to the bounding box, in both layouts: such a tile answers 204 in
+5 ms.
+
+**Where the time goes: the script.** The tile of each hit was picked by a painless script field
+(`params['_source']['_vt_prepared'].find(...)`): for each hit elasticsearch builds the whole stored
+line in memory, geometry and tiles of every zoom included. Same query at zoom 4, 10,000 hits, `took`
+(median of 6):
+
+| what is fetched for each hit | took |
+|---|---|
+| nothing (filter and sort) | 155 ms |
+| 6 properties from the stored line | 312 ms |
+| 6 properties + the script (before) | 752 ms |
+
+**Layouts tried**, in side indices built from the same lines:
+
+| layout of the prepared tiles | fetch | took |
+|---|---|---|
+| list `[{ xyz, pbf }]` (before) | script | 752 ms |
+| object `{ "x-y-z": base64 }`, not indexed (`enabled: false`) | 6 properties + the key, source filtering | 268 ms |
+| one stored binary field per zoom, out of the stored line | 6 properties + the zoom's field | 299 ms |
+| one binary doc-values field per zoom, out of the stored line | 6 properties + the zoom's field | 307 ms |
+| stored field per zoom | the field, properties from doc values | 175 ms |
+| doc-values field per zoom | the field, properties from doc values | 212 ms |
+
+The object by key is the simplest and as fast as the others as long as the properties come from the
+stored line: the tile itself then costs nothing more (268 ms with it, 270 ms without). It returns the
+one tile asked for, where a field per zoom returns every tile of the line at that zoom. No mapping per
+key, nothing indexed. Kept. What remains above the floor is the read of the properties from the stored
+line (about 115 ms for 10,000 hits); reading them from doc values would remove most of it, for every
+page of `/lines` and not only the tiles, and not every property has doc values: not done.
+
+**Through the API**, one tile over the centre of France per zoom, uncached, median of 6, the read
+chunk and the bandwidth limit of the development configuration lifted (64 kB and 200 kB/s: the first
+makes about 40 requests of a tile of 22,000 hits, the second spreads a tile of 1.4 MB over 4 s). Both
+sides on the new code (chunked read, render worker, key filter); the legacy index is a real one, built
+by the test-env route `es-legacy-prepared-tiles`:
+
+| zoom | lines in the tile | tile | legacy layout | by key |
+|---|---|---|---|---|
+| 1 | 0 | none | 5 ms | 5 ms |
+| 3 | 22,560 | 1.4 MB | 1,610 ms | 692 ms |
+| 4 | 22,560 | 1.5 MB | 1,533 ms | 678 ms |
+| 5 | 17,061 | 1.1 MB | 1,113 ms | 512 ms |
+| 6 | 7,300 | 526 kB | 433 ms | 206 ms |
+| 8 | 494 | 54 kB | 36 ms | 19 ms |
+| 10 | 42 | 10 kB | 8 ms | 6 ms |
+
+The code before this work was not timed through the API: the legacy column has the cost of its script,
+not of its buffered read on the main thread nor of the lines it read for nothing below zoom 3.
+
+**The bandwidth limit counts for the large tiles.** It applies to the bytes of the tile before
+compression: at the default 1 MB/s of a user (500 kB/s anonymous) a tile of 1.4 MB takes at least
+1.4 s (2.8 s) to send once its burst is spent, whatever its read costs. Not measured in production.
+
+**Caveats.** One machine, one shard, generated polygons: real communes have more vertices, so a larger
+stored line, and the script's cost grows with it. The staging dataset that showed the 429 responses was
+not measured directly.
+
+---
+
 ## Recording results
 
 Harness runs save JSON to `benchmark/results/` tagged with the git commit. When an

@@ -93,4 +93,30 @@ test.describe('admin/elasticsearch/diagnose', () => {
     await waitForFinalize(testUser1, 'esdiag-legacy')
     assert.deepEqual(await listed(), [])
   })
+
+  test('lists the datasets whose prepared tiles are in the legacy layout, until they are reindexed', async () => {
+    const geom = { key: 'geom', type: 'string', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' }
+    const line = { geom: JSON.stringify({ type: 'Point', coordinates: [2, 48] }) }
+    for (const [id, capabilities] of [['esdiag-vt', { vtPrepare: true }], ['esdiag-novt', undefined]] as const) {
+      await testUser1.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ ...geom, 'x-capabilities': capabilities }] })
+      await testUser1.post(`/api/v1/datasets/${id}/_bulk_lines`, [line])
+      await waitForFinalize(testUser1, id)
+    }
+
+    // the listing is global: restrict the assertions to the datasets this test owns
+    const ourIds = ['esdiag-vt', 'esdiag-novt']
+    const listed = async () => (await adminUser.get('/api/v1/admin/elasticsearch/diagnose')).data.datasetsWithLegacyPreparedTiles.results
+      .map((d: any) => d.id)
+      .filter((id: string) => ourIds.includes(id))
+    assert.deepEqual(await listed(), [])
+
+    // a dataset without prepared tiles is not concerned, whatever the generation of its index
+    for (const id of ourIds) await patchRawDataset(id, { $unset: { '_indexShape.vtPreparedByKey': 1 } })
+    await clearDatasetCache()
+    assert.deepEqual(await listed(), ['esdiag-vt'])
+
+    await adminUser.post('/api/v1/datasets/esdiag-vt/_reindex')
+    await waitForFinalize(testUser1, 'esdiag-vt')
+    assert.deepEqual(await listed(), [])
+  })
 })
