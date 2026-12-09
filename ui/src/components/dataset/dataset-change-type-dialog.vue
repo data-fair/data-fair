@@ -166,7 +166,7 @@ en:
     hasFragments: Not possible while datasets are attached to this one, detach them first.
     dependents: Not possible while other datasets use this data, remove these links first.
   applications: "These applications use this dataset, they will show no data:"
-  kept: The URL, metadata, attachments, publications, permissions and traceability of the dataset are kept.
+  kept: The URL, metadata, attachments, publications and traceability of the dataset are kept. Permissions are kept too, except individually granted operations that do not apply to the new type.
   cancel: Cancel
   confirm: Confirm
   successMsg: The dataset type was changed
@@ -195,7 +195,7 @@ fr:
     hasFragments: Impossible tant que des jeux de données sont rattachés à celui-ci, détachez-les d'abord.
     dependents: Impossible tant que d'autres jeux de données utilisent ces données, retirez d'abord ces liens.
   applications: "Ces applications utilisent ce jeu de données, elles n'afficheront plus de données :"
-  kept: L'URL, les métadonnées, les pièces jointes, les publications, les permissions et la traçabilité du jeu de données sont conservées.
+  kept: L'URL, les métadonnées, les pièces jointes, les publications et la traçabilité du jeu de données sont conservées. Les permissions aussi, sauf les opérations accordées une à une qui ne s'appliquent pas au nouveau type.
   cancel: Annuler
   confirm: Confirmer
   successMsg: Le type du jeu de données a changé
