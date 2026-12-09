@@ -26,6 +26,7 @@ import { extensionOwnedKeys } from '../../integrity/lines-operations.ts'
 import * as findUtils from '../../misc/utils/find.ts'
 import * as fieldsSniffer from './fields-sniffer.ts'
 import { transformFileStreams, formatLine } from './data-streams.ts'
+import { writeWithIndiceRetry } from './indice-retry.ts'
 import { attachmentPath, dataDir, isSafeLineAttachmentId, lsAttachments, tmpDir } from './files.ts'
 import { stripTransientLineFlags } from './line-flags.ts'
 import { blockingValidationErrors } from '../operations.ts'
@@ -797,29 +798,29 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   }
 
   // actually perform the operations and flag errors
-  const bulkOp = c.initializeUnorderedBulkOp()
-  const bulkOpMatchingOperations = []
-  for (const operation of operations) {
-    if (operation._status && operation._status >= 300) continue
-    bulkOpMatchingOperations.push(operation)
-    if (operation._action === 'delete' || operation._action === 'update' || operation._action === 'patch') {
-      bulkOp.find(operation.filter).replaceOne(operation.fullBody)
-    } else if (operation._action === 'create') {
-      bulkOp.insert(operation.fullBody)
-    } else { // 'createOrUpdate'
-      const conflictFilter = { ...operation.filter, _hash: { $ne: operation.fullBody._hash } }
-      bulkOp.find(conflictFilter).upsert().replaceOne(operation.fullBody)
-    }
-  }
-  let bulkOpResult
+  let bulkOpResult: { insertedCount: number, upsertedCount: number, modifiedCount: number } | undefined
   const conflictedUpserts: Operation[] = []
-  if (bulkOpMatchingOperations.length) {
+  const writeOperations = async (attemptOperations: Operation[]) => {
+    const bulkOp = c.initializeUnorderedBulkOp()
+    for (const operation of attemptOperations) {
+      if (operation._action === 'delete' || operation._action === 'update' || operation._action === 'patch') {
+        bulkOp.find(operation.filter).replaceOne(operation.fullBody)
+      } else if (operation._action === 'create') {
+        bulkOp.insert(operation.fullBody)
+      } else { // 'createOrUpdate'
+        const conflictFilter = { ...operation.filter, _hash: { $ne: operation.fullBody._hash } }
+        bulkOp.find(conflictFilter).upsert().replaceOne(operation.fullBody)
+      }
+    }
+    const indiceConflicts: Operation[] = []
+    let result
     try {
-      bulkOpResult = await bulkOp.execute()
+      result = await bulkOp.execute()
     } catch (err: any) {
       if (!err.writeErrors) throw err
+      result = err.result
       for (const writeError of err.writeErrors) {
-        const operation = bulkOpMatchingOperations[writeError.err.index]
+        const operation = attemptOperations[writeError.err.index]
         if (writeError.err.code === 11000) {
           if (writeError.err.errmsg?.includes(CONSTRAINT_INDEX_PREFIX)) {
             operation._status = 409
@@ -830,10 +831,7 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
               ? unicityViolationMessage(failedConstraint.properties, dataset.schema)
               : "valeur en double sur une contrainte d'unicité"
           } else if (writeError.err.errmsg?.includes('_i_')) {
-            // not err: writeError, its toString (the serializer's message fallback) embeds the line document
-            log.error('unexpected mongo write error on a rest dataset', { code: 'rest-write-error', err: { message: writeError.errmsg, code: writeError.code }, index: writeError.index })
-            operation._status = 500
-            operation._error = 'erreur dans la gestion des conflits de données insérées'
+            indiceConflicts.push(operation)
           } else {
             if (operation._action === 'create') {
               operation._status = 409
@@ -850,6 +848,29 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
           operation._error = writeError.err.errmsg
         }
       }
+    }
+    if (result) {
+      bulkOpResult ??= { insertedCount: 0, upsertedCount: 0, modifiedCount: 0 }
+      bulkOpResult.insertedCount += result.insertedCount
+      bulkOpResult.upsertedCount += result.upsertedCount
+      bulkOpResult.modifiedCount += result.modifiedCount
+    }
+    return indiceConflicts
+  }
+  // two batches written in the same 10ms bucket with close random components get overlapping _i ranges
+  const renumber = (refused: Operation[]) => {
+    const retryRand = Math.random().toString().slice(2, 7)
+    refused.forEach((operation, j) => {
+      operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, j, datasetCreatedAt, retryRand)
+    })
+  }
+  const bulkOpMatchingOperations = operations.filter(operation => !(operation._status && operation._status >= 300))
+  const indiceFailures = await writeWithIndiceRetry(bulkOpMatchingOperations, writeOperations, renumber)
+  if (indiceFailures.length) {
+    log.error('unexpected mongo write error on a rest dataset', { code: 'rest-write-error', nbLines: indiceFailures.length })
+    for (const operation of indiceFailures) {
+      operation._status = 500
+      operation._error = 'erreur dans la gestion des conflits de données insérées'
     }
   }
 
