@@ -63,7 +63,8 @@ const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_
 const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application', 'list_base_applications')
 /** the json-layout form tools of the platform document (openapi-mcp editor group), offered with the form datafair_application_config */
 const formTools = ['describeState', 'getData', 'setFieldValue', 'setData', 'getFieldSuggestions', 'editArray', 'saveForm', 'reloadForm'].map(verb => `form_${verb}`)
-const applicationsWrite = [...applicationsRead, ...prefixed('update_application', 'create_application'), ...formTools]
+// preview_change: what a form call would change, for an approval review (offered with the form)
+const applicationsWrite = [...applicationsRead, ...prefixed('update_application', 'create_application'), ...formTools, 'preview_change']
 const applicationsAdmin = [...applicationsWrite, ...prefixed('publish_application', 'delete_application', 'get_application_permissions', 'set_application_permissions')]
 
 /** The tools a token with these scopes reaches, with a file store. */
@@ -289,6 +290,10 @@ test.describe('agent surface of the root document', () => {
       assert.match(tool(name).description, /form "datafair_application_config"/, name)
     }
     assert.deepEqual(tool('form_saveForm').inputSchema.properties.form.enum, ['datafair_application_config'])
+    // a change preview, on an approval card, names the application the form edits
+    const doc: any = await platformDoc()
+    const writeConfig: any = Object.values<any>(doc.paths).flatMap(item => Object.values<any>(item)).find(op => op?.operationId?.endsWith('writeConfig'))
+    assert.deepEqual(writeConfig['x-agent'].editor.label, { operation: 'datafair_getApplication', field: '/title' })
     assert.ok(tool('form_saveForm').inputSchema.required.includes('id'))
     assert.match(tool('form_saveForm').inputSchema.properties.id.description, /list_account_applications/)
     // a read token gets describe_application but no form tool
@@ -354,7 +359,8 @@ test.describe('agent surface of the root document', () => {
 
   test('every write naming a dataset or an application by id carries its checked title, no read does', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
-    const checked = Object.fromEntries(toolSet.tools.flatMap(t => Object.entries<any>(t.inputSchema.properties)
+    // the form tools' own checked fields (a list item, a suggestion) are json-layout's, not a resource title
+    const checked = Object.fromEntries(toolSet.tools.filter(t => !t.name.startsWith('form_')).flatMap(t => Object.entries<any>(t.inputSchema.properties)
       .filter(([, property]) => property['x-checked'])
       .map(([name, property]) => [t.name, `${name} ← ${property['x-checked'].against} ${property['x-checked'].field}`])))
     assert.deepEqual(checked, {

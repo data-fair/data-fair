@@ -2663,7 +2663,7 @@
     },
     {
       "name": "form_setData",
-      "description": "Set all the form data at once, for when you already know every value. Prefer setFieldValue to change one field. Check the errors in the response.",
+      "description": "Write several fields of the form at once: the given keys are merged into the current data, nested objects included; arrays you pass replace the existing ones. Pass only the keys that change: the ones you leave out stay as they are, and data re-sent unchanged reads, to whoever approves the call, as content being replaced. To change one item of a list, use setFieldValue on its field rather than re-sending the list. Check the errors and warnings in the response.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2834,7 +2834,23 @@
           },
           "suggestionIndex": {
             "type": "number",
-            "description": "Index from the last getFieldSuggestions call on this same path. Exclusive with \"value\"."
+            "description": "Index from the last getFieldSuggestions call on this same path. On a field holding several values, the picked one is added to its list. Exclusive with \"value\"."
+          },
+          "suggestionTitle": {
+            "type": "string",
+            "description": "The title getFieldSuggestions gave the suggestion at \"suggestionIndex\", copied as listed. Checked: the write is refused if it is not that suggestion's title. Pass it with every suggestionIndex, so that the call says which option it picks.",
+            "x-checked": {
+              "against": "suggestionIndex",
+              "field": "/title"
+            }
+          },
+          "item": {
+            "type": "object",
+            "description": "Optional check of the list item this write applies to: keys and values that item must hold, e.g. { \"uuid\": \"a1b2\" } or { \"type\": \"title\" }. The write is refused, and nothing written, if the item at that position does not hold them. It makes a positional path such as /elements/1 say which item it means.",
+            "x-checked": {
+              "against": "path",
+              "field": ""
+            }
           },
           "save": {
             "type": "boolean",
@@ -2888,7 +2904,7 @@
     },
     {
       "name": "form_getFieldSuggestions",
-      "description": "Get the accepted values of a field of the form that describeState marked \"suggestions\", optionally filtered by a query. A field whose values describeState already stated on its line as values=[...] needs no call — write one of them. Each option comes back with an index and a title; one whose value is not a short scalar is listed by title alone, exactly as a user sees it. To choose one, call setFieldValue with the same path and \"suggestionIndex\" set to its index, and the full original value is applied.",
+      "description": "Get the accepted values of a field of the form that describeState marked \"suggestions\", optionally filtered by a query. A field whose values describeState already stated on its line as values=[...] needs no call — write one of them. Each option comes back with an index and a title; one whose value is not a short scalar is listed by title alone, exactly as a user sees it. To choose one, call setFieldValue with the same path, \"suggestionIndex\" set to its index and \"suggestionTitle\" to its title as listed, and the full original value is applied.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2978,7 +2994,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Node path as returned by describeState (e.g. \"/address/city\"). Must be an array field."
+            "description": "Node path as returned by describeState (e.g. \"/address/city\"). Must be an array field: a list, or a field holding several values."
           },
           "action": {
             "type": "string",
@@ -3000,6 +3016,14 @@
           "to": {
             "type": "number",
             "description": "Index the item should have afterwards (move only, required)"
+          },
+          "item": {
+            "type": "object",
+            "description": "Optional check of the list item this write applies to: keys and values that item must hold, e.g. { \"uuid\": \"a1b2\" } or { \"type\": \"title\" }. The write is refused, and nothing written, if the item at that position does not hold them. It makes a positional path such as /elements/1 say which item it means. For remove and move it checks the item removed or moved; for add, the list item the array is in, if any.",
+            "x-checked": {
+              "against": "path",
+              "field": ""
+            }
           },
           "value": {
             "description": "Value for the new item (for add action). For an item that is a choice between options, choose its option by the discriminator value describeState lists for it, e.g. { \"type\": \"...\" }: \"$oneOf\" is a path segment, not a data key. Or omit the value and choose the option afterwards with setFieldValue on the item's $oneOf."
@@ -3180,6 +3204,70 @@
           ]
         }
       ]
+    },
+    {
+      "name": "preview_change",
+      "description": "What a call of a write tool would change, without making it: the target, counts of changed fields and lines, and each change by JSON pointer. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": [
+              "form_setData",
+              "form_setFieldValue",
+              "form_editArray",
+              "form_saveForm",
+              "form_reloadForm"
+            ],
+            "description": "The write tool whose call to preview."
+          },
+          "arguments": {
+            "type": "object",
+            "description": "The arguments of that call, as the tool would get them."
+          }
+        },
+        "required": [
+          "tool",
+          "arguments"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
     }
   ],
   "skills": [
@@ -3196,7 +3284,7 @@
     {
       "name": "form",
       "description": "How to use the form_* tools. Forms: \"datafair_application_config\": Configuration of an application.",
-      "digest": "sha256:5471002e2e8c63c612fc75e3b8c5e93c50a7d8be911c30a4e57d8331ad1d6cab"
+      "digest": "sha256:ca195f0d61e8b110181885170562d414de3250900f1b0676e8858a39ca93fcaf"
     }
   ],
   "guides": []
