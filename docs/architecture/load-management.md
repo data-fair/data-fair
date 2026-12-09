@@ -234,6 +234,21 @@ returning truncated hits; also `if (res.timed_out)` → `504` belt-and-suspender
 bounds the per-shard *collection* phase (not the coordinating-node reduce phase or query rewrite —
 the per-request `requestTimeout` from `es/abort.ts` is the wall-clock backstop for those).
 
+**Long index targets.** A virtual dataset targets the indices of all its leaves joined by commas
+(`aliasName`), in the URL. Elasticsearch refuses an initial line longer than
+`http.max_initial_line_length` (4 KB by default) with a `too_long_http_line_exception`, which a tree
+of about 85 leaves reaches. The connection of the client (`api/src/es-connection.ts`,
+`api/src/es-long-target.ts`) sends a `_search`, `_count` or `_msearch` whose target is longer than
+`elasticsearch.maxTargetBytes` (`ES_MAX_TARGET_BYTES`, 3000) as a `_msearch` of one search, the target
+in its body: `allow_partial_search_results` goes in the header, `timeout` in the search body, a
+`_count` becomes a `size: 0` search of its total, and the response (failures included) is reshaped
+to the one of the original endpoint, so no caller sees a difference. A querystring parameter a
+`_msearch` cannot carry leaves the request as it is. The development config lowers the threshold to
+60 bytes, so the api tests on virtual datasets go through this path. An alias per virtual dataset
+was set aside: its content would have to follow every change of the tree and of the readability of
+its members (a stale alias leaks or hides data), where the target is resolved on each request today,
+and querying the same shards through an alias would not be faster.
+
 ### Wide-dataset `q` catch-all (the `_search` field)
 
 On a dataset with many text-searchable columns, a `q` query expands into a `simple_query_string`
