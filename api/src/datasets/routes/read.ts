@@ -21,6 +21,7 @@ import { pageBudget } from '../es/read-budget.ts'
 import { getFlatten } from '../utils/flatten.ts'
 import * as geo from '../utils/geo.ts'
 import * as tiles from '../utils/tiles.ts'
+import { tileKey } from '../utils/prepared-tiles.ts'
 import * as outputs from '../utils/outputs.ts'
 import * as cache from '../../misc/utils/cache.ts'
 import * as observe from '../../misc/utils/observe.ts'
@@ -48,12 +49,6 @@ const streamEligible = (query: any): boolean =>
 
 // Size of the tile payload carried by a page of hits (the prepared pbf or the source geometries).
 // Measured on the hits because ES >= 8.9 streams _search responses without a content-length header.
-const hitsLength = (hits: any[]): number => {
-  let length = 0
-  for (const hit of hits) length += JSON.stringify(hit._source ?? null).length
-  return length
-}
-
 // used later to count items in a tile or tile's neighbor
 async function countWithCache (req: Request, db: any, query: any) {
   const dataset = reqDataset(req)
@@ -140,18 +135,25 @@ const readLines: RequestHandler = async (req, res) => {
   if (!['max', 'neighbors'].includes(sampling)) return res.status(400).type('text/plain').send('Sampling can be "max" or "neighbors"')
 
   const geoshapeProp = (dataset.schema ?? []).find(p => p.key === '_geoshape')
-  const vtPrepared = vectorTileRequested && xyz[2] <= config.tiles.vtPrepareMaxZoom && geoshapeProp?.['x-capabilities']?.vtPrepare
+  // The two cases of a tile read with the buffered search() instead of the raw chunks: a collapse, and a
+  // select of `_attachment_url`, that search() rewrites (publicUrl→publicBaseUrl + virtual fixup) when the
+  // render worker has no config/publicBaseUrl to do so (the default tile select excludes `_`-prefixed keys,
+  // so this only matters when a caller opts in). Rare: one page, rendered from the geometries.
+  const bufferedTile = vectorTileRequested && (!!query.collapse || !!query.select?.split(',').includes('_attachment_url'))
+  const vtPrepared = vectorTileRequested && !bufferedTile && xyz[2] <= config.tiles.vtPrepareMaxZoom && !!geoshapeProp?.['x-capabilities']?.vtPrepare
 
   // vector tiles have a specific default select to prevent huge tiles
   if (vectorTileRequested && !query.select) {
     query.select = tiles.defaultSelect(dataset).join(',')
   }
 
-  // make sure we have _geoshape and _geopoint for geo formats no matter what is in the select
+  // make sure we have the geometry for geo formats no matter what is in the select: _geoshape when the
+  // dataset has one, _geopoint otherwise (added to a select that already has _geoshape, it would only be
+  // one more property of every feature)
   if (['geojson', 'mvt', 'vt', 'pbf', 'shp'].includes(query.format) && !vtPrepared) {
     const select = query.select ? query.select.split(',') : (dataset.schema ?? []).filter(p => p.key !== '_geocorners' && p['x-refersTo'] !== 'https://purl.org/geojson/vocab#geometry' && p['x-refersTo'] !== 'http://data.ign.fr/def/geometrie#Geometry').map(p => p.key)
-    if (!select.includes('_geoshape') && geoshapeProp) {
-      select.push('_geoshape')
+    if (geoshapeProp) {
+      if (!select.includes('_geoshape')) select.push('_geoshape')
     } else if (!select.includes('_geopoint')) {
       select.push('_geopoint')
     }
@@ -309,50 +311,26 @@ const readLines: RequestHandler = async (req, res) => {
     } catch (err) {
       await manageRawESError(req, err)
     }
-  } else if (vectorTileRequested && !vtPrepared && sampling !== 'max' && !query.collapse &&
-    !(query.select && query.select.split(',').includes('_attachment_url'))) {
+  } else if (vectorTileRequested && !bufferedTile) {
     // Zero-copy vector-tile path: fetch the RAW ES response bytes and hand them (transferred) to the render
-    // worker, which parses + builds geojson + renders. Only the neighbors/non-vtPrepared case — max and
-    // vtPrepared stay on the buffered esResponse path below (multi-search concat / `_vt` script_fields).
-    // A tile that explicitly selects `_attachment_url` also stays buffered: search() rewrites that URL
-    // (publicUrl→publicBaseUrl + virtual fixup) but the raw worker path has no config/publicBaseUrl to do so,
-    // so routing it here would leak the raw stored URL. The default tile select excludes `_`-prefixed keys,
-    // so this only matters when a caller opts in — rare, and kept correct by falling through to search().
+    // worker, which parses them and builds the tile, rendered from the geometries or put together from the
+    // tiles prepared at index time.
+    // sampling=max fills the tile from up to 4 pages: size is a page size there, not a cap (map apps send
+    // size=10000 to mean "fill the tile")
+    // TODO: once map apps stop sending size, only page when size is defaulted and honor an explicit size
     budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
+      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget, {
+        pages: sampling === 'max' ? 4 : 1,
+        preparedKey: vtPrepared ? tileKey(xyz[0], xyz[1], xyz[2]) : undefined
+      })
     } catch (err) {
       await manageRawESError(req, err)
     }
-  } else if (vectorTileRequested && sampling === 'max' && !query.collapse) {
-    // size is a page size here (up to 4 pages), not a cap: map apps send size=10000 to mean "fill the tile"
-    // TODO: once map apps stop sending size, only page when size is defaulted and honor an explicit size
-    let previousEsResponse
-    let totalLength = 0
-    for (let i = 0; i < 4; i++) {
-      if (previousEsResponse) {
-        if (size && previousEsResponse.hits.hits.length === size && totalLength < 10000000) {
-          const lastHit = previousEsResponse.hits.hits[previousEsResponse.hits.hits.length - 1]
-          query.after = JSON.stringify(lastHit.sort).slice(1, -1)
-        } else {
-          break
-        }
-      }
-      try {
-        previousEsResponse = await esUtils.search(req.app.get('es'), dataset, query, publicBaseUrl, vtPrepared && xyz.join('-'), esAbortContext)
-      } catch (err) {
-        await manageESError(req, err)
-        break
-      }
-      totalLength += hitsLength(previousEsResponse.hits.hits)
-
-      if (!esResponse) esResponse = previousEsResponse
-      else esResponse.hits.hits = esResponse.hits.hits.concat(previousEsResponse.hits.hits)
-    }
   } else {
     try {
-      esResponse = await esUtils.search(req.app.get('es'), dataset, query, publicBaseUrl, vtPrepared && xyz.join('-'), esAbortContext)
+      esResponse = await esUtils.search(req.app.get('es'), dataset, query, publicBaseUrl, esAbortContext)
     } catch (err) {
       await manageESError(req, err)
     }
@@ -438,7 +416,8 @@ const readLines: RequestHandler = async (req, res) => {
     // rendered and returned count/total so we can reproduce the exact same 204/headers/cache behavior the
     // esResponse path had.
     if (rawTileBuffers) {
-      const { tile, count, total } = await tiles.geojson2pbfFromBuffer(rawTileBuffers, xyz, dataset)
+      const { tile, count, total } = await tiles.geojson2pbfFromBuffer(rawTileBuffers, xyz, dataset, vtPrepared ? tileKey(xyz[0], xyz[1], xyz[2]) : undefined)
+      if (vtPrepared) tilesMode += '/prepared'
       observe.reqStep(req, 'geojson2pbf')
       // 204 = no-content, better than 404
       if (!count) return res.status(204).send()
@@ -451,8 +430,7 @@ const readLines: RequestHandler = async (req, res) => {
     }
     if (!esResponse.hits.hits.length) return res.status(204).send()
     const flatten = getFlatten(dataset, true)
-    const tile = await tiles.geojson2pbf(geo.result2geojson(esResponse, flatten), xyz, vtPrepared)
-    if (vtPrepared) tilesMode += '/prepared'
+    const tile = await tiles.geojson2pbf(geo.result2geojson(esResponse, flatten), xyz)
     observe.reqStep(req, 'geojson2pbf')
     // 204 = no-content, better than 404
     if (!tile) return res.status(204).send()

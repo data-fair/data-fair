@@ -213,7 +213,7 @@ values for a deployment come from its capacity model, not from this document.
 - **json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
   `bbox` is a separate `bboxAgg` that runs concurrently with hit consumption; csv rows go through the same
   compiled serializer as the buffered export.
-- **pbf tiles (neighbors, non-vtPrepared), shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
+- **pbf tiles, shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
   on, byte-identical). These render/serialize whole pages, so the main thread used to parse ES and either
   run the serialization itself (wkt: one monolithic `geojsonToWKT`, ~220ms at 10k polygons) or
   structured-clone a big object graph across the thread boundary (tiles/shp: the geojson; sheets: the
@@ -226,11 +226,27 @@ values for a deployment come from its capacity model, not from this document.
   streamed json/csv/geojson modes rely on (pinned by `sheet-zero-copy.unit.spec.ts` /
   `wkt-zero-copy.unit.spec.ts`). Workers that report page pagination (wkt, sheets) return
   `count + lastHitSort` so read.ts emits the exact `Link` header the buffered path produced.
-- **vtPrepared / max-sampling tiles → still buffered.** `max` fetches up to 4 sequential pages where each
-  `after` cursor comes from the *parsed* last hit of the previous page — a raw-buffer path would have to
-  parse on the main thread anyway. Bounded: the concat is capped at 10 MB of ES content (~47ms worst-case
-  clone, measured). vtPrepared rides the same path (`max` is its default sampling) and additionally needs
-  `script_fields` shaping that the raw chunk reads (`searchRawChunks`) deliberately omit.
+- **Tiles: what their read adds** (`TileRead` in `es/search-stream.ts`). Every tile goes through the raw
+  chunks, but for the two cases above that stay buffered (a collapse, a select of `_attachment_url`: one
+  page, rendered from the geometries).
+  - *`sampling=max`* (the default of a dataset with prepared tiles) fills the tile from up to 4 pages of
+    `size` rows. The chain reads them as one page of 4 × `size` rows in which no request asks for more
+    than `size` (elasticsearch refuses a request past its result window). The bytes are counted in the
+    read budget like any page; the former cap of 10 MB of hits between two pages is gone.
+  - *Prepared tiles* (`vtPrepare`, up to `tiles.vtPrepareMaxZoom`): each hit comes with the tile prepared
+    for its line at index time, and the worker puts them together without rendering
+    (`encodePreparedTile`). `utils/prepared-tiles.ts` holds the whole contract: how the tiles are written
+    with a line, asked for and read back. Two layouts of `_vt_prepared`, by generation of the index
+    (`_indexShape.vtPreparedByKey`, stamped when an index is built): by key, an object that is not indexed
+    and from which source filtering returns the one key asked for; and the legacy list, from which a
+    script picks the tile, which makes elasticsearch build each stored line in memory. In both, the query
+    also keeps only the lines that have the tile asked for (a `term` on its key): a geometry too small
+    for a zoom has no tile there, and without the filter a tile at such a zoom read pages of lines to
+    find nothing in them. A legacy index is
+    never rebuilt for it: it keeps being written and read in its layout until its next full indexing
+    (the writers of lines pass the shape of the index they write to, like `stampBytes`). A virtual dataset
+    is by key only when all its children are; otherwise both ways are asked for and each hit answers in
+    its own. Measures: `benchmark/INVESTIGATIONS.md` §20.
 
 ## Errors and limits
 
@@ -252,7 +268,7 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 | Size threshold for streaming (500 KB content-length gate, `streamReadLinesMinBytes`) | **Dropped** | The gate was designed for the earlier streamed-*output* model, where streaming a response also changed its HTTP semantics — small responses were spared that plus streaming's *relative* CPU tax (~1.0–1.3× fat rows … ~2.7–4× tiny rows, `benchmark/results/streaming-threshold-sweep.md`). The assemble-then-send pivot removed the semantics difference entirely, and the only responses a threshold can exempt are small ones — where the absolute overhead is negligible. The relative tax on *large* tiny-row responses exists with or without a gate (it's the memory-for-CPU trade itself; CPU was watched in the staging measurement). No gate also means one single code path per format now that the flag is retired. |
 | Synthetic pre-query ETag (skip ES on `If-None-Match`) | **Shelved** | The pre-query `finalizedAt`/`Last-Modified` 304 already covers most of it. |
 | xlsx zero-copy worker | **Done (2026-07)** | Un-shelved by the stall audit: the rows-array clone measured 38–234ms of main-thread stall per export. Shipped as raw-buffer + in-worker `prepareResultItem` (not `aoa`-transfer): the worker parses the transferred ES bytes and preps rows itself, so the per-row cost leaves the loop too. |
-| pbf `max`/vtPrepared zero-copy | **Rejected (2026-07)** | Sequential `after` pagination needs the parsed last hit per page — raw-buffer transfer can't avoid the main-thread parse. Bounded at ~47ms by the 10 MB concat cap. |
+| pbf `max`/vtPrepared zero-copy | **Done (2026-12)** | Rejected in 2026-07 because the `after` pagination needed the parsed last hit of each page. The chunked read has since read that hit's `sort` from the raw bytes (the splitter), so these tiles take the same path as the others. |
 
 ## Key modules
 

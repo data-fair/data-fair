@@ -37,8 +37,8 @@ const dataset: any = {
   ]
 }
 
-// Fresh response each call — result2geojson MUTATES hit._source (deletes _geoshape/_geopoint), so the OLD
-// and NEW paths must each start from an independent copy (exactly like search() vs JSON.parse in prod).
+// Fresh response each call: the OLD and NEW paths each start from an independent copy (exactly like
+// search() vs JSON.parse in prod).
 const makeEsResponse = () => ({
   took: 2,
   timed_out: false,
