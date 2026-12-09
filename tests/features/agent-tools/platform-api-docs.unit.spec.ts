@@ -6,8 +6,8 @@ import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { readFileSync } from 'node:fs'
-import { snakeCase as openapiMcpSnakeCase, validateVocabulary, load, toolsForScopes } from '@data-fair/openapi-mcp'
-import { prepareFragment, mergePlatformDoc, snakeCase, agentEntryKeys, agentTagKeys, agentSkillKeys, type PlatformService, type PreparedFragment } from '../../../api/contract/platform-api-docs.ts'
+import { snakeCase as openapiMcpSnakeCase, load, toolsForScopes } from '@data-fair/openapi-mcp'
+import { prepareFragment, mergePlatformDoc, snakeCase, type PlatformService, type PreparedFragment } from '../../../api/contract/platform-api-docs.ts'
 
 process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
 
@@ -135,7 +135,7 @@ test.describe('platform api docs', () => {
     })
     assert.deepEqual(fragment.paths['/simple-directory/x'].get['x-agent'], [{ name: 'sd_a' }, { name: 'sd_op_x' }])
     assert.deepEqual(fragment.paths['/simple-directory/y'].get['x-agent'], { name: 'sd_get_y', description: 'y' })
-    assert.deepEqual(fragment.warnings, ['GET /x: x-agent profiles not part of the platform vocabulary, removed'])
+    assert.deepEqual(fragment.warnings, ['GET /x: x-agent profiles superseded by the platform merge, removed'])
   })
 
   test('editor references are prefixed like the operationIds they name', () => {
@@ -189,14 +189,46 @@ test.describe('platform api docs', () => {
     assert.deepEqual(fragment.warnings, ['POST /u/{id}: x-agent before.operation names nope, which is not an operationId of this service'])
   })
 
-  test('x-agent keys outside the vocabulary are removed, never passed to openapi-mcp', () => {
+  test('any key naming an operation is prefixed, wherever it is, outside the keys holding API values', () => {
+    const fragment = prepared(sd, {
+      openapi: '3.1.0',
+      paths: {
+        '/r/{id}': { get: { operationId: 'readThing', responses: ok200 } },
+        '/w/{id}': {
+          post: {
+            operationId: 'writeThing',
+            'x-agent': {
+              name: 'write_thing',
+              futureRead: { operation: 'readThing', field: '/x' },
+              futureList: [{ operation: 'readThing' }],
+              otherOperation: 'nope',
+              fixed: { operation: 'sum' },
+              params: { mode: { default: 'readThing', enum: ['readThing'] } },
+              examples: [{ operation: 'readThing' }]
+            },
+            responses: ok200
+          }
+        }
+      }
+    })
+    const entry = fragment.paths['/simple-directory/w/{id}'].post['x-agent']
+    assert.deepEqual(entry.futureRead, { operation: 'sd_readThing', field: '/x' })
+    assert.deepEqual(entry.futureList, [{ operation: 'sd_readThing' }])
+    assert.equal(entry.otherOperation, 'sd_nope')
+    assert.deepEqual(entry.fixed, { operation: 'sum' })
+    assert.deepEqual(entry.params, { mode: { default: 'readThing', enum: ['readThing'] } })
+    assert.deepEqual(entry.examples, [{ operation: 'readThing' }])
+    assert.deepEqual(fragment.warnings, ['POST /w/{id}: x-agent otherOperation names nope, which is not an operationId of this service'])
+  })
+
+  test('x-agent keys the merge does not know are passed through; the ones it supersedes are removed', () => {
     const fragment = prepared(metrics, {
       openapi: '3.1.0',
       'x-agent': {
         namePrefix: 'metrics',
         profiles: { x: {} },
         skills: [
-          { name: 'review', description: 'Review', href: 'review.md', profiles: ['x'] },
+          { name: 'review', description: 'Review', href: 'review.md', profiles: ['x'], futureSkill: 1 },
           { name: 'Bad Name', description: 'x' },
           { name: 'both', description: 'x', href: 'a.md', body: 'b' },
           { name: 'long', description: 'x'.repeat(1025) },
@@ -204,25 +236,25 @@ test.describe('platform api docs', () => {
         ]
       },
       tags: [
-        { name: 'A', 'x-agent': { guide: 'Use A', profiles: ['x'] } },
+        { name: 'A', 'x-agent': { guide: 'Use A', profiles: ['x'], futureTag: 1 } },
         { name: 'B', 'x-agent': { guide: 3 } },
         { name: 'C', 'x-agent': 'nope' }
       ],
-      paths: { '/x': { get: { operationId: 'x', 'x-agent': { namePrefix: 'm', response: { rows: '/results' } }, responses: ok200 } } }
+      paths: { '/x': { get: { operationId: 'x', 'x-agent': { namePrefix: 'm', response: { rows: '/results', futureRendering: 1 }, futureKey: true }, responses: ok200 } } }
     })
-    assert.deepEqual(fragment.skills, [{ name: 'metrics-review', description: 'Review', href: 'review.md' }])
+    assert.deepEqual(fragment.skills, [{ name: 'metrics-review', description: 'Review', href: 'review.md', futureSkill: 1 }])
     assert.deepEqual(fragment.tags, [
-      { name: 'Metrics / A', 'x-agent': { guide: 'Use A' } },
+      { name: 'Metrics / A', 'x-agent': { guide: 'Use A', futureTag: 1 } },
       { name: 'Metrics / B' },
       { name: 'Metrics / C' }
     ])
-    assert.deepEqual(fragment.paths['/metrics/api/x'].get['x-agent'], { name: 'metrics_x', response: { rows: '/results' } })
+    assert.deepEqual(fragment.paths['/metrics/api/x'].get['x-agent'], { name: 'metrics_x', response: { rows: '/results', futureRendering: 1 }, futureKey: true })
     assert.deepEqual(fragment.warnings, [
-      'GET /x: x-agent namePrefix not part of the platform vocabulary, removed',
-      'tag A: x-agent profiles not part of the platform vocabulary, removed',
+      'GET /x: x-agent namePrefix superseded by the platform merge, removed',
+      'tag A: x-agent profiles superseded by the platform merge, removed',
       'tag B: x-agent guide is not a text, removed',
       'tag C: x-agent is not an object, removed',
-      'skill review: x-agent profiles not part of the platform vocabulary, removed',
+      'skill review: x-agent profiles superseded by the platform merge, removed',
       'skill Bad Name removed: its name is not kebab-case (64 characters at most once namespaced)',
       'skill both removed: it has both href and body',
       'skill long removed: its description is not a text of 1024 characters at most',
@@ -230,21 +262,24 @@ test.describe('platform api docs', () => {
     ])
   })
 
-  test('the vocabulary kept is one openapi-mcp accepts', () => {
-    // a key of these lists that openapi-mcp no longer knows would come back as "additional property"
-    const unknownIn = (doc: any) => {
-      try {
-        validateVocabulary(doc)
-        return []
-      } catch (err: any) {
-        return [...err.message.matchAll(/\(([^)]+)\)/g)].map(match => match[1])
-      }
+  test('a key openapi-mcp does not know costs nothing to a lenient reader of the merged document', async () => {
+    const fragment = prepared(sd, {
+      openapi: '3.1.0',
+      tags: [{ name: 'T', 'x-agent': { guide: 'g', futureTag: 1 } }],
+      'x-agent': { skills: [{ name: 'sk', description: 'd', body: 'b', tools: ['read_thing'], futureSkill: 1 }] },
+      paths: { '/r/{id}': { get: { operationId: 'readThing', tags: ['T'], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], 'x-agent': { name: 'read_thing', futureKey: { operation: 'readThing' } }, responses: ok200 } } }
+    })
+    const doc = mergePlatformDoc('https://example.test', [{ service: sd, fragment, status: 'ok' }], { version: '1.0.0', oauth2Description: 'tokens' })
+    const warn = console.warn
+    console.warn = () => {}
+    try {
+      // mcp loads the platform document leniently
+      const toolSet = await load(doc, { lint: 'warn' })
+      assert.ok(toolSet.tools.some(tool => tool.name === 'sd_read_thing'))
+      assert.deepEqual(toolSet.skills.map(skill => skill.name), ['sd-sk'])
+    } finally {
+      console.warn = warn
     }
-    const garbage = (keys: string[]) => Object.fromEntries(keys.map(key => [key, Symbol('not json')]))
-    assert.deepEqual(unknownIn({ paths: { '/a': { get: { 'x-agent': garbage(agentEntryKeys) } } } }), [])
-    assert.deepEqual(unknownIn({ tags: [{ name: 'a', 'x-agent': garbage(agentTagKeys) }] }), [])
-    assert.deepEqual(unknownIn({ 'x-agent': { skills: [garbage(agentSkillKeys)] } }), [])
-    assert.deepEqual(unknownIn({ paths: { '/a': { get: { 'x-agent': { profiles: [] } } } } }), ['profiles'])
   })
 
   test('skills', () => {

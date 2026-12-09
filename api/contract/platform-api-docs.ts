@@ -72,20 +72,39 @@ const agentEntries = (op: any): Record<string, any>[] => {
   return isObject(xAgent) ? [xAgent] : []
 }
 
-// The x-agent keys openapi-mcp accepts on an operation entry, a tag and a skill (its vocabulary
-// schemas). A key outside them would make openapi-mcp refuse the whole merged document (a tag or
-// a skill) or, under lint 'error', the whole tool set (an entry): the merge drops it with a
-// warning, so that version skew in one service costs only that annotation detail. The values
-// themselves are not checked here (openapi-mcp is not a runtime dependency).
-export const agentEntryKeys = ['name', 'title', 'description', 'examples', 'annotations', 'params', 'fixed', 'body', 'bodyFields', 'bodyRequired', 'response', 'labels', 'editor', 'before', 'live', 'security']
-export const agentTagKeys = ['guide']
-export const agentSkillKeys = ['name', 'description', 'href', 'body', 'tools']
+// The merge passes the x-agent keys through, known or not: the mcp server reads the merged
+// document leniently, and its openapi-mcp ignores a key it does not know (with a warning), so a
+// service may use a key as soon as that reader knows it, with no change here. The keys the merge
+// itself supersedes (a name prefix, the old agent profiles: the merge names the tools and the
+// scopes decide access) are removed with a warning.
+const supersededKeys = ['namePrefix', 'profiles']
 
-/** keeps the known keys of an x-agent object, a warning naming the others */
-const knownKeys = (value: Record<string, any>, keys: string[], at: string, warnings: string[]) => {
-  const unknown = Object.keys(value).filter(key => !keys.includes(key))
-  if (unknown.length) warnings.push(`${at}: x-agent ${unknown.join(', ')} not part of the platform vocabulary, removed`)
-  return Object.fromEntries(Object.entries(value).filter(([key]) => keys.includes(key)))
+/** the x-agent object without the keys the merge supersedes, a warning naming them */
+const withoutSuperseded = (value: Record<string, any>, at: string, warnings: string[]) => {
+  const superseded = Object.keys(value).filter(key => supersededKeys.includes(key))
+  if (superseded.length) warnings.push(`${at}: x-agent ${superseded.join(', ')} superseded by the platform merge, removed`)
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !supersededKeys.includes(key)))
+}
+
+// keys whose values are the API's own (request values, examples, parameter defaults): never operation references
+const apiValueKeys = new Set(['examples', 'fixed', 'params', 'schemaParams'])
+
+/**
+ * Calls `rename` on every string of an x-agent entry that names an operation: by convention the
+ * value of a key `operation` or of a key ending in `Operation`, at any depth, outside the keys
+ * holding API values. `at` is the key path, dotted (`labels.id.operation`).
+ */
+const eachOperationRef = (value: unknown, at: string[], rename: (ref: string, at: string) => string) => {
+  if (Array.isArray(value)) {
+    value.forEach((item, i) => eachOperationRef(item, [...at, String(i)], rename))
+    return
+  }
+  if (!isObject(value)) return
+  for (const [key, child] of Object.entries(value)) {
+    if (apiValueKeys.has(key)) continue
+    if (typeof child === 'string' && (key === 'operation' || key.endsWith('Operation'))) value[key] = rename(child, [...at, key].join('.'))
+    else eachOperationRef(child, [...at, key], rename)
+  }
 }
 
 const isLocalized = (v: unknown, maxLength = Infinity): boolean => typeof v === 'string'
@@ -196,7 +215,7 @@ const namespaceSkill = (ns: string, source: unknown, removedTools: Set<string>, 
     return undefined
   }
   const label = typeof source.name === 'string' ? source.name : '?'
-  const skill = knownKeys(source, agentSkillKeys, `skill ${label}`, warnings)
+  const skill = withoutSuperseded(source, `skill ${label}`, warnings)
   const name = `${ns}-${skill.name}`
   const problem = typeof skill.name !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64
     ? 'its name is not kebab-case (64 characters at most once namespaced)'
@@ -231,7 +250,7 @@ const platformTag = (tag: Record<string, any>, title: string, warnings: string[]
     warnings.push(`${at}: x-agent is not an object, removed`)
     return out
   }
-  const kept = knownKeys(xAgent, agentTagKeys, at, warnings)
+  const kept = withoutSuperseded(xAgent, at, warnings)
   if (kept.guide !== undefined && !isLocalized(kept.guide)) {
     warnings.push(`${at}: x-agent guide is not a text, removed`)
     delete kept.guide
@@ -298,7 +317,7 @@ export function prepareFragment (service: PlatformService, sourceDoc: any): { fr
     const opAlternatives = new Set(op.security.map((requirement: Record<string, any>) => canonical(requirement)))
 
     // An entry that would make openapi-mcp refuse the tool set is removed (with a warning), the
-    // operation's other entries kept: unknown keys go, and its security may only narrow the
+    // operation's other entries kept: its security may only narrow the
     // operation's rewritten one, never widen it nor make it public.
     if (op['x-agent'] !== undefined && !isObject(op['x-agent']) && !(Array.isArray(op['x-agent']) && op['x-agent'].length && op['x-agent'].every(isObject))) {
       warnings.push(`${at}: x-agent is not an object or a list of objects, removed`)
@@ -306,7 +325,7 @@ export function prepareFragment (service: PlatformService, sourceDoc: any): { fr
     }
     const entries: Record<string, any>[] = []
     for (const source of agentEntries(op)) {
-      const entry = knownKeys(source, agentEntryKeys, at, warnings)
+      const entry = withoutSuperseded(source, at, warnings)
       const toolName = entry.name ?? (typeof op.operationId === 'string' ? snakeCase(op.operationId) : undefined)
       if (entry.security !== undefined) {
         if (!Array.isArray(entry.security)) {
@@ -342,34 +361,12 @@ export function prepareFragment (service: PlatformService, sourceDoc: any): { fr
     for (const entry of entries) {
       const name = entry.name ?? (typeof operationId === 'string' ? snakeCase(operationId) : undefined)
       if (name) entry.name = `${ns}_${name}`
-      // the editor names operations by id: the references follow the prefix of the ids they name
-      if (isObject(entry.editor)) {
-        for (const key of ['schemaOperation', 'readOperation']) {
-          const ref = entry.editor[key]
-          if (typeof ref !== 'string') continue
-          if (!byId.has(ref)) warnings.push(`${at}: x-agent editor.${key} names ${ref}, which is not an operationId of this service`)
-          entry.editor[key] = `${ns}_${ref}`
-        }
-      }
-      // the change-preview declarations name the operation that reads the current state: prefixed the same way
-      const previews: [string, Record<string, any>][] = []
-      for (const key of ['before', 'live']) if (isObject(entry[key])) previews.push([key, entry[key]])
-      if (isObject(entry.editor)) {
-        for (const key of ['label', 'live']) if (isObject(entry.editor[key])) previews.push([`editor.${key}`, entry.editor[key]])
-      }
-      for (const [key, preview] of previews) {
-        if (typeof preview.operation !== 'string') continue
-        if (!byId.has(preview.operation)) warnings.push(`${at}: x-agent ${key}.operation names ${preview.operation}, which is not an operationId of this service`)
-        preview.operation = `${ns}_${preview.operation}`
-      }
-      // a checked label names the operation its label is read with (openapi-mcp's labels): prefixed the same way
-      if (isObject(entry.labels)) {
-        for (const [input, label] of Object.entries<any>(entry.labels)) {
-          if (!isObject(label) || typeof label.operation !== 'string') continue
-          if (!byId.has(label.operation)) warnings.push(`${at}: x-agent labels.${input}.operation names ${label.operation}, which is not an operationId of this service`)
-          label.operation = `${ns}_${label.operation}`
-        }
-      }
+      // an annotation names operations by id (editor.readOperation, labels.*.operation, before.operation…):
+      // the references follow the prefix of the ids they name
+      eachOperationRef(entry, [], (ref, key) => {
+        if (!byId.has(ref)) warnings.push(`${at}: x-agent ${key} names ${ref}, which is not an operationId of this service`)
+        return `${ns}_${ref}`
+      })
     }
     if (typeof operationId === 'string') op.operationId = `${ns}_${operationId}`
     if (Array.isArray(op.tags)) op.tags = op.tags.map((tag: string) => `${service.title} / ${tag}`)
