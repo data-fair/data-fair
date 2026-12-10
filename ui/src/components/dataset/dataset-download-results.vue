@@ -172,19 +172,20 @@ fr:
 
 <script setup lang="ts">
 import streamSaver from 'streamsaver'
-import LinkHeader from 'http-link-header'
 import { withQuery } from 'ufo'
+import { readCompactJson } from '@data-fair/data-fair-shared/compact-json/reader.ts'
+import { compileCsv } from '@data-fair/data-fair-shared/compact-json/csv.ts'
 import { mdiFileDelimitedOutline, mdiFileTableOutline, mdiMicrosoftExcel, mdiMap, mdiCancel } from '@mdi/js'
 import debugModule from 'debug'
 
 const debug = debugModule('download-results')
 
-const pageSize = 10000
-
-const { baseUrl, selectedCols, total } = defineProps({
+const { baseUrl, selectedCols, total, pageSize } = defineProps({
   baseUrl: { type: String, required: true },
   selectedCols: { type: Array as () => String[], required: true },
-  total: { type: Number, required: true }
+  total: { type: Number, required: true },
+  // the lines of one page of the large CSV export, and the limit of the other formats
+  pageSize: { type: Number, default: 10000 }
 })
 
 const emit = defineEmits(['download'])
@@ -212,6 +213,42 @@ const downloadUrls = computed(() => ({
   shp: withQuery(baseUrl, { ...baseParams.value, format: 'shp' })
 }))
 
+const pageRetries = 10
+const pageRetryDelay = 2000
+
+// the statuses ofetch retries, besides network errors and cut bodies
+const retryStatuses = [408, 409, 425, 429, 500, 502, 503, 504]
+
+// one compact-json page of /lines as CSV text, retried as a whole on a failure (network, server error, cut body)
+// the CSV has the selected keys only, as the server's CSV: compact-json adds special columns after them (_score…)
+const readCsvPage = async (url: string, selectKeys: string[], sep: string, schema: any[], first: boolean) => {
+  for (let attempt = 0; ; attempt++) {
+    let res: Response | undefined
+    try {
+      res = await fetch(url, { credentials: 'include' })
+      if (!res.ok || !res.body) throw new Error(`${res.status} - ${await res.text()}`)
+      let text = ''
+      const csv = compileCsv(selectKeys, schema, { sep, header: first, bom: first })
+      let toCsv: (row: any[]) => string = csv.row
+      const env = await readCompactJson(res.body, {
+        onHead: head => {
+          text = csv.prologue
+          // the selected keys come first in the columns: a row is then written as is, its extra cells ignored
+          const positions = selectKeys.map(key => head.columns.indexOf(key))
+          if (positions.some((p, i) => p !== i)) toCsv = row => csv.row(positions.map(p => p === -1 ? null : row[p]))
+        },
+        onRow: row => { text += toCsv(row) }
+      })
+      return { text, env }
+    } catch (err) {
+      if (attempt >= pageRetries || largeCsvCancelled.value) throw err
+      if (res && !res.ok && !retryStatuses.includes(res.status)) throw err
+      debug('page read failed, retry', err)
+      await new Promise(resolve => setTimeout(resolve, pageRetryDelay))
+    }
+  }
+}
+
 let fileStream: WritableStream | null = null
 let writer: WritableStreamDefaultWriter | null = null
 const downloadLargeCSV = useAsyncAction(async () => {
@@ -222,34 +259,31 @@ const downloadLargeCSV = useAsyncAction(async () => {
     fileStream = streamSaver.createWriteStream(`${dataset.value?.slug}.csv`)
     writer = fileStream.getWriter()
 
-    const nbChunks = Math.ceil(total / pageSize)
-    let nextUrl = downloadUrls.value.csv
-    let hasNext = true
+    // compact-json pages written as CSV here: an explicit select, so the columns are known and stable
+    const schema = dataset.value?.schema ?? []
+    const selectKeys = selectedCols.length
+      ? selectedCols.map(String)
+      : schema.filter(p => !p['x-calculated']).map(p => p.key)
+    const select = selectKeys.join(',')
+    const sep = csvSep.value
+    const encoder = new TextEncoder()
+    let nbChunks = Math.ceil(total / pageSize)
+    let nextUrl: string | undefined = withQuery(baseUrl, { size: pageSize, page: 1, select, format: 'compact-json' })
     let chunk = 0
     debug(`start download, nbChunks=${nbChunks}`)
-    while (hasNext && !largeCsvCancelled.value) {
-      largeCsvBufferProgress.value = ((chunk + 1) / nbChunks) * 100
-      debug('update progress', largeCsvBufferProgress.value)
+    while (nextUrl && !largeCsvCancelled.value) {
+      largeCsvBufferProgress.value = Math.min(((chunk + 1) / nbChunks) * 100, 100)
       debug('fetch next chunk', nextUrl)
-      const res = await $fetch.raw(nextUrl, {
-        retry: 10,
-        retryDelay: 2000
-      })
-      const { _data, headers } = res
-      const linkHeader = headers.get('link')
-      const parsedLinks = linkHeader ? LinkHeader.parse(linkHeader) : null
-      const nextLink = parsedLinks?.rel('next')[0]
-      if (nextLink) {
-      // Ensure we don't repeat headers in subsequent chunks
-        nextUrl = withQuery(nextLink.uri, { header: 'false' })
-      } else {
-        hasNext = false
-      }
-
+      const first = chunk === 0
+      // a page is written only once read whole, so that a retried page is never written twice
+      const { text, env } = await readCsvPage(nextUrl, selectKeys, sep, schema, first)
+      if (first && typeof env.total === 'number') nbChunks = Math.max(Math.ceil(env.total / pageSize), 1)
+      nextUrl = env.next
+      if (largeCsvCancelled.value) break
       debug('write data to stream')
-      await writer.write(new TextEncoder().encode(_data))
+      await writer.write(encoder.encode(text))
       debug('data written')
-      largeCsvProgress.value = ((chunk + 1) / nbChunks) * 100
+      largeCsvProgress.value = Math.min(((chunk + 1) / nbChunks) * 100, 100)
       chunk += 1
     }
     if (!largeCsvCancelled.value) {
