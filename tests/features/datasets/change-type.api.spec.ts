@@ -1,7 +1,7 @@
 import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import { axiosAuth, clean, checkPendingTasks, mockAppUrl } from '../../support/axios.ts'
-import { doAndWaitForFinalize, sendDataset, patchRawDataset } from '../../support/workers.ts'
+import { doAndWaitForFinalize, sendDataset, patchRawDataset, waitForFinalize, clearDatasetCache } from '../../support/workers.ts'
 import { collectNotifs, expectNotif } from '../../support/notifications.ts'
 import fs from 'fs-extra'
 import FormData from 'form-data'
@@ -199,5 +199,23 @@ test.describe('datasets - change type', () => {
 
     await ax.delete(`/api/v1/datasets/${virtual.id}`)
     assert.equal((await ax.post(`/api/v1/datasets/${file.id}/type`, { type: 'metaOnly' })).data.isMetaOnly, true)
+  })
+
+  test('a virtual parent in the bin does not block its child, and skips it once restored', async () => {
+    const ax = testUser1
+    const childA = await sendDataset('datasets/dataset1.csv', ax)
+    const childB = await sendDataset('datasets/dataset1.csv', ax)
+    const virtual = (await ax.post('/api/v1/datasets', { isVirtual: true, title: 'parent', virtual: { children: [childA.id, childB.id] } })).data
+    await waitForFinalize(ax, virtual.id)
+
+    await patchRawDataset(virtual.id, { shelved: { at: new Date().toISOString(), by: { id: 'test_datafair_user1', name: 'x' } } })
+    await clearDatasetCache()
+    assert.equal((await ax.post(`/api/v1/datasets/${childA.id}/type`, { type: 'metaOnly' })).data.isMetaOnly, true)
+
+    await patchRawDataset(virtual.id, { $unset: { shelved: '' } })
+    await clearDatasetCache()
+    const lines = await ax.get(`/api/v1/datasets/${virtual.id}/lines`)
+    assert.equal(lines.status, 200)
+    assert.equal(lines.data.total, childB.count)
   })
 })

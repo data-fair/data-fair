@@ -244,6 +244,8 @@ const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDatas
     }
   }
   for (const child of children) {
+    // a child that became metadata only while its parent was in the bin has no index to query
+    if (child.isMetaOnly) continue
     if (child.isVirtual && child.virtual?.filterActiveAccount) {
       throw cannotQueryError('errors.virtual.activeAccountChild', { id: dataset.id, child: child.id })
     }
@@ -294,6 +296,7 @@ export const descendants = async (dataset: VirtualDataset, extraProperties: stri
     projection: {
       id: 1,
       isVirtual: 1,
+      isMetaOnly: 1,
       virtual: 1,
       owner: 1,
       permissions: 1
