@@ -210,7 +210,7 @@ values for a deployment come from its capacity model, not from this document.
 
 ## Per-format routing
 
-- **json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
+- **json / compact-json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
   `bbox` is a separate `bboxAgg` that runs concurrently with hit consumption; csv rows go through the same
   compiled serializer as the buffered export.
 - **pbf tiles, shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
@@ -248,9 +248,34 @@ values for a deployment come from its capacity model, not from this document.
     is by key only when all its children are; otherwise both ways are asked for and each hit answers in
     its own. Measures: `benchmark/INVESTIGATIONS.md` §20.
 
+## compact-json
+
+`format=compact-json` is one JSON document, line-oriented: line 1 opens the envelope (`total` when ES
+counted exactly, `columns`: the JSON Schema of each row position, from `utils/compact-json.ts`) and ends
+with `"rows":[`; then one compact array row per line; then a last line that closes the rows and carries the
+keys known only at the end (`next`, an estimated `total` with `meta.totalMarginPct`, `totalCollapse`,
+`meta`). Bodies are about half the size of `json` (keys are not repeated per row).
+
+Send path (`streamCompactJson` in `routes/lines-pipeline.ts`): the source, the per-hit `prepareResultItem`
+and the ~64 KB part batching (`PartBatcher`, shared with `BodyAccumulator`) are those of `streamJson`; only
+the end differs. Line 1 is written once the first hit is in hand (the exact `total` comes from the first ES
+chunk's prefix, `LinesSource.head`), then each part goes to `res.streamParts()` as soon as it is complete:
+same bandwidth token bucket and send-slot queue as `res.endParts`, but the producer is never slowed, so ES
+is still consumed at its own speed. There is no hash pass, no `Content-Length`, no `Link` header and no
+content-derived ETag; the pre-query `finalizedAt` 304 and the `?finalizedAt=` caching still apply. A
+throttled client still holds about 1× its page in the send queue (the page is smaller); without those
+headers, moving the pacing out of this process later makes data-fair's memory independent of the page
+size, which is why the contract does not promise them.
+
+Errors: before line 1, a clean HTTP error as for the other formats. After it, `\n{"error":{"status":…,
+"message":"…"}}` (no comma before it, so the document no longer parses), then the response is destroyed
+without its final chunk. Through nginx the truncation reaches the client (the transfer ends without the
+last chunk) and a truncated response is not stored in the cache. `agent_text=true` is refused (400).
+Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since there is no `Content-Length`.
+
 ## Errors and limits
 
-Everything resolves **before the first byte is written**: an ES non-200, a transform throw, or a
+Everything resolves **before the first byte is written** (compact-json aside, see above): an ES non-200, a transform throw, or a
 mid-stream read error becomes a clean HTTP error with no partial body. Any error while iterating destroys the source stream
 (`LinesSource.destroy`) so the ES transport connection is released; client abort destroys it via the
 `esAbortContext` signal. Bandwidth throttling (`res.throttleEnd()`) and all caching layers (pre-query
@@ -261,7 +286,7 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 
 | Idea | Verdict | Why (record) |
 |---|---|---|
-| Stream the HTTP response | **Rejected** | Loses `Link: next` + the content-derived ETag — the response contract is worth more than the last ~1× of peak. This rejection is about streaming *while consuming ES* (headers before the body is known); writing the assembled parts sequentially **after** the body is fully determined (`sendPreparedParts`, 2026-07) keeps every header byte-identical and does not contradict it — it refines it. |
+| Stream the HTTP response | **Rejected** | Loses `Link: next` + the content-derived ETag — the response contract is worth more than the last ~1× of peak. This rejection is about streaming *while consuming ES* (headers before the body is known); writing the assembled parts sequentially **after** the body is fully determined (`sendPreparedParts`, 2026-07) keeps every header byte-identical and does not contradict it — it refines it. The rejection protects the existing contract of json/csv/geojson: `format=compact-json` (2026-12) streams its response, but as a separate contract a client opts into, designed without those headers from the start (see [compact-json](#compact-json)). |
 | Streaming/SIMD JSON parsers (`@streamparser/json`, `jsonparse`, `stream-json`, `simdjson`) | **Negative** | V8 allocates least and is fastest on total bytes — `benchmark/results/streaming-parse-bakeoff.md`. Total-bytes was the wrong axis; peak-live was the right one (same code, opposite conclusion). |
 | Rust napi hot path | **Negative** | v1 ~2.3× slower; `serde_json::Value` can't beat V8. Rust pays where it returns offsets, not objects: the hit scanner (`native-utils`) does. |
 | Compiled fused `(hit)→jsonString` serializer | **Shelved** | ~1.41× on the plain slice only; rich requests are dominated by `marked`/`sanitize-html` — `benchmark/results/compiled-serializer.md`. |

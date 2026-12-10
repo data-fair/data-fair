@@ -80,6 +80,24 @@ test('special columns follow the schema ones, in order, with their type, without
   assert.equal(types._highlight, 'object')
 })
 
+test('wkt=true: the geometry columns are strings, without format', () => {
+  const geoDataset = {
+    ...dataset,
+    schema: [...dataset.schema, { key: 'geom', type: 'string', format: 'geojson', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' }]
+  }
+  const query = { select: 'geom,_geoshape,str', wkt: 'true' }
+  const columns = compactColumns(geoDataset, query, prepareResultContext(geoDataset, query))
+  const byKey = Object.fromEntries(columns.map((c: any) => [c.key, c]))
+  assert.deepEqual(byKey.geom, { key: 'geom', type: 'string', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' })
+  assert.deepEqual(byKey._geoshape, { key: '_geoshape', type: 'string', 'x-calculated': true })
+  assert.equal(byKey.str.type, 'string')
+  // without wkt the geometry keeps its schema description
+  const plainQuery = { select: 'geom,_geoshape' }
+  const plain = compactColumns(geoDataset, plainQuery, prepareResultContext(geoDataset, plainQuery))
+  assert.equal(plain.find((c: any) => c.key === '_geoshape').type, 'object')
+  assert.equal(plain.find((c: any) => c.key === 'geom').format, 'geojson')
+})
+
 test('sourceKeys keeps the unknown field 400', () => {
   assert.throws(() => sourceKeys(dataset, { select: 'nope' }), /nope/)
 })

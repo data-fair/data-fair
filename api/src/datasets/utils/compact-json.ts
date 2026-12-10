@@ -33,6 +33,15 @@ const describeField = (key: string, prop: any): CompactJsonColumn => {
 export const compactColumns = (dataset: any, query: Record<string, any>, resultCtx: any): CompactJsonColumn[] => {
   const schemaByKey = new Map<string, any>(dataset.schema.map((f: any) => [f.key, f]))
   const columns = sourceKeys(dataset, query).map(key => describeField(key, schemaByKey.get(key)))
+  if (query.wkt === 'true') {
+    // prepareResultItem turns the geometries into WKT strings
+    for (const column of columns) {
+      if (column.key === '_geoshape' || column.key === resultCtx.geometryField?.key) {
+        column.type = 'string'
+        delete column.format
+      }
+    }
+  }
   const add = (key: string, type: string) => {
     if (!columns.some(c => c.key === key)) columns.push({ key, type })
   }

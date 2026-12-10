@@ -35,7 +35,11 @@ import { reqDataset } from '../../misc/utils/req-context.ts'
 import { reqPublicBaseUrl } from '../../misc/utils/public-base-url.ts'
 import type { LinesSource } from './lines-source.ts'
 import type { ApproxTotal } from '../es/approx-count.ts'
-import { type NextContext, nextLinkHref, linkHeaderValue, BodyAccumulator, jsonBodyPrefix, jsonBodySuffix, geojsonBodyPrefix, geojsonBodySuffix } from './lines-body.ts'
+import type { PartsWriter } from '../../misc/utils/rate-limiting.ts'
+import * as observe from '../../misc/utils/observe.ts'
+import { compactColumns, rowValues } from '../utils/compact-json.ts'
+import log from '@data-fair/lib-node/log.js'
+import { type NextContext, nextLinkHref, linkHeaderValue, BodyAccumulator, PartBatcher, jsonBodyPrefix, jsonBodySuffix, geojsonBodyPrefix, geojsonBodySuffix } from './lines-body.ts'
 
 export type { NextContext }
 
@@ -194,6 +198,93 @@ export async function streamJson (req: any, res: any, source: LinesSource, ctx: 
 
   const { parts, length, etag } = acc.finish(jsonBodyPrefix(head), jsonBodySuffix)
   sendPreparedParts(req, res.type('json'), parts, length, etag)
+}
+
+// format=compact-json: one JSON document, line-oriented — line 1 opens the envelope (`total` when ES
+// counted exactly, `columns`) and ends with `"rows":[`, then one array row per line, then a last line
+// that closes the rows and carries the keys known only at the end (`next`, an estimated `total`…).
+// Same source, same per-hit prepareResultItem and same ~64KB part batching as streamJson; only the end
+// differs: each part goes to the throttled send queue as soon as it is complete (res.streamParts), so
+// there is no Content-Length, no Link header and no content-derived ETag. An error before line 1 is a
+// clean HTTP error; after it, an error line (not preceded by a comma, so the document no longer
+// parses) then the response is destroyed without its final chunk.
+export async function streamCompactJson (req: any, res: any, source: LinesSource, ctx: StreamJsonContext): Promise<void> {
+  const dataset = reqDataset(req)
+  const query = req.query
+  const flatten = getFlatten(dataset, query.arrays === 'true')
+  const resultCtx = esUtils.prepareResultContext(dataset, query)
+  resultCtx.rewriteAttachmentUrl = ctx.rewriteAttachmentUrl
+  const columns = compactColumns(dataset, query, resultCtx)
+
+  const startResponse = () => {
+    res.status(200)
+    res.type('json')
+    const type = res.get('Content-Type')
+    if (type && !type.includes('charset')) res.set('Content-Type', type + '; charset=utf-8')
+  }
+
+  if (req.method === 'HEAD') {
+    source.destroy?.()
+    startResponse()
+    res.end()
+    return
+  }
+
+  let writer: PartsWriter | undefined
+  let batcher: PartBatcher | undefined
+  let totalOnFirstLine = false
+  const writeFirstLine = () => {
+    startResponse()
+    observe.readLinesMode(req, 'streamed-output')
+    writer = res.streamParts() as PartsWriter
+    const w = writer
+    batcher = new PartBatcher(part => w.push(part))
+    const first: Record<string, any> = {}
+    const total = source.head?.()?.hits?.total
+    if (total?.relation === 'eq') {
+      first.total = total.value
+      totalOnFirstLine = true
+    }
+    first.columns = columns
+    batcher.push(JSON.stringify(first).slice(0, -1) + ',"rows":[')
+  }
+
+  let sep = '\n'
+  try {
+    const { count, lastHit } = await consumeHits(source, hit => {
+      const item = esUtils.prepareResultItem(hit, dataset, query, flatten, ctx.publicBaseUrl, resultCtx)
+      const row = JSON.stringify(rowValues(columns, item))
+      if (!batcher) writeFirstLine()
+      batcher!.push(sep + row)
+      sep = ',\n'
+    }, wktYieldEvery(query))
+    if (!batcher) writeFirstLine()
+    const tail = await safeTail(source)
+
+    // last line: the keys not on line 1, in the order of the json envelope
+    const last: Record<string, any> = {}
+    const { total, meta } = await resolveTotalMeta(tail, ctx)
+    if (total != null && !totalOnFirstLine) last.total = total
+    const nextHref = nextLinkHref(ctx, count, lastHit)
+    if (nextHref) last.next = nextHref
+    if (query.collapse && tail?.aggregations?.totalCollapse) last.totalCollapse = tail.aggregations.totalCollapse.value
+    const hints = buildQueryHints(req, ctx.esSearchDurationMs)
+    if (hints.length) meta.hints = hints
+    if (Object.keys(meta).length) last.meta = meta
+    const lastStr = JSON.stringify(last)
+    batcher!.push(lastStr === '{}' ? '\n]}' : '\n],' + lastStr.slice(1))
+    batcher!.flush()
+    writer!.end()
+  } catch (err: any) {
+    if (!writer) throw err
+    source.destroy?.()
+    batcher!.flush()
+    const status = err?.status ?? err?.statusCode ?? 500
+    // an http error (bytes budget, page deadline…) is expected; an unexpected one is logged as the
+    // error handler would have, since it never reaches it
+    if (status === 500) log.error('compact-json response interrupted', { code: 'compact-json-interrupted', err })
+    writer.abort(Buffer.from('\n' + JSON.stringify({ error: { status, message: err?.message ?? String(err) } })))
+  }
 }
 
 export interface StreamCsvContext extends NextContext {

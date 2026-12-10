@@ -526,6 +526,29 @@ La valeur du paramètre est la dimension passée sous la form largeurxhauteur (3
     }
   }
 
+  // the lines read also has compact-json
+  const linesFormatParam = {
+    ...formatParam,
+    description: `Le format de sérialisation de la donnée.
+
+  - **json** (défaut)
+  - **compact-json** pour parcourir beaucoup de lignes (voir ci-dessous)
+  - **csv**, **xlsx**, **ods** pour formats compatibles tableurs
+  - **pbf** pour tuiles vectorielles
+  - **geojson**, **shp**, **wkt** pour formats géographiques
+
+**compact-json** est un seul document JSON découpé en lignes (séparateur \`\\n\`) :
+  - la première ligne ouvre l'enveloppe : \`total\` quand il est exact, \`columns\` (le schéma JSON de chaque position d'une ligne : \`key\`, \`type\`, \`format\`, \`title\`…), et se termine par \`"rows":[\` ;
+  - puis une ligne par résultat, un tableau des valeurs dans l'ordre de \`columns\` (\`null\` pour une valeur absente), suivie de \`,\` sauf la dernière ;
+  - la dernière ligne commence par \`]\` et ferme l'enveloppe avec les clés connues à la fin seulement (\`next\` pour la page suivante, un \`total\` estimé et \`meta\`…). Une clé n'est jamais à la fois sur la première et sur la dernière ligne.
+
+Les valeurs sont celles du format json pour la même requête. La réponse est envoyée au fur et à mesure de sa production : pas d'en-tête \`Content-Length\` ni \`Link\`, la page suivante est donnée par \`next\` dans le corps. Une erreur survenue après le début de l'envoi est écrite sur une nouvelle ligne \`{"error":{"status":…,"message":"…"}}\`, sans virgule devant (le document n'est alors plus un JSON valide), puis la connexion est coupée sans terminer la réponse. Les réponses font environ la moitié de celles du format json : sous les mêmes limites de bande passante, une boucle de lecture de toutes les pages va environ deux fois plus vite.`,
+    schema: {
+      ...formatParam.schema,
+      enum: ['json', 'compact-json', 'csv', 'xlsx', 'ods'].concat(hasBbox ? ['pbf', 'geojson', 'shp', 'wkt'] : [])
+    }
+  }
+
   const htmlParam = {
     in: 'query',
     name: 'html',
@@ -803,7 +826,7 @@ Pour protéger l'infrastructure de publication de données, les appels sont limi
             }
           },
           ...hitsParams(),
-          formatParam,
+          linesFormatParam,
           htmlParam,
           countParam,
           hintParam,
