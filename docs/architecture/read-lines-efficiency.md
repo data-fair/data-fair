@@ -300,10 +300,18 @@ What is specific to data-fair's UI:
   per-page cost (decoder pipe, async reads, one `JSON.parse` per row) showed in the table's search time
   under CPU throttling. It holds each row array behind the lib's accessor class (`rowClass`, one class per
   page) as `raw`: objects rebuilt from the arrays retained about twice the memory of `format=json` objects.
-  `raw` has no own keys: code that enumerates or copies a row calls `raw.toJSON()`.
+  `raw` has no own keys: code that enumerates or copies a row calls `rowToObject(raw)`
+  (`composables/dataset/compact-rows.ts`). A page whose columns the accessor class refuses (a column named
+  `toJSON`) falls back to plain objects for that page, decided once per page. A cut body rejects
+  `res.text()`: the table wraps it in a truncated `CompactJsonError` (the server's error details are lost
+  on this path, the streamed reader keeps them).
+- The table does not use the lazy recipe (the page's text and its line offsets, a row parsed when shown:
+  the lib's README, shapes section): its pages are small and every row of a page is rendered.
 
 Measured and not recommended: a hand-written scanner (no faster than `JSON.parse`, no less memory),
-batched `JSON.parse` of several lines (slower).
+batched `JSON.parse` of several lines (slower). Lazy access by field left this list when the reading
+recipes moved to the lib: field access is now the accessor class over parsed arrays, and on-demand
+parsing is the lazy recipe, by row.
 
 ## Errors and limits
 

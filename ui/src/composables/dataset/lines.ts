@@ -7,8 +7,9 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
-import { parseCompactJsonText, type CompactJsonEnvelope } from '@data-fair/lib-utils/compact-json/reader.js'
-import { rowClass, type CompactRow, type CompactRowClass } from '@data-fair/lib-utils/compact-json/rows.js'
+import { parseCompactJsonText, CompactJsonError, type CompactJsonEnvelope } from '@data-fair/lib-utils/compact-json/reader.js'
+import type { CompactRow } from '@data-fair/lib-utils/compact-json/rows.js'
+import { pageRowBuilder } from './compact-rows'
 
 export type ExtendedResultValue = {
   raw: number | boolean | string,
@@ -26,7 +27,8 @@ export type ExtendedResult = {
   _geopoint?: object,
   _highlight?: Record<string, string[]>,
   // the row of the compact-json page behind one getter per column: a missing value reads null, and the
-  // getters live on the prototype, so Object.keys, spread and for…in see no column (use toJSON())
+  // getters live on the prototype, so Object.keys, spread and for…in see no column (use rowToObject());
+  // a plain object for a page whose columns the accessor class refuses (compact-rows.ts)
   raw: CompactRow,
   values: Record<string, ExtendedResultValue | ExtendedResultValue[]>
 }
@@ -94,11 +96,11 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
     const extendedResults: ExtendedResult[] = []
     // one class per page, the row arrays are held as they are parsed: objects rebuilt from them
     // retained twice the memory of format=json objects, the arrays behind accessors less than them
-    let Row: CompactRowClass | undefined
-    const onRow = (row: any[]) => { extendedResults.push(prepareExtendedResult(new Row!(row))) }
+    let buildRow: ((values: any[]) => CompactRow) | undefined
+    const onRow = (row: any[]) => { extendedResults.push(prepareExtendedResult(buildRow!(row))) }
     // a failed page stops the infinite scroll, or a visible sentinel would retry it in a loop;
     // an aborted one was replaced by a reset, which already set next
-    const data = await readLinesPage(next.value!, signal, head => { Row = rowClass(head.columns) }, onRow)
+    const data = await readLinesPage(next.value!, signal, head => { buildRow = pageRowBuilder(head.columns) }, onRow)
       .catch(err => { if (!signal.aborted) next.value = undefined; throw err })
     if (signal.aborted) return
     if (reset) results.value = extendedResults
@@ -184,8 +186,17 @@ const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: Co
     const text = await res.text()
     throw Object.assign(new Error(`${res.status} - ${text || res.statusText}`), { status: res.status, statusCode: res.status, data: text || res.statusText })
   }
-  // a table page is used once complete: one pass on its text costs less than reading it as a stream
-  return parseCompactJsonText(await res.text(), { onHead, onRow })
+  // a table page is used once complete: one pass on its text costs less than reading it as a stream.
+  // A cut body (the server's error line then a cut connection) rejects res.text() and loses the text: it is
+  // a truncated CompactJsonError like the ones the reader throws, without the server's details
+  let text: string
+  try {
+    text = await res.text()
+  } catch (err) {
+    if (signal.aborted) throw err
+    throw new CompactJsonError('compact-json: the response was cut', { truncated: true, cause: err })
+  }
+  return parseCompactJsonText(text, { onHead, onRow })
 }
 
 // FieldValue is kept as `any` because dataset field values come from dynamic API responses
