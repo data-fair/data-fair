@@ -11,7 +11,7 @@
         >{{ application.title || application.id }}</span>
       </template>
       <template #append>
-        <owner-avatar
+        <df-owner-avatar
           v-if="showAll || !!(application.owner?.department && !session.state.account?.department)"
           :owner="application.owner"
           :omit-owner-name="!showAll"
@@ -83,7 +83,6 @@ fr:
 <script setup lang="ts">
 import type { Application } from '#api/types'
 import { mdiImageOffOutline } from '@mdi/js'
-import ownerAvatar from '@data-fair/lib-vuetify/owner-avatar.vue'
 import { foreignReferences, type ReferencingResource } from '~/utils/fragments'
 
 const { t, locale } = useI18n()

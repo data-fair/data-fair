@@ -10,7 +10,6 @@
         density="compact"
         style="max-width: 120px;"
         class="mr-2"
-        hide-details
         @update:model-value="refresh"
       />
       <v-btn

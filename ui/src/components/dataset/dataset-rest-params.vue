@@ -5,14 +5,12 @@
       :disabled="disabled"
       :label="t('history')"
       density="comfortable"
-      hide-details
     />
     <v-checkbox
       v-model="params.lineOwnership"
       :disabled="disabled"
       :label="t('lineOwnership')"
       density="comfortable"
-      hide-details
     />
     <v-checkbox
       v-if="withAttachments"
@@ -20,7 +18,6 @@
       :disabled="disabled"
       :label="t('attachments')"
       density="comfortable"
-      hide-details
     />
     <v-checkbox
       v-if="withAttachments && params.attachments"
@@ -28,7 +25,6 @@
       :disabled="disabled"
       :label="t('attachmentsAsImage')"
       density="comfortable"
-      hide-details
     />
   </div>
 </template>

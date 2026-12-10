@@ -126,7 +126,6 @@
         :label="t('showAll')"
         color="admin"
         class="mt-4 mx-4 text-admin"
-        hide-details
       />
       <v-switch
         v-if="session.state.user?.adminMode"
@@ -134,7 +133,6 @@
         :label="t('showFragments')"
         color="admin"
         class="mx-4 text-admin"
-        hide-details
       />
 
       <!-- Facets -->
@@ -192,8 +190,6 @@ fr:
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
 import { mdiDatabaseOff, mdiPlusCircle } from '@mdi/js'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
-import dfSearchField from '@data-fair/lib-vuetify/search-field.vue'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 
 const { t } = useI18n()

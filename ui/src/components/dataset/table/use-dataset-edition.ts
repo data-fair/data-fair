@@ -1,5 +1,5 @@
-import { type RestActionsSummary } from '#api/types'
-import { ExtendedResult } from '~/composables/dataset/lines'
+import type { RestActionsSummary } from '#api/types'
+import type { ExtendedResult } from '~/composables/dataset/lines'
 import { emitAgentEvent } from '@data-fair/lib-vue-agents'
 
 export type DatasetEdition = ReturnType<typeof createDatasetEdition>

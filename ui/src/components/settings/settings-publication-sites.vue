@@ -17,18 +17,16 @@
       </template>
     </i18n-t>
   </p>
-  <v-defaults-provider
+  <v-form
     v-else
-    :defaults="{ global: { hideDetails: 'auto' } }"
+    v-model="valid"
   >
-    <v-form v-model="valid">
-      <vjsf
-        v-model="editPublicationSites"
-        :schema="schema"
-        :options="vjsfOptions"
-      />
-    </v-form>
-  </v-defaults-provider>
+    <vjsf
+      v-model="editPublicationSites"
+      :schema="schema"
+      :options="vjsfOptions"
+    />
+  </v-form>
 </template>
 
 <i18n lang="yaml">
@@ -43,20 +41,26 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { Settings } from '#api/types'
 import publicationSitesContract from '~/../../api/contract/publication-sites'
-import { type Settings } from '#api/types'
 import Vjsf, { type Options as VjsfOptions } from '@koumoul/vjsf'
 import { localizedMetadata } from '~/utils/settings-metadata-form'
 
 const publicationSites = defineModel<Settings['publicationSites']>()
 const valid = defineModel<boolean>('valid', { default: true })
-const { datasetsMetadata } = defineProps<{ datasetsMetadata: Settings['datasetsMetadata'] }>()
+const { datasetsMetadata, department } = defineProps<{ datasetsMetadata: Settings['datasetsMetadata'], department?: string }>()
 
 const { t, locale } = useI18n()
 const { user } = useSessionAuthenticated()
 const publicationSitesSchema = publicationSitesContract(false)
 const publicationSitesAdminSchema = publicationSitesContract(true)
-const schema = computed(() => user.value.adminMode ? publicationSitesAdminSchema : publicationSitesSchema)
+const schema = computed(() => {
+  const schema = user.value.adminMode ? publicationSitesAdminSchema : publicationSitesSchema
+  if (!department) return schema
+  // contributor departments only apply to the portals of the organization root
+  const { contributorDepartments, ...siteSettings } = schema.items.properties.settings.properties
+  return { ...schema, items: { ...schema.items, properties: { ...schema.items.properties, settings: { ...schema.items.properties.settings, properties: siteSettings } } } }
+})
 
 const editPublicationSites = ref<Settings['publicationSites']>()
 watchDeepDiff(publicationSites, () => {

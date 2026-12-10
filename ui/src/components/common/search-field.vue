@@ -11,7 +11,6 @@
       color="primary"
       density="compact"
       variant="outlined"
-      hide-details
       single-line
       clearable
       rounded

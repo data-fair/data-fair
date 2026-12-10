@@ -137,7 +137,7 @@ test.describe('lines-stream parity: buffered source vs streamed source through t
   })
 
   test('_attachment_url: streamed pipeline-side rewrite equals buffered search-side rewrite', async () => {
-    // The streamed/collect-small sources hold the RAW stored `_attachment_url` (searchStream does not
+    // The streamed/collect-small sources hold the RAW stored `_attachment_url` (chunkedSearchSource does not
     // rewrite), so the pipeline must rewrite it via ctx.rewriteAttachmentUrl to match the buffered path,
     // where search() already rewrote it on the source before the pipeline (ctx.rewriteAttachmentUrl false).
     const { bufferedSource, streamJson, streamToSource, setReqDataset, setReqPublicBaseUrl } = await load() as any

@@ -54,9 +54,13 @@ queue-full guard tore down every later response. `res.endParts` therefore drops 
 the slot) on any residual synchronous throw (e.g. the queue-full teardown returns an already-destroyed
 stream). Pinned by `rate-limiting-end-parts.unit.spec.ts`, which drives the real middleware.
 
-Peak drops to ~1× the payload at assembly time (bounded per request by `maxPageSize`), decaying during
-the send. Going lower would require true output streaming, i.e. giving up the response contract — the
-deliberate trade is to stop at ~1×.
+Peak drops to ~1× the payload at assembly time, decaying during the send. Going lower would require true
+output streaming, i.e. giving up the response contract — the deliberate trade is to stop at ~1×. That ~1×
+is not left to `maxPageSize` alone: the ES bytes of the pages in progress are counted against a per-process
+budget (see "The bytes budget" below), so the sum over concurrent requests is bounded too. The budget counts
+the **ES response bytes read** (what the hits cost on the wire, the unit the chunks are planned in), not the
+heap those bytes become once parsed and serialized, nor the assembled output parts: it is a proportional
+guard calibrated against the process memory, not an exact accounting.
 
 Because the buffered↔streamed choice cannot change any client-visible output, it was first shipped behind a
 flag (`experimental.streamReadLines`, with a non-prod `?_stream=true` opt-in for tests) so the rollout could
@@ -66,11 +70,22 @@ the splitter overhead is negligible for small responses, so eligible requests al
 
 ## The streamed source
 
-- **Splitter** (`es/hits-splitter.ts`, the only custom-parsing surface): slices the byte stream into a
-  prefix (through `"hits":[` — located with a string/depth-aware scan that fails loudly on an unexpected
-  envelope), each hit's bytes, and a tail. **The envelope is never parsed incrementally**: prefix ends `[`,
-  tail starts `]`, so `JSON.parse(prefix + tail)` at end of consumption recovers the whole skeleton
-  (`hits.total`, `aggregations`, …) with an empty hits array.
+- **Splitter** (`es/hits-splitter.ts`, the only custom-parsing surface, its scan native in
+  `native-utils/src/hits.rs`): slices the byte stream into a prefix (through `"hits":[` — located with a
+  string/depth-aware scan; an unexpected envelope fails loudly), the hits, and a tail. **The envelope is
+  never parsed incrementally**: prefix ends `[`, tail starts `]`, so `JSON.parse(prefix + tail)` at end of
+  consumption recovers the whole skeleton (`hits.total`, `aggregations`, …) with an empty hits array.
+  The Rust `HitScanner` writes the boundaries it finds in each part (where the hits array opens and
+  closes, hit starts and ends) into an `Int32Array` the JS side reuses: no copy in, no allocation out.
+  Its state (inside a string, after a backslash, brace depth, partial `hits` key) carries across parts.
+  String contents are skipped with an inline look at their first 16 bytes, then `memchr`; the gaps
+  between strings the same way. **No hit byte is copied**: each hit reaches the consumer as pieces,
+  views on the parts read from the socket (a hit spanning parts comes as one piece per part, the last
+  flagged complete). On 16 MiB chunks in 64 KB parts (`benchmark/src/micro/raw-chunk-scan.bench.ts`):
+  1.2 ms with 25 KB rows, 2.7 ms with 6 KB rows, 11 ms with narrow 1.3 KB rows, about 2.4× faster than
+  the JS splitter it replaced (which also copied every hit spanning two parts). Strings are most of the
+  bytes, and skipping them is where the speed comes from: a byte-by-byte state machine in Rust measured
+  slower than the JS version that skipped strings with `Buffer.indexOf`.
 - **Batched parse** (`es/hits-stream.ts`): complete hit slices accumulate to ~20 KB, then one
   `Buffer.concat` + one `JSON.parse` yields the batch as a bulk — amortizes per-parse overhead (CPU flat
   ~4–100 KB, degrades past ~256 KB per the threshold sweep) while keeping peak at one batch of bytes.
@@ -93,29 +108,145 @@ caught a real bug static review missed — `_attachment_url` must be rewritten a
 `prepareResultItem`, before derived fields (thumbnails) consume it — and was removed with the flag once
 streaming became the only mode.
 
+## Hidden pagination
+
+A page of 10000 rows of a wide dataset can weigh hundreds of MB as one ES response, held by the
+coordinating node, the transport and the process at once, and a few such concurrent requests were enough to
+saturate memory. The API still serves one page per request (same `Link`, `next`, ETag: the contract above is
+untouched), but reads it from ES in **chunks of bounded byte size** chained behind the scenes
+(`es/chunked-source.ts`, planning in the config-free `es/chunk-plan.ts`):
+
+- **The chunk rule.** The first chunk is sized from an estimate of a hit's weight (`estimateHitBytes`): the
+  dataset's stored indexed bytes per row (a csv-equivalent count, [storage accounting](storage-accounting.md)),
+  plus the hit envelope and, per selected key, the key and its punctuation, the whole doubled. It holds as
+  many rows as fit in `chunkBytes` by that estimate, never fewer than 1000 (also the first chunk when
+  nothing is stored, and for virtual datasets), so a page of 1000 rows or fewer is always one request, and
+  a page of small rows (a dense vector tile, `size=10000` of a narrow table) usually is too. The estimate
+  errs on the small side: a selection narrower than the whole row, or an average above the rows read, only
+  costs an extra chunk; rows read much wider than the dataset's average make a larger first response, never
+  larger than the unchunked page would have been. Each next chunk is sized from the bytes
+  per row measured on the previous one, to weigh about `elasticsearch.chunkBytes` (`ES_CHUNK_BYTES`, 16 MiB
+  by default), never fewer than 100 rows nor more than the rows left. Chunks chain with `search_after` (the
+  last hit's `sort`). They stop when the page is complete or a chunk returns fewer rows than asked.
+- **Only the first chunk carries the envelope.** Later chunks are sent with `track_total_hits: false` and
+  without `aggs`; `total`, aggregations and the rest of the envelope come from the first one.
+- **Collapse is the exception.** ES 7.17 refuses `collapse` with `search_after` unless the sort is the
+  collapse field alone ("Cannot use [collapse] in conjunction with [search_after] unless the search is sorted
+  on the same field"), and `/lines` always adds a tie-breaker to the sort. A collapsed query therefore chains
+  by offset from the start of the page (`from = pageFrom + rowsRead`), which stays within `maxPageSize`
+  because `from + size` already does for the page.
+- **One deadline per page.** `searchTimeout` bounds the whole page, not each chunk: a timer aborts the chunk
+  in progress (its response stream is destroyed, body read included), and each chunk request gets what
+  remains of the deadline as its ES `timeout` and `requestTimeout`. Requests queued behind the connection
+  cap (load-management.md §5) spend that same deadline. An expired deadline is a `504`, like a slow
+  single request. A chunk keeps the client's retries (connection errors, 502/503/504, never a timeout),
+  within the same deadline.
+- **Errors.** The first chunk is opened before the source is returned, so its failure is an ordinary error
+  of the call, mapped by `manageESError`. Later chunks of a streamed source fail while the pipeline consumes
+  hits, outside that mapping, so the source maps them itself (`mapError`). The raw chunk reads
+  (`searchRawChunks`) are read whole before the call returns: every failure of theirs rejects the call and
+  goes through the route's single `manageESError`. Either way an ES error keeps its status, the deadline is
+  a `504` (a `TimeoutError`), a client abort a quiet `499` (an `AbortError`). A refusal of the budget stops
+  the chain and is rethrown as is, never mapped. As
+  everywhere on this path, nothing is written before the body is complete, so the client sees a clean
+  error, never a truncated page.
+- **Consistency without a point-in-time.** Each chunk sees the index as it is when it runs, exactly like a
+  client following `next` today: a write between two chunks can shift rows (one shown twice or missed).
+  Accepted rather than holding a point-in-time search context per request.
+- **The workers get chunk lists, as the parts read.** The formats rendered by a worker from raw bytes
+  (tiles, shp, wkt, xlsx/ods) read through `searchRawChunks`, which returns one decoded response per
+  chunk, as the parts the socket handed over (`Buffer[][]`). The main thread only feeds them to the
+  splitter for the chunk's stats (hits counted, the last hit's pieces kept for its `sort`); each part is
+  transferred as is and the worker assembles each response and concatenates their hits
+  (`parseRawEsResponses`). The first response is kept whole for `hits.total`, aggregations and the
+  pagination values, the next ones contribute only their hits. Nothing is concatenated on the main
+  thread, whose CPU on a large xlsx page is back at the single-read level. One full GC of the main heap
+  per chunk remains during the read (external memory, short pauses, about +0.6 s of GC helper CPU per
+  250 MB page): its trigger is per ES request, not identified (`benchmark/INVESTIGATIONS.md` §18).
+- **Other readers.** `iterHits` (`es/iter-hits.ts`) and the ODS export loop, which page through ES with
+  `search_after` themselves, size each request the same way (`iterRequestSize`: the first at their maximum,
+  then from the previous response's bytes per row) through `searchBuffered` `iterHits` bills each request to the compute
+  budget (`timedEsCall`), the ODS export does not (load-management.md §4).
+
+The slow-query hint of `/lines` (`buildQueryHints`, from `esSearchDurationMs`) measures the time until the
+source is returned, so for a chunked page it covers **the opening of the first chunk only**, not the whole
+read: a page slow on its later chunks does not trigger the hint.
+
+### The bytes budget
+
+`es/read-budget.ts` holds one counter per process: the ES bytes read by the pages in progress, added chunk
+by chunk and released when the response closes (sent, failed or abandoned). It never waits; it refuses
+(with `READ_BYTES_BLOCKING=true`, see below for the default):
+
+- over the **process budget** (`readBytesBudget`, `READ_BYTES_BUDGET`): `503` with `Retry-After: 10` and its
+  message as body (an exposed error: a 5xx body is otherwise empty in production). The
+  check runs at admission, before the first chunk (a saturated process opens no ES request), and again as
+  each chunk is counted;
+- over the **per-page cap** (`readBytesMaxPage`, `READ_BYTES_MAX_PAGE`, half the budget by default): `400`,
+  since a retry of the same request would fail identically; the message tells the client to ask fewer
+  lines or fewer columns.
+
+An xlsx or ods page builds its whole workbook in memory, about 18 times its ES bytes (`SHEET_WEIGHT`: a
+250 MB page took the process to about 4.6 GB). One workbook is built at a time per process (the
+results2sheet worker has one thread): a sheet page waiting for it holds only its raw bytes, counted once
+in the budget. Its own cap leaves room for one workbook in the half of the memory outside the default
+budget: memory / 2 / 18, about 100 MB of ES bytes on a 3.5 GiB pod. It depends on the memory only, not on
+`READ_BYTES_*`. Its `400` also points to the csv format. A streamed workbook writer would remove this cap.
+
+Two gauges, reset at each scrape, keep the spikes between scrapes: `df_read_bytes_held_peak` and
+`df_read_bytes_page_peak{kind="lines"|"sheet"}` (the largest page).
+
+By default (`readBytesBlocking: false`) the two limits refuse nothing: they keep their real thresholds
+but serve the pages. A page that would be refused is counted in `df_read_bytes_refused_total` with
+`enforced="false"`, and its bytes leave the budget as a refused page's would, so the counts and the held
+bytes follow what enforcement would do. `READ_BYTES_BLOCKING=true` enforces them, once those counts show
+the thresholds fit the deployment. The sheet cap always refuses: past it, the workbook risks the process.
+
+By default the budget is half of the memory the process may use: the cgroup limit when there is one, else the
+host's memory (`process.constrainedMemory()` reports 0 or a huge value when unconstrained, so it is capped by
+`os.totalmem()`). The refusals are not ES errors: they are marked `readBudget`, bypass `manageESError` and
+are counted by `df_read_bytes_refused_total{reason="budget"|"page"}`, not by `df_es_errors_total`. The right
+values for a deployment come from its capacity model, not from this document.
+
 ## Per-format routing
 
 - **json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
   `bbox` is a separate `bboxAgg` that runs concurrently with hit consumption; csv rows go through the same
   compiled serializer as the buffered export.
-- **pbf tiles (neighbors, non-vtPrepared), shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
+- **pbf tiles, shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
   on, byte-identical). These render/serialize whole pages, so the main thread used to parse ES and either
   run the serialization itself (wkt: one monolithic `geojsonToWKT`, ~220ms at 10k polygons) or
   structured-clone a big object graph across the thread boundary (tiles/shp: the geojson; sheets: the
-  prepared rows array, 38–234ms at 10k rows). Now `searchRaw` keeps the raw bytes and transfers the
-  Buffer's own ArrayBuffer (`utils/worker-transfer.ts`; copy only for small pooled buffers), and the worker
-  wraps the transferred bytes without copying — the main thread does no parse, no per-row prep and no
+  prepared rows array, 38–234ms at 10k rows). Now `searchRawChunks` keeps the raw bytes (the parts of each chunk's response, see below) and
+  transfers each part's own ArrayBuffer (`utils/worker-transfer.ts`; copy only for parts sharing theirs),
+  and the worker assembles the transferred bytes — the main thread does no parse, no per-row prep and no
   clone. Two flavors of the `_attachment_url` question: shp/tiles are *gated off* requests selecting it
   (their geojson build can't rewrite it → buffered fallback), while the sheet worker runs the full
   `prepareResultItem` with `ctx.rewriteAttachmentUrl = true` — the same shared-function contract the
   streamed json/csv/geojson modes rely on (pinned by `sheet-zero-copy.unit.spec.ts` /
   `wkt-zero-copy.unit.spec.ts`). Workers that report page pagination (wkt, sheets) return
   `count + lastHitSort` so read.ts emits the exact `Link` header the buffered path produced.
-- **vtPrepared / max-sampling tiles → still buffered.** `max` fetches up to 4 sequential pages where each
-  `after` cursor comes from the *parsed* last hit of the previous page — a raw-buffer path would have to
-  parse on the main thread anyway. Bounded: the concat is capped at 10 MB of ES content (~47ms worst-case
-  clone, measured). vtPrepared rides the same path (`max` is its default sampling) and additionally needs
-  `script_fields` shaping that `searchRaw` deliberately omits.
+- **Tiles: what their read adds** (`TileRead` in `es/search-stream.ts`). Every tile goes through the raw
+  chunks, but for the two cases above that stay buffered (a collapse, a select of `_attachment_url`: one
+  page, rendered from the geometries).
+  - *`sampling=max`* (the default of a dataset with prepared tiles) fills the tile from up to 4 pages of
+    `size` rows. The chain reads them as one page of 4 × `size` rows in which no request asks for more
+    than `size` (elasticsearch refuses a request past its result window). The bytes are counted in the
+    read budget like any page; the former cap of 10 MB of hits between two pages is gone.
+  - *Prepared tiles* (`vtPrepare`, up to `tiles.vtPrepareMaxZoom`): each hit comes with the tile prepared
+    for its line at index time, and the worker puts them together without rendering
+    (`encodePreparedTile`). `utils/prepared-tiles.ts` holds the whole contract: how the tiles are written
+    with a line, asked for and read back. Two layouts of `_vt_prepared`, by generation of the index
+    (`_indexShape.vtPreparedByKey`, stamped when an index is built): by key, an object that is not indexed
+    and from which source filtering returns the one key asked for; and the legacy list, from which a
+    script picks the tile, which makes elasticsearch build each stored line in memory. In both, the query
+    also keeps only the lines that have the tile asked for (a `term` on its key): a geometry too small
+    for a zoom has no tile there, and without the filter a tile at such a zoom read pages of lines to
+    find nothing in them. A legacy index is
+    never rebuilt for it: it keeps being written and read in its layout until its next full indexing
+    (the writers of lines pass the shape of the index they write to, like `stampBytes`). A virtual dataset
+    is by key only when all its children are; otherwise both ways are asked for and each hit answers in
+    its own. Measures: `benchmark/INVESTIGATIONS.md` §20.
 
 ## Errors and limits
 
@@ -132,28 +263,32 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 |---|---|---|
 | Stream the HTTP response | **Rejected** | Loses `Link: next` + the content-derived ETag — the response contract is worth more than the last ~1× of peak. This rejection is about streaming *while consuming ES* (headers before the body is known); writing the assembled parts sequentially **after** the body is fully determined (`sendPreparedParts`, 2026-07) keeps every header byte-identical and does not contradict it — it refines it. |
 | Streaming/SIMD JSON parsers (`@streamparser/json`, `jsonparse`, `stream-json`, `simdjson`) | **Negative** | V8 allocates least and is fastest on total bytes — `benchmark/results/streaming-parse-bakeoff.md`. Total-bytes was the wrong axis; peak-live was the right one (same code, opposite conclusion). |
-| Rust napi hot path | **Negative** | v1 ~2.3× slower; `serde_json::Value` can't beat V8. |
+| Rust napi hot path | **Negative** | v1 ~2.3× slower; `serde_json::Value` can't beat V8. Rust pays where it returns offsets, not objects: the hit scanner (`native-utils`) does. |
 | Compiled fused `(hit)→jsonString` serializer | **Shelved** | ~1.41× on the plain slice only; rich requests are dominated by `marked`/`sanitize-html` — `benchmark/results/compiled-serializer.md`. |
 | Size threshold for streaming (500 KB content-length gate, `streamReadLinesMinBytes`) | **Dropped** | The gate was designed for the earlier streamed-*output* model, where streaming a response also changed its HTTP semantics — small responses were spared that plus streaming's *relative* CPU tax (~1.0–1.3× fat rows … ~2.7–4× tiny rows, `benchmark/results/streaming-threshold-sweep.md`). The assemble-then-send pivot removed the semantics difference entirely, and the only responses a threshold can exempt are small ones — where the absolute overhead is negligible. The relative tax on *large* tiny-row responses exists with or without a gate (it's the memory-for-CPU trade itself; CPU was watched in the staging measurement). No gate also means one single code path per format now that the flag is retired. |
 | Synthetic pre-query ETag (skip ES on `If-None-Match`) | **Shelved** | The pre-query `finalizedAt`/`Last-Modified` 304 already covers most of it. |
 | xlsx zero-copy worker | **Done (2026-07)** | Un-shelved by the stall audit: the rows-array clone measured 38–234ms of main-thread stall per export. Shipped as raw-buffer + in-worker `prepareResultItem` (not `aoa`-transfer): the worker parses the transferred ES bytes and preps rows itself, so the per-row cost leaves the loop too. |
-| pbf `max`/vtPrepared zero-copy | **Rejected (2026-07)** | Sequential `after` pagination needs the parsed last hit per page — raw-buffer transfer can't avoid the main-thread parse. Bounded at ~47ms by the 10 MB concat cap. |
+| pbf `max`/vtPrepared zero-copy | **Done (2026-12)** | Rejected in 2026-07 because the `after` pagination needed the parsed last hit of each page. The chunked read has since read that hit's `sort` from the raw bytes (the splitter), so these tiles take the same path as the others. |
 
 ## Key modules
 
-`es/hits-splitter.ts` · `es/hits-stream.ts` · `es/search-stream.ts` (one `openSearchStream` shared by
-`searchStream`/`searchRaw`) · `routes/lines-source.ts` · `routes/lines-pipeline.ts` ·
-`routes/lines-body.ts` · `utils/worker-transfer.ts` · `routes/read.ts` (`readLines` mode selection).
+`es/hits-splitter.ts` · `es/hits-stream.ts` · `es/search-stream.ts` (`openEsSearch`, the one low-level opener, shared by
+`chunkedSearchSource`, `searchRawChunks` and `iterHits`'s `searchBuffered`) · `es/chunked-source.ts` ·
+`es/chunk-plan.ts` · `es/read-budget.ts` · `es/iter-hits.ts` · `es/metrics.ts` · `es/pool-metrics.ts` · `routes/lines-source.ts` · `routes/lines-pipeline.ts` ·
+`routes/lines-body.ts` · `utils/worker-transfer.ts` · `routes/read.ts` (`readLines` mode selection) ·
+`native-utils/src/hits.rs` (the scan of the splitter).
 
 ## Monitoring
 
-Two Prometheus metrics (`misc/utils/observe.ts`) track detailed `/lines` usage — how much traffic actually
+Two Prometheus metrics (`misc/utils/observe.ts`), plus the chunk and budget signals listed after them and in load-management.md §7, track detailed `/lines` usage — how much traffic actually
 goes through an optimized path, per format, in requests and in bytes:
 
 - `df_read_lines_total{format, mode, status}` — request counter. `format` is normalized to a bounded set
   (`json`/`csv`/`geojson`/`xlsx`/`ods`/`wkt`/`shp`/`pbf`/`other`); `mode` is the **outcome** of mode
   selection: `streamed` (asStream source), `raw-worker` (zero-copy tile/shp), `cache` (vt-cache hit, no ES
   query), `buffered` (the non-optimized baseline); `status` is the class (`2xx`…`5xx`).
+- `df_lines_chunks` — histogram of the number of ES chunks read per chunked page (1 for any page of 1000 rows
+  or fewer, observed when the chain completes), the direct view of how many pages are actually large.
 - `df_read_lines_bytes{format, mode}` — histogram of successful response body sizes (Content-Length set by
   `res.send`), buckets 10 KB → 50 MB with a 500 KB edge (the once-considered streaming threshold), so the
   share of large reads — the population the streamed source exists for — is directly visible.

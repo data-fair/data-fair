@@ -47,7 +47,6 @@
         style="max-width:500px"
         variant="outlined"
         class="mt-6 mb-2"
-        hide-details
         return-object
       />
       <template v-if="selectedSite">

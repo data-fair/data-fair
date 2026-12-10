@@ -20,7 +20,6 @@
         :label="t('expr')"
         variant="outlined"
         density="compact"
-        hide-details
         disabled
       />
     </v-card-text>

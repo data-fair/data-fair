@@ -146,7 +146,7 @@
               variant="outlined"
               density="compact"
               max-width="500"
-              class="mt-4"
+              class="my-4"
             />
           </template>
 
@@ -160,7 +160,6 @@
               variant="outlined"
               density="compact"
               max-width="500"
-              hide-details="auto"
             />
             <dataset-rest-params
               v-model="restParams"
@@ -178,7 +177,6 @@
               variant="outlined"
               density="compact"
               max-width="500"
-              hide-details="auto"
             />
             <dataset-select
               v-model="virtualChildren"
@@ -194,19 +192,16 @@
               v-model="virtualFillSchema"
               :label="t('virtualDatasetFill')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-model="virtualInitFromDesc"
               :label="t('virtualDatasetInitFromDesc')"
               density="comfortable"
-              hide-details
             />
             <v-checkbox
               v-model="virtualInitFromAttachments"
               :label="t('virtualDatasetInitFromAttachments')"
               density="comfortable"
-              hide-details
             />
           </template>
 
@@ -220,7 +215,6 @@
               variant="outlined"
               density="comfortable"
               max-width="500"
-              hide-details="auto"
             />
           </template>
         </v-stepper-window-item>
@@ -423,6 +417,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
+import type { AccountKeys } from '@data-fair/lib-vue/session'
+import type { ListedDataset } from '~/components/dataset/select/utils'
 import { mdiAllInclusive, mdiCancel, mdiCheckAll, mdiCog, mdiContentCopy, mdiFileUpload, mdiInformationVariant, mdiPictureInPictureBottomRightOutline, mdiShape } from '@mdi/js'
 import { $apiPath } from '~/context'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
@@ -433,8 +429,6 @@ import { buildDatasetWizardState } from '~/composables/agent/host-state'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 import { useFileUpload } from '~/composables/dataset/file-upload'
 import { appendDatasetFileParams, datasetFileParamsBody, datasetRestParamsBody, newDatasetFileParams, newDatasetRestParams } from '~/utils/dataset-params'
-import { type AccountKeys } from '@data-fair/lib-vue/session'
-import { type ListedDataset } from '~/components/dataset/select/utils'
 
 const { t, locale } = useI18n()
 const router = useRouter()

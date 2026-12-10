@@ -87,8 +87,8 @@
         :key="currentDatasetId"
         ref="dataset-store-provider"
         v-slot="{ datasetStore }"
-        journal
-        task-progress
+        :journal="!selectedDataset?.isRest"
+        :task-progress="!selectedDataset?.isRest"
         watch
         draft-mode
         html
@@ -234,6 +234,7 @@
             >
               <dataset-table
                 :edit="true"
+                :own-lines="ownLinesMode"
                 :height="height - 140"
               />
             </v-stepper-window-item>
@@ -270,6 +271,7 @@ en:
   permissions:
     readJournal: List the events of the dataset's log
     readLines: Query the dataset's lines
+    readOwnLines: Read your own lines of the dataset
   draftCancelled: Your file was rejected. You can fix a structure problem in the file before loading it again, or contact an administrator.
   changeFile: Change file
   apiDocBtn: Access the dataset API documentation - New window
@@ -298,18 +300,19 @@ fr:
   permissions:
     readJournal: Lister les événements du journal du jeu de données.
     readLines: Requêter les lignes du jeu de données.
+    readOwnLines: Lire ses propres lignes du jeu de données.
   draftCancelled: Votre fichier a été rejeté automatiquement. Vous pouvez corriger un problème de structure dans le fichier avant de le charger de nouveau, ou contacter un administrateur.
   changeFile: Changer de fichier
   apiDocBtn: Accéder à la documentation d'API du jeu de données - Nouvelle fenêtre
 </i18n>
 
 <script setup lang="ts">
+import type { ListedDataset } from '../dataset/select/utils'
+import type { DatasetStore } from '~/composables/dataset/dataset-store'
+import type DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
 import truncateMiddle from 'truncate-middle'
-import { type ListedDataset } from '../dataset/select/utils'
-import { type DatasetStore } from '~/composables/dataset/dataset-store'
 import { useFileUpload } from '~/composables/dataset/file-upload'
 import { appendDatasetFileParams, newDatasetFileParams } from '~/utils/dataset-params'
-import DatasetStoreProvider from '~/components/provide/dataset-store-provider.vue'
 import Debug from 'debug'
 import { mdiCancel, mdiCheckAll, mdiCog, mdiDatabase, mdiPaperclip, mdiTable } from '@mdi/js'
 import { useWindowSize } from '@vueuse/core'
@@ -330,7 +333,7 @@ const fileParams = ref(newDatasetFileParams())
 const datasetsFilter = computed(() => ({
   ...props.datasetParams,
   type: 'file,rest',
-  can: 'writeData,createLine,postLine,updateLine'
+  can: 'writeData,createLine,postLine,updateLine,createOwnLine,postOwnLine,updateOwnLine'
 }))
 
 const selectedDataset = ref<ListedDataset>()
@@ -350,9 +353,9 @@ watch(currentStep, () => {
   }
 })
 
-const datasetStoreProvider = useTemplateRef<typeof DatasetStoreProvider>('dataset-store-provider')
+const providerRef = useTemplateRef<typeof DatasetStoreProvider>('dataset-store-provider')
 const currentDatasetStore = computed(() => {
-  return datasetStoreProvider.value?.datasetStore as DatasetStore | null
+  return providerRef.value?.datasetStore as DatasetStore | null
 })
 const currentDataset = computed(() => currentDatasetStore.value?.dataset?.value)
 const initialized = computed((oldValue) => {
@@ -360,8 +363,15 @@ const initialized = computed((oldValue) => {
   return !!currentDataset?.value
 })
 const initialFetch = false
+// a crowd-sourcing contributor holding only manageOwnLines edits their own lines through own/{owner}/*
+const ownLinesMode = computed(() => {
+  const dataset = currentDataset.value
+  if (!dataset?.isRest || !dataset.rest?.lineOwnership) return false
+  return !['createLine', 'postLine', 'updateLine'].some(op => dataset.userPermissions.includes(op))
+})
 const missingPermissions = computed(() => {
-  return ['readJournal', 'readLines'].filter(p => !currentDataset.value?.userPermissions.includes(p))
+  const required = ownLinesMode.value ? ['readOwnLines'] : ['readJournal', 'readLines']
+  return required.filter(p => !currentDataset.value?.userPermissions.includes(p))
 })
 const draftCancelledEvent = computed(() => {
   const importedAt = imported.value

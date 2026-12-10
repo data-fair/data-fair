@@ -17,9 +17,11 @@ import * as cacheHeaders from '../../misc/utils/cache-headers.ts'
 import applicationKey from '../../misc/utils/application-key.ts'
 import * as esUtils from '../es/index.ts'
 import { reqEsAbortContext } from '../es/abort.ts'
+import { pageBudget } from '../es/read-budget.ts'
 import { getFlatten } from '../utils/flatten.ts'
 import * as geo from '../utils/geo.ts'
 import * as tiles from '../utils/tiles.ts'
+import { tileKey } from '../utils/prepared-tiles.ts'
 import * as outputs from '../utils/outputs.ts'
 import * as cache from '../../misc/utils/cache.ts'
 import * as observe from '../../misc/utils/observe.ts'
@@ -34,6 +36,10 @@ import { approxTotal } from '../es/approx-count.ts'
 import { runAdaptivePreflight } from '../es/adaptive-q.ts'
 import * as agentText from '../utils/agent-text.ts'
 
+// A refusal of the bytes budget (marked readBudget) is not an ES error: rethrown as is, never mapped
+const manageRawESError = (req: Request, err: any): Promise<never> =>
+  err?.readBudget ? Promise.reject(err) : manageESError(req, err)
+
 // Formats that consume a streamed ES source (serialize row-by-row, then send the assembled body). json/csv
 // and geojson qualify: each hit maps independently to output (geojson's bbox is a separate agg). shp still
 // needs the whole geojson materialized for the zip, vector tiles need all features spatially indexed, and
@@ -43,12 +49,6 @@ const streamEligible = (query: any): boolean =>
 
 // Size of the tile payload carried by a page of hits (the prepared pbf or the source geometries).
 // Measured on the hits because ES >= 8.9 streams _search responses without a content-length header.
-const hitsLength = (hits: any[]): number => {
-  let length = 0
-  for (const hit of hits) length += JSON.stringify(hit._source ?? null).length
-  return length
-}
-
 // used later to count items in a tile or tile's neighbor
 async function countWithCache (req: Request, db: any, query: any) {
   const dataset = reqDataset(req)
@@ -78,6 +78,8 @@ const readLines: RequestHandler = async (req, res) => {
   // abort the underlying ES search(es) if the http client goes away + bound them with a read-side
   // requestTimeout (also stored on req.esAbortContext, picked up by countWithCache)
   const esAbortContext = esUtils.createEsRequestOptions(req, res)
+  // bytes of the chunked ES reads of this page, held in the process budget until the response closes
+  const budget = pageBudget(res)
 
   // if the output format is geo make sure geoshape is present
   // also manage a default content for geo tiles
@@ -133,18 +135,25 @@ const readLines: RequestHandler = async (req, res) => {
   if (!['max', 'neighbors'].includes(sampling)) return res.status(400).type('text/plain').send('Sampling can be "max" or "neighbors"')
 
   const geoshapeProp = (dataset.schema ?? []).find(p => p.key === '_geoshape')
-  const vtPrepared = vectorTileRequested && xyz[2] <= config.tiles.vtPrepareMaxZoom && geoshapeProp?.['x-capabilities']?.vtPrepare
+  // The two cases of a tile read with the buffered search() instead of the raw chunks: a collapse, and a
+  // select of `_attachment_url`, that search() rewrites (publicUrl→publicBaseUrl + virtual fixup) when the
+  // render worker has no config/publicBaseUrl to do so (the default tile select excludes `_`-prefixed keys,
+  // so this only matters when a caller opts in). Rare: one page, rendered from the geometries.
+  const bufferedTile = vectorTileRequested && (!!query.collapse || !!query.select?.split(',').includes('_attachment_url'))
+  const vtPrepared = vectorTileRequested && !bufferedTile && xyz[2] <= config.tiles.vtPrepareMaxZoom && !!geoshapeProp?.['x-capabilities']?.vtPrepare
 
   // vector tiles have a specific default select to prevent huge tiles
   if (vectorTileRequested && !query.select) {
     query.select = tiles.defaultSelect(dataset).join(',')
   }
 
-  // make sure we have _geoshape and _geopoint for geo formats no matter what is in the select
+  // make sure we have the geometry for geo formats no matter what is in the select: _geoshape when the
+  // dataset has one, _geopoint otherwise (added to a select that already has _geoshape, it would only be
+  // one more property of every feature)
   if (['geojson', 'mvt', 'vt', 'pbf', 'shp'].includes(query.format) && !vtPrepared) {
     const select = query.select ? query.select.split(',') : (dataset.schema ?? []).filter(p => p.key !== '_geocorners' && p['x-refersTo'] !== 'https://purl.org/geojson/vocab#geometry' && p['x-refersTo'] !== 'http://data.ign.fr/def/geometrie#Geometry').map(p => p.key)
-    if (!select.includes('_geoshape') && geoshapeProp) {
-      select.push('_geoshape')
+    if (geoshapeProp) {
+      if (!select.includes('_geoshape')) select.push('_geoshape')
     } else if (!select.includes('_geopoint')) {
       select.push('_geopoint')
     }
@@ -244,17 +253,18 @@ const readLines: RequestHandler = async (req, res) => {
   const eligible = streamEligible(query)
 
   let esResponse: any
-  let rawTileBuffer: Buffer | undefined
-  let rawShpBuffer: Buffer | undefined
+  let rawTileBuffers: Buffer[][] | undefined
+  let rawShpBuffers: Buffer[][] | undefined
   let rawShpBbox: any
-  let rawWktBuffer: Buffer | undefined
-  let rawSheetBuffer: Buffer | undefined
+  let rawWktBuffers: Buffer[][] | undefined
+  let rawSheetBuffers: Buffer[][] | undefined
   let streamedSource: LinesSource | undefined
   const esSearchStart = Date.now()
   if (eligible) {
+    budget.admit()
     try {
       observe.readLinesMode(req, 'streamed')
-      streamedSource = await esUtils.searchStream(req.app.get('es'), dataset, query, esAbortContext)
+      streamedSource = await esUtils.chunkedSearchSource(req.app.get('es'), dataset, query, esAbortContext, err => manageESError(req, err), budget)
     } catch (err) {
       await manageESError(req, err)
     }
@@ -267,79 +277,60 @@ const readLines: RequestHandler = async (req, res) => {
     // so routing it here would leak the raw stored URL. It falls through to search() below, which rewrites.
     // bbox (a separate aggregation the worker appends to the geojson) is independent of the hits, so the
     // two ES round trips run concurrently.
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      ;[rawShpBuffer, rawShpBbox] = await Promise.all([
-        esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext),
+      ;[rawShpBuffers, rawShpBbox] = await Promise.all([
+        esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget),
         esUtils.bboxAgg(dataset, { ...query }, undefined, undefined, esAbortContext).then((r: any) => r.bbox)
       ])
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
   } else if (query.format === 'wkt') {
     // Zero-copy wkt path (mirror of the shp path above): the render worker parses the raw bytes and
     // serializes the whole page to WKT off the main thread (~220ms of sync CPU for a 10k-polygon page).
     // wkt outputs only geometries (select is forced to _geoshape), so the _attachment_url rewrite that
     // forces shp's buffered fallback cannot occur — every wkt request takes this path.
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawWktBuffer = await esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext)
+      rawWktBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
   } else if (query.format === 'xlsx' || query.format === 'ods') {
     // Zero-copy sheet path: the sheet worker parses the raw bytes and runs the per-hit preparation
     // in-worker (ctx.rewriteAttachmentUrl reproduces search()'s _attachment_url rewrite — the same
     // shared-function contract the streamed json/csv/geojson modes rely on), so no fallback is needed.
+    // The workbook is built whole in memory: the page has its own, smaller cap (read-budget.ts).
+    budget.admit('sheet')
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawSheetBuffer = await esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext)
+      rawSheetBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget)
     } catch (err) {
-      await manageESError(req, err)
+      await manageRawESError(req, err)
     }
-  } else if (vectorTileRequested && !vtPrepared && sampling !== 'max' && !query.collapse &&
-    !(query.select && query.select.split(',').includes('_attachment_url'))) {
+  } else if (vectorTileRequested && !bufferedTile) {
     // Zero-copy vector-tile path: fetch the RAW ES response bytes and hand them (transferred) to the render
-    // worker, which parses + builds geojson + renders. Only the neighbors/non-vtPrepared case — max and
-    // vtPrepared stay on the buffered esResponse path below (multi-search concat / `_vt` script_fields).
-    // A tile that explicitly selects `_attachment_url` also stays buffered: search() rewrites that URL
-    // (publicUrl→publicBaseUrl + virtual fixup) but the raw worker path has no config/publicBaseUrl to do so,
-    // so routing it here would leak the raw stored URL. The default tile select excludes `_`-prefixed keys,
-    // so this only matters when a caller opts in — rare, and kept correct by falling through to search().
+    // worker, which parses them and builds the tile, rendered from the geometries or put together from the
+    // tiles prepared at index time.
+    // sampling=max fills the tile from up to 4 pages: size is a page size there, not a cap (map apps send
+    // size=10000 to mean "fill the tile")
+    // TODO: once map apps stop sending size, only page when size is defaulted and honor an explicit size
+    budget.admit()
     try {
       observe.readLinesMode(req, 'raw-worker')
-      rawTileBuffer = await esUtils.searchRaw(req.app.get('es'), dataset, query, esAbortContext)
+      rawTileBuffers = await esUtils.searchRawChunks(req.app.get('es'), dataset, query, esAbortContext, budget, {
+        pages: sampling === 'max' ? 4 : 1,
+        preparedKey: vtPrepared ? tileKey(xyz[0], xyz[1], xyz[2]) : undefined
+      })
     } catch (err) {
-      await manageESError(req, err)
-    }
-  } else if (vectorTileRequested && sampling === 'max' && !query.collapse) {
-    // size is a page size here (up to 4 pages), not a cap: map apps send size=10000 to mean "fill the tile"
-    // TODO: once map apps stop sending size, only page when size is defaulted and honor an explicit size
-    let previousEsResponse
-    let totalLength = 0
-    for (let i = 0; i < 4; i++) {
-      if (previousEsResponse) {
-        if (size && previousEsResponse.hits.hits.length === size && totalLength < 10000000) {
-          const lastHit = previousEsResponse.hits.hits[previousEsResponse.hits.hits.length - 1]
-          query.after = JSON.stringify(lastHit.sort).slice(1, -1)
-        } else {
-          break
-        }
-      }
-      try {
-        previousEsResponse = await esUtils.search(req.app.get('es'), dataset, query, publicBaseUrl, vtPrepared && xyz.join('-'), esAbortContext)
-      } catch (err) {
-        await manageESError(req, err)
-        break
-      }
-      totalLength += hitsLength(previousEsResponse.hits.hits)
-
-      if (!esResponse) esResponse = previousEsResponse
-      else esResponse.hits.hits = esResponse.hits.hits.concat(previousEsResponse.hits.hits)
+      await manageRawESError(req, err)
     }
   } else {
     try {
-      esResponse = await esUtils.search(req.app.get('es'), dataset, query, publicBaseUrl, vtPrepared && xyz.join('-'), esAbortContext)
+      esResponse = await esUtils.search(req.app.get('es'), dataset, query, publicBaseUrl, esAbortContext)
     } catch (err) {
       await manageESError(req, err)
     }
@@ -383,9 +374,9 @@ const readLines: RequestHandler = async (req, res) => {
     // Zero-copy path: the raw ES bytes were transferred to the worker, which parses + builds geojson +
     // appends bbox + JSON.stringifies + feeds ogr2ogr. bbox is a separate agg (independent of the hits) so
     // it's computed here and passed through; the worker appends it LAST, matching the old key order below.
-    if (rawShpBuffer) {
-      observe.reqStep(req, 'bboxAgg') // ran concurrently with searchRaw in the mode-selection block
-      const shpZip = await outputs.geojson2shpFromBuffer(rawShpBuffer, rawShpBbox, dataset.slug as string, dataset)
+    if (rawShpBuffers) {
+      observe.reqStep(req, 'bboxAgg') // ran concurrently with searchRawChunks in the mode-selection block
+      const shpZip = await outputs.geojson2shpFromBuffer(rawShpBuffers, rawShpBbox, dataset.slug as string, dataset)
       observe.reqStep(req, 'geojson2shp')
       res.setHeader('content-disposition', contentDisposition(dataset.slug + '.zip'))
       res.type('zip')
@@ -407,7 +398,7 @@ const readLines: RequestHandler = async (req, res) => {
   }
 
   if (query.format === 'wkt') {
-    const { wkt, count, lastHitSort } = await outputs.result2wktFromBuffer(rawWktBuffer!)
+    const { wkt, count, lastHitSort } = await outputs.result2wktFromBuffer(rawWktBuffers!)
     observe.reqStep(req, 'result2wkt')
     // reproduce the Link header the buffered path set from esResponse (the shared block above is skipped
     // because esResponse is undefined on this path)
@@ -424,8 +415,9 @@ const readLines: RequestHandler = async (req, res) => {
     // Zero-copy path: the raw ES bytes were transferred to the worker, which parsed + built geojson +
     // rendered and returned count/total so we can reproduce the exact same 204/headers/cache behavior the
     // esResponse path had.
-    if (rawTileBuffer) {
-      const { tile, count, total } = await tiles.geojson2pbfFromBuffer(rawTileBuffer, xyz, dataset)
+    if (rawTileBuffers) {
+      const { tile, count, total } = await tiles.geojson2pbfFromBuffer(rawTileBuffers, xyz, dataset, vtPrepared ? tileKey(xyz[0], xyz[1], xyz[2]) : undefined)
+      if (vtPrepared) tilesMode += '/prepared'
       observe.reqStep(req, 'geojson2pbf')
       // 204 = no-content, better than 404
       if (!count) return res.status(204).send()
@@ -438,8 +430,7 @@ const readLines: RequestHandler = async (req, res) => {
     }
     if (!esResponse.hits.hits.length) return res.status(204).send()
     const flatten = getFlatten(dataset, true)
-    const tile = await tiles.geojson2pbf(geo.result2geojson(esResponse, flatten), xyz, vtPrepared)
-    if (vtPrepared) tilesMode += '/prepared'
+    const tile = await tiles.geojson2pbf(geo.result2geojson(esResponse, flatten), xyz)
     observe.reqStep(req, 'geojson2pbf')
     // 204 = no-content, better than 404
     if (!tile) return res.status(204).send()
@@ -463,7 +454,7 @@ const readLines: RequestHandler = async (req, res) => {
   // ctx.rewriteAttachmentUrl contract) and builds the workbook — the per-row prep AND the structured
   // clone of the prepared rows array both leave the main thread.
   if (query.format === 'xlsx' || query.format === 'ods') {
-    const { sheet, count, lastHitSort } = await outputs.results2sheetFromBuffer(req as outputs.ReqWithDataset, rawSheetBuffer!, query.format)
+    const { sheet, count, lastHitSort } = await outputs.results2sheetFromBuffer(req as outputs.ReqWithDataset, rawSheetBuffers!, query.format)
     observe.reqStep(req, query.format === 'xlsx' ? 'results2xlsx' : 'results2ods')
     // reproduce the Link header the buffered path set from esResponse (the shared block above is skipped
     // because esResponse is undefined on this path)
@@ -483,7 +474,7 @@ const readLines: RequestHandler = async (req, res) => {
     size,
     query,
     esSearchDurationMs,
-    // eligible ⇒ source came from searchStream (raw _attachment_url) ⇒ rewrite in prepareResultItem;
+    // eligible ⇒ source came from chunkedSearchSource (raw _attachment_url) ⇒ rewrite in prepareResultItem;
     // otherwise it came from search() which already rewrote it
     rewriteAttachmentUrl: eligible,
     approxTotal: approxTotalThunk,

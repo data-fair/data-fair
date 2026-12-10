@@ -11,6 +11,8 @@ import resolvePath from 'resolve-path'
 import { displayBytes } from '../../misc/utils/bytes.ts'
 import { updateStorage } from '../../datasets/utils/storage.ts'
 import * as datasetUtils from '../../datasets/utils/index.ts'
+import * as fieldsSniffer from '../../datasets/utils/fields-sniffer.ts'
+import * as limits from '../../limits/service.ts'
 import * as datasetService from '../../datasets/service.ts'
 import { fsyncFile, tmpDir as mainTmpDir } from '../../datasets/utils/files.ts'
 import * as i18nUtils from '../../../i18n/utils.ts'
@@ -24,6 +26,8 @@ import { detectEncoding } from '../../misc/utils/detect-encoding.ts'
 import filesStorage from '#files-storage'
 import { createWriteStream } from 'node:fs'
 import { getOgrInputOptions, getOgrEnv } from '../../misc/utils/ogr.ts'
+import { findProjection } from '../../projections/registry.ts'
+import { MAX_FEATURE_VERTICES } from '../../datasets/utils/geojson-feature-size.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -183,6 +187,57 @@ export default async function (dataset: FileDataset) {
       }
       icalendar.prepareSchema(dataset, infos)
       dataset.analysis = { escapeKeyAlgorithm: 'legacy' }
+    } else if (datasetUtils.parquetTypes.has(dataset.originalFile.mimetype)) {
+      const { parquetToCsv } = await import('../../../../parquet-writer/index.js')
+      // parquet needs random access (its schema is in the footer): read a local copy
+      const srcFile = await tmp.tmpName({ tmpdir: tmpDir })
+      await ensureFile(srcFile)
+      await pump((await filesStorage.readStream(originalFilePath)).body, createWriteStream(srcFile))
+      await fsyncFile(srcFile)
+      const csvFile = await tmp.tmpName({ tmpdir: tmpDir })
+      // parquet compresses without practical bound: stop the csv at the storage left to the owner
+      const ownerRemaining = (await limits.remaining(dataset.owner)).storage
+      const datasetLimit = config.defaultLimits.datasetStorage
+      const datasetLimitApplies = datasetLimit !== -1 && (ownerRemaining === -1 || datasetLimit <= ownerRemaining)
+      const maxBytes = datasetLimitApplies ? datasetLimit : (ownerRemaining === -1 ? undefined : ownerRemaining)
+      let result: Awaited<ReturnType<typeof parquetToCsv>>
+      try {
+        result = await parquetToCsv(srcFile, csvFile, maxBytes, MAX_FEATURE_VERTICES)
+      } catch (err: any) {
+        if (err.message?.startsWith('csv output exceeds the size limit')) {
+          if (datasetLimitApplies) {
+            throw httpError(413, `[noretry] Once converted to CSV, this parquet file exceeds the disk space limit of a dataset (${displayBytes(datasetLimit)}).`)
+          }
+          throw httpError(429, `[noretry] Once converted to CSV, this parquet file exceeds the remaining storage space (${displayBytes(maxBytes as number)}).`)
+        }
+        throw httpError(400, `[noretry] Failed to read the parquet file: ${err.message}`)
+      }
+      // a GeoParquet geometry column is written as GeoJSON, projected like the crs of a geojson file
+      if (result.geometryCrs) {
+        const projection = findProjection(result.geometryCrs)
+        if (!projection) throw httpError(400, `[noretry] The projection ${result.geometryCrs} of the geometry column "${result.geometry}" is not supported.`)
+        dataset.projection = { code: projection.code, title: projection.title }
+      }
+      const filePath = resolvePath(datasetUtils.dataFilesDir(dataset), baseName + '.csv')
+      await filesStorage.moveFromFs(csvFile, filePath)
+      const stats = await filesStorage.fileStats(filePath)
+      dataset.file = {
+        name: baseName + '.csv',
+        size: stats.size,
+        mimetype: 'text/csv',
+        encoding: 'utf-8',
+        // types declared by the parquet schema, applied over the sniffed ones by analyze-csv
+        schema: result.fields.map(f => ({
+          key: fieldsSniffer.escapeKey(f.name, dataset.analysis?.escapeKeyAlgorithm),
+          'x-originalName': f.name,
+          type: f.type,
+          ...(f.format && { format: f.format }),
+          ...(f.separator && { separator: f.separator }),
+          ...(f.name === result.geometry && {
+            'x-refersTo': result.geometryCrs ? 'http://data.ign.fr/def/geometrie#Geometry' : 'https://purl.org/geojson/vocab#geometry'
+          })
+        }))
+      }
     } else if (datasetUtils.tabularTypes.has(dataset.originalFile.mimetype)) {
       if (dataset.originalFile.size > config.defaultLimits.maxSpreadsheetSize) {
         throw httpError(400, `[noretry] A file in this format cannot exceed ${displayBytes(config.defaultLimits.maxSpreadsheetSize)}. You can however convert it to CSV with an external tool and upload it again.`)
@@ -261,6 +316,7 @@ export default async function (dataset: FileDataset) {
 
   const patch: Partial<DatasetInternal> = { status: dataset.status, file: dataset.file, schema: dataset.schema }
   if (dataset.timeZone) patch.timeZone = dataset.timeZone
+  if (dataset.projection) patch.projection = dataset.projection
   if (dataset.analysis) patch.analysis = dataset.analysis
 
   await datasetService.applyPatch(dataset, patch)

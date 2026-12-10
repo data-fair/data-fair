@@ -27,7 +27,6 @@
         max-width="400"
         class="mb-4"
         clearable
-        hide-details
       />
 
       <div

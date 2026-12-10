@@ -17,7 +17,6 @@
         :disabled="!!noDataReason"
         :label="t('initFromData')"
         density="comfortable"
-        hide-details
         @update:model-value="togglePart('data')"
       >
         <template
@@ -36,7 +35,6 @@
       :model-value="modelValue.parts.includes('extensions')"
       :label="t('initFromExtensions')"
       density="comfortable"
-      hide-details
       @update:model-value="togglePart('extensions')"
     />
 
@@ -46,7 +44,6 @@
       :model-value="modelValue.parts.includes('metadataAttachments')"
       :label="t('initFromAttachments')"
       density="comfortable"
-      hide-details
       @update:model-value="togglePart('metadataAttachments')"
     />
 
@@ -158,7 +155,7 @@ fr:
 
 <script setup lang="ts">
 import type { AccountKeys } from '@data-fair/lib-vue/session'
-import { type CustomMetadataDefinition } from '#api/types'
+import type { CustomMetadataDefinition } from '#api/types'
 
 interface InitFrom {
   dataset: string

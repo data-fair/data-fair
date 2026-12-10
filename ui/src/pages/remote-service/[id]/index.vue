@@ -141,7 +141,6 @@ fr:
 
 <script setup lang="ts">
 import type { RemoteService } from '#api/types'
-import dfNavigationRight from '@data-fair/lib-vuetify/navigation-right.vue'
 import { mdiAlert, mdiInformation, mdiMerge, mdiPencil, mdiPictureInPictureBottomRightOutline, mdiSecurity } from '@mdi/js'
 import checklistSvg from '~/assets/svg/checklist-two-color.svg?raw'
 import settingsSvg from '~/assets/svg/settings-two-color.svg?raw'

@@ -39,7 +39,7 @@
               {{ item.raw[labelField.key] }}
             </v-card-title>
             <v-card-subtitle v-if="descriptionField">
-              <div v-html="/*eslint-disable-line vue/no-v-html*/item.raw[descriptionField.key]" />
+              <div v-safe-html="item.raw[descriptionField.key]" />
             </v-card-subtitle>
           </v-card>
         </v-col>
@@ -50,8 +50,8 @@
 
 <script setup lang="ts">
 import type { VVirtualScroll } from 'vuetify/components'
+import type { ExtendedResult } from '~/composables/dataset/lines'
 import { useElementSize } from '@vueuse/core'
-import { ExtendedResult } from '~/composables/dataset/lines'
 
 const { height } = defineProps({ height: { type: Number, required: true } })
 const q = defineModel<string>('q', { default: '' })

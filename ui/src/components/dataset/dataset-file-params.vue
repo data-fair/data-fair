@@ -10,7 +10,6 @@
       density="compact"
       max-width="500"
       prepend-icon=""
-      hide-details
       @update:model-value="v => params.file = (Array.isArray(v) ? v[0] : v) ?? null"
     />
 
@@ -37,7 +36,6 @@
       max-width="500"
       class="mt-4"
       prepend-icon=""
-      hide-details
       clearable
       @update:model-value="v => params.attachments = (Array.isArray(v) ? v[0] : v) ?? null"
     />
@@ -48,7 +46,6 @@
       :label="t('attachmentsAsImage')"
       :disabled="disabled"
       density="compact"
-      hide-details
     />
 
     <dataset-normalize-options
