@@ -275,27 +275,24 @@ Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since the
 
 ### Reading recipes
 
-The reader `readCompactJson` (`shared/compact-json/reader.ts`, import
-`@data-fair/data-fair-shared/compact-json/reader.ts`) takes the body of a `fetch` response, decodes it
-with `TextDecoderStream`, splits lines, calls `onHead` with the header lines (read until the one ending with `"rows":[`), `onRow` synchronously per row, and
-resolves with the union of line 1 and the last line. It throws a `CompactJsonError` on an error line
-(`status`, `message`) or on a body that ends before the last line (`truncated: true`), and refuses
-a row met before `columns` and column dictionaries (`dicts`, a reserved extension). For a small page used
-only once complete (the dataset table's 40-row pages), `parseCompactJsonText(await res.text(), …)` does
-the same synchronously: one native `JSON.parse` of the whole text, and the line logic only when that
-fails, so the errors are identical. The stream's fixed per-page cost (decoder pipe, async reads, one
-`JSON.parse` per row) showed in the table's search time under CPU throttling. It is a convenience,
-never a requirement: the format reads with any JSON parser. Three recipes, with their measured cost
-(100k rows × 10 columns):
+The reader and the in-memory shapes of the rows live in the shared lib,
+`@data-fair/lib-utils/compact-json/*`: its
+[README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md) describes the
+streamed reader `readCompactJson`, the whole-text `parseCompactJsonText` (same errors), and the shapes a
+client can hold the rows in (row arrays, row arrays behind an accessor class, columnar), with their measured
+memory and time. The format is a convenience, never a requirement: it reads with any JSON parser.
 
-| recipe | use | parse | heap retained |
-|---|---|---|---|
-| iterate and drop | aggregate, draw, compute | baseline | ~0 |
-| columnar: values poured into one array per column, `Float64Array` for numeric columns | dataviz | ≈ baseline | −45% vs rows kept |
-| lazy: keep the text and a `Uint32Array` of line offsets, parse a row when it is shown | tables, virtual scroll | 1 ms to index 100k rows | the text only |
+What is specific to data-fair's UI:
+
+- The large CSV export (`dataset-download-results.vue`) reads its pages with `readCompactJson`, row by row
+  as they arrive, and drops them once written.
+- The dataset table (`composables/dataset/lines.ts`) reads its small pages (40 rows) with
+  `parseCompactJsonText(await res.text(), …)`: a page is used only once complete, and the stream's fixed
+  per-page cost (decoder pipe, async reads, one `JSON.parse` per row) showed in the table's search time
+  under CPU throttling.
 
 Measured and not recommended: a hand-written scanner (no faster than `JSON.parse`, no less memory),
-batched `JSON.parse` of several lines (slower), lazy access by field.
+batched `JSON.parse` of several lines (slower).
 
 ## Errors and limits
 

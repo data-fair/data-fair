@@ -173,7 +173,7 @@ fr:
 <script setup lang="ts">
 import streamSaver from 'streamsaver'
 import { withQuery } from 'ufo'
-import { readCompactJson } from '@data-fair/data-fair-shared/compact-json/reader.ts'
+import { readCompactJson } from '@data-fair/lib-utils/compact-json/reader.js'
 import { compileCsv } from '@data-fair/data-fair-shared/compact-json/csv.ts'
 import { mdiFileDelimitedOutline, mdiFileTableOutline, mdiMicrosoftExcel, mdiMap, mdiCancel } from '@mdi/js'
 import debugModule from 'debug'

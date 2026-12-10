@@ -7,7 +7,7 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
-import { parseCompactJsonText, type CompactJsonEnvelope } from '@data-fair/data-fair-shared/compact-json/reader.ts'
+import { parseCompactJsonText, type CompactJsonEnvelope } from '@data-fair/lib-utils/compact-json/reader.js'
 
 export type ExtendedResultValue = {
   raw: number | boolean | string,
