@@ -15,6 +15,21 @@ test.describe('embed dataset table page', () => {
     await expect(page.locator('table')).toBeVisible({ timeout: 10000 })
   })
 
+  // the pages are read as compact-json (array rows under a list of columns), rebuilt as objects per row
+  test('reads its pages as compact-json', async ({ page, goToWithAuth }) => {
+    const ax = await axiosAuth('test_datafair_user1@test.com')
+    const dataset = await sendDataset('datasets/dataset1.csv', ax)
+
+    const linesUrls: string[] = []
+    page.on('request', req => { if (req.url().includes('/lines?')) linesUrls.push(req.url()) })
+    await goToWithAuth(`/data-fair/embed/dataset/${dataset.id}/table`, 'test_datafair_user1')
+    await expect(page.getByRole('cell', { name: 'koumoul' })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('cell', { name: 'adresse inconnue' })).toBeVisible()
+    await expect(page.getByText('2 lignes', { exact: true })).toBeVisible()
+    expect(linesUrls.length).toBeGreaterThan(0)
+    for (const url of linesUrls) expect(new URL(url).searchParams.get('format')).toBe('compact-json')
+  })
+
   test('hides the pagination buttons when every line fits on one page', async ({ page, goToWithAuth }) => {
     const ax = await axiosAuth('test_datafair_user1@test.com')
     const dataset = await sendDataset('datasets/dataset1.csv', ax)

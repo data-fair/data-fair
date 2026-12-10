@@ -7,6 +7,7 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
+import { readCompactJson, type CompactJsonEnvelope } from '@data-fair/data-fair-shared/compact-json/reader.ts'
 
 export type ExtendedResultValue = {
   raw: number | boolean | string,
@@ -49,6 +50,7 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
     if (!dataset.value?.schema) return null
     if (truncate.value === null) return null
     const query: Record<string, string | number | boolean | undefined> = {
+      format: 'compact-json',
       draft,
       size: toValue(pageSize),
       truncate: truncate.value,
@@ -71,69 +73,25 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
   const next = ref<string>()
   const results = ref<ExtendedResult[]>([])
 
-  type Lines = { total: number, meta?: LinesMeta, next?: string, results: Record<string, any>[] }
   let abortController: AbortController | undefined
   const fetchResults = useAsyncAction(async (reset?: boolean) => {
     if (!next.value) return
     abortController = new AbortController()
-    // await new Promise(resolve => setTimeout(resolve, 2000))
-    // a failed page stops the infinite scroll, or a visible sentinel would retry it in a loop
-    const data = await $fetch<Lines>(next.value).catch(err => { next.value = undefined; throw err })
-    const extendedResults = []
-    for (const raw of data.results) {
-      const extendedResult: ExtendedResult = {
-        _id: raw._id,
-        _thumbnail: raw._thumbnail,
-        _geopoint: raw._geopoint,
-        _highlight: raw._highlight,
-        raw: markRaw(raw),
-        values: markRaw({})
+    const extendedResults: ExtendedResult[] = []
+    let columns: string[] = []
+    const onRow = (row: any[]) => {
+      // the object a json page would have held: an absent value is null in a row, an absent key here
+      const raw: Record<string, any> = {}
+      for (let i = 0; i < columns.length; i++) {
+        if (row[i] !== null) raw[columns[i]] = row[i]
       }
-      // TODO: preserve non property value ? like _thumbnail, etc.
-      for (const property of dataset.value?.schema ?? []) {
-        if (property.separator) {
-          const values = raw[property.key]?.split(property.separator).map((v: string) => v.trim()) ?? []
-          extendedResult.values[property.key] = values.map((v: string) => {
-            const extendedValue = prepareExtendedResultValue(v, property, truncate.value, localeDayjs)
-            if (property['x-refersTo'] === 'https://github.com/data-fair/lib/account') {
-              extendedValue.avatar = accountAvatarUrl($sdUrl, v)
-            }
-            return extendedValue
-          })
-        } else {
-          const extendedValue = prepareExtendedResultValue(raw[property.key], property, truncate.value, localeDayjs)
-          if (property['x-refersTo'] === 'http://schema.org/DigitalDocument') {
-            if (raw._attachment_url) {
-              extendedValue.raw = raw._attachment_url
-              const pathName = decodeURIComponent(new URL(raw._attachment_url).pathname.split('/').pop() ?? '')
-              extendedValue.formatted = pathName ? truncateMiddle(pathName, truncate.value - 4, 4, '...') : raw._attachment_url
-            } else if (raw[property.key]) {
-              extendedValue.formatted = truncateMiddle(raw[property.key], truncate.value - 10, 10, '...')
-            }
-          }
-          // the API skips truncating these concepts to keep the raw value usable, so truncate the display here
-          if (untruncatedConcepts.has(property['x-refersTo'] as string) && typeof raw[property.key] === 'string') {
-            extendedValue.formatted = truncateMiddle(raw[property.key], truncate.value - 10, 10, '...')
-          }
-          // an api key writes lines under an "apiKey:<id>" identity, which has no avatar
-          if (property.key === '_updatedBy' && raw._updatedBy && !raw._updatedBy.startsWith('apiKey:')) {
-            extendedValue.avatar = `${$sdUrl}/api/avatars/user/${raw._updatedBy}/avatar.png`
-            extendedValue.avatarTitle = raw._updatedByName
-          }
-          if (property.key === '_owner') {
-            extendedValue.avatar = accountAvatarUrl($sdUrl, raw._owner)
-            if (extendedValue.avatar) extendedValue.avatarTitle = raw._ownerName
-          }
-          // no readable name exists for this concept, so the identifier stays the visible value
-          if (property['x-refersTo'] === 'https://github.com/data-fair/lib/account') {
-            extendedValue.avatar = accountAvatarUrl($sdUrl, raw[property.key])
-          }
-
-          extendedResult.values[property.key] = extendedValue
-        }
-      }
-      extendedResults.push(extendedResult)
+      extendedResults.push(prepareExtendedResult(raw))
     }
+    // a failed page stops the infinite scroll, or a visible sentinel would retry it in a loop;
+    // an aborted one was replaced by a reset, which already set next
+    const signal = abortController.signal
+    const data = await readLinesPage(next.value, signal, head => { columns = head.columns }, onRow)
+      .catch(err => { if (!signal.aborted) next.value = undefined; throw err })
     if (reset) results.value = extendedResults
     else results.value.push(...extendedResults)
     next.value = data.next
@@ -143,6 +101,61 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
       meta.value = data.meta
     }
   })
+
+  const prepareExtendedResult = (raw: Record<string, any>): ExtendedResult => {
+    const extendedResult: ExtendedResult = {
+      _id: raw._id,
+      _thumbnail: raw._thumbnail,
+      _geopoint: raw._geopoint,
+      _highlight: raw._highlight,
+      raw: markRaw(raw),
+      values: markRaw({})
+    }
+    // TODO: preserve non property value ? like _thumbnail, etc.
+    for (const property of dataset.value?.schema ?? []) {
+      if (property.separator) {
+        const values = raw[property.key]?.split(property.separator).map((v: string) => v.trim()) ?? []
+        extendedResult.values[property.key] = values.map((v: string) => {
+          const extendedValue = prepareExtendedResultValue(v, property, truncate.value, localeDayjs)
+          if (property['x-refersTo'] === 'https://github.com/data-fair/lib/account') {
+            extendedValue.avatar = accountAvatarUrl($sdUrl, v)
+          }
+          return extendedValue
+        })
+      } else {
+        const extendedValue = prepareExtendedResultValue(raw[property.key], property, truncate.value, localeDayjs)
+        if (property['x-refersTo'] === 'http://schema.org/DigitalDocument') {
+          if (raw._attachment_url) {
+            extendedValue.raw = raw._attachment_url
+            const pathName = decodeURIComponent(new URL(raw._attachment_url).pathname.split('/').pop() ?? '')
+            extendedValue.formatted = pathName ? truncateMiddle(pathName, truncate.value - 4, 4, '...') : raw._attachment_url
+          } else if (raw[property.key]) {
+            extendedValue.formatted = truncateMiddle(raw[property.key], truncate.value - 10, 10, '...')
+          }
+        }
+        // the API skips truncating these concepts to keep the raw value usable, so truncate the display here
+        if (untruncatedConcepts.has(property['x-refersTo'] as string) && typeof raw[property.key] === 'string') {
+          extendedValue.formatted = truncateMiddle(raw[property.key], truncate.value - 10, 10, '...')
+        }
+        // an api key writes lines under an "apiKey:<id>" identity, which has no avatar
+        if (property.key === '_updatedBy' && raw._updatedBy && !raw._updatedBy.startsWith('apiKey:')) {
+          extendedValue.avatar = `${$sdUrl}/api/avatars/user/${raw._updatedBy}/avatar.png`
+          extendedValue.avatarTitle = raw._updatedByName
+        }
+        if (property.key === '_owner') {
+          extendedValue.avatar = accountAvatarUrl($sdUrl, raw._owner)
+          if (extendedValue.avatar) extendedValue.avatarTitle = raw._ownerName
+        }
+        // no readable name exists for this concept, so the identifier stays the visible value
+        if (property['x-refersTo'] === 'https://github.com/data-fair/lib/account') {
+          extendedValue.avatar = accountAvatarUrl($sdUrl, raw[property.key])
+        }
+
+        extendedResult.values[property.key] = extendedValue
+      }
+    }
+    return extendedResult
+  }
 
   const reset = () => {
     if (!baseFetchUrl.value) return
@@ -157,6 +170,16 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
 
 // FieldValue is kept as `any` because dataset field values come from dynamic API responses
 // with heterogeneous types determined by the schema at runtime
+
+// one compact-json page of /lines; a non-2xx response throws an error shaped as $fetch's (status, text as data)
+const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: CompactJsonEnvelope) => void, onRow: (row: any[]) => void) => {
+  const res = await fetch(url, { signal })
+  if (!res.ok || !res.body) {
+    const text = await res.text()
+    throw Object.assign(new Error(`${res.status} - ${text || res.statusText}`), { status: res.status, statusCode: res.status, data: text || res.statusText })
+  }
+  return await readCompactJson(res.body, { onHead, onRow })
+}
 
 const untruncatedConcepts = new Set(['https://schema.org/WebPage', 'http://schema.org/image', 'https://www.w3.org/2006/vcard/ns#email'])
 
