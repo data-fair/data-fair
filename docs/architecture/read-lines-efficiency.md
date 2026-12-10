@@ -273,6 +273,26 @@ without its final chunk. Through nginx the truncation reaches the client (the tr
 last chunk) and a truncated response is not stored in the cache. `agent_text=true` is refused (400).
 Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since there is no `Content-Length`.
 
+### Reading recipes
+
+The reader `readCompactJson` (`shared/compact-json/reader.ts`, import
+`@data-fair/data-fair-shared/compact-json/reader.ts`) takes the body of a `fetch` response, decodes it
+with `TextDecoderStream`, splits lines, calls `onHead` with line 1, `onRow` synchronously per row, and
+resolves with the union of line 1 and the last line. It throws a `CompactJsonError` on an error line
+(`status`, `message`) or on a body that ends before the last line (`truncated: true`), and refuses
+a row met before `columns` and column dictionaries (`dict`, a reserved extension). It is a convenience,
+never a requirement: the format reads with any JSON parser. Three recipes, with their measured cost
+(100k rows × 10 columns):
+
+| recipe | use | parse | heap retained |
+|---|---|---|---|
+| iterate and drop | aggregate, draw, compute | baseline | ~0 |
+| columnar: values poured into one array per column, `Float64Array` for numeric columns | dataviz | ≈ baseline | −45% vs rows kept |
+| lazy: keep the text and a `Uint32Array` of line offsets, parse a row when it is shown | tables, virtual scroll | 1 ms to index 100k rows | the text only |
+
+Measured and not recommended: a hand-written scanner (no faster than `JSON.parse`, no less memory),
+batched `JSON.parse` of several lines (slower), lazy access by field.
+
 ## Errors and limits
 
 Everything resolves **before the first byte is written** (compact-json aside, see above): an ES non-200, a transform throw, or a
