@@ -289,8 +289,8 @@ The reader and the in-memory shapes of the rows live in the shared lib,
 `@data-fair/lib-utils/compact-json/*`: its
 [README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md) describes the
 streamed reader `readCompactJson`, the whole-text `parseCompactJsonText` (same errors), and the shapes a
-client can hold the rows in (row arrays, row arrays behind an accessor class, columnar), with their measured
-memory and time. The format is a convenience, never a requirement: it reads with any JSON parser.
+client can hold the rows in (row arrays, row arrays behind an accessor class), with the measured memory and time of
+the alternatives studied (columnar, interned strings). The format is a convenience, never a requirement: it reads with any JSON parser.
 
 What is specific to data-fair's UI:
 

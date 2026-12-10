@@ -103,8 +103,8 @@ Consumers must not rely on:
 - **Small pages**: `parseCompactJsonText(text, handlers)`, the same handlers and errors from the whole text,
   one native parse.
 - **Shapes in memory**: row arrays read by index (`columnIndex`), row arrays behind an accessor class
-  (`withAccessors`, `rowClass`: the recommended pattern for code written as `row.key`), experimental
-  columnar shapes. See the
+  (`withAccessors`, `rowClass`: the recommended pattern for code written as `row.key`); columnar
+  shapes and string interning were measured, not provided. See the
   [lib's README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md), not
   repeated here.
 
