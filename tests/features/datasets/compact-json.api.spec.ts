@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { axiosAuth, clean, checkPendingTasks, config } from '../../support/axios.ts'
 import { waitForFinalize } from '../../support/workers.ts'
 
-// format=compact-json on /lines: one JSON document, line 1 opens the envelope, one array row per line,
+// format=compact-json on /lines: one JSON document, lines 1 and 2 open the envelope, one array row per line,
 // a last line closes it. The values are those of format=json for the same request, placed by column.
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
@@ -22,21 +22,22 @@ const rows = Array.from({ length: N }, (_, i) => ({
 // the row objects of a compact-json document, absent (null) values left out like format=json does
 const toObjects = (doc: any) => doc.rows.map((r: any[]) => {
   assert.equal(r.length, doc.columns.length)
-  return withoutNulls(Object.fromEntries(doc.columns.map((c: any, i: number) => [c.key, r[i]])))
+  return withoutNulls(Object.fromEntries(doc.columns.map((k: string, i: number) => [k, r[i]])))
 })
 const withoutNulls = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null))
 
-// the line structure of the spec: line 1 ends with "rows":[, a row per line, the last line closes
+// the line structure of the spec: line 2 ends with "rows":[, a row per line, the last line closes
 const checkLines = (body: string, rowCount: number) => {
   const lines = body.split('\n')
-  assert.equal(lines.length, rowCount + 2)
-  assert.ok(lines[0].endsWith('"rows":['), lines[0])
-  for (let i = 1; i <= rowCount; i++) {
+  assert.equal(lines.length, rowCount + 3)
+  assert.ok(lines[0] === '{' || /^\{"total":\d+,$/.test(lines[0]), lines[0])
+  assert.ok(lines[1].startsWith('"columns":["') && lines[1].endsWith('"rows":['), lines[1])
+  for (let i = 2; i < rowCount + 2; i++) {
     assert.ok(lines[i].startsWith('['))
-    assert.equal(lines[i].endsWith(','), i < rowCount)
+    assert.equal(lines[i].endsWith(','), i < rowCount + 1)
   }
   assert.ok(lines.at(-1)!.startsWith(']') && lines.at(-1)!.endsWith('}'))
-  const first = JSON.parse(lines[0] + ']}')
+  const first = JSON.parse(lines[0] + lines[1] + ']}')
   const last = JSON.parse('{"rows":[' + lines.at(-1))
   for (const key of Object.keys(first)) if (key !== 'rows') assert.ok(!(key in last), `${key} on both lines`)
 }
@@ -87,7 +88,7 @@ test.describe('format=compact-json on /lines', () => {
     assert.equal(doc.total, json.total)
     assert.equal(doc.total, N)
     assert.equal(doc.next, json.next.replace('format=json', 'format=compact-json'))
-    assert.deepEqual(doc.columns.find((c: any) => c.key === 'str'), { key: 'str', type: 'string', title: 'A string' })
+    assert.ok(doc.columns.every((k: any) => typeof k === 'string'))
   })
 
   test('next pages chain to the end and cover every row once', async () => {
@@ -97,7 +98,7 @@ test.describe('format=compact-json on /lines', () => {
     while (url) {
       const { doc } = await getCompact(url)
       if (pages === 0) assert.equal(doc.total, N)
-      const idIdx = doc.columns.findIndex((c: any) => c.key === '_id')
+      const idIdx = doc.columns.indexOf('_id')
       for (const row of doc.rows) ids.push(row[idIdx])
       url = doc.next
       pages++
@@ -111,14 +112,14 @@ test.describe('format=compact-json on /lines', () => {
   test('select, q with highlight, collapse, empty result, HEAD, finalizedAt 304', async () => {
     // select: the columns are the selected fields, in order
     const selected = await getCompact(`${base}?format=compact-json&size=5&sort=_id&select=n,str`)
-    assert.deepEqual(selected.doc.columns.map((c: any) => c.key), ['n', 'str', '_score'])
+    assert.deepEqual(selected.doc.columns, ['n', 'str', '_score'])
     assert.deepEqual(selected.doc.rows[0].slice(0, 2), [0, rows[0].str])
 
     // q with highlight: same values as json, highlight included
     const query = 'q=comma&highlight=str&size=20&sort=_id'
     const json = (await testUser1.get(`${base}?format=json&${query}`)).data
     const highlighted = await getCompact(`${base}?format=compact-json&${query}`)
-    assert.ok(highlighted.doc.columns.some((c: any) => c.key === '_highlight'))
+    assert.ok(highlighted.doc.columns.includes('_highlight'))
     assert.deepEqual(toObjects(highlighted.doc), json.results.map(withoutNulls))
     assert.equal(highlighted.doc.total, json.total)
 
@@ -129,7 +130,7 @@ test.describe('format=compact-json on /lines', () => {
 
     // empty result: line 1 then the last line
     const empty = await getCompact(`${base}?format=compact-json&qs=n:99999999`)
-    assert.equal(empty.res.data.split('\n').length, 2)
+    assert.equal(empty.res.data.split('\n').length, 3)
     assert.deepEqual(empty.doc.rows, [])
     assert.equal(empty.doc.total, 0)
 

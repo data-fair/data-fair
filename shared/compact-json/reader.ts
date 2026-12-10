@@ -1,20 +1,9 @@
 // Reader of the `format=compact-json` response of /lines. Works in the browser and in Node (web streams only).
-// Layout: line 1 `{…,"columns":[…],"rows":[`, then one JSON array per line (followed by `,` except the
+// Layout: a header of two lines, `{` or `{"total":N,` then `"columns":[…],"rows":[`, then one JSON array per line (followed by `,` except the
 // last), then a last line starting with `]` that closes the rows and carries the keys known at the end.
 // A line `{"error":{"status":…,"message":"…"}}` means the server failed mid-stream.
 
-export type CompactJsonColumn = {
-  key: string
-  type?: string
-  format?: string
-  title?: string
-  'x-originalName'?: string
-  'x-refersTo'?: string
-  'x-calculated'?: boolean
-  separator?: string
-}
-
-export type CompactJsonEnvelope = { columns: CompactJsonColumn[], total?: number, next?: string, [key: string]: any }
+export type CompactJsonEnvelope = { columns: string[], total?: number, next?: string, [key: string]: any }
 
 export class CompactJsonError extends Error {
   status?: number
@@ -33,11 +22,13 @@ export type CompactJsonHandlers = {
   onRow: (row: any[]) => void
 }
 
-const parseHead = (line: string): CompactJsonEnvelope => {
-  const head = JSON.parse(line + ']}')
+// the header lines, concatenated up to the one ending with `"rows":[`
+const parseHead = (text: string): CompactJsonEnvelope => {
+  const head = JSON.parse(text + ']}')
   delete head.rows
-  if (!Array.isArray(head.columns)) throw new CompactJsonError('compact-json: the first line carries no columns')
-  if (head.columns.some((c: any) => c && c.dict !== undefined)) throw new CompactJsonError('compact-json: column dictionaries (dict) are not supported')
+  if (!Array.isArray(head.columns)) throw new CompactJsonError('compact-json: the header carries no columns')
+  if (head.dicts !== undefined) throw new CompactJsonError('compact-json: column dictionaries (dicts) are not supported')
+  if (head.columns.some((c: any) => typeof c !== 'string')) throw new CompactJsonError('compact-json: unsupported columns (only plain keys are supported)')
   return head
 }
 
@@ -46,11 +37,14 @@ export const readCompactJson = async (body: ReadableStream<Uint8Array>, handlers
   let head: CompactJsonEnvelope | undefined
   let footer: Record<string, any> | undefined
   let buffer = ''
+  let headText = ''
 
   // returns true when the last line was met
   const handleLine = (line: string): boolean => {
     if (!head) {
-      head = parseHead(line)
+      headText += line
+      if (!line.endsWith('"rows":[')) return false
+      head = parseHead(headText)
       handlers.onHead?.(head)
       return false
     }

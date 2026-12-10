@@ -239,14 +239,14 @@ export async function streamCompactJson (req: any, res: any, source: LinesSource
     writer = res.streamParts() as PartsWriter
     const w = writer
     batcher = new PartBatcher(part => w.push(part))
-    const first: Record<string, any> = {}
+    // line 1 opens the envelope (with the exact total if known), line 2 carries the columns
     const total = source.head?.()?.hits?.total
+    let firstLine = '{'
     if (total?.relation === 'eq') {
-      first.total = total.value
+      firstLine += '"total":' + JSON.stringify(total.value) + ','
       totalOnFirstLine = true
     }
-    first.columns = columns
-    batcher.push(JSON.stringify(first).slice(0, -1) + ',"rows":[')
+    batcher.push(firstLine + '\n"columns":' + JSON.stringify(columns) + ',"rows":[')
   }
 
   let sep = '\n'

@@ -250,15 +250,15 @@ values for a deployment come from its capacity model, not from this document.
 
 ## compact-json
 
-`format=compact-json` is one JSON document, line-oriented: line 1 opens the envelope (`total` when ES
-counted exactly, `columns`: the JSON Schema of each row position, from `utils/compact-json.ts`) and ends
-with `"rows":[`; then one compact array row per line; then a last line that closes the rows and carries the
+`format=compact-json` is one JSON document, line-oriented: line 1 opens the envelope (`{`, plus `"total":N,`
+when ES counted exactly), line 2 is `"columns":[…],"rows":[` (`columns`: the plain field keys of the row
+positions, from `utils/compact-json.ts`); then one compact array row per line; then a last line that closes the rows and carries the
 keys known only at the end (`next`, an estimated `total` with `meta.totalMarginPct`, `totalCollapse`,
 `meta`). Bodies are about half the size of `json` (keys are not repeated per row).
 
 Send path (`streamCompactJson` in `routes/lines-pipeline.ts`): the source, the per-hit `prepareResultItem`
 and the ~64 KB part batching (`PartBatcher`, shared with `BodyAccumulator`) are those of `streamJson`; only
-the end differs. Line 1 is written once the first hit is in hand (the exact `total` comes from the first ES
+the end differs. Lines 1 and 2 are written once the first hit is in hand (the exact `total` comes from the first ES
 chunk's prefix, `LinesSource.head`), then each part goes to `res.streamParts()` as soon as it is complete:
 same bandwidth token bucket and send-slot queue as `res.endParts`, but the producer is never slowed, so ES
 is still consumed at its own speed. There is no hash pass, no `Content-Length`, no `Link` header and no
@@ -267,7 +267,7 @@ throttled client still holds about 1× its page in the send queue (the page is s
 headers, moving the pacing out of this process later makes data-fair's memory independent of the page
 size, which is why the contract does not promise them.
 
-Errors: before line 1, a clean HTTP error as for the other formats. After it, `\n{"error":{"status":…,
+Errors: before the first line, a clean HTTP error as for the other formats. After it, `\n{"error":{"status":…,
 "message":"…"}}` (no comma before it, so the document no longer parses), then the response is destroyed
 without its final chunk. Through nginx the truncation reaches the client (the transfer ends without the
 last chunk) and a truncated response is not stored in the cache. `agent_text=true` is refused (400).
@@ -277,10 +277,10 @@ Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since the
 
 The reader `readCompactJson` (`shared/compact-json/reader.ts`, import
 `@data-fair/data-fair-shared/compact-json/reader.ts`) takes the body of a `fetch` response, decodes it
-with `TextDecoderStream`, splits lines, calls `onHead` with line 1, `onRow` synchronously per row, and
+with `TextDecoderStream`, splits lines, calls `onHead` with the header lines (read until the one ending with `"rows":[`), `onRow` synchronously per row, and
 resolves with the union of line 1 and the last line. It throws a `CompactJsonError` on an error line
 (`status`, `message`) or on a body that ends before the last line (`truncated: true`), and refuses
-a row met before `columns` and column dictionaries (`dict`, a reserved extension). It is a convenience,
+a row met before `columns` and column dictionaries (`dicts`, a reserved extension). It is a convenience,
 never a requirement: the format reads with any JSON parser. Three recipes, with their measured cost
 (100k rows × 10 columns):
 
