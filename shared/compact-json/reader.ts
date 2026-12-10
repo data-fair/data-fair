@@ -56,11 +56,16 @@ export const readCompactJson = async (body: ReadableStream<Uint8Array>, handlers
     }
     if (line.startsWith('{"error"')) {
       let error: any
-      try { error = JSON.parse(line).error } catch (err) { /* unparseable error line, generic message below */ }
+      try { error = JSON.parse(line).error } catch (err) {
+        // the connection was cut inside the error line itself
+        throw new CompactJsonError('compact-json: the server failed while streaming (error line cut)', { truncated: true })
+      }
       throw new CompactJsonError(error?.message ?? 'compact-json: the server failed while streaming', { status: error?.status })
     }
     if (line.startsWith(']')) {
-      footer = JSON.parse('{"rows":[' + line)
+      try { footer = JSON.parse('{"rows":[' + line) } catch (err) {
+        throw new CompactJsonError('compact-json: the response was cut inside its last line', { truncated: true })
+      }
       delete footer!.rows
       return true
     }

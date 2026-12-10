@@ -46,6 +46,34 @@ test('error line gives a CompactJsonError with status and message', async () => 
   assert.deepEqual(rows, [[1]])
 })
 
+test('an unterminated error line, possibly split across chunks', async () => {
+  const head = '{"columns":[{"key":"a"}],"rows":[\n[1]\n'
+  for (const chunks of [[head + '{"error":{"status":500,"message":"boom"}}'], [head + '{"error":{"sta', 'tus":500,"message":"boom"}}']]) {
+    await assert.rejects(
+      readCompactJson(streamOf(...chunks), { onRow: () => {} }),
+      (err: any) => err instanceof CompactJsonError && err.status === 500 && err.message === 'boom' && err.truncated === false
+    )
+  }
+})
+
+test('an error line cut mid-JSON gives a CompactJsonError', async () => {
+  await assert.rejects(
+    readCompactJson(streamOf('{"columns":[{"key":"a"}],"rows":[\n[1]\n{"error":{"status":500,"mess'), { onRow: () => {} }),
+    (err: any) => err instanceof CompactJsonError && err.truncated === true
+  )
+})
+
+test('a body cut inside the last line is truncated', async () => {
+  await assert.rejects(
+    readCompactJson(streamOf('{"columns":[{"key":"a"}],"rows":[\n[1]\n],"next":"abc'), { onRow: () => {} }),
+    (err: any) => err instanceof CompactJsonError && err.truncated === true
+  )
+  await assert.rejects(
+    readCompactJson(streamOf('{"columns":[{"key":"a"}],"rows":[\n[1]\n],"next":"abc"'), { onRow: () => {} }),
+    (err: any) => err instanceof CompactJsonError && err.truncated === true
+  )
+})
+
 test('body ending without a last line is truncated', async () => {
   await assert.rejects(
     readCompactJson(streamOf('{"columns":[{"key":"a"}],"rows":[\n[1],\n[2'), { onRow: () => {} }),
