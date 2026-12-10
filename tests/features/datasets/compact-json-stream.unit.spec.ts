@@ -63,7 +63,9 @@ const fakeRes = () => {
     get (k: string) { return this._headers[k.toLowerCase()] },
     getHeader (k: string) { return this._headers[k.toLowerCase()] },
     end () { this.ended = true },
+    streamPartsCalls: 0,
     streamParts () {
+      res.streamPartsCalls++
       return {
         push: (part: Buffer) => { assert.ok(!res.ended && !res.destroyed); chunks.push(part) },
         end: () => { res.ended = true },
@@ -161,23 +163,53 @@ test.describe('streamCompactJson', () => {
     assert.equal(body.split('\n').at(-1), ']}')
   })
 
-  test('mid-stream error: error line after the rows, response destroyed, not ended', async () => {
-    const { body, ended, destroyed, source } = await run({ bulks: [[hitA], new Error('boom')], total: { value: 2, relation: 'eq' } })
+  // rows enough for more than one ~64KB part: the first part has left when the error comes
+  const partBulk = Array.from({ length: 1500 }, (_, i) => hit(i, 'x'.repeat(60)))
+  const errorLine = (body: string) => {
+    assert.ok(body.endsWith('}}\n'), 'the error line is a complete line')
+    return JSON.parse(body.split('\n').at(-2)!)
+  }
+
+  test('mid-stream error after the first part: error line after the rows, response destroyed, not ended', async () => {
+    const { body, ended, destroyed, source, res } = await run({ bulks: [partBulk, new Error('boom')], total: { value: 2000, relation: 'eq' }, size: 2000 })
     const lines = body.split('\n')
-    assert.equal(lines.length, 4)
+    assert.equal(lines.length, 2 + 1500 + 2)
     assert.ok(lines[2].startsWith('['))
-    assert.deepEqual(JSON.parse(lines.at(-1)!), { error: { status: 500, message: 'boom' } })
+    assert.deepEqual(errorLine(body), { error: { status: 500, message: 'Internal Server Error' } })
+    assert.ok(!body.includes('boom'), 'the message of a server error is not sent')
     assert.throws(() => JSON.parse(body))
+    assert.equal(res.statusCode, 200)
     assert.equal(ended, false)
     assert.equal(destroyed, true)
     assert.equal(source.destroyed, true)
   })
 
-  test('mid-stream error keeps the status of an http error', async () => {
-    const err: any = new Error('too slow')
-    err.status = 504
-    const { body } = await run({ bulks: [[hitA], err], total: { value: 2, relation: 'eq' } })
-    assert.deepEqual(JSON.parse(body.split('\n').at(-1)!), { error: { status: 504, message: 'too slow' } })
+  test('mid-stream error: the status of an http error, its message only below 500 or when exposed', async () => {
+    const withStatus = (status: number, message: string, expose?: boolean) => Object.assign(new Error(message), { status, expose })
+    const cases: [any, any][] = [
+      [withStatus(504, 'too slow'), { status: 504, message: 'Gateway Timeout' }],
+      [withStatus(503, 'budget exhausted', true), { status: 503, message: 'budget exhausted' }],
+      [withStatus(429, 'too many'), { status: 429, message: 'too many' }]
+    ]
+    for (const [err, expected] of cases) {
+      const { body } = await run({ bulks: [partBulk, err], total: { value: 2000, relation: 'eq' }, size: 2000 })
+      assert.deepEqual(errorLine(body), { error: expected })
+    }
+  })
+
+  test('an error after the first rows, before the first part left, is a plain http error', async () => {
+    const { streamCompactJson, setReqDataset, setReqPublicBaseUrl } = await load()
+    const req: any = { method: 'GET', path: '/ds1/lines', query: {}, __: (k: string) => k }
+    setReqDataset(req, dataset)
+    setReqPublicBaseUrl(req, publicBaseUrl)
+    const res = fakeRes()
+    const err = Object.assign(new Error('too slow'), { status: 504 })
+    const source = fakeSource([[hitA, hitB], err], { value: 10, relation: 'eq' })
+    await assert.rejects(streamCompactJson(req, res, source, { publicBaseUrl, datasetId: 'ds1', size: 10, query: {}, esSearchDurationMs: 0 }), /too slow/)
+    assert.equal(res.body(), '')
+    assert.equal(res.streamPartsCalls, 0)
+    assert.equal(res.statusCode, 0)
+    assert.equal(res.ended, false)
   })
 
   test('an error before the first row propagates, nothing written', async () => {

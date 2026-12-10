@@ -259,7 +259,9 @@ keys known only at the end (`next`, an estimated `total` with `meta.totalMarginP
 Send path (`streamCompactJson` in `routes/lines-pipeline.ts`): the source, the per-hit `prepareResultItem`
 and the ~64 KB part batching (`PartBatcher`, shared with `BodyAccumulator`) are those of `streamJson`; only
 the end differs. Lines 1 and 2 are written once the first hit is in hand (the exact `total` comes from the first ES
-chunk's prefix, `LinesSource.head`), then each part goes to `res.streamParts()` as soon as it is complete:
+chunk's prefix, `LinesSource.head`). The response starts with the first complete part (status 200, headers,
+`res.streamParts()`, which takes the send slot then, not at the first hit), or at the end for a page smaller
+than one part; then each part goes to `res.streamParts()` as soon as it is complete:
 same bandwidth token bucket and send-slot queue as `res.endParts`, but the producer is never slowed, so ES
 is still consumed at its own speed. There is no hash pass, no `Content-Length`, no `Link` header and no
 content-derived ETag; the pre-query `finalizedAt` 304 and the `?finalizedAt=` caching still apply. A
@@ -267,10 +269,15 @@ throttled client still holds about 1× its page in the send queue (the page is s
 headers, moving the pacing out of this process later makes data-fair's memory independent of the page
 size, which is why the contract does not promise them.
 
-Errors: before the first line, a clean HTTP error as for the other formats. After it, `\n{"error":{"status":…,
-"message":"…"}}` (no comma before it, so the document no longer parses), then the response is destroyed
-without its final chunk. Through nginx the truncation reaches the client (the transfer ends without the
-last chunk) and a truncated response is not stored in the cache. `agent_text=true` is refused (400).
+Errors: before the first part is sent, a clean HTTP error as for the other formats (the rows batched so far
+are dropped). After it, a complete line `\n{"error":{"status":…,"message":"…"}}\n` (no comma before it, so the
+document no longer parses), then the response is destroyed without its final chunk. The message of a status
+≥ 500 is the status text unless the error is `expose`d, as the error handler sends none in production; such
+an error is logged (`compact-json-interrupted`, counted in `df_internal_error`) since the error handler
+never sees it. Through nginx the truncation reaches the client (the transfer ends without the last chunk)
+and a truncated response is not stored in the cache. A browser then rejects the read of the body
+(`TypeError: network error`): the lib's streamed reader still reports the error line received before it,
+the whole-text path (`res.text()` rejects) only knows the body was cut. `agent_text=true` is refused (400).
 Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since there is no `Content-Length`.
 
 ### Reading recipes

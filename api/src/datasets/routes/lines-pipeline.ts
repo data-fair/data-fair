@@ -39,6 +39,7 @@ import type { PartsWriter } from '../../misc/utils/rate-limiting.ts'
 import * as observe from '../../misc/utils/observe.ts'
 import { compactColumns, rowValues } from '../utils/compact-json.ts'
 import log from '@data-fair/lib-node/log.js'
+import { STATUS_CODES } from 'node:http'
 import { type NextContext, nextLinkHref, linkHeaderValue, BodyAccumulator, PartBatcher, jsonBodyPrefix, jsonBodySuffix, geojsonBodyPrefix, geojsonBodySuffix } from './lines-body.ts'
 
 export type { NextContext }
@@ -207,9 +208,10 @@ export async function streamJson (req: any, res: any, source: LinesSource, ctx: 
 // is in hand (or the source is found empty).
 // Same source, same per-hit prepareResultItem and same ~64KB part batching as streamJson; only the end
 // differs: each part goes to the throttled send queue as soon as it is complete (res.streamParts), so
-// there is no Content-Length, no Link header and no content-derived ETag. An error before the response
-// starts is a clean HTTP error; after it, an error line (not preceded by a comma, so the document no
-// longer parses) then the response is destroyed without its final chunk.
+// there is no Content-Length, no Link header and no content-derived ETag. The response starts with the
+// first part (a small page: at the end): an error before it is a clean HTTP error; after it, an error line
+// (not preceded by a comma, so the document no longer parses) then the response is destroyed without its
+// final chunk.
 export async function streamCompactJson (req: any, res: any, source: LinesSource, ctx: StreamJsonContext): Promise<void> {
   const dataset = reqDataset(req)
   const query = req.query
@@ -232,15 +234,21 @@ export async function streamCompactJson (req: any, res: any, source: LinesSource
     return
   }
 
+  // the response starts with its first part (status 200, headers, the send slot of res.streamParts): until a
+  // part leaves, an error is still a plain HTTP error
   let writer: PartsWriter | undefined
-  let batcher: PartBatcher | undefined
+  const batcher = new PartBatcher(part => {
+    if (!writer) {
+      startResponse()
+      observe.readLinesMode(req, 'streamed-output')
+      writer = res.streamParts() as PartsWriter
+    }
+    writer.push(part)
+  })
+  let firstLineWritten = false
   let totalOnFirstLine = false
   const writeFirstLine = () => {
-    startResponse()
-    observe.readLinesMode(req, 'streamed-output')
-    writer = res.streamParts() as PartsWriter
-    const w = writer
-    batcher = new PartBatcher(part => w.push(part))
+    firstLineWritten = true
     // line 1 opens the envelope (with the exact total if known) up to `"columns":`, line 2 carries the column
     // names and ends with `"rows":[`
     const total = source.head?.()?.hits?.total
@@ -257,11 +265,11 @@ export async function streamCompactJson (req: any, res: any, source: LinesSource
     const { count, lastHit } = await consumeHits(source, hit => {
       const item = esUtils.prepareResultItem(hit, dataset, query, flatten, ctx.publicBaseUrl, resultCtx)
       const row = JSON.stringify(rowValues(columns, item))
-      if (!batcher) writeFirstLine()
-      batcher!.push(sep + row)
+      if (!firstLineWritten) writeFirstLine()
+      batcher.push(sep + row)
       sep = ',\n'
     }, wktYieldEvery(query))
-    if (!batcher) writeFirstLine()
+    if (!firstLineWritten) writeFirstLine()
     const tail = await safeTail(source)
 
     // last line: the keys not on line 1, in the order of the json envelope
@@ -275,18 +283,22 @@ export async function streamCompactJson (req: any, res: any, source: LinesSource
     if (hints.length) meta.hints = hints
     if (Object.keys(meta).length) last.meta = meta
     const lastStr = JSON.stringify(last)
-    batcher!.push(lastStr === '{}' ? '\n]}' : '\n],' + lastStr.slice(1))
-    batcher!.flush()
+    batcher.push(lastStr === '{}' ? '\n]}' : '\n],' + lastStr.slice(1))
+    batcher.flush()
     writer!.end()
   } catch (err: any) {
+    // nothing has left yet: the route's error handling answers a plain HTTP error
     if (!writer) throw err
     source.destroy?.()
-    batcher!.flush()
+    batcher.flush()
     const status = err?.status ?? err?.statusCode ?? 500
-    // an http error (bytes budget, page deadline…) is expected; an unexpected one is logged as the
-    // error handler would have, since it never reaches it
-    if (status === 500) log.error('compact-json response interrupted', { code: 'compact-json-interrupted', err })
-    writer.abort(Buffer.from('\n' + JSON.stringify({ error: { status, message: err?.message ?? String(err) } })))
+    // the error handler never sees these errors: a server error is logged and counted (df_internal_error)
+    // as it would have, and its message is hidden unless exposed, as it would have in production
+    if (status >= 500) log.error('compact-json response interrupted', { code: 'compact-json-interrupted', err })
+    const message = (status < 500 || err?.expose === true) ? (err?.message ?? String(err)) : (STATUS_CODES[status] ?? 'Server Error')
+    // a complete line, so that a reader holding it before the cut can parse it; then the response is destroyed
+    // (no final chunk: a cache never keeps the broken page)
+    writer.abort(Buffer.from('\n' + JSON.stringify({ error: { status, message } }) + '\n'))
   }
 }
 
