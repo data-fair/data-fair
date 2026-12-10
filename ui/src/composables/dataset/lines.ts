@@ -7,7 +7,7 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
-import { parseCompactJsonText, CompactJsonError, type CompactJsonEnvelope } from '@data-fair/lib-utils/compact-json/reader.js'
+import { parseCompactJson, CompactJsonError } from '@data-fair/lib-utils/compact-json/reader.js'
 import type { CompactRow } from '@data-fair/lib-utils/compact-json/rows.js'
 import { pageRowBuilder } from './compact-rows'
 
@@ -96,13 +96,13 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
     const extendedResults: ExtendedResult[] = []
     // one class per page, the row arrays are held as they are parsed: objects rebuilt from them
     // retained twice the memory of format=json objects, the arrays behind accessors less than them
-    let buildRow: ((values: any[]) => CompactRow) | undefined
-    const onRow = (row: any[]) => { extendedResults.push(prepareExtendedResult(buildRow!(row))) }
     // a failed page stops the infinite scroll, or a visible sentinel would retry it in a loop;
     // an aborted one was replaced by a reset, which already set next
-    const data = await readLinesPage(next.value!, signal, head => { buildRow = pageRowBuilder(head.columns) }, onRow)
+    const data = await readLinesPage(next.value!, signal)
       .catch(err => { if (!signal.aborted) next.value = undefined; throw err })
     if (signal.aborted) return
+    const buildRow = pageRowBuilder(data.columns)
+    for (const row of data.rows) extendedResults.push(prepareExtendedResult(buildRow(row)))
     if (reset) results.value = extendedResults
     else results.value.push(...extendedResults)
     next.value = data.next
@@ -180,7 +180,7 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
 }
 
 // one compact-json page of /lines, read whole; a non-2xx response throws an error shaped as $fetch's (status, text as data)
-const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: CompactJsonEnvelope) => void, onRow: (row: any[]) => void) => {
+const readLinesPage = async (url: string, signal: AbortSignal) => {
   const res = await fetch(url, { signal })
   if (!res.ok || !res.body) {
     const text = await res.text()
@@ -196,7 +196,7 @@ const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: Co
     if (signal.aborted) throw err
     throw new CompactJsonError('compact-json: the response was cut', { truncated: true, cause: err })
   }
-  return parseCompactJsonText(text, { onHead, onRow })
+  return parseCompactJson(text)
 }
 
 // FieldValue is kept as `any` because dataset field values come from dynamic API responses
