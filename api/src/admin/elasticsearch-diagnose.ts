@@ -313,6 +313,8 @@ export const categorizeTaskAction = (action: string): LongTaskCategory => {
 // dominate the "other long tasks" panel. Drop the known ones so real outliers
 // stay visible. Add an entry here whenever a new noisy persistent task surfaces.
 export const TASK_ACTION_DENYLIST: ReadonlySet<string> = new Set([
+  // every read is a _msearch of one search (datasets/es/msearch.ts): its search child is the task to list
+  'indices:data/read/msearch',
   'geoip-downloader[c]',
   'health-node[c]',
   'security-token-key[c]'

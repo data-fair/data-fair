@@ -19,9 +19,7 @@ export default {
   elasticsearch: {
     host: `localhost:${process.env.ES_PORT}`,
     singleLineOpRefresh: true,
-    chunkBytes: 64 * 1024,
-    // low enough that a virtual dataset of 2 children goes through the _msearch of a long target in the tests
-    maxTargetBytes: 60
+    chunkBytes: 64 * 1024
   },
   filesStorage: 'fs',
   publicUrl: `http://${process.env.DEV_HOST}:${process.env.NGINX_PORT}/data-fair`,

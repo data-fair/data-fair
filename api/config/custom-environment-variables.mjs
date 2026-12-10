@@ -194,10 +194,6 @@ export default {
     chunkBytes: {
       __name: 'ES_CHUNK_BYTES',
       __format: 'json'
-    },
-    maxTargetBytes: {
-      __name: 'ES_MAX_TARGET_BYTES',
-      __format: 'json'
     }
   },
   secretKeys: {

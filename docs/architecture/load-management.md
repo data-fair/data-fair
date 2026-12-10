@@ -226,28 +226,35 @@ so a throttled client is told what to change, not just that it was throttled.
 
 ### Search requests (`search.ts`)
 
-`client.transport.request({ POST /<alias>/_search })` with querystring
-`allow_partial_search_results: false` (so a `timeout` elapse fails the request rather than silently
-returning truncated hits; also `if (res.timed_out)` → `504` belt-and-suspenders) and `timeout:
-<searchTimeout>` (= **45 s**). No `terminate_after`, no `max_concurrent_shard_requests`, no
+`searchOne(client, <alias>, body, { allowPartial: false, timeout })` (`msearch.ts`, see « Reads through
+`_msearch` » below): `allow_partial_search_results: false` (so a `timeout` elapse fails the request
+rather than silently returning truncated hits; also `if (res.timed_out)` → `504` belt-and-suspenders)
+and `timeout: <searchTimeout>` (= **45 s**). No `terminate_after`, no `max_concurrent_shard_requests`, no
 `batched_reduce_size`, no `pre_filter_shard_size` — all ES defaults. The 45 s `timeout` mostly
 bounds the per-shard *collection* phase (not the coordinating-node reduce phase or query rewrite —
 the per-request `requestTimeout` from `es/abort.ts` is the wall-clock backstop for those).
 
-**Long index targets.** A virtual dataset targets the indices of all its leaves joined by commas
-(`aliasName`), in the URL. Elasticsearch refuses an initial line longer than
-`http.max_initial_line_length` (4 KB by default) with a `too_long_http_line_exception`, which a tree
-of about 85 leaves reaches. The connection of the client (`api/src/es-connection.ts`,
-`api/src/es-long-target.ts`) sends a `_search`, `_count` or `_msearch` whose target is longer than
-`elasticsearch.maxTargetBytes` (`ES_MAX_TARGET_BYTES`, 3000) as a `_msearch` of one search, the target
-in its body: `allow_partial_search_results` goes in the header, `timeout` in the search body, a
-`_count` becomes a `size: 0` search of its total, and the response (failures included) is reshaped
-to the one of the original endpoint, so no caller sees a difference. A querystring parameter a
-`_msearch` cannot carry leaves the request as it is. The development config lowers the threshold to
-60 bytes, so the api tests on virtual datasets go through this path. An alias per virtual dataset
-was set aside: its content would have to follow every change of the tree and of the readability of
-its members (a stale alias leaks or hides data), where the target is resolved on each request today,
-and querying the same shards through an alias would not be faster.
+**Reads through `_msearch`.** A virtual dataset targets the indices of all its leaves joined by
+commas (`aliasName`). In a URL, Elasticsearch refuses it past `http.max_initial_line_length` (4 KB by
+default, `too_long_http_line_exception`), which a tree of about 85 leaves reaches. So every read goes
+through a `_msearch` of one search, the target in its body (`api/src/datasets/es/msearch.ts`):
+`searchOne` and `countOne` (a `size: 0` search of its total) for the buffered reads, `openEsSearch`
+for the streamed ones. `allow_partial_search_results` and `ignore_unavailable` go in the header,
+`timeout` in the search body. The answer is the `_search` one: the item, or its failure thrown as the
+`ResponseError` a direct request throws (same status and body). A failure of the whole `_msearch` (a
+body ES cannot parse) is an HTTP error. The streamed reads strip the envelope from the bytes as they
+arrive (`msearch-unwrap.ts`), so the native hit scanner and the render workers still read a `_search`
+body. A unit test (`es-reads-msearch.unit.spec.ts`) refuses any direct `_search` or `_count`.
+
+Measured on ES 7.17.28 against direct requests: identical results (pages, text search,
+aggregations, collapse, `search_after`) and errors (status and type, timeouts included); a client
+disconnect cancels the child search; the shard request cache is shared; latency +0.03 ms at p50; +38
+bytes of envelope. Two differences: the client no longer retries a search failing with 502/503/504
+inside a `_msearch` answered 200 (the 503s seen are deterministic, `too_many_buckets` used to run 4
+times), and each search shows as an `indices:data/read/msearch` parent task plus its search child (the
+admin long-task list skips the parent). An alias per virtual dataset was set aside: its content would
+have to follow every change of the tree and of the readability of its members (a stale alias leaks or
+hides data), and querying the same shards through an alias would not be faster.
 
 ### Wide-dataset `q` catch-all (the `_search` field)
 

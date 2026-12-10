@@ -1,7 +1,7 @@
 import log from '@data-fair/lib-node/log.js'
 import config from '#config'
 import elasticsearch, { type ClientOptions, type Client } from '@elastic/elasticsearch'
-import { guardedConnection } from './es-connection.ts'
+import { GuardedUndiciConnection } from './es-connection.ts'
 import { startEsPoolMetrics } from './datasets/es/pool-metrics.ts'
 
 // the ingest pipeline is cluster-wide: one per indices prefix so that several data-fair instances can share an ES
@@ -25,7 +25,7 @@ export class DfEs {
       node,
       auth: config.elasticsearch.auth,
       requestTimeout: 240000, // same as timeout in bulk indexing requests
-      Connection: guardedConnection(config.elasticsearch.maxTargetBytes),
+      Connection: GuardedUndiciConnection,
       ...config.elasticsearch.options
     }
     if (config.elasticsearch.ca) {
