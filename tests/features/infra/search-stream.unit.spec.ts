@@ -97,9 +97,33 @@ test.describe('search-stream: streamToSource', () => {
   })
 })
 
+// the same body as ES returns it from a _msearch of one search
+const msearchEnvelope = (search: Buffer) => Buffer.concat([Buffer.from('{"took":3,"responses":['), search.subarray(0, search.length - 1), Buffer.from(',"status":200}]}')])
+
 test.describe('search-stream: openEsSearch', () => {
+  test('reads through a _msearch and gives the bytes of the _search body', async () => {
+    const search = envelope(genHits(3))
+    let params: any
+    const client: any = { transport: { request: async (p: any) => { params = p; return { body: chunked(msearchEnvelope(search), 7), statusCode: 200, headers: {} } } } }
+    const stream = await openEsSearch(client, 'a,b', { size: 3 }, { requestTimeout: 1000, esTimeout: '1s' })
+    const parts: Buffer[] = []
+    for await (const c of stream) parts.push(c as Buffer)
+    assert.equal(params.path, '/_msearch')
+    assert.deepEqual(params.bulkBody, [{ index: 'a,b', allow_partial_search_results: false }, { size: 3, timeout: '1s' }])
+    assert.deepEqual(JSON.parse(Buffer.concat(parts).toString()), { ...JSON.parse(search.toString()), status: 200 })
+  })
+
+  test('a failed search rejects with its status before any byte', async () => {
+    const failed = Buffer.from('{"took":1,"responses":[{"error":{"type":"too_many_buckets_exception","reason":"too many"},"status":503}]}')
+    const client: any = { transport: { request: async () => ({ body: Readable.from([failed]), statusCode: 200, headers: {} }) } }
+    await assert.rejects(openEsSearch(client, 'a', {}, { requestTimeout: 1000, esTimeout: '1s' }), (err: any) => {
+      assert.equal(err.statusCode, 503)
+      return true
+    })
+  })
+
   test('a response stream that closes removes its listener from the shared abort signal', async () => {
-    const client: any = { transport: { request: async () => ({ body: Readable.from([envelope(genHits(3))]), statusCode: 200, headers: {} }) } }
+    const client: any = { transport: { request: async () => ({ body: Readable.from([msearchEnvelope(envelope(genHits(3)))]), statusCode: 200, headers: {} }) } }
     const controller = new AbortController()
     for (let i = 0; i < 20; i++) {
       const stream = await openEsSearch(client, 'index', {}, { signal: controller.signal, requestTimeout: 1000, esTimeout: '1s' })
