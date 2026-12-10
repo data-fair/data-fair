@@ -6,7 +6,7 @@ import { itemError } from './msearch.ts'
 // through a `_msearch` of one search (msearch.ts), whose response wraps that body:
 //   {"took":N,"responses":[ <the _search body>,"status":200} ]}
 // This strips the envelope as the bytes arrive, without copying them: the head is matched on the first bytes,
-// the final `]}` is held back from each part. The item keeps its trailing "status":200, a key no reader uses.
+// the parts are held back while the final `]}` may be in the ones after them. The item keeps its trailing "status":200, a key no reader uses.
 // A failed search comes as an item whose first key is "error": the promise rejects with the ResponseError a
 // direct request throws, before any byte is given to the caller.
 
@@ -56,19 +56,18 @@ export const unwrapMsearchStream = async (body: Readable, meta: any): Promise<Re
   }
 
   async function * unwrapped () {
-    let held = Buffer.alloc(0) // at most the last 2 bytes seen, the `]}` of the envelope at the end
+    // whole parts are held back while the ones after them may hold the final `]}`, and yielded as they are: a
+    // part read from the socket owns its memory, the render workers take it without copying (worker-transfer.ts)
+    const held: Buffer[] = []
+    let heldBytes = 0
     function * write (part: Buffer) {
       if (!part.length) return
-      if (part.length >= TAIL.length) {
-        if (held.length) yield held
-        if (part.length > TAIL.length) yield part.subarray(0, part.length - TAIL.length)
-        held = part.subarray(part.length - TAIL.length)
-      } else {
-        held = Buffer.concat([held, part])
-        if (held.length > TAIL.length) {
-          yield held.subarray(0, held.length - TAIL.length)
-          held = held.subarray(held.length - TAIL.length)
-        }
+      held.push(part)
+      heldBytes += part.length
+      while (held.length > 1 && heldBytes - held[0].length >= TAIL.length) {
+        const first = held.shift()!
+        heldBytes -= first.length
+        yield first
       }
     }
     try {
@@ -83,7 +82,9 @@ export const unwrapMsearchStream = async (body: Readable, meta: any): Promise<Re
         if (done) break
         yield * write(value as Buffer)
       }
-      if (held.toString() !== TAIL) throw unexpected()
+      const last = held.length === 1 ? held[0] : Buffer.concat(held)
+      if (last.subarray(last.length - TAIL.length).toString() !== TAIL) throw unexpected()
+      if (last.length > TAIL.length) yield last.subarray(0, last.length - TAIL.length)
     } finally {
       if (!body.destroyed) body.destroy()
     }
