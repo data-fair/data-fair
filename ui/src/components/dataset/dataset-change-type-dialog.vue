@@ -254,12 +254,14 @@ const refusals = computed(() => {
   return result
 })
 
-watch(showDialog, (val) => {
+watch(showDialog, async (val) => {
   if (!val) return
   target.value = null
   fileParams.value = newDatasetFileParams()
   restParams.value = newDatasetRestParams()
-  if (targets.value.includes('metaOnly')) dependentsFetch.execute()
+  if (targets.value.includes('metaOnly')) await dependentsFetch.execute()
+  const available = targets.value.filter(type => !refusals.value[type])
+  if (available.length === 1 && !target.value) target.value = available[0]
 })
 
 const canConfirm = computed(() => !!target.value && !refusals.value[target.value] && !dependentsFetch.loading.value && (target.value !== 'file' || !!fileParams.value.file))
