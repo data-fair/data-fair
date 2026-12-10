@@ -343,18 +343,20 @@ const buildMiddleware = (_limitType) => async (req, res, next) => {
       }
       res.once('close', cleanup)
       source.on('error', () => {})
+      // the stream's 'end' only means every part was handed to res.write, not flushed: for an abort,
+      // destroy only once what was written has been flushed (no final chunk)
+      const finish = () => {
+        if (res.destroyed || res.writableEnded) return
+        if (aborted) res.write(Buffer.alloc(0), () => res.destroy())
+        else res.end()
+      }
       if (ignoreRateLimiting) {
         source.pipe(res, { end: false })
-        source.on('end', () => { aborted ? res.destroy() : res.end() })
+        source.on('end', finish)
       } else {
         const t = res.throttle(bandwidthType)
         throttle = t
-        t.on('end', () => {
-          if (res.destroyed || res.writableEnded) return
-          // for an abort, destroy only once what was written has been flushed (no final chunk)
-          if (aborted) res.write(Buffer.alloc(0), () => res.destroy())
-          else res.end()
-        })
+        t.on('end', finish)
         source.pipe(t).pipe(res, { end: false })
       }
       writer.push = (part) => {

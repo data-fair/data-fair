@@ -134,8 +134,8 @@ test.describe('res.streamParts', () => {
       await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
       return { server, port: (server.address() as any).port as number }
     }
-    const get = (port: number) => new Promise<{ body: string, complete: boolean, ended: boolean, errored: boolean }>((resolve, reject) => {
-      const req = http.get({ host: '127.0.0.1', port, path: '/', headers: { 'x-forwarded-for': '9.9.9.9' } }, (res) => {
+    const get = (port: number, headers: Record<string, string> = {}) => new Promise<{ body: string, complete: boolean, ended: boolean, errored: boolean }>((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/', headers: { 'x-forwarded-for': '9.9.9.9', ...headers } }, (res) => {
         const chunks: Buffer[] = []
         let ended = false
         let errored = false
@@ -161,6 +161,29 @@ test.describe('res.streamParts', () => {
         assert.ok(r.body.endsWith(errorLine), r.body)
         assert.equal(r.complete, false, 'the chunked body must not be terminated cleanly')
       } finally {
+        server.closeAllConnections(); server.close()
+      }
+    })
+
+    test('abort on the unthrottled path (x-ignore-rate-limiting) also delivers the error line', async () => {
+      const mod = await load()
+      mod.clear()
+      const config = (await import('../../../api/src/config.ts')).default as any
+      const previous = config.secretKeys.ignoreRateLimiting
+      config.secretKeys.ignoreRateLimiting = 'test-ignore-secret'
+      const errorLine = '\n{"error":{"status":500,"message":"boom"}}'
+      const big = Buffer.alloc(2 * 1024 * 1024, 'a') // larger than the socket buffers: the tail is still unsent at 'end'
+      const { server, port } = await serve(mod, (w) => {
+        w.push(big)
+        w.abort(Buffer.from(errorLine))
+      })
+      try {
+        const r = await get(port, { 'x-ignore-rate-limiting': 'test-ignore-secret' })
+        assert.equal(r.body.length, big.length + errorLine.length)
+        assert.ok(r.body.endsWith(errorLine))
+        assert.equal(r.complete, false)
+      } finally {
+        config.secretKeys.ignoreRateLimiting = previous
         server.closeAllConnections(); server.close()
       }
     })
