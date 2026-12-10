@@ -1,6 +1,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { checkCompactJson } from '@data-fair/lib-utils/compact-json/check.js'
 
 // streamCompactJson over a fake source of bulks and a fake response whose streamParts collects the parts
 // (the throttled writer itself is covered by the rate-limiting specs).
@@ -95,7 +96,11 @@ const run = async (opts: { bulks: Bulk[], total?: { value: number, relation: str
     esSearchDurationMs: 0,
     approxTotal: opts.approxTotal
   })
-  return { body: res.body(), ended: res.ended, destroyed: res.destroyed, res, source }
+  const body = res.body()
+  // every body produced is checked against the contract: a complete document, or valid lines up to an error line
+  const check = opts.method === 'HEAD' ? {} : checkCompactJson(body)
+  assert.equal(!!check.error, res.destroyed)
+  return { body, check, ended: res.ended, destroyed: res.destroyed, res, source }
 }
 
 test.describe('streamCompactJson', () => {
@@ -192,8 +197,9 @@ test.describe('streamCompactJson', () => {
       [withStatus(429, 'too many'), { status: 429, message: 'too many' }]
     ]
     for (const [err, expected] of cases) {
-      const { body } = await run({ bulks: [partBulk, err], total: { value: 2000, relation: 'eq' }, size: 2000 })
+      const { body, check } = await run({ bulks: [partBulk, err], total: { value: 2000, relation: 'eq' }, size: 2000 })
       assert.deepEqual(errorLine(body), { error: expected })
+      assert.deepEqual(check, { error: expected })
     }
   })
 

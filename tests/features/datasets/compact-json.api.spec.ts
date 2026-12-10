@@ -1,7 +1,8 @@
 import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import { axiosAuth, clean, checkPendingTasks, config } from '../../support/axios.ts'
-import { waitForFinalize } from '../../support/workers.ts'
+import { waitForFinalize, setConfig } from '../../support/workers.ts'
+import { checkCompactJson } from '@data-fair/lib-utils/compact-json/check.js'
 
 // format=compact-json on /lines: one JSON document, lines 1 and 2 open the envelope, one array row per line,
 // a last line closes it. The values are those of format=json for the same request, placed by column.
@@ -16,8 +17,14 @@ const rows = Array.from({ length: N }, (_, i) => ({
   _id: pad(i),
   str: i % 7 === 0 ? `has,comma "${i}"\nand a line break` : `label ${i}`,
   grp: 'g' + (i % 10),
-  n: i
+  n: i,
+  body: `**bold ${i}** and _em_`,
+  tags: `t${i % 3},t${i % 5}`,
+  img: i % 4 ? `https://example.com/img/${i}.png` : undefined,
+  loc: `${47 + (i % 100) / 100},${-2 + (i % 50) / 100}`
 }))
+const ownId = 'compactlinesown'
+const owner = 'user:test_datafair_user1'
 
 // the row objects of a compact-json document, absent (null) values left out like format=json does
 const toObjects = (doc: any) => doc.rows.map((r: any[]) => {
@@ -26,28 +33,12 @@ const toObjects = (doc: any) => doc.rows.map((r: any[]) => {
 })
 const withoutNulls = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null))
 
-// the line structure of the spec: line 1 ends with "columns":, line 2 carries the column names and ends
-// with "rows":[, a row per line, the last line closes
-const checkLines = (body: string, rowCount: number) => {
-  const lines = body.split('\n')
-  assert.equal(lines.length, rowCount + 3)
-  assert.ok(lines[0] === '{"columns":' || /^\{"total":\d+,"columns":$/.test(lines[0]), lines[0])
-  assert.ok(lines[1].startsWith('["') && lines[1].endsWith('],"rows":['), lines[1])
-  for (let i = 2; i < rowCount + 2; i++) {
-    assert.ok(lines[i].startsWith('['))
-    assert.equal(lines[i].endsWith(','), i < rowCount + 1)
-  }
-  assert.ok(lines.at(-1)!.startsWith(']') && lines.at(-1)!.endsWith('}'))
-  const first = JSON.parse(lines[0] + lines[1] + ']}')
-  const last = JSON.parse('{"rows":[' + lines.at(-1))
-  for (const key of Object.keys(first)) if (key !== 'rows') assert.ok(!(key in last), `${key} on both lines`)
-}
-
-const getCompact = async (url: string) => {
-  const res = await testUser1.get(url, { responseType: 'text' })
-  const doc = JSON.parse(res.data)
-  checkLines(res.data, doc.rows.length)
-  return { res, doc }
+// every compact-json body fetched here is checked against the contract (the rules of
+// docs/architecture/compact-json.md): a complete document, never an error line
+const getCompact = async (url: string, ax = testUser1) => {
+  const res = await ax.get(url, { responseType: 'text' })
+  assert.deepEqual(checkCompactJson(res.data), {}, url)
+  return { res, doc: JSON.parse(res.data) }
 }
 
 test.describe('format=compact-json on /lines', () => {
@@ -62,7 +53,11 @@ test.describe('format=compact-json on /lines', () => {
       schema: [
         { key: 'str', type: 'string', title: 'A string' },
         { key: 'grp', type: 'string' },
-        { key: 'n', type: 'integer' }
+        { key: 'n', type: 'integer' },
+        { key: 'body', type: 'string', 'x-display': 'markdown' },
+        { key: 'tags', type: 'string', separator: ',' },
+        { key: 'img', type: 'string', 'x-refersTo': 'http://schema.org/image' },
+        { key: 'loc', type: 'string', 'x-refersTo': 'http://www.w3.org/2003/01/geo/wgs84_pos#lat_long' }
       ]
     })
     for (let i = 0; i < rows.length; i += 1000) {
@@ -70,6 +65,16 @@ test.describe('format=compact-json on /lines', () => {
       assert.equal(res.data.nbOk, rows.slice(i, i + 1000).length)
     }
     await waitForFinalize(testUser1, id, 30000)
+
+    // a dataset whose lines belong to their owners, read through own/{owner}/lines
+    await testUser1.put('/api/v1/datasets/' + ownId, {
+      isRest: true,
+      title: ownId,
+      rest: { lineOwnership: true },
+      schema: [{ key: 'attr1', type: 'string' }]
+    })
+    for (let i = 0; i < 3; i++) await testUser1.post(`/api/v1/datasets/${ownId}/own/${owner}/lines`, { _id: 'own' + i, attr1: 'value ' + i })
+    await waitForFinalize(testUser1, ownId)
   })
 
   test.afterAll(async ({}, testInfo) => {
@@ -131,9 +136,8 @@ test.describe('format=compact-json on /lines', () => {
     assert.equal(collapsed.doc.totalCollapse, 10)
     assert.ok(collapsed.res.data.split('\n').at(-1).includes('"totalCollapse":10'))
 
-    // empty result: line 1 then the last line
+    // empty result: the header lines then the last line
     const empty = await getCompact(`${base}?format=compact-json&qs=n:99999999`)
-    assert.equal(empty.res.data.split('\n').length, 3)
     assert.deepEqual(empty.doc.rows, [])
     assert.equal(empty.doc.total, 0)
 
@@ -148,6 +152,55 @@ test.describe('format=compact-json on /lines', () => {
       testUser1.get(`${base}?format=compact-json`, { headers: { 'if-modified-since': selected.res.headers['last-modified'] } }),
       (err: any) => err.status === 304
     )
+  })
+
+  // request shapes, each checked against the contract and against format=json for the same request
+  test('a matrix of request shapes: the contract holds, values equal format=json', async () => {
+    const own = `/api/v1/datasets/${ownId}/own/${owner}/lines`
+    const after = (await getCompact(`${base}?format=compact-json&size=10&sort=_id`)).doc.next
+    // [path, query, a column the shape adds]
+    const matrix: [string, string, string?][] = [
+      [base, 'size=20&sort=_id&select=str,n'],
+      [base, 'size=20&sort=_id&select=_id,tags', '_id'],
+      [base, 'size=20&q=comma', '_score'],
+      [base, 'size=20&q=comma&highlight=str,body', '_highlight'],
+      [base, 'size=20&q=label&sort=-_score,_id', '_score'],
+      [base, 'size=20&sort=-n'],
+      [base, 'size=20&sort=_id&thumbnail=true', '_thumbnail'],
+      [base, 'size=20&sort=_id&select=str&thumbnail=100x100', '_thumbnail'],
+      [base, 'size=20&geo_distance=-2,47,30km', '_geo_distance'],
+      [base, 'size=20&sort=_id&arrays=true'],
+      [base, 'size=20&sort=_id&truncate=5'],
+      [base, 'size=20&sort=_id&html=true'],
+      [base, 'size=20&sort=_id&html=true&truncate=8'],
+      [base, 'qs=n:99999999'],
+      [base, 'size=1000&page=3&sort=_id'],
+      [base, new URL(after).search.slice(1).replace('format=compact-json&', '')],
+      [own, 'sort=_id']
+    ]
+    for (const [path, query, column] of matrix) {
+      const label = `${path}?${query}`
+      const { doc } = await getCompact(`${path}?format=compact-json&${query}`)
+      if (column) assert.ok(doc.columns.includes(column), label)
+      if (query.includes('arrays=true')) assert.ok(Array.isArray(doc.rows[0][doc.columns.indexOf('tags')]), label)
+      if (query.includes('html=true')) assert.match(doc.rows[0][doc.columns.indexOf('body')], /^<p>/, label)
+      if (path === own) assert.equal(doc.rows.length, 3, label)
+      const json = (await testUser1.get(`${path}?format=json&${query}`)).data
+      assert.deepEqual(toObjects(doc), json.results.map(withoutNulls), label)
+      assert.equal(doc.total, json.total, label)
+      assert.equal(doc.next, json.next?.replace('format=json', 'format=compact-json'), label)
+    }
+
+    // approximate count: total and meta on the last line, read from a sample (a lower cap makes it reachable)
+    await setConfig('elasticsearch.approxCount', { minDatasetSize: 1000, cap: 100, sampleTarget: 1000 })
+    try {
+      const { res, doc } = await getCompact(`${base}?format=compact-json&size=5&q=label&count=estimate`)
+      assert.ok(doc.total > 100, String(doc.total))
+      assert.equal(typeof doc.meta?.totalMarginPct, 'number')
+      assert.ok(!res.data.split('\n')[0].includes('"total"'))
+    } finally {
+      await setConfig('elasticsearch.approxCount', { minDatasetSize: 100000, cap: 10000, sampleTarget: 20000 })
+    }
   })
 
   test('agent_text is refused', async () => {
