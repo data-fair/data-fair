@@ -1,0 +1,128 @@
+import { test } from '@playwright/test'
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { PassThrough } from 'node:stream'
+import { maxPendingSends } from '../../../api/src/misc/utils/throttle-wait.ts'
+
+// res.streamParts installed by res.throttleEnd (rate-limiting.ts): incremental send of a response body
+// through the same bandwidth bucket and send-slot queue as res.endParts. Helpers mirror
+// rate-limiting-end-parts.unit.spec.ts.
+
+process.env.NODE_CONFIG_DIR ??= path.resolve(import.meta.dirname, '../../../api/config')
+
+const load = async () => ({
+  ...await import('../../../api/src/misc/utils/rate-limiting.ts'),
+  session: (await import('@data-fair/lib-express/index.js')).session
+})
+
+const fakeReq = () => {
+  const headers: Record<string, string> = { 'x-forwarded-for': '9.9.9.9' }
+  return {
+    headers,
+    method: 'GET',
+    query: {},
+    socket: { remoteAddress: '9.9.9.9' },
+    get (name: string) { return headers[name.toLowerCase()] },
+    __: (key: string) => key
+  } as any
+}
+
+const fakeRes = () => {
+  const res: any = new PassThrough()
+  res.locals = {}
+  res.status = function () { return this }
+  res.type = function () { return this }
+  res.send = function (body: any) { this.end(body); return this }
+  return res
+}
+
+const preparedRes = async (mod: Awaited<ReturnType<typeof load>>, withThrottleEnd = true) => {
+  const req = fakeReq()
+  const res = fakeRes()
+  await mod.session.middleware()(req, res, () => {})
+  await mod.middleware(req, res, () => {})
+  if (withThrottleEnd) res.throttleEnd()
+  return res
+}
+
+// read until 'end' (normal termination)
+const collect = (res: any) => new Promise<Buffer>((resolve, reject) => {
+  const chunks: Buffer[] = []
+  res.on('data', (c: Buffer) => chunks.push(c))
+  res.on('end', () => resolve(Buffer.concat(chunks)))
+  res.on('close', () => setImmediate(() => reject(new Error('response closed before end'))))
+})
+
+// read until 'close', recording whether the readable side ended
+const collectUntilClose = (res: any) => new Promise<{ data: Buffer, ended: boolean, destroyed: boolean }>((resolve) => {
+  const chunks: Buffer[] = []
+  let ended = false
+  res.on('data', (c: Buffer) => chunks.push(c))
+  res.on('end', () => { ended = true })
+  res.on('close', () => resolve({ data: Buffer.concat(chunks), ended, destroyed: res.destroyed }))
+})
+
+test.describe('res.streamParts', () => {
+  test('pushed parts arrive in order and end terminates the response', async () => {
+    const mod = await load()
+    mod.clear()
+    const res = await preparedRes(mod)
+    const w = res.streamParts()
+    w.push(Buffer.from('a')); w.push(Buffer.from('b')); w.end()
+    assert.equal((await collect(res)).toString(), 'ab')
+    assert.equal(w.bytes, 2)
+    assert.equal(res.locals.streamedBytes, 2)
+  })
+
+  test('abort writes the last part after the queued ones, then destroys without ending', async () => {
+    const mod = await load()
+    mod.clear()
+    const res = await preparedRes(mod)
+    const w = res.streamParts()
+    w.push(Buffer.from('row1\n')); w.abort(Buffer.from('{"error":{}}'))
+    const { data, ended, destroyed } = await collectUntilClose(res)
+    assert.equal(data.toString(), 'row1\n{"error":{}}')
+    assert.equal(ended, false)
+    assert.equal(destroyed, true)
+  })
+
+  test('a response closed before the first push drops the parts and releases the slot', async () => {
+    const mod = await load()
+    mod.clear()
+    for (let i = 0; i <= maxPendingSends; i++) {
+      // stay under the request-count limit (see the endParts spec)
+      if (i === maxPendingSends - 10) await new Promise(resolve => setTimeout(resolve, 1100))
+      const res = await preparedRes(mod)
+      res.destroy()
+      const w = res.streamParts()
+      w.push(Buffer.from('x')); w.end()
+    }
+    const res = await preparedRes(mod)
+    const w = res.streamParts()
+    w.push(Buffer.from('hello')); w.end()
+    assert.equal((await collect(res)).toString(), 'hello')
+  })
+
+  test('a client closing mid-stream releases the slot', async () => {
+    const mod = await load()
+    mod.clear()
+    for (let i = 0; i <= maxPendingSends; i++) {
+      if (i === maxPendingSends - 10) await new Promise(resolve => setTimeout(resolve, 1100))
+      const res = await preparedRes(mod)
+      const w = res.streamParts()
+      w.push(Buffer.from('x'))
+      res.destroy()
+    }
+    const res = await preparedRes(mod)
+    const w = res.streamParts()
+    w.push(Buffer.from('ok')); w.end()
+    assert.equal((await collect(res)).toString(), 'ok')
+  })
+
+  test('throws before throttleEnd', async () => {
+    const mod = await load()
+    mod.clear()
+    const res = await preparedRes(mod, false)
+    assert.throws(() => res.streamParts())
+  })
+})

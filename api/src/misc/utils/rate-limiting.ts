@@ -14,6 +14,17 @@ import { reqEsAbortContextOptional } from '../../datasets/es/abort.ts'
 
 const debugLimits = debug('limits')
 
+export interface PartsWriter {
+  /** enqueue a part; never blocks nor applies backpressure to the producer */
+  push (part: Buffer): void
+  /** end the response normally once the queue is drained */
+  end (): void
+  /** enqueue lastPart, then destroy the response (no final chunk) once everything queued is written */
+  abort (lastPart: Buffer): void
+  /** bytes pushed so far */
+  readonly bytes: number
+}
+
 // the throttling helpers below are monkey-patched onto the Express response by this middleware;
 // declare them on the global Express.Response so downstream route handlers can call them typed.
 declare global {
@@ -26,6 +37,8 @@ declare global {
       // pipe pulls so sent parts become collectable during the send — see sendPreparedParts in
       // datasets/routes/lines-pipeline.ts
       endParts?: (parts: Buffer[]) => void
+      // installed by throttleEnd: incremental send of the body, parts pushed as they are produced
+      streamParts?: (bandwidthType?: string) => PartsWriter
       _originalEnd?: Response['end']
     }
   }
@@ -239,6 +252,13 @@ const buildMiddleware = (_limitType) => async (req, res, next) => {
     return false
   }
 
+  // To investigate whenever bandwidth limiting is reworked: delegating the pacing to the reverse proxy.
+  // Pacing here makes this process the slow side of every throttled response, so the unsent bytes of a
+  // response wait in this process's memory for the whole send (the input cannot be slowed instead
+  // without making Elasticsearch hold them). The response could instead be sent at full speed with an
+  // `X-Accel-Limit-Rate` header computed from the client's bucket, nginx (buffering on) spilling to its
+  // temp files and pacing the client. Open points: nginx limits per connection, so parallel responses
+  // of one client would need the rate shared among them here; private responses are unbuffered today.
   res.throttle = (bandwidthType) => {
     const tokenBucket = getTokenBucket(req, limitType, bandwidthType)
     if (!tokenBucket) return new PassThrough() // no bandwidth limit for this tier → pass through unthrottled
@@ -295,6 +315,67 @@ const buildMiddleware = (_limitType) => async (req, res, next) => {
         throttle.destroy()
         done(err as NodeJS.ErrnoException)
       }
+    }
+
+    // incremental variant of endParts: parts are pushed as they are produced and sent through the same
+    // res.throttle() (token bucket + send-slot queue-full teardown). The producer is never slowed:
+    // push() only enqueues, the queue absorbs the gap between the producer's speed and the client's
+    res.streamParts = (bandwidthType = 'dynamic'): PartsWriter => {
+      let bytes = 0
+      let finished = false
+      const writer: PartsWriter = {
+        push: () => {},
+        end: () => {},
+        abort: () => {},
+        get bytes () { return bytes }
+      }
+      // client already gone: drop the parts, acquire no send slot (see endParts)
+      if (res.destroyed || res.closed || res.writableEnded) {
+        writer.push = (part) => { bytes += part.length; res.locals.streamedBytes = bytes }
+        return writer
+      }
+      const source = new Readable({ read () {} })
+      let aborted = false
+      let throttle: Transform | undefined
+      const cleanup = () => {
+        source.destroy()
+        throttle?.destroy() // releases the send slot if it was not released yet
+      }
+      res.once('close', cleanup)
+      source.on('error', () => {})
+      if (ignoreRateLimiting) {
+        source.pipe(res, { end: false })
+        source.on('end', () => { aborted ? res.destroy() : res.end() })
+      } else {
+        const t = res.throttle(bandwidthType)
+        throttle = t
+        t.on('end', () => {
+          if (res.destroyed || res.writableEnded) return
+          // for an abort, destroy only once what was written has been flushed (no final chunk)
+          if (aborted) res.write(Buffer.alloc(0), () => res.destroy())
+          else res.end()
+        })
+        source.pipe(t).pipe(res, { end: false })
+      }
+      writer.push = (part) => {
+        if (finished || !part.length) return
+        bytes += part.length
+        res.locals.streamedBytes = bytes
+        source.push(part)
+      }
+      writer.end = () => {
+        if (finished) return
+        finished = true
+        source.push(null)
+      }
+      writer.abort = (lastPart) => {
+        if (finished) return
+        writer.push(lastPart)
+        finished = true
+        aborted = true
+        source.push(null)
+      }
+      return writer
     }
 
     if (ignoreRateLimiting) return // res.end stays original; endParts above skips the throttle
