@@ -291,8 +291,10 @@ memory and time. The format is a convenience, never a requirement: it reads with
 
 What is specific to data-fair's UI:
 
-- The large CSV export (`dataset-download-results.vue`) reads its pages with `readCompactJson`, row by row
-  as they arrive, and drops them once written.
+- The large CSV export (`dataset-download-results.vue`) does not use compact-json: it chains the
+  `format=csv` pages by their `Link` header and writes their bytes. CSV is already the densest format, a
+  client-side serializer pays only for a format the server cannot chain (a GeoJSON export, capped at
+  10,000 rows today, would be built from compact-json pages).
 - The dataset table (`composables/dataset/lines.ts`) reads its small pages (40 rows) with
   `parseCompactJsonText(await res.text(), …)`: a page is used only once complete, and the stream's fixed
   per-page cost (decoder pipe, async reads, one `JSON.parse` per row) showed in the table's search time

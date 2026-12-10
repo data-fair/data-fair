@@ -3,8 +3,8 @@ import { test, expect } from '../../fixtures/login.ts'
 import { axiosAuth, clean } from '../../support/axios.ts'
 import { waitForFinalize } from '../../support/workers.ts'
 
-// The large CSV export (more lines than one page) reads format=compact-json pages of /lines and writes
-// them as CSV in the browser: the file must equal the server's own CSV pages, with one BOM and one header.
+// The large CSV export (more lines than one page) chains the format=csv pages of /lines by their Link
+// header: the file must equal the server's own CSV pages, with one BOM and one header.
 test.describe('dataset large csv export', () => {
   let datasetId: string
   const select = ['label', 'num', 'flag']
