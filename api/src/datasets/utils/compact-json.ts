@@ -1,4 +1,4 @@
-import { sourceKeys, isAgentRead } from '../es/commons.ts'
+import { sourceKeys } from '../es/commons.ts'
 
 /**
  * The columns of a compact-json /lines response: the keys of the row positions, so that every row can be a
@@ -10,7 +10,9 @@ export const compactColumns = (dataset: any, query: Record<string, any>, resultC
   const add = (key: string) => {
     if (!columns.includes(key)) columns.push(key)
   }
-  if (!isAgentRead(query) || query.q) add('_score')
+  // _score only where ES ranks the rows (a text search, or a sort by _score): it is null otherwise
+  const sortsByScore = typeof query.sort === 'string' && query.sort.split(',').some((s: string) => s.replace(/^-/, '') === '_score')
+  if (query.q || sortsByScore) add('_score')
   if (resultCtx.selectIncludesId) add('_id')
   if (resultCtx.highlightKeys) add('_highlight')
   if (query.thumbnail) add('_thumbnail')

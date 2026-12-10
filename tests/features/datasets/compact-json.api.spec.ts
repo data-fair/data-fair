@@ -113,7 +113,7 @@ test.describe('format=compact-json on /lines', () => {
   test('select, q with highlight, collapse, empty result, HEAD, finalizedAt 304', async () => {
     // select: the columns are the selected fields, in order
     const selected = await getCompact(`${base}?format=compact-json&size=5&sort=_id&select=n,str`)
-    assert.deepEqual(selected.doc.columns, ['n', 'str', '_score'])
+    assert.deepEqual(selected.doc.columns, ['n', 'str'])
     assert.deepEqual(selected.doc.rows[0].slice(0, 2), [0, rows[0].str])
 
     // q with highlight: same values as json, highlight included
@@ -121,6 +121,8 @@ test.describe('format=compact-json on /lines', () => {
     const json = (await testUser1.get(`${base}?format=json&${query}`)).data
     const highlighted = await getCompact(`${base}?format=compact-json&${query}`)
     assert.ok(highlighted.doc.columns.includes('_highlight'))
+    // a text search ranks the rows: their _score is a column
+    assert.equal(typeof highlighted.doc.rows[0][highlighted.doc.columns.indexOf('_score')], 'number')
     assert.deepEqual(toObjects(highlighted.doc), json.results.map(withoutNulls))
     assert.equal(highlighted.doc.total, json.total)
 

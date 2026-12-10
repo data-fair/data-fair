@@ -37,7 +37,8 @@ for (const query of queries) {
     const fixtureSource: Record<string, any> = hitFixture._source
     const _source = Object.fromEntries(sourceKeys(dataset, query).filter((k: string) => k in fixtureSource).map((k: string) => [k, fixtureSource[k]]))
     const item = prepareResultItem({ ...hitFixture, _source }, dataset, query, getFlatten(dataset, false), 'http://test', ctx)
-    for (const key of Object.keys(item)) assert.ok(columns.includes(key), key)
+    // _score is a column only when ES ranks the rows (q, or a sort by _score): it is always null otherwise
+    for (const key of Object.keys(item)) assert.ok(columns.includes(key) || (key === '_score' && !('q' in query)), key)
     assert.equal(rowValues(columns, item).length, columns.length)
   })
 
@@ -60,6 +61,17 @@ test('special columns follow the schema ones, in order, with their type, without
   const query = { q: 'x', highlight: 'str', thumbnail: '100x100', geo_distance: '2,47,1km', select: 'str,_id' }
   const columns = compactColumns(dataset, query, prepareResultContext(dataset, query))
   assert.deepEqual(columns, ['str', '_id', 'img', '_geopoint', '_score', '_highlight', '_thumbnail', '_geo_distance'])
+})
+
+test('_score is a column only with q or a sort by _score', () => {
+  const has = (query: Record<string, string>) => compactColumns(dataset, query, prepareResultContext(dataset, query)).includes('_score')
+  assert.equal(has({}), false)
+  assert.equal(has({ select: 'str', sort: 'int' }), false)
+  assert.equal(has({ q: 'x' }), true)
+  assert.equal(has({ sort: '-_score' }), true)
+  assert.equal(has({ sort: 'int,_score' }), true)
+  assert.equal(has({ agent_text: 'true' }), false)
+  assert.equal(has({ agent_text: 'true', q: 'x' }), true)
 })
 
 test('sourceKeys keeps the unknown field 400', () => {
