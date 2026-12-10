@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { readCompactJson, CompactJsonError } from '@data-fair/data-fair-shared/compact-json/reader.ts'
+import { readCompactJson, parseCompactJsonText, CompactJsonError } from '@data-fair/data-fair-shared/compact-json/reader.ts'
 
 const streamOf = (...chunks: (string | Uint8Array)[]) => new ReadableStream<Uint8Array>({
   start (c) {
@@ -118,4 +118,92 @@ test('empty page', async () => {
   const env = await readCompactJson(streamOf('{"total":0,"columns":\n["a"],"rows":[\n]}'), { onRow: () => { calls++ } })
   assert.equal(calls, 0)
   assert.equal(env.total, 0)
+})
+
+// the same page read from its whole text, in one pass
+test.describe('parseCompactJsonText', () => {
+  test('reads head, rows and footer', () => {
+    const rows: any[] = []
+    let head: any
+    const env = parseCompactJsonText('{"total":2,"columns":\n["a"],"rows":[\n[1],\n[2]\n],"next":"n"}', { onHead: h => { head = h }, onRow: r => rows.push(r) })
+    assert.deepEqual(rows, [[1], [2]])
+    assert.deepEqual(env, { total: 2, columns: ['a'], next: 'n' })
+    assert.deepEqual(head.columns, ['a'])
+    assert.equal(head.total, 2)
+    assert.equal('rows' in head, false)
+  })
+
+  test('without total, the footer carries it', () => {
+    const rows: any[] = []
+    const env = parseCompactJsonText('{"columns":\n["a","b"],"rows":[\n[1,"x"],\n[2,null]\n],"total":5}', { onRow: r => rows.push(r) })
+    assert.deepEqual(rows, [[1, 'x'], [2, null]])
+    assert.deepEqual(env, { columns: ['a', 'b'], total: 5 })
+  })
+
+  test('empty page', () => {
+    let calls = 0
+    let headCalls = 0
+    const env = parseCompactJsonText('{"total":0,"columns":\n["a"],"rows":[\n]}', { onHead: () => { headCalls++ }, onRow: () => { calls++ } })
+    assert.equal(calls, 0)
+    assert.equal(headCalls, 1)
+    assert.deepEqual(env, { total: 0, columns: ['a'] })
+  })
+
+  test('error line gives a CompactJsonError with status and message', () => {
+    const rows: any[] = []
+    for (const end of ['\n', '']) {
+      rows.length = 0
+      assert.throws(
+        () => parseCompactJsonText('{"columns":\n["a"],"rows":[\n[1],\n{"error":{"status":504,"message":"timeout"}}' + end, { onRow: r => rows.push(r) }),
+        (err: any) => err instanceof CompactJsonError && err.status === 504 && err.message === 'timeout' && err.truncated === false
+      )
+      assert.deepEqual(rows, [[1]])
+    }
+  })
+
+  test('an error line cut mid-JSON is truncated', () => {
+    assert.throws(
+      () => parseCompactJsonText('{"columns":\n["a"],"rows":[\n[1]\n{"error":{"status":500,"mess', { onRow: () => {} }),
+      (err: any) => err instanceof CompactJsonError && err.truncated === true
+    )
+  })
+
+  test('a body cut inside the last line, inside a row or empty is truncated', () => {
+    for (const text of ['{"columns":\n["a"],"rows":[\n[1]\n],"next":"abc', '{"columns":\n["a"],"rows":[\n[1]\n],"next":"abc"', '{"columns":\n["a"],"rows":[\n[1],\n[2', '']) {
+      assert.throws(
+        () => parseCompactJsonText(text, { onRow: () => {} }),
+        (err: any) => err instanceof CompactJsonError && err.truncated === true,
+        JSON.stringify(text)
+      )
+    }
+  })
+
+  test('a dicts key is refused', () => {
+    assert.throws(() => parseCompactJsonText('{"columns":\n["a"],"dicts":[["x"]],"rows":[\n[0]\n]}', { onRow: () => {} }), /dicts/)
+  })
+
+  test('a column that is not a string is refused', () => {
+    assert.throws(() => parseCompactJsonText('{"columns":\n[{"key":"a"}],"rows":[\n[0]\n]}', { onRow: () => {} }), /columns/)
+  })
+
+  test('a document without columns is refused', () => {
+    assert.throws(() => parseCompactJsonText('{"total":1,\n"rows":[\n[0]\n]}', { onRow: () => {} }), /columns/)
+  })
+
+  test('the same errors as the streaming reader', async () => {
+    for (const text of [
+      '{"columns":\n["a"],"rows":[\n[1],\n{"error":{"status":504,"message":"timeout"}}\n',
+      '{"columns":\n["a"],"rows":[\n[1]\n{"error":{"status":500,"mess',
+      '{"columns":\n["a"],"rows":[\n[1],\n[2',
+      '{"columns":\n["a"],"dicts":[["x"]],"rows":[\n[0]\n]}',
+      '{"columns":\n[{"key":"a"}],"rows":[\n[0]\n]}',
+      '{"total":1,\n"rows":[\n[0]\n]}'
+    ]) {
+      const streamErr: any = await readCompactJson(streamOf(text), { onRow: () => {} }).catch(err => err)
+      let textErr: any
+      try { parseCompactJsonText(text, { onRow: () => {} }) } catch (err) { textErr = err }
+      assert.ok(streamErr instanceof CompactJsonError, text)
+      assert.deepEqual([textErr?.name, textErr?.message, textErr?.status, textErr?.truncated], [streamErr.name, streamErr.message, streamErr.status, streamErr.truncated], text)
+    }
+  })
 })

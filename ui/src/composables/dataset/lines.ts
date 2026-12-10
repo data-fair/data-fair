@@ -7,7 +7,7 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
-import { readCompactJson, type CompactJsonEnvelope } from '@data-fair/data-fair-shared/compact-json/reader.ts'
+import { parseCompactJsonText, type CompactJsonEnvelope } from '@data-fair/data-fair-shared/compact-json/reader.ts'
 
 export type ExtendedResultValue = {
   raw: number | boolean | string,
@@ -179,14 +179,15 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
   return { baseFetchUrl, total, meta, next, results, fetchResults, truncate }
 }
 
-// one compact-json page of /lines; a non-2xx response throws an error shaped as $fetch's (status, text as data)
+// one compact-json page of /lines, read whole; a non-2xx response throws an error shaped as $fetch's (status, text as data)
 const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: CompactJsonEnvelope) => void, onRow: (row: any[]) => void) => {
   const res = await fetch(url, { signal })
   if (!res.ok || !res.body) {
     const text = await res.text()
     throw Object.assign(new Error(`${res.status} - ${text || res.statusText}`), { status: res.status, statusCode: res.status, data: text || res.statusText })
   }
-  return await readCompactJson(res.body, { onHead, onRow })
+  // a table page is used once complete: one pass on its text costs less than reading it as a stream
+  return parseCompactJsonText(await res.text(), { onHead, onRow })
 }
 
 // FieldValue is kept as `any` because dataset field values come from dynamic API responses

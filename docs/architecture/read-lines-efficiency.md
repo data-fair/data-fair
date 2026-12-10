@@ -280,7 +280,11 @@ The reader `readCompactJson` (`shared/compact-json/reader.ts`, import
 with `TextDecoderStream`, splits lines, calls `onHead` with the header lines (read until the one ending with `"rows":[`), `onRow` synchronously per row, and
 resolves with the union of line 1 and the last line. It throws a `CompactJsonError` on an error line
 (`status`, `message`) or on a body that ends before the last line (`truncated: true`), and refuses
-a row met before `columns` and column dictionaries (`dicts`, a reserved extension). It is a convenience,
+a row met before `columns` and column dictionaries (`dicts`, a reserved extension). For a small page used
+only once complete (the dataset table's 40-row pages), `parseCompactJsonText(await res.text(), …)` does
+the same synchronously: one native `JSON.parse` of the whole text, and the line logic only when that
+fails, so the errors are identical. The stream's fixed per-page cost (decoder pipe, async reads, one
+`JSON.parse` per row) showed in the table's search time under CPU throttling. It is a convenience,
 never a requirement: the format reads with any JSON parser. Three recipes, with their measured cost
 (100k rows × 10 columns):
 
