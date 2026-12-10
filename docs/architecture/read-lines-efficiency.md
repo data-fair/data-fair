@@ -288,7 +288,7 @@ Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since the
 The reader and the in-memory shapes of the rows live in the shared lib,
 `@data-fair/lib-utils/compact-json/*`: its
 [README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md) describes the
-streamed reader `readCompactJson`, the whole-text `parseCompactJson` (same errors), and the shapes a
+streamed reader `readCompactJson`, the whole-text `parseCompactJson` and `iterateCompactJson` (same errors), and the shapes a
 client can hold the rows in (row arrays, row arrays behind an accessor class), with the measured memory and time of
 the alternatives studied (columnar, interned strings). The format is a convenience, never a requirement: it reads with any JSON parser.
 

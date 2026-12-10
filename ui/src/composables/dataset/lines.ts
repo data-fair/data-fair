@@ -7,7 +7,7 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
-import { parseCompactJson, CompactJsonError } from '@data-fair/lib-utils/compact-json/reader.js'
+import { parseCompactJson, CompactJsonError } from '@data-fair/lib-utils/compact-json/parse.js'
 import type { CompactRow } from '@data-fair/lib-utils/compact-json/rows.js'
 import { pageRowBuilder } from './compact-rows'
 
