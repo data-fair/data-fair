@@ -33,7 +33,7 @@ const parseHead = (text: string): CompactJsonEnvelope => {
 }
 
 export const readCompactJson = async (body: ReadableStream<Uint8Array>, handlers: CompactJsonHandlers): Promise<CompactJsonEnvelope> => {
-  const reader = body.pipeThrough(new TextDecoderStream()).getReader()
+  const reader = body.pipeThrough(new TextDecoderStream() as TransformStream<Uint8Array, string>).getReader()
   let head: CompactJsonEnvelope | undefined
   let footer: Record<string, any> | undefined
   let buffer = ''
