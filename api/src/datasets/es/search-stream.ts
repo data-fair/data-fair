@@ -5,6 +5,8 @@ import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import type { Client } from '@elastic/elasticsearch'
 import { aliasName, applyCollapse, prepareQuery } from './commons.ts'
 import { tooLongError, extractedHttpError } from './operations.ts'
+import { msearchBody } from './msearch.ts'
+import { unwrapMsearchStream } from './msearch-unwrap.ts'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
 import { streamToSource } from './hits-stream.ts'
 import type { LinesSource } from '../routes/lines-source.ts'
@@ -27,16 +29,12 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
   const clientOptions: Record<string, any> = { meta: true, asStream: true, requestTimeout: options.requestTimeout }
   if (options.signal !== undefined) clientOptions.signal = options.signal
 
+  // a _msearch of one search, the target in the body (msearch.ts); never return truncated results: when
+  // `timeout` elapses ES fails the search rather than returning partial hits — identical to the buffered `search`
   const res = await client.transport.request({
     method: 'POST',
-    path: `/${index}/_search`,
-    body: esQuery,
-    querystring: {
-      // never return truncated results: when `timeout` elapses ES fails the request (504) rather than
-      // returning partial hits — identical to the buffered `search`.
-      allow_partial_search_results: 'false',
-      timeout: options.esTimeout
-    }
+    path: '/_msearch',
+    bulkBody: msearchBody(index, esQuery, { allowPartial: false, timeout: options.esTimeout })
   }, clientOptions) as unknown as { body: Readable, statusCode: number, headers?: Record<string, any> }
   // with meta:true the transport returns a TransportResult ({ body, statusCode, headers }) — typed
   // structurally above to avoid depending on @elastic/transport's types directly
@@ -52,7 +50,8 @@ export const openEsSearch = async (client: Client, index: string, esQuery: any, 
 
   const encoding = String(res.headers?.['content-encoding'] ?? '')
   const gzip = encoding.includes('gzip')
-  const decoded: Readable = gzip ? body.pipe(createGunzip()) : body
+  // the bytes of the _search body; a failed search rejects here, before the first byte is written
+  const decoded: Readable = await unwrapMsearchStream(gzip ? body.pipe(createGunzip()) : body, res)
 
   // Propagate client abort (socket close / request timeout) to the decoded stream.
   if (options.signal) {

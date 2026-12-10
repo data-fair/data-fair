@@ -17,6 +17,7 @@ import { readStreams as datasetReadStreams } from '../datasets/utils/data-stream
 import { prepareCalculations } from '../datasets/utils/extensions.ts'
 import { stripTransientLineFlags } from '../datasets/utils/line-flags.ts'
 import * as iops from './index-operations.ts'
+import { searchOne, countOne } from '../datasets/es/msearch.ts'
 
 export type IndexCheckResult = {
   status: 'ok' | 'diverged' | 'unknown'
@@ -50,17 +51,14 @@ const projectRestLine = async (line: Record<string, any>, applyCalculations: (it
 }
 
 const esWindow = async (alias: string, pivot: number, size: number, joinByI: boolean): Promise<{ docs: iops.WindowDoc[], malformed: iops.DivergedEntry[], exhausted: boolean }> => {
-  const res: any = await es.client.search({
-    index: alias,
-    // `range: {_i: {gte}}` alone never matches a doc missing `_i`, so an `_i`-less corrupt doc
-    // would be invisible to the window (evading everything but the count check). Widen the query
-    // to also pull docs with no `_i` field; they sort last (missing → last on asc) and are peeled
-    // off as `malformed` below, never joining the comparable slice.
-    body: {
-      query: { bool: { minimum_should_match: 1, should: [{ range: { _i: { gte: pivot } } }, { bool: { must_not: { exists: { field: '_i' } } } }] } },
-      sort: [{ _i: 'asc' }],
-      size
-    }
+  // `range: {_i: {gte}}` alone never matches a doc missing `_i`, so an `_i`-less corrupt doc
+  // would be invisible to the window (evading everything but the count check). Widen the query
+  // to also pull docs with no `_i` field; they sort last (missing → last on asc) and are peeled
+  // off as `malformed` below, never joining the comparable slice.
+  const res: any = await searchOne(es.client, alias, {
+    query: { bool: { minimum_should_match: 1, should: [{ range: { _i: { gte: pivot } } }, { bool: { must_not: { exists: { field: '_i' } } } }] } },
+    sort: [{ _i: 'asc' }],
+    size
   })
   const hits: any[] = res.hits.hits
   const docs: iops.WindowDoc[] = []
@@ -150,14 +148,11 @@ const DEEP_BATCH = 1000
 async function * esIterate (alias: string, joinByI: boolean, record: (entries: iops.DivergedEntry[]) => void): AsyncGenerator<iops.WindowDoc> {
   let searchAfter: any[] | undefined
   while (true) {
-    const res: any = await es.client.search({
-      index: alias,
-      body: {
-        query: { match_all: {} },
-        sort: [{ _i: 'asc' }, { _doc: { order: 'asc' } }],
-        size: DEEP_BATCH,
-        ...(searchAfter ? { search_after: searchAfter } : {})
-      }
+    const res: any = await searchOne(es.client, alias, {
+      query: { match_all: {} },
+      sort: [{ _i: 'asc' }, { _doc: { order: 'asc' } }],
+      size: DEEP_BATCH,
+      ...(searchAfter ? { search_after: searchAfter } : {})
     })
     const hits: any[] = res.hits.hits
     for (const h of hits) {
@@ -342,7 +337,7 @@ export const checkIndexConsistency = async (dataset: DatasetInternal, opts?: { d
   const alias = aliasName(dataset)
   let actualCount: number
   try {
-    actualCount = (await es.client.count({ index: alias })).count
+    actualCount = await countOne(es.client, alias, undefined)
   } catch (err: any) {
     // missing alias/index while a (re)index is in flight: pending, not a breach
     if (err?.meta?.statusCode === 404 || err?.statusCode === 404) return { status: 'unknown' }

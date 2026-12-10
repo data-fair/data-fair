@@ -8,6 +8,7 @@ import log from '@data-fair/lib-node/log.js'
 import { resourceLogFields } from '../../misc/utils/log-fields.ts'
 import { unknownFieldError, missingCapabilityError } from '../utils/field-errors.ts'
 import { i18nHttpError } from '../../misc/utils/i18n-errors.ts'
+import { searchOne } from './msearch.ts'
 
 // we used to split by ; but using , is more standard in open api
 const splitRetroCompat = (str: any): any[] => {
@@ -213,12 +214,7 @@ export default async (dataset: any, query: Record<string, any>, addGeoData: any,
   }
   // Bound complexity with a timeout
   if (explain) explain.esQuery = esQuery
-  const esResponse: any = await timedEsCall(abortContext, () => es.client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout,
-    allow_partial_search_results: allowPartialResults
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(es.client, aliasName(dataset), esQuery, { allowPartial: allowPartialResults, timeout }, abortContext))
   if (explain) explain.esResponse = esResponse
 
   const response: any = { total: esResponse.hits.total.value }

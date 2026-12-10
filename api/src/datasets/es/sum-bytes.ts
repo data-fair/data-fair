@@ -3,6 +3,7 @@ import { aliasName } from './commons.ts'
 import es from '#es'
 import log from '@data-fair/lib-node/log.js'
 import type { Dataset } from '#types'
+import { searchOne } from './msearch.ts'
 
 // total CSV-equivalent size of the indexed lines: sum of the _bytes field stamped
 // on every doc by index-stream (see the indexed_bytes metric in storage.ts)
@@ -18,19 +19,13 @@ import type { Dataset } from '#types'
 // storage.ts); a call without a connected client lands in the catch below and is reported
 export default async (dataset: Dataset): Promise<number | null> => {
   try {
-    const esResponse: any = await es.client.search({
-      index: aliasName(dataset),
-      // a missing index/alias matches 0 shards instead of erroring, detected below
-      ignore_unavailable: true,
-      body: {
-        size: 0,
-        aggs: {
-          bytes: { sum: { field: '_bytes' } }
-        }
-      },
-      timeout: config.elasticsearch.searchTimeout,
-      allow_partial_search_results: false
-    })
+    // ignoreUnavailable: a missing index/alias matches 0 shards instead of erroring, detected below
+    const esResponse: any = await searchOne(es.client, aliasName(dataset), {
+      size: 0,
+      aggs: {
+        bytes: { sum: { field: '_bytes' } }
+      }
+    }, { allowPartial: false, timeout: config.elasticsearch.searchTimeout, ignoreUnavailable: true })
     // 0 shards searched = the index/alias does not exist (an existing index has >= 1 shard,
     // even when empty) — distinguishes "no data yet" (a legitimate sum of 0) from "no index"
     if (!esResponse._shards?.total) return null

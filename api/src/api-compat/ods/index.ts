@@ -23,6 +23,7 @@ import { jsonStreamStringifier } from '../../datasets/utils/json-streams.ts'
 import { queryAdvice } from '../../misc/utils/query-advice.ts'
 import { compatReqCounter, logCompatODSError, prepareEsQuery, prepareResult, applyAliases, sortBuckets, prepareBucketResult } from './operations.ts'
 import { rootSettingsFilter } from '../../settings/operations.ts'
+import { searchOne } from '../../datasets/es/msearch.ts'
 
 // the message of an elasticsearch error in the language of the request, the advice appended to it is too
 const localizedESError = (err: any, req: any) => {
@@ -78,12 +79,7 @@ const getRecords = (version: '2.0' | '2.1') => async (req, res, next) => {
   const esAbortContext = esUtils.createEsRequestOptions(req, res)
   let esResponse: any
   try {
-    esResponse = await esClient.search({
-      index: esUtils.aliasName(dataset),
-      body: esQuery,
-      timeout: config.elasticsearch.searchTimeout,
-      allow_partial_search_results: false
-    }, esAbortContext)
+    esResponse = await searchOne(esClient, esUtils.aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, esAbortContext)
   } catch (err) {
     const { message, status } = localizedESError(err, req)
     // 499 = the http client gave up, the query was aborted: nothing to log or report
@@ -134,12 +130,7 @@ async function * iterHits (es, dataset, esQuery, aliases, selectSource, selectAg
     if (totalSize !== -1 && remaining < chunkSize) size = remaining
     let esResponse: any
     if (grouped) {
-      esResponse = await es.search({
-        index: esUtils.aliasName(dataset),
-        body: { ...esQuery, size },
-        timeout: config.elasticsearch.searchTimeout,
-        allow_partial_search_results: false
-      }, abortContext)
+      esResponse = await searchOne(es, esUtils.aliasName(dataset), { ...esQuery, size }, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext)
     } else {
       // hits are read raw and weighed: after the first request each one is sized from the bytes per row
       // measured on the previous response (never more than the rows left under the export's limit)

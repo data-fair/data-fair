@@ -6,6 +6,7 @@ import { buildWordsAggs, resolveWordsAggField } from './operations.ts'
 import type { Client } from '@elastic/elasticsearch'
 import { unknownFieldError, missingCapabilityError } from '../utils/field-errors.ts'
 import { i18nHttpError } from '../../misc/utils/i18n-errors.ts'
+import { searchOne } from './msearch.ts'
 
 export default async (client: Client, dataset: any, query: Record<string, any>, abortContext?: EsAbortContext) => {
   if (!query.field) throw httpError(400, '"field" parameter is required')
@@ -33,12 +34,7 @@ export default async (client: Client, dataset: any, query: Record<string, any>, 
   esQuery.aggs = buildWordsAggs(aggType, field, size)
 
   // console.log(esQuery)
-  const esResponse: any = await timedEsCall(abortContext, () => client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
 
   const buckets = esResponse.aggregations.sample.words.buckets
 
@@ -67,22 +63,17 @@ async function unstem (client: Client, dataset: any, field: string, key: any, ab
   // For a non-virtual, unfiltered dataset this resolves to an empty/no-op bool clause, so behavior
   // there is unchanged.
   const scopeQuery = prepareQuery(dataset, {}).query
-  const res: any = await timedEsCall(abortContext, () => client.search({
-    index: aliasName(dataset),
-    body: {
-      size: 20,
-      query: { bool: { filter: [{ term: { [field]: key } }, scopeQuery] } },
-      _source: { excludes: '*' },
-      highlight: {
-        fields: { [field]: {} },
-        fragment_size: 1,
-        pre_tags: '<>',
-        post_tags: '<>'
-      }
-    },
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  const res: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), {
+    size: 20,
+    query: { bool: { filter: [{ term: { [field]: key } }, scopeQuery] } },
+    _source: { excludes: '*' },
+    highlight: {
+      fields: { [field]: {} },
+      fragment_size: 1,
+      pre_tags: '<>',
+      post_tags: '<>'
+    }
+  }, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
 
   const words: Record<string, number> = {}
   for (const hit of res.hits.hits) {

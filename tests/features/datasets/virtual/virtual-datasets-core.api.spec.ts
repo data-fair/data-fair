@@ -359,6 +359,42 @@ test.describe('virtual datasets core', () => {
     })
   })
 
+  // the target of a virtual dataset is the indices of all its leaves joined by commas, past the 4 KB request
+  // line Elasticsearch accepts in a URL from ~85 leaves of production-length ids. Every read carries it in a
+  // _msearch body (datasets/es/msearch.ts), the finalization of the parent included. 19 leaves of long ids
+  // (~4.3 KB of target) stay within the dataset limit of the dev account (20).
+  test('A virtual dataset whose index target is longer than 4 KB is queried', async () => {
+    test.slow()
+    const ax = testUser1
+    // dataset-development-vleaf-NN-xxx…: 20 + 205 bytes per alias, 19 of them joined by commas (the concrete
+    // index adds ~47 bytes to the id, under the 255 bytes of an ES index name)
+    const ids = Array.from({ length: 19 }, (_, i) => `vleaf-${String(i).padStart(2, '0')}-${'x'.repeat(196)}`)
+    // one at a time: waitForFinalize shares one websocket
+    for (const [i, id] of ids.entries()) {
+      await ax.put(`/api/v1/datasets/${id}`, { isRest: true, title: id, schema: [{ key: 'n', type: 'integer' }, { key: 'k', type: 'string' }] })
+      await ax.post(`/api/v1/datasets/${id}/_bulk_lines`, [{ n: i, k: i % 2 ? 'odd' : 'even' }])
+      await waitForFinalize(ax, id)
+    }
+    const res = await ax.post('/api/v1/datasets', {
+      isVirtual: true,
+      title: 'a virtual dataset of 100 leaves',
+      virtual: { children: ids },
+      schema: [{ key: 'n' }, { key: 'k' }]
+    })
+    const virtualDataset = await waitForFinalize(ax, res.data.id)
+    assert.equal(virtualDataset.count, 19)
+
+    const lines = await ax.get(`/api/v1/datasets/${virtualDataset.id}/lines`, { params: { size: 100, sort: 'n' } })
+    assert.equal(lines.data.total, 19)
+    assert.deepEqual(lines.data.results.map((r: any) => r.n), Array.from({ length: 19 }, (_, i) => i))
+    const filtered = await ax.get(`/api/v1/datasets/${virtualDataset.id}/lines`, { params: { k_eq: 'odd', size: 0 } })
+    assert.equal(filtered.data.total, 9)
+    const agg = await ax.get(`/api/v1/datasets/${virtualDataset.id}/values_agg`, { params: { field: 'k' } })
+    assert.deepEqual(agg.data.aggs.map((a: any) => [a.value, a.total]).sort(), [['even', 10], ['odd', 9]])
+    const csv = await ax.get(`/api/v1/datasets/${virtualDataset.id}/lines`, { params: { size: 100, format: 'csv' } })
+    assert.equal(csv.data.trim().split('\n').length, 20)
+  })
+
   test('A virtual dataset can have a child virtual dataset with filters', async () => {
     const ax = testUser1
     // the ODS compat API is opt-in per dataset owner (brief's snippet omitted this: without it

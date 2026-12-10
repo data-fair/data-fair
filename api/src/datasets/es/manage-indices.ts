@@ -7,6 +7,7 @@ import { buildIndexMappings, currentIndexShape, NEW_INDEX_SHAPE, textAnalyzers, 
 import { computeFinalizeWarnings, pickPrimaryCode, computeIgnoredKeywordFields, recommendedNbShards, type WarningCode } from './diagnose-warnings.ts'
 import log from '@data-fair/lib-node/log.js'
 import debugModule from 'debug'
+import { searchOne } from './msearch.ts'
 
 const debug = debugModule('manage-indices')
 
@@ -347,8 +348,7 @@ export const datasetInfos = async (dataset: any) => {
   let ignoredFields: string[] = []
   if (index) {
     try {
-      const ignoredRes: any = await es.client.search({
-        index: aliasName(dataset),
+      const ignoredRes: any = await searchOne(es.client, aliasName(dataset), {
         size: 0,
         aggs: { ignored: { terms: { field: '_ignored', size: 200 } } }
       })
@@ -387,8 +387,7 @@ export const datasetWarning = async (dataset: any): Promise<WarningCode | null> 
 export const getIgnoredKeywordFields = async (dataset: any): Promise<string[]> => {
   if (dataset.isVirtual) return []
   try {
-    const res: any = await es.client.search({
-      index: aliasName(dataset),
+    const res: any = await searchOne(es.client, aliasName(dataset), {
       size: 0,
       aggs: { ignored: { terms: { field: '_ignored', size: 200 } } }
     })

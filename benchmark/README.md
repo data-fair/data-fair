@@ -39,6 +39,18 @@ text columns), `mixed` (500k, all types). Experiments: `track-total-hits:*`,
 `search-catchall:wide-q`, `min-should-match:wide-q`, `complete-ranking:*` (self-built
 index — runs with `--no-seed`, no API needed), and more — see `src/experiments.ts`.
 
+## `_msearch` parity
+
+Every data-fair read is a `_msearch` of one search (`api/src/datasets/es/msearch.ts`). `src/es-msearch-parity.ts`
+checks on a real node that it behaves as the direct `_search`: results, errors, timeouts, cancellation on client
+disconnect, request cache, retries, tasks and latency. It seeds and deletes its own `parity-*` indices; the
+command to start an ES 7.17 node is in its header.
+
+    node --experimental-strip-types src/es-msearch-parity.ts --node=http://localhost:19217
+
+Exits with 1 when a result or an error differs. On 7.17.28 (2026-12-10): no difference; a 503 is tried 4 times
+directly and once through `_msearch`; latency within 0.03 ms at p50.
+
 ## UI table harness
 
 A/B of the dataset table UI (`ui/src/components/dataset/table/`) between a base ref and

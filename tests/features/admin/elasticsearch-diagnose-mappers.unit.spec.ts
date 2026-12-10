@@ -238,7 +238,7 @@ test.describe('mapLongTasks', () => {
     const otherCat = collect(out.other)
     assert.equal(searchCat.s, 'search')
     assert.equal(searchCat.sp, 'search')
-    assert.equal(searchCat.ms, 'search')
+    assert.equal(searchCat.ms, undefined, 'a _msearch parent is skipped, its search child is listed')
     assert.equal(searchCat.sc, 'search')
     assert.equal(otherCat.w, 'write')
     assert.equal(otherCat.a, 'admin')
@@ -265,6 +265,24 @@ test.describe('mapLongTasks', () => {
     assert.equal(out.other.items.length, 0, 'persistent-task slots must not appear in other bucket')
     assert.equal(out.search.items.length, 1, 'real search task still surfaces')
     assert.equal(out.search.items[0].action, 'indices:data/read/search')
+  })
+
+  test('lists a search once, not its _msearch parent', () => {
+    const description = 'indices[dataset-test-abc], search_type[QUERY_THEN_FETCH], source[{"size":0}]'
+    const tasksResponse = {
+      nodes: {
+        n: {
+          name: 'n',
+          tasks: {
+            'n:1': { action: 'indices:data/read/msearch', running_time_in_nanos: 5_000_000_000, description: 'requests[1]: ' + description },
+            'n:2': { action: 'indices:data/read/search', running_time_in_nanos: 5_000_000_000, description, parent_task_id: 'n:1' }
+          }
+        }
+      }
+    }
+    const out = mapLongTasks(tasksResponse as any, 1000, 'dataset-test', new Map(), 100)
+    assert.deepEqual(out.search.items.map(t => t.id), ['n:2'])
+    assert.deepEqual(out.search.items[0].sourceQuery, { size: 0 })
   })
 
   test('caps each bucket independently and reports truncation', () => {

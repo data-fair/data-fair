@@ -1,5 +1,6 @@
 import es from '#es'
 import { unicityAggField, unicityKeyPartLabel } from './operations.ts'
+import { searchOne } from './msearch.ts'
 
 export type DuplicateGroup = { keyLabel: string, lines: number[], count: number }
 
@@ -32,8 +33,7 @@ export const findUnicityDuplicates = async (
   while (duplicates.length < maxGroups) {
     const composite: any = { size: PAGE_SIZE, sources }
     if (afterKey) composite.after = afterKey
-    const resp: any = await es.client.search({
-      index: indexName,
+    const resp: any = await searchOne(es.client, indexName, {
       size: 0,
       track_total_hits: false,
       aggs: {

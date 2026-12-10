@@ -70,6 +70,10 @@ the splitter overhead is negligible for small responses, so eligible requests al
 
 ## The streamed source
 
+- **`_msearch` unwrap** (`es/msearch-unwrap.ts`): the read is a `_msearch` of one search (see
+  `load-management.md`, « Reads through `_msearch` »). Its envelope (`{"took":N,"responses":[` … `]}`)
+  is stripped as the parts arrive, without copying them, so everything below reads a `_search` body. A
+  failed search (an item starting with `"error"`) rejects the opening, before any byte is served.
 - **Splitter** (`es/hits-splitter.ts`, the only custom-parsing surface, its scan native in
   `native-utils/src/hits.rs`): slices the byte stream into a prefix (through `"hits":[` — located with a
   string/depth-aware scan; an unexpected envelope fails loudly), the hits, and a tail. **The envelope is
