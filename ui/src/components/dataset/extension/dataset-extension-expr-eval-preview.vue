@@ -133,7 +133,8 @@ const inputFieldKeys = computed<string[]>(() =>
 
 // WARNING: the body of this function mirrors logic in server/utils/extensions.ts
 function buildRowData (row: ExtendedResult): any {
-  const raw = row.raw
+  // the row's columns are getters of its prototype, not own keys: toJSON() gives them as a plain object
+  const raw = row.raw.toJSON()
   const rowData: any = {}
   for (const key of Object.keys(raw)) {
     const parts = key.split('.')

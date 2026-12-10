@@ -8,6 +8,7 @@ import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
 import { parseCompactJsonText, type CompactJsonEnvelope } from '@data-fair/lib-utils/compact-json/reader.js'
+import { rowClass, type CompactRow, type CompactRowClass } from '@data-fair/lib-utils/compact-json/rows.js'
 
 export type ExtendedResultValue = {
   raw: number | boolean | string,
@@ -24,7 +25,9 @@ export type ExtendedResult = {
   _thumbnail?: string,
   _geopoint?: object,
   _highlight?: Record<string, string[]>,
-  raw: Record<string, any>,
+  // the row of the compact-json page behind one getter per column: a missing value reads null, and the
+  // getters live on the prototype, so Object.keys, spread and for…in see no column (use toJSON())
+  raw: CompactRow,
   values: Record<string, ExtendedResultValue | ExtendedResultValue[]>
 }
 
@@ -89,18 +92,13 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
 
   const fetchPage = async (signal: AbortSignal, reset?: boolean) => {
     const extendedResults: ExtendedResult[] = []
-    let columns: string[] = []
-    const onRow = (row: any[]) => {
-      // the object a json page would have held: an absent value is null in a row, an absent key here
-      const raw: Record<string, any> = {}
-      for (let i = 0; i < columns.length; i++) {
-        if (row[i] !== null) raw[columns[i]] = row[i]
-      }
-      extendedResults.push(prepareExtendedResult(raw))
-    }
+    // one class per page, the row arrays are held as they are parsed: objects rebuilt from them
+    // retained twice the memory of format=json objects, the arrays behind accessors less than them
+    let Row: CompactRowClass | undefined
+    const onRow = (row: any[]) => { extendedResults.push(prepareExtendedResult(new Row!(row))) }
     // a failed page stops the infinite scroll, or a visible sentinel would retry it in a loop;
     // an aborted one was replaced by a reset, which already set next
-    const data = await readLinesPage(next.value!, signal, head => { columns = head.columns }, onRow)
+    const data = await readLinesPage(next.value!, signal, head => { Row = rowClass(head.columns) }, onRow)
       .catch(err => { if (!signal.aborted) next.value = undefined; throw err })
     if (signal.aborted) return
     if (reset) results.value = extendedResults
@@ -113,12 +111,12 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
     }
   }
 
-  const prepareExtendedResult = (raw: Record<string, any>): ExtendedResult => {
+  const prepareExtendedResult = (raw: CompactRow): ExtendedResult => {
     const extendedResult: ExtendedResult = {
       _id: raw._id,
-      _thumbnail: raw._thumbnail,
-      _geopoint: raw._geopoint,
-      _highlight: raw._highlight,
+      _thumbnail: raw._thumbnail ?? undefined,
+      _geopoint: raw._geopoint ?? undefined,
+      _highlight: raw._highlight ?? undefined,
       raw: markRaw(raw),
       values: markRaw({})
     }

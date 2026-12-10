@@ -289,7 +289,9 @@ What is specific to data-fair's UI:
 - The dataset table (`composables/dataset/lines.ts`) reads its small pages (40 rows) with
   `parseCompactJsonText(await res.text(), …)`: a page is used only once complete, and the stream's fixed
   per-page cost (decoder pipe, async reads, one `JSON.parse` per row) showed in the table's search time
-  under CPU throttling.
+  under CPU throttling. It holds each row array behind the lib's accessor class (`rowClass`, one class per
+  page) as `raw`: objects rebuilt from the arrays retained about twice the memory of `format=json` objects.
+  `raw` has no own keys: code that enumerates or copies a row calls `raw.toJSON()`.
 
 Measured and not recommended: a hand-written scanner (no faster than `JSON.parse`, no less memory),
 batched `JSON.parse` of several lines (slower).
