@@ -33,7 +33,7 @@ The in-memory shapes a consumer can hold the rows in, with their measured memory
 
 ## 2. The contract
 
-A consumer can rely strictly on these rules. The numbers are those `checkCompactJson` reports (section 7).
+A consumer can rely strictly on these rules; `checkCompactJson` checks their substance (section 7).
 
 1. **Line 1** opens the envelope: `{`, then the header keys other than `columns`, each followed by `,`,
    then exactly `"columns":`. With no such key, line 1 is `{"columns":`.
@@ -111,9 +111,8 @@ Consumers must not rely on:
 ## 7. How the contract is enforced
 
 - `checkCompactJson(text)` (`@data-fair/lib-utils/compact-json/check.js`) checks a whole body against the
-  rules of section 2, strictly and nothing more: it returns `{}` for a complete document, `{ error }` for a
-  body whose lines are valid up to an error line, and throws `compact-json rule <n>: …` naming the first
-  rule broken.
+  rules of section 2: it returns `{}` for a complete document, `{ error }` for a body whose lines are valid up
+  to an error line, and throws `compact-json line <n>: …` on the first line that breaks a rule.
 - The producer's api tests run it on every compact-json response they fetch, over a matrix of request shapes
   (`tests/features/datasets/compact-json.api.spec.ts`), and on every body of the send path's unit tests,
   error lines included (`compact-json-stream.unit.spec.ts`).
