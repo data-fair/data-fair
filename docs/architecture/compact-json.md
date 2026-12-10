@@ -43,11 +43,13 @@ A consumer can rely strictly on these rules. The numbers are those `checkCompact
    `columns`, `null` for a missing value, followed by `,` except for the last row. With no row, line 2 is
    directly followed by the last line.
 4. **The last line** starts with `]` (closing the rows), carries the keys known only at the end, each
-   preceded by `,`, and ends with `}`. Nothing follows it, not even a line break.
-5. **`\n` is the only line separator.** No `\r` anywhere, no blank line. No other `\n` exists in the body:
-   string values escape theirs.
-6. **The envelope is the union** of the keys of the header lines and of the last line. A key is never on
-   both.
+   preceded by `,`, and ends with `}`.
+5. **`\n` is the only line separator.** No `\r` anywhere, no blank line, no line break after the last line.
+   No other `\n` exists in the body: string values escape theirs.
+6. **The envelope is the union** of the keys of the header lines and of the last line, and every key
+   appears once: never on both, never twice on a line. `columns` is only at the end of line 1 and `rows`
+   only at the end of line 2. A key that changes the meaning of the rows (reserved: `dicts`) is always on
+   the header lines.
 7. **A complete body is one valid JSON document**, whose `rows` are exactly the row lines.
 8. **The error line.** A producer that fails after its first byte writes, on a line of its own after the
    header lines, `{"error":{"status":<number>,"message":<string>}}` followed by `\n`, not preceded by a
@@ -60,7 +62,8 @@ A consumer can rely strictly on these rules. The numbers are those `checkCompact
 Consumers must not rely on:
 
 - the page size, or the number of rows of a page;
-- the order and the set of envelope keys beyond the rules above (a producer may add keys);
+- the order of the envelope keys beyond the rules above, nor which keys are present: consumers accept
+  unknown keys, and which keys are present is the producer's (section 8);
 - which keys are on the header lines and which on the last line, `columns` aside: a key may move between
   them across versions, so a consumer reads the envelope as the union of both (rule 6), never a key from a
   given line;
@@ -71,11 +74,12 @@ Consumers must not rely on:
 
 ## 4. Evolution and compatibility
 
-- Envelope keys are only added, never removed or changed in meaning without a new `format` value. Readers
-  ignore unknown envelope keys.
-- A change to the meaning of the rows is introduced only as a key a v1 reader must reject. Reserved:
-  `dicts` (per-column dictionaries, where an integer would be an index rather than a value); the lib's reader
-  refuses a body carrying it instead of returning indices as data.
+- New envelope keys may appear; a key never changes meaning without a new `format` value. Readers ignore
+  unknown envelope keys.
+- A change to the meaning of the rows comes only through a key reserved today (`dicts`: per-column
+  dictionaries, where an integer would be an index rather than a value), on the header lines (rule 6), which
+  a v1 reader must reject (the lib's reader refuses it instead of returning indices as data); otherwise
+  through a new `format` value.
 - `columns` stays an array of strings forever: a later per-column description goes in a sibling envelope key
   indexed by column name, never as an object inside `columns`.
 - The rules of section 2 never change without a new `format` value.
@@ -88,8 +92,6 @@ Consumers must not rely on:
 - **What a browser delivers**: the cut rejects the read of the body (`TypeError: network error`). A streaming
   reader that keeps the text received before the rejection still holds the error line and reports its status
   and message; `res.text()` rejects and loses the whole body, so the text path only knows the body was cut.
-- The message of a 5xx error is the HTTP status text unless the error is explicitly exposable: a server
-  error's own text is never sent.
 
 ## 6. Reading it
 
@@ -137,3 +139,5 @@ Consumers must not rely on:
   the producer's memory free to become independent of the page size
   ([read-lines-efficiency.md](read-lines-efficiency.md#compact-json)). The pre-query `finalizedAt` 304 and
   the `?finalizedAt=` caching apply. `agent_text=true` is refused (400).
+- **Errors**: in an error line, the message of a 5xx error is the HTTP status text unless the error is
+  explicitly exposable: a server error's own text is never sent.

@@ -157,7 +157,8 @@ test.describe('format=compact-json on /lines', () => {
   // request shapes, each checked against the contract and against format=json for the same request
   test('a matrix of request shapes: the contract holds, values equal format=json', async () => {
     const own = `/api/v1/datasets/${ownId}/own/${owner}/lines`
-    const after = (await getCompact(`${base}?format=compact-json&size=10&sort=_id`)).doc.next
+    const afterParams = new URL((await getCompact(`${base}?format=compact-json&size=10&sort=_id`)).doc.next).searchParams
+    afterParams.delete('format')
     // [path, query, a column the shape adds]
     const matrix: [string, string, string?][] = [
       [base, 'size=20&sort=_id&select=str,n'],
@@ -175,13 +176,16 @@ test.describe('format=compact-json on /lines', () => {
       [base, 'size=20&sort=_id&html=true&truncate=8'],
       [base, 'qs=n:99999999'],
       [base, 'size=1000&page=3&sort=_id'],
-      [base, new URL(after).search.slice(1).replace('format=compact-json&', '')],
+      [base, afterParams.toString()],
       [own, 'sort=_id']
     ]
     for (const [path, query, column] of matrix) {
       const label = `${path}?${query}`
       const { doc } = await getCompact(`${path}?format=compact-json&${query}`)
       if (column) assert.ok(doc.columns.includes(column), label)
+      // _score is a column only where ES ranks the rows
+      if (!/(^|&)q=|_score/.test(query)) assert.ok(!doc.columns.includes('_score'), label)
+      if (!query.startsWith('qs=n:99999999')) assert.ok(doc.rows.length > 0, label)
       if (query.includes('arrays=true')) assert.ok(Array.isArray(doc.rows[0][doc.columns.indexOf('tags')]), label)
       if (query.includes('html=true')) assert.match(doc.rows[0][doc.columns.indexOf('body')], /^<p>/, label)
       if (path === own) assert.equal(doc.rows.length, 3, label)
