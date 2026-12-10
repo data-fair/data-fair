@@ -1,5 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
+import http from 'node:http'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { maxPendingSends } from '../../../api/src/misc/utils/throttle-wait.ts'
@@ -117,6 +118,68 @@ test.describe('res.streamParts', () => {
     const w = res.streamParts()
     w.push(Buffer.from('ok')); w.end()
     assert.equal((await collect(res)).toString(), 'ok')
+  })
+
+  test.describe('over a real http connection', () => {
+    const serve = async (mod: Awaited<ReturnType<typeof load>>, handler: (w: any) => void) => {
+      const server = http.createServer(async (req: any, res: any) => {
+        req.get = (name: string) => req.headers[name.toLowerCase()]
+        req.__ = (key: string) => key
+        res.locals = {}
+        await mod.session.middleware()(req, res, () => {})
+        await mod.middleware(req, res, () => {})
+        res.throttleEnd()
+        handler(res.streamParts())
+      })
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+      return { server, port: (server.address() as any).port as number }
+    }
+    const get = (port: number) => new Promise<{ body: string, complete: boolean, ended: boolean, errored: boolean }>((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/', headers: { 'x-forwarded-for': '9.9.9.9' } }, (res) => {
+        const chunks: Buffer[] = []
+        let ended = false
+        let errored = false
+        res.on('data', (c: Buffer) => chunks.push(c))
+        res.on('end', () => { ended = true })
+        res.on('error', () => { errored = true })
+        res.on('close', () => resolve({ body: Buffer.concat(chunks).toString(), complete: res.complete, ended, errored }))
+      })
+      req.on('error', reject)
+    })
+
+    test('abort delivers the error line then terminates the connection abnormally', async () => {
+      const mod = await load()
+      mod.clear()
+      const errorLine = '\n{"error":{"status":500,"message":"boom"}}'
+      const { server, port } = await serve(mod, (w) => {
+        w.push(Buffer.from('{"results":[')); w.push(Buffer.from('{"a":1},')); w.push(Buffer.from('{"a":2}'))
+        w.abort(Buffer.from(errorLine))
+      })
+      try {
+        const r = await get(port)
+        assert.ok(r.body.startsWith('{"results":[{"a":1},{"a":2}'), r.body)
+        assert.ok(r.body.endsWith(errorLine), r.body)
+        assert.equal(r.complete, false, 'the chunked body must not be terminated cleanly')
+      } finally {
+        server.closeAllConnections(); server.close()
+      }
+    })
+
+    test('end terminates normally with the full body', async () => {
+      const mod = await load()
+      mod.clear()
+      const { server, port } = await serve(mod, (w) => {
+        w.push(Buffer.from('abc')); w.push(Buffer.from('def')); w.end()
+      })
+      try {
+        const r = await get(port)
+        assert.equal(r.body, 'abcdef')
+        assert.equal(r.complete, true)
+        assert.equal(r.ended, true)
+      } finally {
+        server.closeAllConnections(); server.close()
+      }
+    })
   })
 
   test('throws before throttleEnd', async () => {
