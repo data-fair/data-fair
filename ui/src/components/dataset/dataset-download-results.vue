@@ -184,9 +184,12 @@ const { baseUrl, selectedCols, total, pageSize } = defineProps({
   baseUrl: { type: String, required: true },
   selectedCols: { type: Array as () => String[], required: true },
   total: { type: Number, required: true },
-  // the lines of one page of the large CSV export, and the limit of the other formats
+  // the lines of one page of the large CSV export, and the threshold of that large mode (smaller in tests)
   pageSize: { type: Number, default: 10000 }
 })
+
+// the limit of the other formats and of the CSV of one request
+const maxLines = 10000
 
 const emit = defineEmits(['download'])
 
@@ -201,7 +204,7 @@ const showCsvOptions = ref(false)
 const csvSep = ref(',')
 
 const baseParams = computed(() => {
-  const p: Record<string, any> = { size: pageSize, page: 1, truncate: undefined }
+  const p: Record<string, any> = { size: maxLines, page: 1, truncate: undefined }
   if (selectedCols.length) p.select = selectedCols.join(',')
   return p
 })
@@ -221,11 +224,11 @@ const retryStatuses = [408, 409, 425, 429, 500, 502, 503, 504]
 
 // one compact-json page of /lines as CSV text, retried as a whole on a failure (network, server error, cut body)
 // the CSV has the selected keys only, as the server's CSV: compact-json adds special columns after them (_score…)
-const readCsvPage = async (url: string, selectKeys: string[], sep: string, schema: any[], first: boolean) => {
+const readCsvPage = async (url: string, selectKeys: string[], sep: string, schema: any[], first: boolean, signal: AbortSignal) => {
   for (let attempt = 0; ; attempt++) {
     let res: Response | undefined
     try {
-      res = await fetch(url, { credentials: 'include' })
+      res = await fetch(url, { credentials: 'include', signal })
       if (!res.ok || !res.body) throw new Error(`${res.status} - ${await res.text()}`)
       let text = ''
       const csv = compileCsv(selectKeys, schema, { sep, header: first, bom: first })
@@ -241,19 +244,25 @@ const readCsvPage = async (url: string, selectKeys: string[], sep: string, schem
       })
       return { text, env }
     } catch (err) {
-      if (attempt >= pageRetries || largeCsvCancelled.value) throw err
+      if (attempt >= pageRetries || signal.aborted) throw err
       if (res && !res.ok && !retryStatuses.includes(res.status)) throw err
       debug('page read failed, retry', err)
       await new Promise(resolve => setTimeout(resolve, pageRetryDelay))
+      if (signal.aborted) throw err
     }
   }
 }
 
 let fileStream: WritableStream | null = null
 let writer: WritableStreamDefaultWriter | null = null
+let abortController: AbortController | null = null
 const downloadLargeCSV = useAsyncAction(async () => {
   largeCsvCancelled.value = false
   largeCsvLoading.value = true
+  abortController = new AbortController()
+  const signal = abortController.signal
+  let complete = false
+  let failure: unknown
   try {
     streamSaver.mitm = `${$sitePath}/data-fair/streamsaver/mitm.html`
     fileStream = streamSaver.createWriteStream(`${dataset.value?.slug}.csv`)
@@ -276,7 +285,7 @@ const downloadLargeCSV = useAsyncAction(async () => {
       debug('fetch next chunk', nextUrl)
       const first = chunk === 0
       // a page is written only once read whole, so that a retried page is never written twice
-      const { text, env } = await readCsvPage(nextUrl, selectKeys, sep, schema, first)
+      const { text, env } = await readCsvPage(nextUrl, selectKeys, sep, schema, first, signal)
       if (first && typeof env.total === 'number') nbChunks = Math.max(Math.ceil(env.total / pageSize), 1)
       nextUrl = env.next
       if (largeCsvCancelled.value) break
@@ -287,15 +296,21 @@ const downloadLargeCSV = useAsyncAction(async () => {
       chunk += 1
     }
     if (!largeCsvCancelled.value) {
+      complete = true
       clickDownload('csv')
     }
   } catch (error) {
     debug('download loop error', error)
+    failure = error
     if (!largeCsvCancelled.value && !!error) throw error
   } finally {
+    // a complete export is closed; a failed one is aborted, so the browser never keeps a truncated file as done
+    // (a cancelled one was already aborted by cancelLargeCsv)
     if (writer && !largeCsvCancelled.value) {
-      await writer.close()
+      if (complete) await writer.close()
+      else await writer.abort(failure).catch(() => {})
     }
+    abortController = null
     largeCsvLoading.value = false
     largeCsvCancelled.value = false
     largeCsvBufferProgress.value = 0
@@ -306,6 +321,7 @@ const downloadLargeCSV = useAsyncAction(async () => {
 const cancelLargeCsv = () => {
   debug('cancel the download')
   largeCsvCancelled.value = true
+  abortController?.abort()
   if (writer) {
     try { writer.releaseLock() } catch (err) {}
   }
