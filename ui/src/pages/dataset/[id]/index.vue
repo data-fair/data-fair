@@ -637,6 +637,7 @@
       v-model="showChangeTypeDialog"
       :dataset="dataset"
       :nb-fragments="nbFragments"
+      :bin-active="binShelves"
       @changed="store.datasetFetch.refresh()"
     />
 

@@ -77,7 +77,13 @@
             variant="outlined"
             class="mb-4"
           >
-            {{ lost }}
+            <p>{{ lost }}</p>
+            <p
+              v-if="binActive"
+              class="mt-2"
+            >
+              {{ t('notInBin') }}
+            </p>
           </v-alert>
           <v-alert
             v-if="target === 'metaOnly' && dependents.applications.length"
@@ -157,6 +163,7 @@ en:
   lost:
     rest: The lines of the file are copied into the editable dataset, then the original file is deleted.
     metaOnly: All the data is deleted (lines, data files, line attachments, read API key, line history). This cannot be undone.
+  notInBin: The deleted data does not go to the bin, it cannot be restored.
   blocking: "These datasets use the data of this dataset:"
   refusal:
     unsupported: This change is not possible.
@@ -186,6 +193,7 @@ fr:
   lost:
     rest: Les lignes du fichier sont copiées dans le jeu éditable, puis le fichier d'origine est supprimé.
     metaOnly: Toutes les données sont supprimées (lignes, fichiers de données, pièces jointes de lignes, clé d'API en lecture, historique des lignes). Cette opération est définitive.
+  notInBin: Les données supprimées ne passent pas par la corbeille, elles ne pourront pas être restaurées.
   blocking: "Ces jeux de données utilisent les données de ce jeu :"
   refusal:
     unsupported: Ce changement n'est pas possible.
@@ -214,6 +222,7 @@ type Dependent = { id: string, title: string }
 const props = defineProps<{
   dataset: { id: string, isMetaOnly?: boolean, isRest?: boolean, isVirtual?: boolean }
   nbFragments: number
+  binActive?: boolean
 }>()
 
 const emit = defineEmits<{
