@@ -73,10 +73,21 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
   const next = ref<string>()
   const results = ref<ExtendedResult[]>([])
 
-  let abortController: AbortController | undefined
+  // the page being read: a reset aborts it, and its end then clears the loading state while the
+  // reset's page is still read, so a scroll could ask for that same page a second time
+  let inFlight: AbortController | undefined
   const fetchResults = useAsyncAction(async (reset?: boolean) => {
     if (!next.value) return
-    abortController = new AbortController()
+    if (!reset && inFlight) return
+    const controller = inFlight = new AbortController()
+    try {
+      await fetchPage(controller.signal, reset)
+    } finally {
+      if (inFlight === controller) inFlight = undefined
+    }
+  })
+
+  const fetchPage = async (signal: AbortSignal, reset?: boolean) => {
     const extendedResults: ExtendedResult[] = []
     let columns: string[] = []
     const onRow = (row: any[]) => {
@@ -89,9 +100,9 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
     }
     // a failed page stops the infinite scroll, or a visible sentinel would retry it in a loop;
     // an aborted one was replaced by a reset, which already set next
-    const signal = abortController.signal
-    const data = await readLinesPage(next.value, signal, head => { columns = head.columns }, onRow)
+    const data = await readLinesPage(next.value!, signal, head => { columns = head.columns }, onRow)
       .catch(err => { if (!signal.aborted) next.value = undefined; throw err })
+    if (signal.aborted) return
     if (reset) results.value = extendedResults
     else results.value.push(...extendedResults)
     next.value = data.next
@@ -100,7 +111,7 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
       // assigned together with total (page 1 only) so navigating back to an exact query clears it
       meta.value = data.meta
     }
-  })
+  }
 
   const prepareExtendedResult = (raw: Record<string, any>): ExtendedResult => {
     const extendedResult: ExtendedResult = {
@@ -160,16 +171,13 @@ export const useLines = (displayMode: MaybeRefOrGetter<string>, pageSize: MaybeR
   const reset = () => {
     if (!baseFetchUrl.value) return
     next.value = baseFetchUrl.value
-    if (abortController) abortController.abort()
+    inFlight?.abort()
     fetchResults.execute(true)
   }
   watch(baseFetchUrl, reset, { immediate: true })
 
   return { baseFetchUrl, total, meta, next, results, fetchResults, truncate }
 }
-
-// FieldValue is kept as `any` because dataset field values come from dynamic API responses
-// with heterogeneous types determined by the schema at runtime
 
 // one compact-json page of /lines; a non-2xx response throws an error shaped as $fetch's (status, text as data)
 const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: CompactJsonEnvelope) => void, onRow: (row: any[]) => void) => {
@@ -180,6 +188,9 @@ const readLinesPage = async (url: string, signal: AbortSignal, onHead: (head: Co
   }
   return await readCompactJson(res.body, { onHead, onRow })
 }
+
+// FieldValue is kept as `any` because dataset field values come from dynamic API responses
+// with heterogeneous types determined by the schema at runtime
 
 const untruncatedConcepts = new Set(['https://schema.org/WebPage', 'http://schema.org/image', 'https://www.w3.org/2006/vcard/ns#email'])
 
