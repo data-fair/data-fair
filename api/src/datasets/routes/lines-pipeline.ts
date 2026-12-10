@@ -201,13 +201,15 @@ export async function streamJson (req: any, res: any, source: LinesSource, ctx: 
 }
 
 // format=compact-json: one JSON document, line-oriented — line 1 opens the envelope (`total` when ES
-// counted exactly, `columns`) and ends with `"rows":[`, then one array row per line, then a last line
-// that closes the rows and carries the keys known only at the end (`next`, an estimated `total`…).
+// counted exactly) and ends with `"columns":`, line 2 carries the column names and ends with
+// `"rows":[`, then one array row per line, then a last line that closes the rows and carries the keys
+// known only at the end (`next`, an estimated `total`…). Lines 1 and 2 are written once the first hit
+// is in hand (or the source is found empty).
 // Same source, same per-hit prepareResultItem and same ~64KB part batching as streamJson; only the end
 // differs: each part goes to the throttled send queue as soon as it is complete (res.streamParts), so
-// there is no Content-Length, no Link header and no content-derived ETag. An error before line 1 is a
-// clean HTTP error; after it, an error line (not preceded by a comma, so the document no longer
-// parses) then the response is destroyed without its final chunk.
+// there is no Content-Length, no Link header and no content-derived ETag. An error before the response
+// starts is a clean HTTP error; after it, an error line (not preceded by a comma, so the document no
+// longer parses) then the response is destroyed without its final chunk.
 export async function streamCompactJson (req: any, res: any, source: LinesSource, ctx: StreamJsonContext): Promise<void> {
   const dataset = reqDataset(req)
   const query = req.query
@@ -239,14 +241,15 @@ export async function streamCompactJson (req: any, res: any, source: LinesSource
     writer = res.streamParts() as PartsWriter
     const w = writer
     batcher = new PartBatcher(part => w.push(part))
-    // line 1 opens the envelope (with the exact total if known), line 2 carries the columns
+    // line 1 opens the envelope (with the exact total if known) up to `"columns":`, line 2 carries the column
+    // names and ends with `"rows":[`
     const total = source.head?.()?.hits?.total
     let firstLine = '{'
     if (total?.relation === 'eq') {
       firstLine += '"total":' + JSON.stringify(total.value) + ','
       totalOnFirstLine = true
     }
-    batcher.push(firstLine + '\n"columns":' + JSON.stringify(columns) + ',"rows":[')
+    batcher.push(firstLine + '"columns":\n' + JSON.stringify(columns) + ',"rows":[')
   }
 
   let sep = '\n'

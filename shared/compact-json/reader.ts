@@ -1,5 +1,5 @@
 // Reader of the `format=compact-json` response of /lines. Works in the browser and in Node (web streams only).
-// Layout: a header of two lines, `{` or `{"total":N,` then `"columns":[…],"rows":[`, then one JSON array per line (followed by `,` except the
+// Layout: a header of two lines, `{"columns":` or `{"total":N,"columns":` then `[…],"rows":[`, then one JSON array per line (followed by `,` except the
 // last), then a last line starting with `]` that closes the rows and carries the keys known at the end.
 // A line `{"error":{"status":…,"message":"…"}}` means the server failed mid-stream.
 

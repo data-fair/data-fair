@@ -26,12 +26,13 @@ const toObjects = (doc: any) => doc.rows.map((r: any[]) => {
 })
 const withoutNulls = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null))
 
-// the line structure of the spec: line 2 ends with "rows":[, a row per line, the last line closes
+// the line structure of the spec: line 1 ends with "columns":, line 2 carries the column names and ends
+// with "rows":[, a row per line, the last line closes
 const checkLines = (body: string, rowCount: number) => {
   const lines = body.split('\n')
   assert.equal(lines.length, rowCount + 3)
-  assert.ok(lines[0] === '{' || /^\{"total":\d+,$/.test(lines[0]), lines[0])
-  assert.ok(lines[1].startsWith('"columns":["') && lines[1].endsWith('"rows":['), lines[1])
+  assert.ok(lines[0] === '{"columns":' || /^\{"total":\d+,"columns":$/.test(lines[0]), lines[0])
+  assert.ok(lines[1].startsWith('["') && lines[1].endsWith('],"rows":['), lines[1])
   for (let i = 2; i < rowCount + 2; i++) {
     assert.ok(lines[i].startsWith('['))
     assert.equal(lines[i].endsWith(','), i < rowCount + 1)

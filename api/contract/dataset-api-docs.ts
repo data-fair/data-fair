@@ -538,8 +538,8 @@ La valeur du paramètre est la dimension passée sous la form largeurxhauteur (3
   - **geojson**, **shp**, **wkt** pour formats géographiques
 
 **compact-json** est un seul document JSON découpé en lignes (séparateur \`\\n\`) :
-  - la première ligne ouvre l'enveloppe : \`{\`, suivi de \`"total":N,\` quand le total est exact ;
-  - la deuxième ligne donne \`columns\` (le tableau des clés des champs, une par position d'une ligne) et se termine par \`"rows":[\` ;
+  - la première ligne ouvre l'enveloppe : \`{\`, suivi de \`"total":N,\` quand le total est exact, et se termine par \`"columns":\` ;
+  - la deuxième ligne donne le tableau des clés des champs (une par position d'une ligne) et se termine par \`,"rows":[\` ;
   - puis une ligne par résultat, un tableau des valeurs dans l'ordre de \`columns\` (\`null\` pour une valeur absente), suivie de \`,\` sauf la dernière ;
   - la dernière ligne commence par \`]\` et ferme l'enveloppe avec les clés connues à la fin seulement (\`next\` pour la page suivante, un \`total\` estimé et \`meta\`…). Une clé n'est jamais à la fois sur la première et sur la dernière ligne.
 
