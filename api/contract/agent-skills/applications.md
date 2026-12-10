@@ -2,6 +2,10 @@
 
 An application is a base application (a chart, a map, key figures, a list, a dashboard…) configured on the account's datasets. Its configuration is edited with the form "datafair_application_config" (form_* tools, form skill), never as a raw JSON body.
 
+A chart, a map or figures that a person wants to show someone, present or put online is an application: it has a page that stays, can be shared and published. A chart drawn in the conversation lasts only as long as the conversation: give one only as a quick look, or when the person asks for it there.
+
+A large build (a dashboard and its sub-applications) is several answers, not one: first say the plan in a few lines (the sections, the blocks, the filters) and let the person react; then build one part per answer, saying what is done and what comes next. One answer that works for many minutes leaves the person with nothing to see, and is cut off.
+
 ## Workflow
 
 1. Find the data: datafair_list_account_datasets, datafair_describe_dataset (columns, concepts, visibility).

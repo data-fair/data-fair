@@ -75,7 +75,7 @@ export const root: AgentRoot = {
     name: 'applications',
     // offered while one of its tools is: an applications token at any tier. The form_* tools are left out: a
     // token granted only another form of the platform would be offered this skill
-    description: 'How to build an application or a dashboard from the account\'s datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application; the form mechanics are in the form skill.',
+    description: 'How to build an application or a dashboard from the account\'s datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application, and when a person asks for a chart, a map or key figures to show or share: those are applications. The form mechanics are in the form skill.',
     href: 'agents/skills/applications.md',
     tools: [
       'list_base_applications', 'create_application', 'describe_application', 'update_application', 'preview_application',
