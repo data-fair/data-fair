@@ -10,13 +10,14 @@ import type { EsAbortContext } from './abort.ts'
 // A failure of the whole `_msearch` (a body ES cannot parse) is an HTTP error, thrown by the client as is.
 // No #config import: unit-testable, callers pass the options.
 
-export type SearchOptions = { allowPartial?: false, timeout?: string, requestCache?: boolean }
+export type SearchOptions = { allowPartial?: boolean, timeout?: string | number, requestCache?: boolean, ignoreUnavailable?: boolean }
 
 export const msearchBody = (index: string, search: any, options: SearchOptions = {}): any[] => {
   const header: Record<string, any> = { index }
-  if (options.allowPartial === false) header.allow_partial_search_results = false
+  if (options.allowPartial !== undefined) header.allow_partial_search_results = options.allowPartial
   if (options.requestCache !== undefined) header.request_cache = options.requestCache
-  const body = options.timeout ? { ...search, timeout: options.timeout } : search
+  if (options.ignoreUnavailable !== undefined) header.ignore_unavailable = options.ignoreUnavailable
+  const body = options.timeout !== undefined ? { ...search, timeout: options.timeout } : search
   return [header, body]
 }
 

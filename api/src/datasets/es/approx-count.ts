@@ -3,6 +3,7 @@ import { aliasName, prepareQuery } from './commons.ts'
 import { tooLongError, extractedHttpError, type ApproxCountMode, extrapolateApproxTotal, estimateMarginPct } from './operations.ts'
 import type { Client } from '@elastic/elasticsearch'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
+import { searchOne } from './msearch.ts'
 
 // Estimate the total that the capped ranked request declined to compute exactly: count the
 // matches inside the stable `_rand < randBound` slice (uniform random integer assigned at
@@ -16,20 +17,11 @@ export interface ApproxTotal {
   marginPct: number
 }
 
-/** One raw _search with the read path's standard guards (timed/abortable, ES-side timeout,
+/** One search (a _msearch of one, msearch.ts) with the read path's standard guards (timed/abortable, ES-side timeout,
  *  no partial results, timed_out → 504) — the same transport shape as search.ts. Shared by
  *  the count leg below and the adapt preflight (adaptive-q.ts). */
 export const esSearchBody = async (client: Client, dataset: any, body: any, abortContext?: EsAbortContext): Promise<any> => {
-  const res = await timedEsCall(abortContext, () => client.transport.request({
-    method: 'POST',
-    path: `/${aliasName(dataset)}/_search`,
-    body,
-    querystring: {
-      allow_partial_search_results: 'false',
-      timeout: config.elasticsearch.searchTimeout
-    }
-  }, { ...abortContext, meta: true }))
-  const esResponse: any = (res as any).body
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), body, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
   if (esResponse.timed_out) throw extractedHttpError(tooLongError)
   return esResponse
 }

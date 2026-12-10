@@ -87,7 +87,7 @@ export const runAdaptivePreflight = async (client: Client, dataset: any, query: 
 
   if (needCounting.length) {
     const msearchBody = needCounting.flatMap(candidate => [
-      {},
+      { index: aliasName(dataset) },
       {
         size: 0,
         track_total_hits: true,
@@ -107,7 +107,7 @@ export const runAdaptivePreflight = async (client: Client, dataset: any, query: 
     ])
     const res = await timedEsCall(abortContext, () => client.transport.request({
       method: 'POST',
-      path: `/${aliasName(dataset)}/_msearch`,
+      path: '/_msearch',
       bulkBody: msearchBody
     }, { ...abortContext, meta: true }))
     const responses: any[] = ((res as any).body).responses

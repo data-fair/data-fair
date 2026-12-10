@@ -6,6 +6,7 @@ import { type EsAbortContext, timedEsCall } from './abort.ts'
 import { assertMetricAccepted } from './operations.ts'
 import type { Client } from '@elastic/elasticsearch'
 import { unknownFieldError, missingCapabilityError } from '../utils/field-errors.ts'
+import { searchOne } from './msearch.ts'
 
 export default async (client: Client, dataset: any, query: Record<string, any>, publicBaseUrl: string, flatten: any, abortContext?: EsAbortContext) => {
   if (!dataset.bbox) throw httpError(400, 'geo aggregation cannot be used on this dataset. It is not geolocalized.')
@@ -44,12 +45,7 @@ export default async (client: Client, dataset: any, query: Record<string, any>, 
       [query.metric]: { field: query.metric_field }
     }
   }
-  const esResponse: any = await timedEsCall(abortContext, () => client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
   return prepareGeoAggResponse(esResponse, dataset, query, publicBaseUrl, flatten)
 }
 

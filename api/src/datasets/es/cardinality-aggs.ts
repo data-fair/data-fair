@@ -11,6 +11,7 @@ import es from '#es'
 import { aliasName, prepareQuery } from './commons.ts'
 import { timedEsCall, type EsAbortContext } from './abort.ts'
 import { hasUniqueValues, UNIQUE_VALUES_PRECISION_THRESHOLD } from './operations.ts'
+import { searchOne } from './msearch.ts'
 
 // same eligibility rules as the finalize worker when it computes the stored `x-cardinality`,
 // so that the contextual filter never keeps more fields than the stored filter would
@@ -44,12 +45,7 @@ const cardinalityAggs = (props: any[], precisionThreshold: number) =>
   Object.fromEntries(props.map((prop: any) => [prop.key, { cardinality: { field: prop.key, precision_threshold: precisionThreshold } }]))
 
 const runCardinalityQuery = (dataset: any, esQuery: any, abortContext?: EsAbortContext): Promise<any> =>
-  timedEsCall(abortContext, () => es.client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  timedEsCall(abortContext, () => searchOne(es.client, aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
 
 export const filterByContextualCardinality = async (dataset: any, schema: any[], reqQuery: Record<string, any>, maxCardinality: number, abortContext?: EsAbortContext) => {
   const eligible = schema.filter(cardinalityEligible)

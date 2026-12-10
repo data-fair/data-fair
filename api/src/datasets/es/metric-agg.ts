@@ -11,6 +11,7 @@ import {
 } from './operations.ts'
 import type { Client } from '@elastic/elasticsearch'
 import { unknownFieldError, missingCapabilityError } from '../utils/field-errors.ts'
+import { searchOne } from './msearch.ts'
 
 const cleanValue = (field: any, metric: string, value: any) => {
   if (['min', 'max', 'percentiles'].includes(metric)) {
@@ -55,12 +56,7 @@ export const agg = async (client: Client, dataset: any, query: Record<string, an
     const precisionThreshold = Number(query.precision_threshold ?? '40000')
     esQuery.aggs.metric.cardinality.precision_threshold = precisionThreshold
   }
-  const esResponse: any = await timedEsCall(abortContext, () => client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
   const response: any = { total: esResponse.hits.total.value }
   response.metric = getValueFromAggRes(field, query.metric, esResponse.aggregations.metric)
   return response
@@ -87,12 +83,7 @@ export const simpleMetricsAgg = async (client: Client, dataset: any, query: Reco
       }
     }
   }
-  const esResponse: any = await timedEsCall(abortContext, () => client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
   const response: any = { total: esResponse.hits.total.value, metrics: {} }
   for (const metricField of fields) {
     response.metrics[metricField] = {}

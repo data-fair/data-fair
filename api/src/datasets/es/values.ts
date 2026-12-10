@@ -4,6 +4,7 @@ import { prepareQuery, aliasName } from './commons.ts'
 import { valuesIncludeClause, parseQMode, DEFAULT_Q_MODE } from './operations.ts'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
 import { type Client } from '@elastic/elasticsearch'
+import { searchOne } from './msearch.ts'
 
 export default async (client: Client, dataset: any, fieldKey: string, query: Record<string, any>, abortContext?: EsAbortContext) => {
   const field = dataset.schema.find(p => p.key === fieldKey)
@@ -46,12 +47,7 @@ export default async (client: Client, dataset: any, fieldKey: string, query: Rec
     }
   }
   // Bound complexity with a timeout
-  const esResponse: any = await timedEsCall(abortContext, () => client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout: config.elasticsearch.searchTimeout,
-    allow_partial_search_results: false
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(client, aliasName(dataset), esQuery, { allowPartial: false, timeout: config.elasticsearch.searchTimeout }, abortContext))
   return esResponse.aggregations.values.buckets.map(b => {
     let value = b.key_as_string || b.key
     if (field?.type === 'string' && field.format === 'date') {

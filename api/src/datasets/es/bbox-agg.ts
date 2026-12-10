@@ -3,6 +3,7 @@ import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { prepareQuery, aliasName } from './commons.ts'
 import { type EsAbortContext, timedEsCall } from './abort.ts'
 import es from '#es'
+import { searchOne } from './msearch.ts'
 
 export default async (dataset: any, query: Record<string, any> = {}, allowPartialResults = false, timeout: string | number = config.elasticsearch.searchTimeout, abortContext?: EsAbortContext) => {
   if (!dataset.bbox) throw httpError(400, 'geo aggregation cannot be used on this dataset. It is not geolocalized.')
@@ -14,12 +15,7 @@ export default async (dataset: any, query: Record<string, any> = {}, allowPartia
   const geoCornersProp = dataset.schema.find((p: any) => p.key === '_geocorners')
   const geoCorners = geoCornersProp && (!geoCornersProp['x-capabilities'] || geoCornersProp['x-capabilities'].geoCorners !== false)
   esQuery.aggs = { bbox: { geo_bounds: { field: geoCorners ? '_geocorners' : '_geopoint' } } }
-  const esResponse: any = await timedEsCall(abortContext, () => es.client.search({
-    index: aliasName(dataset),
-    body: esQuery,
-    timeout,
-    allow_partial_search_results: allowPartialResults
-  }, abortContext))
+  const esResponse: any = await timedEsCall(abortContext, () => searchOne(es.client, aliasName(dataset), esQuery, { allowPartial: allowPartialResults, timeout }, abortContext))
   const response: any = { total: esResponse.hits.total?.value }
   // ES bounds to standard bounding box: left,bottom,right,top
   const bounds = esResponse.aggregations.bbox.bounds

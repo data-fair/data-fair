@@ -56,6 +56,14 @@ test.describe('one-search _msearch', () => {
     } finally { await es.close() }
   })
 
+  test('allows partial results and unavailable indices when asked', async () => {
+    const es = await fakeEs(() => [200, { took: 1, responses: [okItem] }])
+    try {
+      await searchOne(es.client, 'a', { size: 0 }, { allowPartial: true, ignoreUnavailable: true, timeout: '2s' })
+      assert.deepEqual(es.received[0].lines, [{ index: 'a', allow_partial_search_results: true, ignore_unavailable: true }, { size: 0, timeout: '2s' }])
+    } finally { await es.close() }
+  })
+
   test('returns the item as a _search body', async () => {
     const es = await fakeEs(() => [200, { took: 1, responses: [okItem] }])
     try {
