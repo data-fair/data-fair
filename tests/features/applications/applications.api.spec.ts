@@ -226,6 +226,15 @@ test.describe('Applications', () => {
     res = await ax.get('/api/v1/applications', { params: { dataset: dataset.id } })
     assert.equal(res.data.count, 1)
 
+    // the read enriches the dataset references (slug, finalizedAt, the selected fields); schemaOnly serves the
+    // configuration form's view, the keys its schema declares refreshed and nothing more
+    res = await ax.get('/api/v1/applications/' + appId + '/configuration')
+    assert.ok(res.data.datasets[0].slug)
+    res = await ax.get('/api/v1/applications/' + appId + '/configuration', { params: { schemaOnly: true } })
+    assert.equal(res.status, 200)
+    assert.equal(res.data.datasets[0].slug, undefined)
+    assert.equal(res.data.datasets[0].title, 'split')
+
     await ax.patch('/api/v1/datasets/' + dataset.id, { title: 'changed title' })
     res = await ax.get('/api/v1/applications/' + appId + '/configuration-draft')
     assert.equal(res.status, 200)

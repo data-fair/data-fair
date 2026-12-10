@@ -135,6 +135,12 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           operationId: 'readConfig',
           'x-permissionClass': 'read',
           tags: ['Paramétrage'],
+          parameters: [{
+            in: 'query',
+            name: 'schemaOnly',
+            description: "Ne rafraîchir dans les références aux jeux de données que les propriétés déclarées par le schéma de configuration de l'application de base, la vue de son formulaire de configuration.",
+            schema: { type: 'boolean', default: false }
+          }],
           responses: {
             200: {
               description: "La configuration de l'application.",

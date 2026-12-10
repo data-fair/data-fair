@@ -456,8 +456,10 @@ export const operations = {
     description: 'The configuration of an application, as its configuration screen edits it, with the form of its base application: the datasets it uses, then what it shows. Saving puts it live at once (no draft). Reading it also needs the datasets read scope when it uses datasets. Do not change datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; keep it as you read it.',
     annotations: { openWorldHint: false },
     params: { id: applicationFormId },
-    // label: a change preview (an approval card) names the application the form edits
-    editor: { schemaOperation: 'readConfigSchema', readOperation: 'readConfig', label: { operation: 'getApplication', field: '/title' } }
+    // readParams: the form's view of the configuration (data-fair enriches the dataset references on read: the form
+    // would strip those keys and every save's change preview show them removed); label: a change preview names the
+    // application the form edits
+    editor: { schemaOperation: 'readConfigSchema', readOperation: 'readConfig', readParams: { schemaOnly: true }, label: { operation: 'getApplication', field: '/title' } }
   },
   getApplicationPermissions: {
     name: 'get_application_permissions',

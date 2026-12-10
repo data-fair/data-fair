@@ -219,7 +219,8 @@ router.delete('/:applicationId', readApplication, permissionMiddleware('delete',
 
 // Get only the configuration part of the application
 const getConfig: express.RequestHandler = async (req, res, next) => {
-  await refreshConfigDatasetsRefs(req as Request, reqApplication(req), false, true)
+  // schemaOnly: the configuration form's view (the agents' form tools), without the keys it would strip
+  await refreshConfigDatasetsRefs(req as Request, reqApplication(req), false, true, req.query.schemaOnly === 'true')
   res.status(200).send(reqApplication(req).configuration || {})
 }
 // 2 paths kept for compatibility.. but /config is deprecated because not homogeneous with the structure of the object
