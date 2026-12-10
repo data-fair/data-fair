@@ -250,6 +250,9 @@ values for a deployment come from its capacity model, not from this document.
 
 ## compact-json
 
+The format's contract (the numbered rules a consumer relies on, what is not contractual, evolution, how the
+tests enforce it): [compact-json.md](compact-json.md). This section is about the send path.
+
 `format=compact-json` is one JSON document, line-oriented: line 1 opens the envelope (`{`, plus `"total":N,`
 when ES counted exactly) and ends with `"columns":`, line 2 is `[…],"rows":[` (`columns`: the plain field keys
 of the row positions, from `utils/compact-json.ts`, on their own line so they line up with the values); then one compact array row per line; then a last line that closes the rows and carries the
