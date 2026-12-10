@@ -95,14 +95,14 @@ Consumers must not rely on:
 
 ## 6. Reading it
 
-- **Whole**: `JSON.parse(text)`, then `doc.columns` and `doc.rows`. A failing parse means an error line or a
-  cut body: `parseCompactJson(text)` from `@data-fair/lib-utils/compact-json/parse.js` is that parse, and on
-  failure reads the last line to throw a `CompactJsonError` with the server's status and message, or truncated.
-- **Streamed**: `const page = await readCompactJson(res.body)` resolves once the header is read, `for await
+- **Whole**: `JSON.parse(text)` (or `res.json()`, `$fetch`), then `doc.columns` and `doc.rows`, no helper. A
+  body cut by a failure mid-stream makes the read reject in a browser, the text and the server's message lost.
+- **Streamed**: `const page = await readCompactJson(res.body)` (`stream.js`) resolves once the header is read, `for await
   (const row of page.rows)` gives the rows as they arrive, and the keys of the last line are on `page` after
-  the loop; the same `CompactJsonError`s, the error line kept even when the connection is cut right after it.
+  the loop; a `CompactJsonError` with the server's status and message from its error line, kept even when the
+  connection is cut right after it, or truncated: the only reader that tells why a response failed.
 - **Whole text, rows iterated**: `iterateCompactJson(text)` (`iterate.js`) returns the header and iterates the rows,
-  each parsed when reached, never all held; the same errors as `parseCompactJson`.
+  each parsed when reached, never all held; it expects the text of a successful, complete response.
 - **Shapes in memory**: row arrays read by index (`columnIndex`), row arrays behind an accessor class
   (`withAccessors`, `rowClass`: the recommended pattern for code written as `row.key`); columnar
   shapes and string interning were measured, not provided. See the

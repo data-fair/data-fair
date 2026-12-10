@@ -7,7 +7,6 @@ import truncateMiddle from 'truncate-middle'
 import { dateTimeInOwnTimeZone } from './format-date-logic'
 import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import { accountAvatarUrl } from '~/utils/account-avatar'
-import { parseCompactJson, CompactJsonError } from '@data-fair/lib-utils/compact-json/parse.js'
 import type { CompactRow } from '@data-fair/lib-utils/compact-json/rows.js'
 import { pageRowBuilder } from './compact-rows'
 
@@ -186,17 +185,9 @@ const readLinesPage = async (url: string, signal: AbortSignal) => {
     const text = await res.text()
     throw Object.assign(new Error(`${res.status} - ${text || res.statusText}`), { status: res.status, statusCode: res.status, data: text || res.statusText })
   }
-  // a table page is used once complete: one pass on its text costs less than reading it as a stream.
-  // A cut body (the server's error line then a cut connection) rejects res.text() and loses the text: it is
-  // a truncated CompactJsonError like the ones the reader throws, without the server's details
-  let text: string
-  try {
-    text = await res.text()
-  } catch (err) {
-    if (signal.aborted) throw err
-    throw new CompactJsonError('compact-json: the response was cut', { truncated: true, cause: err })
-  }
-  return parseCompactJson(text)
+  // a table page is used once complete: one native parse costs less than reading it as a stream.
+  // A body cut by a server failure mid-stream makes res.json() reject
+  return await res.json() as { columns: string[], rows: any[][], total?: number, next?: string, meta?: Record<string, any> }
 }
 
 // FieldValue is kept as `any` because dataset field values come from dynamic API responses

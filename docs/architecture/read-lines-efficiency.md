@@ -288,7 +288,7 @@ Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since the
 The reader and the in-memory shapes of the rows live in the shared lib,
 `@data-fair/lib-utils/compact-json/*`: its
 [README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md) describes the
-streamed reader `readCompactJson`, the whole-text `parseCompactJson` and `iterateCompactJson` (same errors), and the shapes a
+streamed reader `readCompactJson`, the whole-text `iterateCompactJson`, and the shapes a
 client can hold the rows in (row arrays, row arrays behind an accessor class), with the measured memory and time of
 the alternatives studied (columnar, interned strings). The format is a convenience, never a requirement: it reads with any JSON parser.
 
@@ -299,7 +299,7 @@ What is specific to data-fair's UI:
   client-side serializer pays only for a format the server cannot chain (a GeoJSON export, capped at
   10,000 rows today, would be built from compact-json pages).
 - The dataset table (`composables/dataset/lines.ts`) reads its small pages (40 rows) with
-  `parseCompactJson(await res.text())`: a page is used only once complete, and the stream's fixed
+  `res.json()`: a page is used only once complete, and the stream's fixed
   per-page cost (decoder pipe, async reads, one `JSON.parse` per row) showed in the table's search time
   under CPU throttling. It holds each row array behind the lib's accessor class (`rowClass`, one class per
   page) as `raw`: objects rebuilt from the arrays retained about twice the memory of `format=json` objects.
