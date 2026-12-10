@@ -17,6 +17,9 @@ import type { LinesSource } from '../routes/lines-source.ts'
 //    (`{ hits: { total? }, _shards, aggregations, … }` with an empty `hits.hits`) via `JSON.parse` of
 //    prefix+tail — consumers read `total` from it (`tail.hits.total?.value`) once the hits are drained.
 //
+//  - `head()` is the envelope read from the prefix alone (`hits.total` when ES counted): undefined until the
+//    first chunk has been fed (by the first `hits` pull), reading nothing itself.
+//
 // This module is intentionally free of any `#config` import so it can be unit-tested against a synthetic
 // `Readable` without a config directory (see search-stream.unit.spec.ts).
 // Byte-adaptive parse batching: accumulate complete hit slices until their combined size reaches this,
@@ -83,6 +86,7 @@ export function streamToSource (stream: Readable): StreamSource {
   return {
     hits: hits(),
     bytesRead: () => bytes,
+    head: () => splitter.head(),
     async tail () {
       // If the caller reached tail without draining every hit (e.g. an error path), finish the stream.
       // feedNext() is a no-op once ended (iterator stays done, splitter.end() is idempotent).
