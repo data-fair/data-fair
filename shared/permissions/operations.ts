@@ -175,6 +175,7 @@ const datasetOverrides: Record<string, OpOverride> = {
   getPermissions: { title: L('Lire les permissions', 'Read the permissions') },
   setPermissions: { title: L('Modifier les permissions', 'Update the permissions') },
   changeOwner: { title: L('Changer le propriétaire', 'Change the owner') },
+  changeType: { title: L('Changer le type', 'Change the type'), appliesTo: (c: DatasetContext) => datasetTypeTargets(c).length > 0 },
   writePublications: { title: L('Gérer les publications', 'Manage publications') },
   writePublicationSites: { title: L('Gérer les sites de publication', 'Manage publication sites') },
   writeExports: { title: L('Gérer les exports', 'Manage exports') },
@@ -209,7 +210,7 @@ const datasetOperations: OperationDescriptor[] = [
     readAdvanced: ['readJournal', 'realtime-journal', 'realtime-task-progress', 'readPrivateApiDoc'],
     write: ['writeDescription', 'writeDescriptionBreaking', 'writeData', 'createLine', 'postLine', 'updateLine', 'patchLine', 'bulkLines', 'deleteLine', 'deleteAllLines', 'validateDraft', 'cancelDraft', 'postMetadataAttachment', 'deleteMetadataAttachment', 'sendUserNotification', 'sendUserNotificationPublic', 'simulateExtension'],
     manageOwnLines: ['readOwnLines', 'readOwnLine', 'createOwnLine', 'postOwnLine', 'updateOwnLine', 'patchOwnLine', 'bulkOwnLines', 'deleteOwnLine', 'readOwnLineRevisions', 'readOwnRevisions'],
-    admin: ['delete', 'getPermissions', 'setPermissions', 'changeOwner', 'writePublications', 'writePublicationSites', 'writeExports', 'setReadApiKey', 'readIntegrity', 'readIntegrityRevisions']
+    admin: ['delete', 'getPermissions', 'setPermissions', 'changeOwner', 'changeType', 'writePublications', 'writePublicationSites', 'writeExports', 'setReadApiKey', 'readIntegrity', 'readIntegrityRevisions']
   }, datasetOverrides),
   ...expand('datasets', { manageMasterData: ['manageMasterData'] }, datasetOverrides, 'ownerAdmin'),
   ...expand('datasets', { post: ['post'] }, datasetOverrides, 'contrib'),
@@ -336,6 +337,57 @@ export const datasetOperationGrantedBy = (operationId: string): string[] => {
   if (op.grouping === 'class' || op.grouping === 'superadmin') granters.push(operationId)
   if (op.grantedByAlts) granters.push(...op.grantedByAlts)
   return granters
+}
+
+/**
+ * The permissions a dataset keeps when its shape becomes `ctx`: classes are kept as they are (they
+ * expand at check time), individually granted operations are kept only when they apply to the new shape,
+ * and an entry left with nothing to grant is dropped.
+ */
+export const permissionsForDatasetContext = <P extends { classes?: string[], operations?: string[] }> (permissions: P[], ctx: DatasetContext): P[] => {
+  const result: P[] = []
+  for (const permission of permissions) {
+    const operations = permission.operations?.filter(op => isDatasetOperationApplicable(op, ctx))
+    if (!permission.classes?.length && permission.operations?.length && !operations?.length) continue
+    result.push(operations ? { ...permission, operations } : permission)
+  }
+  return result
+}
+
+export type DatasetType = 'metaOnly' | 'file' | 'rest'
+
+/** The types a dataset of this shape can be changed into, in place (`POST /datasets/{id}/type`). */
+export const datasetTypeTargets = (c: DatasetContext): DatasetType[] => {
+  if (c.isMetaOnly) return ['file', 'rest']
+  if (c.isFile) return ['rest', 'metaOnly']
+  if (c.isRest) return ['metaOnly']
+  return []
+}
+
+export const datasetTypeOf = (c: DatasetContext): DatasetType | null => c.isMetaOnly ? 'metaOnly' : c.isFile ? 'file' : c.isRest ? 'rest' : null
+
+export type DatasetTypeChangeRefusal = 'unsupported' | 'notFinalized' | 'integrity' | 'attachments' | 'hasFragments' | 'dependents'
+
+/**
+ * Why a dataset cannot change into `target` (null when it can), shared by the API and the dialog.
+ * `related` counts what only a query can find: its fragments, and the virtual parents and master-data
+ * consumers that use its data.
+ */
+export const datasetTypeChangeRefusal = (ds: Dataset, target: DatasetType, related: { fragments: number, virtualParents: number, masterDataConsumers: number }): DatasetTypeChangeRefusal | null => {
+  const anyDs = ds as any
+  const ctx = datasetContext(ds)
+  if (!datasetTypeTargets(ctx).includes(target)) return 'unsupported'
+  if (!ctx.isMetaOnly) {
+    if (anyDs.status !== 'finalized' || anyDs.draft || anyDs.draftReason) return 'notFinalized'
+    // the integrity chains of file and REST datasets do not carry over to another type
+    if (anyDs.integrity?.active) return 'integrity'
+  }
+  // line attachments of a file dataset are not laid out as those of a REST dataset
+  if (ctx.isFile && target === 'rest' && anyDs.schema?.some((p: any) => p['x-refersTo'] === 'http://schema.org/DigitalDocument')) return 'attachments'
+  // a file or REST dataset cannot be the parent of dataset fragments
+  if (related.fragments) return 'hasFragments'
+  if (target === 'metaOnly' && (related.virtualParents || related.masterDataConsumers)) return 'dependents'
+  return null
 }
 
 export interface PickerOperation { id: string, title: string }
