@@ -33,7 +33,7 @@ The in-memory shapes a consumer can hold the rows in, with their measured memory
 
 ## 2. The contract
 
-A consumer can rely strictly on these rules; `checkCompactJson` checks their substance (section 7).
+A consumer can rely strictly on these rules; `checkCompactJson` checks their substance (section 6).
 
 1. **Line 1** opens the envelope: `{`, then the header keys other than `columns`, each followed by `,`,
    then exactly `"columns":`. With no such key, line 1 is `{"columns":`.
@@ -48,42 +48,23 @@ A consumer can rely strictly on these rules; `checkCompactJson` checks their sub
    No other `\n` exists in the body: string values escape theirs.
 6. **The envelope is the union** of the keys of the header lines and of the last line, and every key
    appears once: never on both, never twice on a line. `columns` is only at the end of line 1 and `rows`
-   only at the end of line 2. A key that changes the meaning of the rows (reserved: `dicts`) is always on
-   the header lines.
+   only at the end of line 2.
 7. **A complete body is one valid JSON document**, whose `rows` are exactly the row lines.
 8. **A cut body is a server error.** A producer that fails after its first byte cuts the connection: the
    body ends before its last line and is not valid JSON, so a naive consumer fails instead of taking a
    partial page for a complete one. A consumer treats a body that is not valid JSON, or that ends before
    its last line, as a 500 (retry later, or with a smaller page); the detail is only in the producer's logs.
 
-## 3. What is not contractual
+## 3. Compatibility
 
-Consumers must not rely on:
+- Nothing beyond section 2 is promised: not the page size, the whitespace, the formatting of numbers, nor
+  where a network chunk ends.
+- New envelope keys may appear, on either line: a consumer ignores the keys it does not know and reads the
+  envelope as the union of the header and last lines (rule 6).
+- The rules of section 2, and the meaning of the rows and of an existing key, change only with a new
+  `format` value.
 
-- the page size, or the number of rows of a page;
-- the order of the envelope keys beyond the rules above, nor which keys are present: consumers accept
-  unknown keys, and which keys are present is the producer's (section 8);
-- which keys are on the header lines and which on the last line, `columns` aside: a key may move between
-  them across versions, so a consumer reads the envelope as the union of both (rule 6), never a key from a
-  given line;
-- chunk and network boundaries: a chunk may end anywhere, inside a line or a multi-byte character;
-- whitespace inside a line;
-- the formatting of numbers (`1.0` or `1`, exponents);
-- the order of keys inside nested values (objects inside a row or inside an envelope key).
-
-## 4. Evolution and compatibility
-
-- New envelope keys may appear; a key never changes meaning without a new `format` value. Readers ignore
-  unknown envelope keys.
-- A change to the meaning of the rows comes only through a key reserved today (`dicts`: per-column
-  dictionaries, where an integer would be an index rather than a value), on the header lines (rule 6), which
-  a v1 reader must reject (the lib's reader refuses it instead of returning indices as data); otherwise
-  through a new `format` value.
-- `columns` stays an array of strings forever: a later per-column description goes in a sibling envelope key
-  indexed by column name, never as an object inside `columns`.
-- The rules of section 2 never change without a new `format` value.
-
-## 5. Errors
+## 4. Errors
 
 - **Before the first byte**: an ordinary HTTP error (status, body, nothing partial).
 - **After the first byte**: the connection is cut without completing the response (rule 8; in HTTP/1.1, no
@@ -92,7 +73,7 @@ Consumers must not rely on:
 - **What a consumer sees**: a browser rejects the read of the body (`TypeError: network error`); a reader
   that gets the text sees it end before its last line. Either way, a 500.
 
-## 6. Reading it
+## 5. Reading it
 
 - **Whole**: `JSON.parse(text)` (or `res.json()`, `$fetch`), then `doc.columns` and `doc.rows`, no helper. A
   body cut by a failure mid-stream makes the read reject: a 500.
@@ -107,7 +88,7 @@ Consumers must not rely on:
   [lib's README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md), not
   repeated here.
 
-## 7. How the contract is enforced
+## 6. How the contract is enforced
 
 - `checkCompactJson(text)` (`@data-fair/lib-utils/compact-json/check.js`) checks a whole body against the
   rules of section 2: it returns for a complete document and throws `compact-json line <n>: …` on the first
@@ -118,7 +99,7 @@ Consumers must not rely on:
 - The lib's tests run it on a corpus of valid bodies and of invalid ones, each breaking one rule, and on the
   bodies its reader's tests read.
 
-## 8. The `/lines` producer
+## 7. The `/lines` producer
 
 `GET /datasets/{id}/lines?format=compact-json` (and `own/{owner}/lines`):
 

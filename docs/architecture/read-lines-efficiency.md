@@ -250,7 +250,7 @@ values for a deployment come from its capacity model, not from this document.
 
 ## compact-json
 
-The format's contract (the numbered rules a consumer relies on, what is not contractual, evolution, how the
+The format's contract (the numbered rules a consumer relies on, compatibility, how the
 tests enforce it): [compact-json.md](compact-json.md). This section is about the send path.
 
 `format=compact-json` is one JSON document, line-oriented: line 1 opens the envelope (`{`, plus `"total":N,`
