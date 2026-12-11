@@ -17,6 +17,8 @@ import { parse as parseAliases } from './aliases.peg.js'
 import { parse as parseRefine } from './refine.peg.js'
 import dayjs from 'dayjs'
 import timezone from 'dayjs/plugin/timezone.js'
+import type { Dayjs } from 'dayjs'
+import type { DatasetInternal, SchemaProperty } from '#types'
 import utc from 'dayjs/plugin/utc.js'
 
 dayjs.extend(timezone)
@@ -37,12 +39,12 @@ export const logCompatODSError = (err: any, value: string, route: string, status
   compatReqCounter.inc({ route, status })
 }
 
-export const completeSort = (dataset, sort, query) => {
+export const completeSort = (dataset: Pick<DatasetInternal, 'schema' | 'isVirtual'>, sort: any[], query: Record<string, string>) => {
   // implicitly sort by score after other criteria
   if (!sort.some(s => !!s._score) && query.where) sort.push('_score')
   // every other things equal, sort by original line order
   // this is very important as it provides a tie-breaker for search_after pagination
-  if (dataset.schema.some(p => p.key === '_updatedAt')) {
+  if (dataset.schema?.some(p => p.key === '_updatedAt')) {
     if (!sort.some(s => !!s._updatedAt)) sort.push({ _updatedAt: 'desc' })
     if (!sort.some(s => !!s._i)) sort.push({ _i: 'desc' })
   } else {
@@ -54,7 +56,7 @@ export const completeSort = (dataset, sort, query) => {
   }
 }
 
-export const parseFilters = (dataset, query, route) => {
+export const parseFilters = (dataset: DatasetInternal, query: Record<string, string>, route: string) => {
   const filter: any[] = []
   const must: any[] = []
   const mustNot: any[] = []
@@ -81,7 +83,7 @@ export const parseFilters = (dataset, query, route) => {
   }
 
   if (query.where) {
-    const { searchFields, wildcardFields } = getFilterableFields(dataset)
+    const { searchFields, wildcardFields } = getFilterableFields(dataset, false, undefined)
     try {
       must.push(parseWhere(query.where, { searchFields, wildcardFields, dataset, timezone: query.timezone, resolveExactKeywordTarget }))
     } catch (err: any) {
@@ -140,8 +142,8 @@ const parseOffset = (timeZoneName: string) => {
   return m ? `${m[1]}${pad(m[2])}:${m[3] || '00'}` : '+00:00'
 }
 
-export const isoWithOffset = (dateValue, timezone, alwaysFormat = false) => {
-  const date = new Date(dateValue)
+export const isoWithOffset = (dateValue: string | number | Date | Dayjs, timezone: string | undefined, alwaysFormat = false) => {
+  const date = new Date(dateValue.valueOf())
   if (!timezone || timezone.toLowerCase() === 'utc') {
     return alwaysFormat ? date.toISOString().slice(0, 19) + '+00:00' : date.toISOString()
   }
@@ -166,14 +168,14 @@ export const isoWithOffset = (dateValue, timezone, alwaysFormat = false) => {
   return `${pad(year, 4)}-${month}-${day}T${hour}:${minute}:${second}${offset}`
 }
 
-export const prepareResult = (dataset, result, aggResults, timezone = 'UTC') => {
-  for (const prop of dataset.schema) {
+export const prepareResult = (dataset: Pick<DatasetInternal, 'schema'>, result: Record<string, any>, aggResults: Record<string, { value: unknown }> | undefined, timezone = 'UTC') => {
+  for (const prop of dataset.schema ?? []) {
     if (prop.type === 'string' && prop.format === 'date-time') {
       if (typeof result[prop.key] === 'string') {
         result[prop.key] = isoWithOffset(result[prop.key], timezone, true)
       }
       if (Array.isArray(result[prop.key])) {
-        result[prop.key] = result[prop.key].map(d => isoWithOffset(d, timezone, true))
+        result[prop.key] = result[prop.key].map((d: string) => isoWithOffset(d, timezone, true))
       }
     }
   }
@@ -287,7 +289,7 @@ export const applyAliases = (result: any, aliases: Aliases, selectTransforms: Tr
 export const sortBuckets = (buckets: any[], sort: any[]) => {
   if (!sort.length) return buckets
   const sortTuples = sort.map(s => Object.entries(s)[0])
-  const comparator = (r1, r2) => {
+  const comparator = (r1: any, r2: any) => {
     for (const [key, direction] of sortTuples) {
       const v1 = r1[key]?.value ?? r1[key] ?? r1.key[key]
       const v2 = r2[key]?.value ?? r2[key] ?? r2.key[key]
@@ -300,8 +302,8 @@ export const sortBuckets = (buckets: any[], sort: any[]) => {
   return buckets.sort(comparator)
 }
 
-export const prepareBucketResult = (dataset, bucket, selectAggs, composite) => {
-  const result = composite ? { ...bucket.key } : { key: bucket.key }
+export const prepareBucketResult = (dataset: unknown, bucket: any, selectAggs: Record<string, unknown>, composite: boolean) => {
+  const result: Record<string, any> = composite ? { ...bucket.key } : { key: bucket.key }
   if (bucket.from_as_string || bucket.to_as_string) {
     result.key = `[${bucket.from_as_string ? new Date(bucket.from_as_string).toISOString() : '*'}, ${bucket.to_as_string ? new Date(bucket.to_as_string).toISOString() : '*'}[`
   }
@@ -323,7 +325,7 @@ export const prepareEsQuery = (dataset: any, query: Record<string, string>, rout
   const from = esQuery.from = query.offset ? Number(query.offset) : 0
   if (!Number.isInteger(from) || from < 0) throw i18nHttpError(400, 'errors.ods.invalidOffset')
 
-  const fields = dataset.schema.map(f => f.key)
+  const fields: string[] = dataset.schema.map((f: SchemaProperty) => f.key)
 
   const simpleAliases: Aliases = {}
   for (const param of ['select', 'group_by']) {
@@ -338,9 +340,9 @@ export const prepareEsQuery = (dataset: any, query: Record<string, string>, rout
 
   let aliases: Aliases = {}
   let selectAggs = {}
-  let selectSource = []
-  let selectFinalKeys = []
-  let selectTransforms: Record<string, string> = {}
+  let selectSource: string[] = []
+  let selectFinalKeys: string[] = []
+  let selectTransforms: Transforms = {}
   let sort = []
   let composite = false
   if (query.select && query.select.trim() !== '*') {

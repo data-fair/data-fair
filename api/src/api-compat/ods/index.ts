@@ -1,4 +1,4 @@
-import express from 'express'
+import express, { type RequestHandler } from 'express'
 import { Readable, Stream, Transform } from 'node:stream'
 import * as permissions from '../../misc/utils/permissions.ts'
 import { readDataset, reqDataset } from '../../datasets/middlewares.ts'
@@ -21,8 +21,9 @@ import { stringify as csvStrStream, type Options as CsvOptions } from 'csv-strin
 import contentDisposition from 'content-disposition'
 import { jsonStreamStringifier } from '../../datasets/utils/json-streams.ts'
 import { queryAdvice } from '../../misc/utils/query-advice.ts'
-import { compatReqCounter, logCompatODSError, prepareEsQuery, prepareResult, applyAliases, sortBuckets, prepareBucketResult } from './operations.ts'
+import { compatReqCounter, logCompatODSError, prepareEsQuery, prepareResult, applyAliases, sortBuckets, prepareBucketResult, type Aliases, type Transforms } from './operations.ts'
 import { rootSettingsFilter } from '../../settings/operations.ts'
+import type { DatasetInternal } from '#types'
 
 // the message of an elasticsearch error in the language of the request, the advice appended to it is too
 const localizedESError = (err: any, req: any) => {
@@ -54,12 +55,12 @@ export const memoizedGetCompatODS = memoize(async (type: string, id: string) => 
   maxAge: 1000 * 60, // 1 minute
 })
 
-const getRecords = (version: '2.0' | '2.1') => async (req, res, next) => {
+const getRecords = (version: '2.0' | '2.1'): RequestHandler => async (req, res, next) => {
   (res as any).throttleEnd()
 
   const esClient = req.app.get('es') as any
   const dataset = reqDataset(req)
-  const query = req.query
+  const query = req.query as Record<string, string>
 
   if (!config.compatODS) throw httpError(404, 'unknown API')
   if (!(await memoizedGetCompatODS(dataset.owner.type, dataset.owner.id))) throw httpError(404, 'unknown API')
@@ -111,7 +112,7 @@ const getRecords = (version: '2.0' | '2.1') => async (req, res, next) => {
       // setImmediate, not setTimeout(0): timers are clamped to ~1ms and run in a later loop phase
       if (i % 500 === 499) await new Promise(resolve => setImmediate(resolve))
       const line = flatten(esResponse.hits.hits[i]._source)
-      prepareResult(dataset, line, esResponse.aggregations, req.query.timezone)
+      prepareResult(dataset, line, esResponse.aggregations, query.timezone)
       applyAliases(line, aliases, selectTransforms, query.timezone)
       result.results.push(line)
     }
@@ -122,7 +123,7 @@ const getRecords = (version: '2.0' | '2.1') => async (req, res, next) => {
 
 const maxChunkSize = 1000
 
-async function * iterHits (es, dataset, esQuery, aliases, selectSource, selectAggs, selectTransforms, totalSize, grouped, composite, timezone = 'utc', preserveArrays = false, abortContext?: esUtils.EsAbortContext) {
+async function * iterHits (es: any, dataset: DatasetInternal, esQuery: any, aliases: Aliases, selectSource: string[], selectAggs: Record<string, unknown>, selectTransforms: Transforms, totalSize: number, grouped: boolean, composite: boolean, timezone = 'utc', preserveArrays = false, abortContext?: esUtils.EsAbortContext) {
   const flatten = getFlatten(dataset, preserveArrays, selectSource)
 
   let chunkSize = maxChunkSize
@@ -183,11 +184,11 @@ async function * iterHits (es, dataset, esQuery, aliases, selectSource, selectAg
   }
 }
 
-const exports = (version: '2.0' | '2.1') => async (req, res, next) => {
+const exports = (version: '2.0' | '2.1'): RequestHandler => async (req, res, next) => {
   res.setHeader('X-Accel-Buffering', 'no')
   const esClient = req.app.get('es') as any
   const dataset = reqDataset(req)
-  const query = req.query
+  const query = req.query as Record<string, string>
 
   if (!config.compatODS) throw httpError(404, 'unknown API')
   if (!dataset.schema) throw httpError(404, 'dataset without data')
@@ -232,8 +233,8 @@ const exports = (version: '2.0' | '2.1') => async (req, res, next) => {
     const options: CsvOptions = {
       columns,
       header: true,
-      quoted_string: req.query.quote_all === 'true',
-      delimiter: req.query.delimiter ?? ';',
+      quoted_string: query.quote_all === 'true',
+      delimiter: query.delimiter ?? ';',
       cast: {
         boolean: (value) => {
           if (value) return '1'
@@ -347,7 +348,7 @@ const exports = (version: '2.0' | '2.1') => async (req, res, next) => {
     ]
   } else {
     compatReqCounter.inc({ route: 'exports', status: 'unsupported' })
-    throw i18nHttpError(400, 'errors.ods.unsupportedFormat', { format: req.params.format })
+    throw i18nHttpError(400, 'errors.ods.unsupportedFormat', { format: String(req.params.format) })
   }
   try {
     await pump(
@@ -378,7 +379,7 @@ const exports = (version: '2.0' | '2.1') => async (req, res, next) => {
 }
 
 // mimic ods api pattern to capture all deprecated traffic
-const cacheNowMiddleware = (req, res, next) => {
+const cacheNowMiddleware: RequestHandler = (req, res, next) => {
   if (req.url.includes('now(')) cacheHeaders.setReqNoModifiedCache(req, true)
   next()
 }

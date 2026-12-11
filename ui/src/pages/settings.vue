@@ -252,6 +252,7 @@
               v-model="settings.publicationSites"
               v-model:valid="portalsValid"
               :datasets-metadata="settingsEditFetch.serverData.value?.datasetsMetadata"
+              :department="settingsAccount.department"
             />
           </div>
         </template>

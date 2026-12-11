@@ -8,13 +8,19 @@ import { getFlatten } from './flatten.ts'
 // Per-hit GeoJSON Feature builder — shared by result2geojson (buffered: geojson2shp, vector tiles) and the
 // streamed geojson pipeline (lines-pipeline.ts streamGeojson), so both produce identical features.
 export const hit2feature = (hit: any, flatten: (o: Record<string, any>) => Record<string, any>) => {
-  const properties = hit._source
-  let geometry = properties._geoshape
-  delete properties._geoshape
-  if (!geometry && properties._geopoint) {
-    const [lat, lon] = properties._geopoint.split(',')
-    delete properties._geopoint
+  const source = hit._source
+  let geometry = source._geoshape
+  // the properties are a copy without the geometry keys: removing them from the hit with `delete` would turn
+  // each object into a slow dictionary for everything that reads it afterwards (flatten, the tile encoder)
+  let properties: Record<string, any>
+  if (!geometry && source._geopoint) {
+    const [lat, lon] = source._geopoint.split(',')
     geometry = { type: 'Point', coordinates: [Number(lon), Number(lat)] }
+    const { _geoshape, _geopoint, ...rest } = source
+    properties = rest
+  } else {
+    const { _geoshape, ...rest } = source
+    properties = rest
   }
   properties._id = hit._id
   return {

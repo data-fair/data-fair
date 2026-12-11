@@ -60,6 +60,23 @@ test.describe('geo files support', () => {
     assert.equal(feature.properties._geopoint, '0.5,103.5')
     assert.ok(!feature.properties.geometry)
 
+    // a select gives the properties of the features: the geometry is read in _geoshape whatever the select,
+    // and _geopoint is a property only when it is asked for
+    for (const select of ['int', 'int,_geoshape']) {
+      const selected = (await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { format: 'geojson', select } })).data
+      assert.equal(selected.features[0].geometry.type, 'LineString')
+      assert.deepEqual(Object.keys(selected.features[0].properties).sort(), ['_id', 'int'], `select=${select}`)
+    }
+    const withPoint = (await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { format: 'geojson', select: 'int,_geoshape,_geopoint' } })).data
+    assert.equal(withPoint.features[0].geometry.type, 'LineString')
+    assert.equal(withPoint.features[0].properties._geopoint, '0.5,103.5')
+    for (const select of ['int', 'int,_geoshape']) {
+      const tile = (await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { format: 'pbf', xyz: '49,31,6', select }, responseType: 'arraybuffer' })).data
+      const layer = new VectorTile(new Protobuf(tile)).layers.results
+      assert.ok(layer.length > 0)
+      assert.equal(layer.feature(0).properties._geopoint, undefined, `select=${select}`)
+    }
+
     const wkt = (await ax.get(`/api/v1/datasets/${dataset.id}/lines`, { params: { format: 'wkt' } })).data
     assert.ok(wkt.startsWith('GEOMETRYCOLLECTION'))
 

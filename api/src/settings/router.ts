@@ -3,7 +3,8 @@ import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import * as cacheHeaders from '../misc/utils/cache-headers.ts'
 import * as notifications from '../misc/utils/notifications.ts'
 import config from '#config'
-import { reqSessionAuthenticated, allowAnyScope } from '@data-fair/lib-express'
+import { reqSessionAuthenticated, allowAnyScope, type AccountKeys } from '@data-fair/lib-express'
+import * as permissions from '../misc/utils/permissions.ts'
 import { buildPublicationSiteSubscriptions } from './operations.ts'
 import * as service from './service.ts'
 import { getBinSettings } from '../bin/service.ts'
@@ -84,6 +85,29 @@ router.post('/:type/:id/publication-sites', portalsSecretOrOwnerAdmin, async (re
     }
   }
   res.status(200).send(req.body)
+})
+// change the owner of a publication site inside its organization (used by data-fair-portals when a portal changes owner)
+router.put('/:type/:id/publication-sites/:siteType/:siteId/owner', portalsSecretOrOwnerAdmin, async (req, res) => {
+  const { siteType, siteId } = req.params
+  if (typeof siteType !== 'string' || typeof siteId !== 'string') throw httpError(400, 'invalid path parameters')
+  const { type, id, department } = req.body ?? {}
+  if ((type !== 'user' && type !== 'organization') || typeof id !== 'string' || (department !== undefined && typeof department !== 'string')) throw httpError(400, 'invalid owner')
+  const newOwner: AccountKeys = department ? { type, id, department } : { type, id }
+  const ctx = reqWriteContext(req)
+  const portalsSecret = reqPortalsSecret(req)
+  if (!portalsSecret && !ctx.sessionState.user.adminMode && permissions.getOwnerRole(newOwner, ctx.sessionState, false, true) !== 'admin') {
+    res.sendStatus(403)
+    return
+  }
+  const orgWide = portalsSecret || permissions.getOwnerRole({ type: ctx.owner.type, id: ctx.owner.id }, ctx.sessionState) === 'admin'
+  const { site, created } = await service.changePublicationSiteOwner(ctx, siteType, siteId, newOwner, orgWide)
+  const subscriptions = created ? buildPublicationSiteSubscriptions(newOwner, site, config.publicUrl) : []
+  if (portalsSecret) {
+    res.status(200).send({ site, created, subscriptions })
+    return
+  }
+  for (const subscription of subscriptions) notifications.subscribe(req, subscription)
+  res.status(200).send(site)
 })
 // delete publication sites as owner (used by data-fair-portals to sync portals)
 router.delete('/:type/:id/publication-sites/:siteType/:siteId', portalsSecretOrOwnerAdmin, async (req, res) => {

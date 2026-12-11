@@ -43,11 +43,10 @@
               >{{ site.title || site.url || site.id }}</a>
             </v-list-item-title>
             <v-list-item-subtitle
-              v-if="application.owner.department"
+              v-if="application.owner.type === 'organization'"
               class="mb-2"
             >
-              <span>{{ application.owner.name }}</span>
-              <span v-if="site.department"> - {{ site.departmentName || site.department }}</span>
+              {{ site.department ? t('departmentPortal', { department: departmentName(site.department) }) : t('rootPortal') }}
             </v-list-item-subtitle>
             <v-list-item-subtitle
               v-if="site.canContributeAsDepartment"
@@ -101,6 +100,8 @@ en:
   published: Published
   publicationRequested: Publication requested by a contributor
   contributorPortal: Portal open to contributions from your department
+  rootPortal: "Portal of the organization root"
+  departmentPortal: "Portal of the department {department}"
   preferLargeDisplay: Prefer a large display
   preferLargeDisplayTutorial: By checking the following option you indicate to the portals that this application should be rendered on a large section of page as much as possible. This will change the rendering in dataset pages and dashboards.
   publishedNotif: The application was published on the portal
@@ -113,6 +114,8 @@ fr:
   published: Publié
   publicationRequested: Publication demandée par un contributeur
   contributorPortal: Portail ouvert aux contributions de votre département
+  rootPortal: "Portail de la racine de l'organisation"
+  departmentPortal: "Portail du département {department}"
   preferLargeDisplay: Privilégier un rendu large
   preferLargeDisplayTutorial: En cochant l'option ci-dessous vous indiquez aux portails que cette application est à afficher sur une largeur importante autant que possible. Ceci pourra changer l'affichage dans les pages des jeux de données ou les tableaux de bords par exemple.
   publishedNotif: L'application a été publiée sur le portail
@@ -123,6 +126,7 @@ fr:
 
 <script setup lang="ts">
 import useApplicationStore from '~/composables/application/application-store'
+import { usePublicationSites } from '~/composables/use-publication-sites'
 
 const { t } = useI18n()
 const { application, can, patch } = useApplicationStore()
@@ -130,27 +134,7 @@ const { account } = useSessionAuthenticated()
 const { sendUiNotif } = useUiNotif()
 
 const owner = computed(() => application.value?.owner)
-const publicationSitesFetch = useFetch<any[]>(() => {
-  if (!owner.value) return null
-  let path = `${$apiPath}/settings/${owner.value.type}/${owner.value.id}`
-  if (owner.value.department) path += ':' + owner.value.department
-  path += '/publication-sites'
-  return path
-}, { immediate: true })
-
-const publicationSites = computed(() => {
-  const sites = [...(publicationSitesFetch.data.value ?? [])]
-  sites.sort((ps1, ps2) => {
-    const ps1Priority = !!owner.value?.department && (owner.value.department === ps1.department || ps1.canContributeAsDepartment)
-    const ps2Priority = !!owner.value?.department && (owner.value.department === ps2.department || ps2.canContributeAsDepartment)
-    if (ps1Priority && !ps2Priority) return -1
-    if (!ps1Priority && ps2Priority) return 1
-    if (!owner.value?.department && !ps1.department && !!ps2.department) return -1
-    if (!owner.value?.department && !!ps1.department && !ps2.department) return 1
-    return 0
-  })
-  return sites
-})
+const { sitesFetch: publicationSitesFetch, sites: publicationSites, departmentName } = usePublicationSites(owner)
 
 const isPublished = (site: any) => {
   return application.value?.publicationSites?.includes(`${site.type}:${site.id}`) ?? false

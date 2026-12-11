@@ -3,8 +3,9 @@
 import log from '@data-fair/lib-node/log.js'
 import client from 'prom-client'
 import debug from 'debug'
-import { type Request, type Response } from 'express'
+import type { Request, RequestHandler, Response } from 'express'
 import { reqUser } from '@data-fair/lib-express'
+import { defineReqContext } from './req-context.ts'
 
 const debugReq = debug('df:observe:req')
 
@@ -19,7 +20,7 @@ const reqStepHisto = new client.Histogram({
   labelNames: ['routeName', 'step']
 })
 
-const reqObserveKey = Symbol('reqObserveKey')
+const reqObserveCtx = defineReqContext<{ start: number, step: number, routeName?: string | string[] }>('observe')
 
 // /lines usage metrics: how many reads, in which format, through which SERVING MODE — i.e. how much of
 // the traffic benefits from an optimized path — and how big the responses are (the memory-relevant
@@ -70,9 +71,9 @@ export const readLinesMode = (req: Request, mode: 'streamed' | 'raw-worker' | 'c
   if (observed) observed.mode = mode
 }
 
-export const observeReqMiddleware = (req, res, next) => {
+export const observeReqMiddleware: RequestHandler = (req, res, next) => {
   const start = Date.now()
-  req[reqObserveKey] = { start, step: start }
+  reqObserveCtx.set(req, { start, step: start })
   res.on('finish', () => {
     reqStep(req, 'finish')
     reqStep(req, 'total')
@@ -80,17 +81,18 @@ export const observeReqMiddleware = (req, res, next) => {
   next()
 }
 
-export const reqRouteName = (req, routeName) => {
-  req[reqObserveKey].routeName = routeName
+export const reqRouteName = (req: Request, routeName: string) => {
+  reqObserveCtx.get(req).routeName = routeName
 }
 
 export const reqStep = (req: Request, stepName: string) => {
   if (!req.route) return
-  if (!req[reqObserveKey].routeName) req[reqObserveKey].routeName = req.route.path
+  const observed = reqObserveCtx.get(req)
+  const routeName = observed.routeName ||= req.route.path
 
   const now = Date.now()
-  const duration = now - (stepName === 'total' ? req[reqObserveKey].start : req[reqObserveKey].step)
-  reqStepHisto.labels(Array.isArray(req[reqObserveKey].routeName) ? req[reqObserveKey].routeName[0] : req[reqObserveKey].routeName, stepName).observe(duration / 1000)
+  const duration = now - (stepName === 'total' ? observed.start : observed.step)
+  reqStepHisto.labels(Array.isArray(routeName) ? routeName[0] : routeName, stepName).observe(duration / 1000)
   debugReq('request', req.method, req.originalUrl, stepName, duration, 'ms')
   if (duration > SLOW_REQUEST_THRESHOLD_MS && stepName !== 'total' && stepName !== 'finish') {
     const referer = req.headers.referer || req.headers.referrer || 'unknown'
@@ -100,5 +102,5 @@ export const reqStep = (req: Request, stepName: string) => {
     const userStr = user ? `${user.name}(${user.id})` : 'anonymous'
     log.info('slow request', { code: 'slow-request', method: req.method, url: req.originalUrl.split('?')[0], stepName, duration, referer, user: userStr })
   }
-  req[reqObserveKey].step = now
+  observed.step = now
 }

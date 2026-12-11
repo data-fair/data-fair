@@ -172,8 +172,10 @@ export const computeApplicationSearchIndex = resourceTask(async function (applic
   })
 }, init)
 
-if (process.env.NODE_ENV === 'development') {
-  const nock = (await import('nock')).default
+// nock is a devDependency: an image run with NODE_ENV=development (to mount the test API over its production
+// configuration) does not ship it, and needs no fake catalog
+const nock = process.env.NODE_ENV === 'development' ? await import('nock').then(m => m.default, () => undefined) : undefined
+if (nock) {
   // fake catalog
   nock('http://test-catalog.com')
     .persist()
