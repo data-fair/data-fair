@@ -659,14 +659,17 @@ export const registerReadRoutes = (router: Router) => {
       // apply the same value-level narrowing itself — otherwise the very same request answers
       // differently depending on a column setting the caller has no reason to know about
       const exactValues = esUtils.sameColumnExactValues(field, req.query)
+      const qValues = esUtils.labelMatchedValues(field['x-labels'], (req.query.q ?? req.query._c_q) as string | undefined)
       result = Object.entries(field['x-labels'])
         .filter(([value]) => !exactValues || exactValues.includes(value))
+        .filter(([value]) => !qValues || qValues.includes(value))
         .map(([value, label]) => ({ value, label }))
     } else {
       req.query.size = req.query.size ?? '1000'
       const esAbortContext = esUtils.createEsRequestOptions(req, res)
       try {
-        const values = await esUtils.values(req.app.get('es'), dataset, req.params.fieldKey as string, req.query, esAbortContext)
+        const labelValues = field['x-labels'] ? esUtils.labelMatchedValues(field['x-labels'], (req.query.q ?? req.query._c_q) as string | undefined) : undefined
+        const values = await esUtils.values(req.app.get('es'), dataset, req.params.fieldKey as string, req.query, esAbortContext, labelValues ?? [])
         result = values.map((value: any) => ({ value, label: field['x-labels']?.[value] ?? value }))
       } catch (err) {
         await manageESError(req, err)
