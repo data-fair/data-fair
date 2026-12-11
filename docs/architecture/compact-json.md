@@ -1,0 +1,124 @@
+# compact-json — tabular data in one JSON document, streamable by line
+
+compact-json is a way to carry **tabular data in one JSON object with a header and a footer**: the rows are
+positional arrays named once by a `columns` array, and the line breaks of the document follow a fixed
+convention. The whole body is read with `JSON.parse`; while it streams, it is read line by line with nothing
+more than a line splitter and `JSON.parse` per line. data-fair's `/lines` is its producer today (last
+section); this document is the contract any consumer can rely on.
+
+## 1. What it is and why
+
+```
+{"total":3,"columns":
+["commune","population","actif"],"rows":[
+["Nantes",323204,true],
+["Brest",139926,false],
+["Vannes",54420,true]
+],"next":"https://…/lines?format=compact-json&after=…"}
+```
+
+- **One valid JSON document.** Any JSON tool reads a complete body; no library is ever required.
+- **Positional rows, named once.** The keys are written once in `columns`, like a CSV header, instead of in
+  every row: about half the bytes of the same rows as objects, and a faster parse.
+- **Dense like CSV, typed like JSON.** Numbers, booleans, `null`, nested arrays and objects keep their JSON
+  types; strings escape their own line breaks and quotes.
+- **Native parsing.** One `JSON.parse` for a page, or one per row line while streaming: the work stays in the
+  runtime's native parser.
+- **Trivially streamable.** The envelope keys known before the rows are on the header lines, the keys known
+  only at the end are on the last line, and each row is a line of its own: a consumer handles rows as they
+  arrive and a producer sends them as it produces them.
+
+The in-memory shapes a consumer can hold the rows in, with their measured memory and time, are in the
+[lib's README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md).
+
+## 2. The contract
+
+A consumer can rely strictly on these rules; `checkCompactJson` checks their substance (section 6).
+
+1. **Line 1** opens the envelope: `{`, then the header keys other than `columns`, each followed by `,`,
+   then exactly `"columns":`. With no such key, line 1 is `{"columns":`.
+2. **Line 2** is `columns`, a JSON array of strings (the keys of the row positions), followed by exactly
+   `,"rows":[`. A column is always a plain string.
+3. **Each row** is on its own line: a JSON array with exactly `columns.length` values, in the order of
+   `columns`, `null` for a missing value, followed by `,` except for the last row. With no row, line 2 is
+   directly followed by the last line.
+4. **The last line** starts with `]` (closing the rows), carries the keys known only at the end, each
+   preceded by `,`, and ends with `}`.
+5. **`\n` is the only line separator.** No `\r` anywhere, no blank line, no line break after the last line.
+   No other `\n` exists in the body: string values escape theirs.
+6. **The envelope is the union** of the keys of the header lines and of the last line, and every key
+   appears once: never on both, never twice on a line. `columns` is only at the end of line 1 and `rows`
+   only at the end of line 2.
+7. **A complete body is one valid JSON document**, whose `rows` are exactly the row lines.
+8. **A cut body is a server error.** A producer that fails after its first byte cuts the connection: the
+   body ends before its last line and is not valid JSON, so a naive consumer fails instead of taking a
+   partial page for a complete one. A consumer treats a body that is not valid JSON, or that ends before
+   its last line, as a 500 (retry later, or with a smaller page); the detail is only in the producer's logs.
+
+## 3. Compatibility
+
+- Nothing beyond section 2 is promised: not the page size, the whitespace, the formatting of numbers, nor
+  where a network chunk ends.
+- New envelope keys may appear, on either line: a consumer ignores the keys it does not know and reads the
+  envelope as the union of the header and last lines (rule 6).
+- The rules of section 2, and the meaning of the rows and of an existing key, change only with a new
+  `format` value.
+
+## 4. Errors
+
+- **Before the first byte**: an ordinary HTTP error (status, body, nothing partial).
+- **After the first byte**: the connection is cut without completing the response (rule 8; in HTTP/1.1, no
+  final chunk: a cache does not keep the broken body). Nothing is written about the error: the status was
+  sent already, a message would only complicate the format and its readers. The producer logs it.
+- **What a consumer sees**: a browser rejects the read of the body (`TypeError: network error`); a reader
+  that gets the text sees it end before its last line. Either way, a 500.
+
+## 5. Reading it
+
+- **Whole**: `JSON.parse(text)` (or `res.json()`, `$fetch`), then `doc.columns` and `doc.rows`, no helper. A
+  body cut by a failure mid-stream makes the read reject: a 500.
+- **Streamed**: `const page = await readCompactJson(res.body)` (`stream.js`) resolves once the header is read, `for await
+  (const row of page.rows)` gives the rows as they arrive, and the keys of the last line are on `page` after
+  the loop; a cut body throws an error with `status: 500`.
+- **Whole text, rows iterated**: `iterateCompactJson(text)` (`iterate.js`) returns the header and iterates the rows,
+  each parsed when reached, never all held; it expects the text of a successful, complete response.
+- **Shapes in memory**: row arrays read by index (`columnIndex`), row arrays behind an accessor class
+  (`withAccessors`, `rowClass`: the recommended pattern for code written as `row.key`); columnar
+  shapes and string interning were measured, not provided. See the
+  [lib's README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md), not
+  repeated here.
+
+## 6. How the contract is enforced
+
+- `checkCompactJson(text)` (`@data-fair/lib-utils/compact-json/check.js`) checks a whole body against the
+  rules of section 2: it returns for a complete document and throws `compact-json line <n>: …` on the first
+  line that breaks a rule, a cut body included.
+- The producer's api tests run it on every compact-json response they fetch, over a matrix of request shapes
+  (`tests/features/datasets/compact-json.api.spec.ts`), and on every complete body of the send path's unit
+  tests (`compact-json-stream.unit.spec.ts`), which also check that a failure mid-stream cuts the body.
+- The lib's tests run it on a corpus of valid bodies and of invalid ones, each breaking one rule, and on the
+  bodies its reader's tests read.
+
+## 7. The `/lines` producer
+
+`GET /datasets/{id}/lines?format=compact-json` (and `own/{owner}/lines`). Unofficial for now: the dataset's
+API document does not list it yet (its description is ready in `api/contract/dataset-api-docs.ts`,
+`linesFormatParam`).
+
+- **Columns**: the selected fields in order, then the keys the request adds: `_score` only when ES ranks the
+  rows (a `q`, or a sort by `_score`), `_id`, `_highlight`, `_thumbnail`, `_geo_distance`. The values are
+  those of `format=json` for the same request (same transform: `truncate`, `html`, `arrays`, attachment
+  URLs, highlights), placed by column.
+- **Envelope keys**: `total` on line 1 when ES counted exactly; on the last line `next` (the URL of the next
+  page, same `after` cursor as `format=json`), `totalCollapse`, `meta`, and, in the approximate-count mode,
+  the estimated `total` with `meta.totalMarginPct` (computed by a second request the first byte does not
+  wait for).
+- **Pagination**: same `size` limit and `after` cursor as `format=json`; the next page is given by `next`
+  only.
+- **HTTP**: `Content-Type: application/json; charset=utf-8`, chunked, no `Content-Length`, no `Link`
+  header, no content-derived ETag: the body is sent as it is produced, and not promising those headers keeps
+  the producer's memory free to become independent of the page size
+  ([read-lines-efficiency.md](read-lines-efficiency.md#compact-json)). The pre-query `finalizedAt` 304 and
+  the `?finalizedAt=` caching apply. `agent_text=true` is refused (400).
+- **Errors**: before the first part leaves (a small page is sent whole), an ordinary HTTP error; after it,
+  the error is logged (`compact-json-interrupted`, whatever its status) and the response cut (rule 8).

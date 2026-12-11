@@ -35,7 +35,11 @@ import { reqDataset } from '../../misc/utils/req-context.ts'
 import { reqPublicBaseUrl } from '../../misc/utils/public-base-url.ts'
 import type { LinesSource } from './lines-source.ts'
 import type { ApproxTotal } from '../es/approx-count.ts'
-import { type NextContext, nextLinkHref, linkHeaderValue, BodyAccumulator, jsonBodyPrefix, jsonBodySuffix, geojsonBodyPrefix, geojsonBodySuffix } from './lines-body.ts'
+import type { PartsWriter } from '../../misc/utils/rate-limiting.ts'
+import * as observe from '../../misc/utils/observe.ts'
+import { compactColumns, rowValues } from '../utils/compact-json.ts'
+import log from '@data-fair/lib-node/log.js'
+import { type NextContext, nextLinkHref, linkHeaderValue, BodyAccumulator, PartBatcher, jsonBodyPrefix, jsonBodySuffix, geojsonBodyPrefix, geojsonBodySuffix } from './lines-body.ts'
 
 export type { NextContext }
 
@@ -194,6 +198,102 @@ export async function streamJson (req: any, res: any, source: LinesSource, ctx: 
 
   const { parts, length, etag } = acc.finish(jsonBodyPrefix(head), jsonBodySuffix)
   sendPreparedParts(req, res.type('json'), parts, length, etag)
+}
+
+// format=compact-json: one JSON document, line-oriented — line 1 opens the envelope (`total` when ES
+// counted exactly) and ends with `"columns":`, line 2 carries the column names and ends with
+// `"rows":[`, then one array row per line, then a last line that closes the rows and carries the keys
+// known only at the end (`next`, an estimated `total`…). Lines 1 and 2 are written once the first hit
+// is in hand (or the source is found empty).
+// Same source, same per-hit prepareResultItem and same ~64KB part batching as streamJson; only the end
+// differs: each part goes to the throttled send queue as soon as it is complete (res.streamParts), so
+// there is no Content-Length, no Link header and no content-derived ETag. The response starts with the
+// first part (a small page: at the end): an error before it is a clean HTTP error; after it, the error is
+// logged and the response is destroyed without its last line nor final chunk.
+export async function streamCompactJson (req: any, res: any, source: LinesSource, ctx: StreamJsonContext): Promise<void> {
+  const dataset = reqDataset(req)
+  const query = req.query
+  const flatten = getFlatten(dataset, query.arrays === 'true')
+  const resultCtx = esUtils.prepareResultContext(dataset, query)
+  resultCtx.rewriteAttachmentUrl = ctx.rewriteAttachmentUrl
+  const columns = compactColumns(dataset, query, resultCtx)
+
+  const startResponse = () => {
+    res.status(200)
+    res.type('json')
+    const type = res.get('Content-Type')
+    if (type && !type.includes('charset')) res.set('Content-Type', type + '; charset=utf-8')
+  }
+
+  if (req.method === 'HEAD') {
+    source.destroy?.()
+    startResponse()
+    res.end()
+    return
+  }
+
+  // the response starts with its first part (status 200, headers, the send slot of res.streamParts): until a
+  // part leaves, an error is still a plain HTTP error
+  let writer: PartsWriter | undefined
+  const batcher = new PartBatcher(part => {
+    if (!writer) {
+      startResponse()
+      observe.readLinesMode(req, 'streamed-output')
+      writer = res.streamParts() as PartsWriter
+    }
+    writer.push(part)
+  })
+  let firstLineWritten = false
+  let totalOnFirstLine = false
+  const writeFirstLine = () => {
+    firstLineWritten = true
+    // line 1 opens the envelope (with the exact total if known) up to `"columns":`, line 2 carries the column
+    // names and ends with `"rows":[`
+    const total = source.head?.()?.hits?.total
+    let firstLine = '{'
+    if (total?.relation === 'eq') {
+      firstLine += '"total":' + JSON.stringify(total.value) + ','
+      totalOnFirstLine = true
+    }
+    batcher.push(firstLine + '"columns":\n' + JSON.stringify(columns) + ',"rows":[')
+  }
+
+  let sep = '\n'
+  try {
+    const { count, lastHit } = await consumeHits(source, hit => {
+      const item = esUtils.prepareResultItem(hit, dataset, query, flatten, ctx.publicBaseUrl, resultCtx)
+      const row = JSON.stringify(rowValues(columns, item))
+      if (!firstLineWritten) writeFirstLine()
+      batcher.push(sep + row)
+      sep = ',\n'
+    }, wktYieldEvery(query))
+    if (!firstLineWritten) writeFirstLine()
+    const tail = await safeTail(source)
+
+    // last line: the keys not on line 1, in the order of the json envelope
+    const last: Record<string, any> = {}
+    const { total, meta } = await resolveTotalMeta(tail, ctx)
+    if (total != null && !totalOnFirstLine) last.total = total
+    const nextHref = nextLinkHref(ctx, count, lastHit)
+    if (nextHref) last.next = nextHref
+    if (query.collapse && tail?.aggregations?.totalCollapse) last.totalCollapse = tail.aggregations.totalCollapse.value
+    const hints = buildQueryHints(req, ctx.esSearchDurationMs)
+    if (hints.length) meta.hints = hints
+    if (Object.keys(meta).length) last.meta = meta
+    const lastStr = JSON.stringify(last)
+    batcher.push(lastStr === '{}' ? '\n]}' : '\n],' + lastStr.slice(1))
+    batcher.flush()
+    writer!.end()
+  } catch (err: any) {
+    // nothing has left yet: the route's error handling answers a plain HTTP error
+    if (!writer) throw err
+    source.destroy?.()
+    batcher.flush()
+    // the error handler never sees this error, its detail is only in the logs; the response is cut without its
+    // last line nor final chunk: the body is not valid JSON (a client treats it as a 500), a cache never keeps it
+    log.error('compact-json response interrupted', { code: 'compact-json-interrupted', err })
+    writer.abort()
+  }
 }
 
 export interface StreamCsvContext extends NextContext {

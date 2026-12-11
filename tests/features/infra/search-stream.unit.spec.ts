@@ -97,6 +97,40 @@ test.describe('search-stream: streamToSource', () => {
   })
 })
 
+test.describe('streamToSource head()', () => {
+  test('head() is undefined before the first bulk and holds hits.total after it', async () => {
+    const src = streamToSource(chunked(envelope(genHits(3)), 11))
+    assert.equal(src.head?.(), undefined)
+    await src.hits[Symbol.asyncIterator]().next()
+    assert.equal(src.head?.().hits.total.value, 3)
+    assert.equal(src.head?.().hits.total.relation, 'eq')
+  })
+
+  test('head() without hits.total (track_total_hits:false) has no total', async () => {
+    const buf = Buffer.from(JSON.stringify({ took: 1, hits: { max_score: null, hits: genHits(2) } }))
+    const src = streamToSource(chunked(buf, 9))
+    for await (const bulk of src.hits) assert.ok(bulk.length)
+    const head = src.head?.()
+    assert.ok(head)
+    assert.equal(head.hits.total, undefined)
+  })
+
+  test('head() of an empty response is defined once the hits are drained', async () => {
+    const src = streamToSource(chunked(envelope([]), 5))
+    for await (const bulk of src.hits) assert.ok(bulk.length)
+    assert.equal(src.head?.().hits.total.value, 0)
+  })
+
+  test('head() does not consume anything at creation', async () => {
+    let pulled = 0
+    const buf = envelope(genHits(40))
+    const stream = Readable.from((function * () { for (let i = 0; i < buf.length; i += 64) { pulled++; yield buf.subarray(i, i + 64) } })())
+    const src = streamToSource(stream)
+    assert.equal(src.head?.(), undefined)
+    assert.ok(pulled < Math.ceil(buf.length / 64) / 2)
+  })
+})
+
 test.describe('search-stream: openEsSearch', () => {
   test('a response stream that closes removes its listener from the shared abort signal', async () => {
     const client: any = { transport: { request: async () => ({ body: Readable.from([envelope(genHits(3))]), statusCode: 200, headers: {} }) } }

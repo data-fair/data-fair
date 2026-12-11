@@ -15,6 +15,53 @@ test.describe('embed dataset table page', () => {
     await expect(page.locator('table')).toBeVisible({ timeout: 10000 })
   })
 
+  // the pages are read as compact-json (array rows under a list of columns), rebuilt as objects per row
+  test('reads its pages as compact-json', async ({ page, goToWithAuth }) => {
+    const ax = await axiosAuth('test_datafair_user1@test.com')
+    const dataset = await sendDataset('datasets/dataset1.csv', ax)
+
+    const linesUrls: string[] = []
+    page.on('request', req => { if (req.url().includes('/lines?')) linesUrls.push(req.url()) })
+    await goToWithAuth(`/data-fair/embed/dataset/${dataset.id}/table`, 'test_datafair_user1')
+    await expect(page.getByRole('cell', { name: 'koumoul' })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('cell', { name: 'adresse inconnue' })).toBeVisible()
+    await expect(page.getByText('2 lignes', { exact: true })).toBeVisible()
+    expect(linesUrls.length).toBeGreaterThan(0)
+    for (const url of linesUrls) expect(new URL(url).searchParams.get('format')).toBe('compact-json')
+  })
+
+  // a missing value is null in a compact-json row: its cell stays empty, and the line still opens in the edit form
+  test('shows a missing value as an empty cell and edits its line', async ({ page, goToWithAuth }) => {
+    const ax = await axiosAuth('test_datafair_user1@test.com')
+    const dataset = (await ax.post('/api/v1/datasets', {
+      isRest: true,
+      title: 'Villes',
+      schema: [{ key: 'city', type: 'string', title: 'Ville' }, { key: 'pop', type: 'integer', title: 'Population' }]
+    })).data
+    await waitForFinalize(ax, dataset.id)
+    await ax.post(`/api/v1/datasets/${dataset.id}/_bulk_lines`, [{ _id: 'quimper', city: 'Quimper', pop: 63000 }, { _id: 'brest', city: 'Brest' }])
+    await waitForFinalize(ax, dataset.id)
+
+    await goToWithAuth(`/data-fair/dataset/${dataset.id}/edit-data`, 'test_datafair_user1')
+    const brest = page.locator('tbody tr').filter({ hasText: 'Brest' })
+    await expect(brest).toBeVisible({ timeout: 15000 })
+    const popIndex = await page.locator('thead th').evaluateAll(ths => ths.findIndex(th => th.textContent?.includes('Population')))
+    expect(popIndex).toBeGreaterThan(-1)
+    await expect(brest.locator('td').nth(popIndex)).toHaveText('')
+    await expect(page.locator('tbody tr').filter({ hasText: 'Quimper' }).locator('td').nth(popIndex)).toHaveText('63 000')
+    await expect(page.locator('tbody').getByText(/null|undefined/)).toHaveCount(0)
+
+    await brest.getByTitle('Éditer une ligne').click()
+    const dialog = page.locator('.v-dialog')
+    await expect(dialog.getByLabel('Ville')).toHaveValue('Brest')
+    await dialog.getByLabel('Population').fill('140000')
+    const saved = page.waitForResponse(res => res.url().endsWith(`/datasets/${dataset.id}/lines`) && res.request().method() === 'POST')
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+    expect((await saved).ok()).toBe(true)
+    await waitForFinalize(ax, dataset.id)
+    expect((await ax.get(`/api/v1/datasets/${dataset.id}/lines/brest`)).data).toMatchObject({ city: 'Brest', pop: 140000 })
+  })
+
   test('hides the pagination buttons when every line fits on one page', async ({ page, goToWithAuth }) => {
     const ax = await axiosAuth('test_datafair_user1@test.com')
     const dataset = await sendDataset('datasets/dataset1.csv', ax)

@@ -42,9 +42,9 @@ const readLinesBytes = new client.Histogram({
 })
 
 // bounded label set — anything else (an invalid ?format=… that falls through to json output) is 'other'
-const READ_LINES_FORMATS = new Set(['json', 'csv', 'geojson', 'xlsx', 'ods', 'wkt', 'shp', 'pbf'])
+const READ_LINES_FORMATS = new Set(['json', 'csv', 'geojson', 'xlsx', 'ods', 'wkt', 'shp', 'pbf', 'compact-json'])
 const readLinesKey = Symbol('readLinesKey')
-type ReadLinesObserved = { format: string, mode: 'buffered' | 'streamed' | 'raw-worker' | 'cache' }
+type ReadLinesObserved = { format: string, mode: 'buffered' | 'streamed' | 'raw-worker' | 'cache' | 'streamed-output' }
 
 // Called once at the top of readLines. The mode defaults to 'buffered' and is upgraded by readLinesMode()
 // at the exact point an optimized path is chosen, so the counters reflect the OUTCOME of mode selection,
@@ -60,13 +60,13 @@ export const readLinesStart = (req: Request, res: Response) => {
     const status = res.statusCode >= 500 ? '5xx' : res.statusCode >= 400 ? '4xx' : res.statusCode >= 300 ? '3xx' : '2xx'
     readLinesTotal.labels(observed.format, observed.mode, status).inc()
     if (status === '2xx') {
-      const bytes = Number(res.getHeader('content-length') ?? 0)
+      const bytes = Number(res.getHeader('content-length') ?? res.locals?.streamedBytes ?? 0)
       if (bytes) readLinesBytes.labels(observed.format, observed.mode).observe(bytes)
     }
   })
 }
 
-export const readLinesMode = (req: Request, mode: 'streamed' | 'raw-worker' | 'cache') => {
+export const readLinesMode = (req: Request, mode: 'streamed' | 'raw-worker' | 'cache' | 'streamed-output') => {
   const observed: ReadLinesObserved | undefined = (req as any)[readLinesKey]
   if (observed) observed.mode = mode
 }

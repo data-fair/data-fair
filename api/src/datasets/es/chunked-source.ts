@@ -112,21 +112,25 @@ const startChain = async <T>(open: OpenChunk, esQuery: any, opts: ChunkedOptions
 
 export const createChunkedSource = async (open: OpenChunk, esQuery: any, opts: ChunkedOptions): Promise<LinesSource> => {
   let envelope: any
+  let head: any // the first chunk's, as soon as its first bulk is read
   const chain = await startChain(open, esQuery, opts, async function * (stream, first) {
     const src = streamToSource(stream)
     let rows = 0
     let last: any
     for await (const bulk of src.hits) {
+      if (first) head ??= src.head?.()
       rows += bulk.length
       if (bulk.length) last = bulk[bulk.length - 1]
       yield bulk
     }
     const tail = await src.tail()
+    if (first) head ??= src.head?.()
     if (first) envelope = tail // later chunks' envelopes are dropped: total & co. come from the first
     return { rows, bytes: src.bytesRead(), lastSort: last?.sort }
   })
   return {
     hits: chain.items,
+    head: () => head,
     async tail () {
       // drain the rest of the chain (if not already done), as streamToSource's tail does
       while (!(await chain.items.next()).done) { /* dropped: the consumer did not want these hits */ }
