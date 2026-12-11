@@ -526,7 +526,8 @@ La valeur du paramètre est la dimension passée sous la form largeurxhauteur (3
     }
   }
 
-  // the lines read also has compact-json
+  // the lines read also has compact-json; unofficial for now: kept ready, not yet used in the document
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const linesFormatParam = {
     ...formatParam,
     description: `Le format de sérialisation de la donnée.
@@ -827,7 +828,7 @@ Pour protéger l'infrastructure de publication de données, les appels sont limi
             }
           },
           ...hitsParams(),
-          linesFormatParam,
+          formatParam,
           htmlParam,
           countParam,
           hintParam,

@@ -101,7 +101,9 @@ A consumer can rely strictly on these rules; `checkCompactJson` checks their sub
 
 ## 7. The `/lines` producer
 
-`GET /datasets/{id}/lines?format=compact-json` (and `own/{owner}/lines`):
+`GET /datasets/{id}/lines?format=compact-json` (and `own/{owner}/lines`). Unofficial for now: the dataset's
+API document does not list it yet (its description is ready in `api/contract/dataset-api-docs.ts`,
+`linesFormatParam`).
 
 - **Columns**: the selected fields in order, then the keys the request adds: `_score` only when ES ranks the
   rows (a `q`, or a sort by `_score`), `_id`, `_highlight`, `_thumbnail`, `_geo_distance`. The values are
