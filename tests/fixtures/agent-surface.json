@@ -585,6 +585,13 @@
             },
             "description": "Keep only the applications published on these portals: their keys from datafair_list_publication_sites, e.g. [\"data-fair-portals:abc123\"]."
           },
+          "partOf": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The sub-applications, hidden from this list by default: [\"application:<id>\"] lists those of a dashboard, its blocks. Check them before creating a block again after a call whose outcome is unknown."
+          },
           "page": {
             "type": "integer",
             "default": 1,
