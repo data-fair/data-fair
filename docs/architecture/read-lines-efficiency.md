@@ -309,9 +309,7 @@ What is specific to data-fair's UI:
   the lib's README, shapes section): its pages are small and every row of a page is rendered.
 
 Measured and not recommended: a hand-written scanner (no faster than `JSON.parse`, no less memory),
-batched `JSON.parse` of several lines (slower). Lazy access by field left this list when the reading
-recipes moved to the lib: field access is now the accessor class over parsed arrays, and on-demand
-parsing is the lazy recipe, by row.
+batched `JSON.parse` of several lines (slower).
 
 ## Errors and limits
 
