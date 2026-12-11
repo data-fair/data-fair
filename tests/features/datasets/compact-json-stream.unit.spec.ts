@@ -70,7 +70,7 @@ const fakeRes = () => {
       return {
         push: (part: Buffer) => { assert.ok(!res.ended && !res.destroyed); chunks.push(part) },
         end: () => { res.ended = true },
-        abort: (last: Buffer) => { chunks.push(last); res.destroyed = true },
+        abort: (last?: Buffer) => { if (last) chunks.push(last); res.destroyed = true },
         get bytes () { return chunks.reduce((n, c) => n + c.length, 0) }
       }
     }
@@ -97,10 +97,9 @@ const run = async (opts: { bulks: Bulk[], total?: { value: number, relation: str
     approxTotal: opts.approxTotal
   })
   const body = res.body()
-  // every body produced is checked against the contract: a complete document, or valid lines up to an error line
-  const check = opts.method === 'HEAD' ? {} : checkCompactJson(body)
-  assert.equal(!!check.error, res.destroyed)
-  return { body, check, ended: res.ended, destroyed: res.destroyed, res, source }
+  // every complete body produced is checked against the contract
+  if (opts.method !== 'HEAD' && !res.destroyed) checkCompactJson(body)
+  return { body, ended: res.ended, destroyed: res.destroyed, res, source }
 }
 
 test.describe('streamCompactJson', () => {
@@ -170,36 +169,35 @@ test.describe('streamCompactJson', () => {
 
   // rows enough for more than one ~64KB part: the first part has left when the error comes
   const partBulk = Array.from({ length: 1500 }, (_, i) => hit(i, 'x'.repeat(60)))
-  const errorLine = (body: string) => {
-    assert.ok(body.endsWith('}}\n'), 'the error line is a complete line')
-    return JSON.parse(body.split('\n').at(-2)!)
+  // the error log lines written during fn
+  const errorLogs = async (fn: () => Promise<any>) => {
+    const { default: log } = await import('@data-fair/lib-node/log.js')
+    const original = log.error
+    const logged: any[] = []
+    log.error = (msg: string, fields?: any) => { logged.push({ msg, ...fields }) }
+    try {
+      return { result: await fn(), logged }
+    } finally {
+      log.error = original
+    }
   }
 
-  test('mid-stream error after the first part: error line after the rows, response destroyed, not ended', async () => {
-    const { body, ended, destroyed, source, res } = await run({ bulks: [partBulk, new Error('boom')], total: { value: 2000, relation: 'eq' }, size: 2000 })
-    const lines = body.split('\n')
-    assert.equal(lines.length, 2 + 1500 + 2)
-    assert.ok(lines[2].startsWith('['))
-    assert.deepEqual(errorLine(body), { error: { status: 500, message: 'Internal Server Error' } })
-    assert.ok(!body.includes('boom'), 'the message of a server error is not sent')
-    assert.throws(() => JSON.parse(body))
-    assert.equal(res.statusCode, 200)
-    assert.equal(ended, false)
-    assert.equal(destroyed, true)
-    assert.equal(source.destroyed, true)
-  })
-
-  test('mid-stream error: the status of an http error, its message only below 500 or when exposed', async () => {
-    const withStatus = (status: number, message: string, expose?: boolean) => Object.assign(new Error(message), { status, expose })
-    const cases: [any, any][] = [
-      [withStatus(504, 'too slow'), { status: 504, message: 'Gateway Timeout' }],
-      [withStatus(503, 'budget exhausted', true), { status: 503, message: 'budget exhausted' }],
-      [withStatus(429, 'too many'), { status: 429, message: 'too many' }]
-    ]
-    for (const [err, expected] of cases) {
-      const { body, check } = await run({ bulks: [partBulk, err], total: { value: 2000, relation: 'eq' }, size: 2000 })
-      assert.deepEqual(errorLine(body), { error: expected })
-      assert.deepEqual(check, { error: expected })
+  test('mid-stream error after the first part: the rows, then the response is cut without an error line, the error logged', async () => {
+    for (const err of [new Error('boom'), Object.assign(new Error('too many'), { status: 429 })]) {
+      const { result: { body, ended, destroyed, source, res }, logged } = await errorLogs(() => run({ bulks: [partBulk, err], total: { value: 2000, relation: 'eq' }, size: 2000 }))
+      const lines = body.split('\n')
+      assert.equal(lines.length, 2 + 1500)
+      assert.ok(lines[2].startsWith('['))
+      assert.ok(Array.isArray(JSON.parse(lines.at(-1)!)), 'the body ends with a complete row, before the last line')
+      assert.ok(!body.includes('"error"') && !body.includes(err.message))
+      assert.throws(() => JSON.parse(body))
+      assert.throws(() => checkCompactJson(body))
+      assert.equal(res.statusCode, 200)
+      assert.equal(ended, false)
+      assert.equal(destroyed, true)
+      assert.equal(source.destroyed, true)
+      assert.equal(logged.length, 1)
+      assert.equal(logged[0].err, err)
     }
   })
 

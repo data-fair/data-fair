@@ -75,14 +75,14 @@ test.describe('res.streamParts', () => {
     assert.equal(res.locals.streamedBytes, 2)
   })
 
-  test('abort writes the last part after the queued ones, then destroys without ending', async () => {
+  test('abort writes the queued parts, then destroys without ending', async () => {
     const mod = await load()
     mod.clear()
     const res = await preparedRes(mod)
     const w = res.streamParts()
-    w.push(Buffer.from('row1\n')); w.abort(Buffer.from('{"error":{}}'))
+    w.push(Buffer.from('row1\n')); w.push(Buffer.from('row2\n')); w.abort()
     const { data, ended, destroyed } = await collectUntilClose(res)
-    assert.equal(data.toString(), 'row1\n{"error":{}}')
+    assert.equal(data.toString(), 'row1\nrow2\n')
     assert.equal(ended, false)
     assert.equal(destroyed, true)
   })
@@ -147,40 +147,36 @@ test.describe('res.streamParts', () => {
       req.on('error', reject)
     })
 
-    test('abort delivers the error line then terminates the connection abnormally', async () => {
+    test('abort delivers what was pushed then terminates the connection abnormally', async () => {
       const mod = await load()
       mod.clear()
-      const errorLine = '\n{"error":{"status":500,"message":"boom"}}'
       const { server, port } = await serve(mod, (w) => {
         w.push(Buffer.from('{"results":[')); w.push(Buffer.from('{"a":1},')); w.push(Buffer.from('{"a":2}'))
-        w.abort(Buffer.from(errorLine))
+        w.abort()
       })
       try {
         const r = await get(port)
-        assert.ok(r.body.startsWith('{"results":[{"a":1},{"a":2}'), r.body)
-        assert.ok(r.body.endsWith(errorLine), r.body)
+        assert.equal(r.body, '{"results":[{"a":1},{"a":2}')
         assert.equal(r.complete, false, 'the chunked body must not be terminated cleanly')
       } finally {
         server.closeAllConnections(); server.close()
       }
     })
 
-    test('abort on the unthrottled path (x-ignore-rate-limiting) also delivers the error line', async () => {
+    test('abort on the unthrottled path (x-ignore-rate-limiting) also delivers what was pushed', async () => {
       const mod = await load()
       mod.clear()
       const config = (await import('../../../api/src/config.ts')).default as any
       const previous = config.secretKeys.ignoreRateLimiting
       config.secretKeys.ignoreRateLimiting = 'test-ignore-secret'
-      const errorLine = '\n{"error":{"status":500,"message":"boom"}}'
       const big = Buffer.alloc(2 * 1024 * 1024, 'a') // larger than the socket buffers: the tail is still unsent at 'end'
       const { server, port } = await serve(mod, (w) => {
         w.push(big)
-        w.abort(Buffer.from(errorLine))
+        w.abort()
       })
       try {
         const r = await get(port, { 'x-ignore-rate-limiting': 'test-ignore-secret' })
-        assert.equal(r.body.length, big.length + errorLine.length)
-        assert.ok(r.body.endsWith(errorLine))
+        assert.equal(r.body.length, big.length)
         assert.equal(r.complete, false)
       } finally {
         config.secretKeys.ignoreRateLimiting = previous

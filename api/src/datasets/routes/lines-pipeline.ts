@@ -39,7 +39,6 @@ import type { PartsWriter } from '../../misc/utils/rate-limiting.ts'
 import * as observe from '../../misc/utils/observe.ts'
 import { compactColumns, rowValues } from '../utils/compact-json.ts'
 import log from '@data-fair/lib-node/log.js'
-import { STATUS_CODES } from 'node:http'
 import { type NextContext, nextLinkHref, linkHeaderValue, BodyAccumulator, PartBatcher, jsonBodyPrefix, jsonBodySuffix, geojsonBodyPrefix, geojsonBodySuffix } from './lines-body.ts'
 
 export type { NextContext }
@@ -209,9 +208,8 @@ export async function streamJson (req: any, res: any, source: LinesSource, ctx: 
 // Same source, same per-hit prepareResultItem and same ~64KB part batching as streamJson; only the end
 // differs: each part goes to the throttled send queue as soon as it is complete (res.streamParts), so
 // there is no Content-Length, no Link header and no content-derived ETag. The response starts with the
-// first part (a small page: at the end): an error before it is a clean HTTP error; after it, an error line
-// (not preceded by a comma, so the document no longer parses) then the response is destroyed without its
-// final chunk.
+// first part (a small page: at the end): an error before it is a clean HTTP error; after it, the error is
+// logged and the response is destroyed without its last line nor final chunk.
 export async function streamCompactJson (req: any, res: any, source: LinesSource, ctx: StreamJsonContext): Promise<void> {
   const dataset = reqDataset(req)
   const query = req.query
@@ -291,14 +289,10 @@ export async function streamCompactJson (req: any, res: any, source: LinesSource
     if (!writer) throw err
     source.destroy?.()
     batcher.flush()
-    const status = err?.status ?? err?.statusCode ?? 500
-    // the error handler never sees these errors: a server error is logged and counted (df_internal_error)
-    // as it would have, and its message is hidden unless exposed, as it would have in production
-    if (status >= 500) log.error('compact-json response interrupted', { code: 'compact-json-interrupted', err })
-    const message = (status < 500 || err?.expose === true) ? (err?.message ?? String(err)) : (STATUS_CODES[status] ?? 'Server Error')
-    // a complete line, so that a reader holding it before the cut can parse it; then the response is destroyed
-    // (no final chunk: a cache never keeps the broken page)
-    writer.abort(Buffer.from('\n' + JSON.stringify({ error: { status, message } }) + '\n'))
+    // the error handler never sees this error, its detail is only in the logs; the response is cut without its
+    // last line nor final chunk: the body is not valid JSON (a client treats it as a 500), a cache never keeps it
+    log.error('compact-json response interrupted', { code: 'compact-json-interrupted', err })
+    writer.abort()
   }
 }
 

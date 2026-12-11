@@ -273,14 +273,12 @@ headers, moving the pacing out of this process later makes data-fair's memory in
 size, which is why the contract does not promise them.
 
 Errors: before the first part is sent, a clean HTTP error as for the other formats (the rows batched so far
-are dropped). After it, a complete line `\n{"error":{"status":…,"message":"…"}}\n` (no comma before it, so the
-document no longer parses), then the response is destroyed without its final chunk. The message of a status
-≥ 500 is the status text unless the error is `expose`d, as the error handler sends none in production; such
-an error is logged (`compact-json-interrupted`, counted in `df_internal_error`) since the error handler
-never sees it. Through nginx the truncation reaches the client (the transfer ends without the last chunk)
+are dropped). After it, the error is logged (`compact-json-interrupted`, counted in `df_internal_error`,
+whatever its status) since the error handler never sees it, and the response is destroyed without its last
+line nor final chunk: nothing is written about the error, the body is not valid JSON and a consumer treats
+it as a 500. Through nginx the truncation reaches the client (the transfer ends without the last chunk)
 and a truncated response is not stored in the cache. A browser then rejects the read of the body
-(`TypeError: network error`): the lib's streamed reader still reports the error line received before it,
-the whole-text path (`res.text()` rejects) only knows the body was cut. `agent_text=true` is refused (400).
+(`TypeError: network error`). `agent_text=true` is refused (400).
 Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since there is no `Content-Length`.
 
 ### Reading recipes
@@ -306,8 +304,7 @@ What is specific to data-fair's UI:
   `raw` has no own keys: code that enumerates or copies a row calls `rowToObject(raw)`
   (`composables/dataset/compact-rows.ts`). A page whose columns the accessor class refuses (a column named
   `toJSON`) falls back to plain objects for that page, decided once per page. A cut body rejects
-  `res.text()`: the table wraps it in a truncated `CompactJsonError` (the server's error details are lost
-  on this path, the streamed reader keeps them).
+  the read: the page fails like any failed request.
 - The table does not use the lazy recipe (the page's text and its line offsets, a row parsed when shown:
   the lib's README, shapes section): its pages are small and every row of a page is rendered.
 

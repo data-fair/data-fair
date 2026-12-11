@@ -19,8 +19,8 @@ export interface PartsWriter {
   push (part: Buffer): void
   /** end the response normally once the queue is drained */
   end (): void
-  /** enqueue lastPart, then destroy the response (no final chunk) once everything queued is written */
-  abort (lastPart: Buffer): void
+  /** destroy the response (no final chunk) once everything queued is written */
+  abort (): void
   /** bytes pushed so far */
   readonly bytes: number
 }
@@ -370,9 +370,8 @@ const buildMiddleware = (_limitType) => async (req, res, next) => {
         finished = true
         source.push(null)
       }
-      writer.abort = (lastPart) => {
+      writer.abort = () => {
         if (finished) return
-        writer.push(lastPart)
         finished = true
         aborted = true
         source.push(null)

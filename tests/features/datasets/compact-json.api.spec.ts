@@ -34,10 +34,10 @@ const toObjects = (doc: any) => doc.rows.map((r: any[]) => {
 const withoutNulls = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null))
 
 // every compact-json body fetched here is checked against the contract (the rules of
-// docs/architecture/compact-json.md): a complete document, never an error line
+// docs/architecture/compact-json.md): a complete document
 const getCompact = async (url: string, ax = testUser1) => {
   const res = await ax.get(url, { responseType: 'text' })
-  assert.deepEqual(checkCompactJson(res.data), {}, url)
+  checkCompactJson(res.data)
   return { res, doc: JSON.parse(res.data) }
 }
 

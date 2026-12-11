@@ -51,11 +51,10 @@ A consumer can rely strictly on these rules; `checkCompactJson` checks their sub
    only at the end of line 2. A key that changes the meaning of the rows (reserved: `dicts`) is always on
    the header lines.
 7. **A complete body is one valid JSON document**, whose `rows` are exactly the row lines.
-8. **The error line.** A producer that fails after its first byte writes, on a line of its own after the
-   header lines, `{"error":{"status":<number>,"message":<string>}}` followed by `\n`, not preceded by a
-   comma (the last row line before it has none). It is the last line of the body, which is then cut: the
-   document is not valid JSON, so a naive consumer fails instead of taking a partial page for a complete
-   one.
+8. **A cut body is a server error.** A producer that fails after its first byte cuts the connection: the
+   body ends before its last line and is not valid JSON, so a naive consumer fails instead of taking a
+   partial page for a complete one. A consumer treats a body that is not valid JSON, or that ends before
+   its last line, as a 500 (retry later, or with a smaller page); the detail is only in the producer's logs.
 
 ## 3. What is not contractual
 
@@ -87,20 +86,19 @@ Consumers must not rely on:
 ## 5. Errors
 
 - **Before the first byte**: an ordinary HTTP error (status, body, nothing partial).
-- **After the first byte**: the error line (rule 8), then the connection is cut without completing the
-  response (in HTTP/1.1, no final chunk: a cache does not keep the broken body).
-- **What a browser delivers**: the cut rejects the read of the body (`TypeError: network error`). A streaming
-  reader that keeps the text received before the rejection still holds the error line and reports its status
-  and message; `res.text()` rejects and loses the whole body, so the text path only knows the body was cut.
+- **After the first byte**: the connection is cut without completing the response (rule 8; in HTTP/1.1, no
+  final chunk: a cache does not keep the broken body). Nothing is written about the error: the status was
+  sent already, a message would only complicate the format and its readers. The producer logs it.
+- **What a consumer sees**: a browser rejects the read of the body (`TypeError: network error`); a reader
+  that gets the text sees it end before its last line. Either way, a 500.
 
 ## 6. Reading it
 
 - **Whole**: `JSON.parse(text)` (or `res.json()`, `$fetch`), then `doc.columns` and `doc.rows`, no helper. A
-  body cut by a failure mid-stream makes the read reject in a browser, the text and the server's message lost.
+  body cut by a failure mid-stream makes the read reject: a 500.
 - **Streamed**: `const page = await readCompactJson(res.body)` (`stream.js`) resolves once the header is read, `for await
   (const row of page.rows)` gives the rows as they arrive, and the keys of the last line are on `page` after
-  the loop; a `CompactJsonError` with the server's status and message from its error line, kept even when the
-  connection is cut right after it, or truncated: the only reader that tells why a response failed.
+  the loop; a cut body throws an error with `status: 500`.
 - **Whole text, rows iterated**: `iterateCompactJson(text)` (`iterate.js`) returns the header and iterates the rows,
   each parsed when reached, never all held; it expects the text of a successful, complete response.
 - **Shapes in memory**: row arrays read by index (`columnIndex`), row arrays behind an accessor class
@@ -112,11 +110,11 @@ Consumers must not rely on:
 ## 7. How the contract is enforced
 
 - `checkCompactJson(text)` (`@data-fair/lib-utils/compact-json/check.js`) checks a whole body against the
-  rules of section 2: it returns `{}` for a complete document, `{ error }` for a body whose lines are valid up
-  to an error line, and throws `compact-json line <n>: …` on the first line that breaks a rule.
+  rules of section 2: it returns for a complete document and throws `compact-json line <n>: …` on the first
+  line that breaks a rule, a cut body included.
 - The producer's api tests run it on every compact-json response they fetch, over a matrix of request shapes
-  (`tests/features/datasets/compact-json.api.spec.ts`), and on every body of the send path's unit tests,
-  error lines included (`compact-json-stream.unit.spec.ts`).
+  (`tests/features/datasets/compact-json.api.spec.ts`), and on every complete body of the send path's unit
+  tests (`compact-json-stream.unit.spec.ts`), which also check that a failure mid-stream cuts the body.
 - The lib's tests run it on a corpus of valid bodies and of invalid ones, each breaking one rule, and on the
   bodies its reader's tests read.
 
@@ -139,5 +137,5 @@ Consumers must not rely on:
   the producer's memory free to become independent of the page size
   ([read-lines-efficiency.md](read-lines-efficiency.md#compact-json)). The pre-query `finalizedAt` 304 and
   the `?finalizedAt=` caching apply. `agent_text=true` is refused (400).
-- **Errors**: in an error line, the message of a 5xx error is the HTTP status text unless the error is
-  explicitly exposable: a server error's own text is never sent.
+- **Errors**: before the first part leaves (a small page is sent whole), an ordinary HTTP error; after it,
+  the error is logged (`compact-json-interrupted`, whatever its status) and the response cut (rule 8).
