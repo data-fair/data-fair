@@ -59,7 +59,8 @@ const FILES = { urlPrefixes: ['https://files.example.test/agent-files/'] }
 
 const datasetsRead = [...datasetReads, ...datasetFileReads, ...prefixed('list_datasets', 'list_account_datasets', 'list_publication_sites')]
 const datasetsWrite = [...datasetsRead, ...datasetFileWrites, ...prefixed('update_dataset')]
-const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions')]
+// preview_change: what a permissions write would add or remove, for an approval review
+const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions'), 'preview_change']
 const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application', 'list_base_applications')
 /** the json-layout form tools of the platform document (openapi-mcp editor group), offered with the form datafair_application_config */
 const formTools = ['describeState', 'getData', 'setFieldValue', 'setData', 'getFieldSuggestions', 'editArray', 'saveForm', 'reloadForm'].map(verb => `form_${verb}`)

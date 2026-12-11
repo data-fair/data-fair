@@ -3221,6 +3221,8 @@
           "tool": {
             "type": "string",
             "enum": [
+              "datafair_set_dataset_permissions",
+              "datafair_set_application_permissions",
               "form_setData",
               "form_setFieldValue",
               "form_editArray",
@@ -3251,7 +3253,17 @@
         },
         {
           "oauth2": [
-            "applications:write"
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
           ]
         },
         {
@@ -3266,12 +3278,12 @@
         },
         {
           "oauth2": [
-            "all:write"
+            "applications:write"
           ]
         },
         {
           "oauth2": [
-            "all:admin"
+            "all:write"
           ]
         }
       ]

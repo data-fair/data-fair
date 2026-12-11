@@ -374,7 +374,9 @@ export const operations = {
     title: { fr: 'Modifier les permissions d\'un jeu de données', en: 'Set a dataset\'s permissions' },
     description: 'Replace the whole list of permission entries of a dataset. Read it with datafair_get_dataset_permissions first, then send the complete new list.',
     annotations: { destructiveHint: true, openWorldHint: false },
-    params: { id: datasetId }
+    params: { id: datasetId },
+    // the reviewer and the person judge the entries the call adds or removes, not the whole list it sends
+    before: { operation: 'getPermissions' }
   },
   listApplications: {
     name: 'list_account_applications',
@@ -474,7 +476,9 @@ export const operations = {
     title: { fr: 'Modifier les permissions d\'une application', en: 'Set an application\'s permissions' },
     description: 'Replace the whole list of permission entries of an application. Read it with datafair_get_application_permissions first, then send the complete new list. Its sub-applications (partOf) follow; they cannot be given permissions of their own. Visitors also need to read the datasets it shows: check each one with datafair_describe_dataset.',
     annotations: { destructiveHint: true, openWorldHint: false },
-    params: { id: applicationId }
+    params: { id: applicationId },
+    // the reviewer and the person judge the entries the call adds or removes, not the whole list it sends
+    before: { operation: 'getApplicationPermissions' }
   },
   previewApplication: {
     name: 'preview_application',
