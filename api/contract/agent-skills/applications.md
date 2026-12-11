@@ -4,7 +4,7 @@ An application is a base application (a chart, a map, key figures, a list, a das
 
 A chart, a map or figures that a person wants to show someone, present or put online is an application: it has a page that stays, can be shared and published. A chart drawn in the conversation lasts only as long as the conversation: give one only as a quick look, or when the person asks for it there.
 
-A large build (a dashboard and its sub-applications) is several answers, not one: first say the plan in a few lines (the sections, the blocks, the filters) and let the person react; then build one part per answer, saying what is done and what comes next. One answer that works for many minutes leaves the person with nothing to see, and is cut off.
+A large build (a dashboard and its sub-applications) is several answers, not one. First say the plan in a few lines (the sections, the blocks, the filters) and let the person react. Then build one part per answer (a section, or a few blocks), and end each answer with what the person can now see, what comes next, and whether to go on. Within an answer, say a short line after each step: the person reads it as it comes. An answer is cut off after a few minutes, whatever is running then: never create many applications in one script or call, since one cut short leaves blocks the person cannot see (list them with partOf before creating one again).
 
 ## Workflow
 
