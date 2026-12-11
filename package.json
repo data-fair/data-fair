@@ -48,7 +48,7 @@
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@data-fair/lib-types-builder": "^1.14.6",
-    "@data-fair/lib-utils": "^1.16.0",
+    "@data-fair/lib-utils": "^1.17.0",
     "@data-fair/openapi-mcp": "^0.17.0",
     "@dsnp/parquetjs": "~1.8.8",
     "@json-layout/agents": "^1.0.1",
