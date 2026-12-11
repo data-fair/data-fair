@@ -29,7 +29,7 @@ import * as findUtils from '../../misc/utils/find.ts'
 import { attachQueryHints } from '../../misc/utils/query-advice.ts'
 import { reqPublicBaseUrl } from '../../misc/utils/public-base-url.ts'
 import { bufferedSource, type LinesSource } from './lines-source.ts'
-import { streamJson, streamCsv, streamGeojson } from './lines-pipeline.ts'
+import { streamJson, streamCompactJson, streamCsv, streamGeojson } from './lines-pipeline.ts'
 import { nextLinkHref, linkHeaderValue } from './lines-body.ts'
 import { getCountMode, parseQMode, DEFAULT_Q_MODE } from '../es/operations.ts'
 import { approxTotal } from '../es/approx-count.ts'
@@ -40,12 +40,13 @@ import * as agentText from '../utils/agent-text.ts'
 const manageRawESError = (req: Request, err: any): Promise<never> =>
   err?.readBudget ? Promise.reject(err) : manageESError(req, err)
 
-// Formats that consume a streamed ES source (serialize row-by-row, then send the assembled body). json/csv
-// and geojson qualify: each hit maps independently to output (geojson's bbox is a separate agg). shp still
+// Formats that consume a streamed ES source (serialize row-by-row, then send the assembled body, or for
+// compact-json send each part as it is produced). json/compact-json/csv and geojson qualify: each hit maps
+// independently to output (geojson's bbox is a separate agg). shp still
 // needs the whole geojson materialized for the zip, vector tiles need all features spatially indexed, and
 // xlsx/ods build a sheet from all rows — those stay on the buffered search. When unsure → buffered.
 const streamEligible = (query: any): boolean =>
-  !query.format || query.format === 'json' || query.format === 'csv' || query.format === 'geojson'
+  !query.format || query.format === 'json' || query.format === 'compact-json' || query.format === 'csv' || query.format === 'geojson'
 
 // Size of the tile payload carried by a page of hits (the prepared pbf or the source geometries).
 // Measured on the hits because ES >= 8.9 streams _search responses without a content-length header.
@@ -119,6 +120,10 @@ const readLines: RequestHandler = async (req, res) => {
       // the preflight already estimated the chosen candidate's total — no separate count leg needed
       approxTotalThunk = () => Promise.resolve({ total: adaptResult.total, marginPct: adaptResult.marginPct })
     }
+  }
+
+  if (query.format === 'compact-json' && agentText.wantsAgentText(query)) {
+    return res.status(400).type('text/plain').send('"agent_text" is not available with format=compact-json')
   }
 
   const vectorTileRequested = ['mvt', 'vt', 'pbf'].includes(query.format)
@@ -465,6 +470,21 @@ const readLines: RequestHandler = async (req, res) => {
     res.setHeader('content-disposition', contentDisposition(dataset.slug + '.' + query.format))
     res.type(query.format)
     return res.status(200).send(sheet)
+  }
+
+  if (query.format === 'compact-json') {
+    observe.reqStep(req, 'streamCompactJson')
+    await streamCompactJson(req, res, source!, {
+      publicBaseUrl,
+      datasetId: dataset.id as string,
+      size,
+      query,
+      esSearchDurationMs,
+      rewriteAttachmentUrl: eligible,
+      approxTotal: approxTotalThunk,
+      ignoredWords
+    })
+    return
   }
 
   observe.reqStep(req, 'streamJson')

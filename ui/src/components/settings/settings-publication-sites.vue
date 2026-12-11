@@ -48,13 +48,19 @@ import { localizedMetadata } from '~/utils/settings-metadata-form'
 
 const publicationSites = defineModel<Settings['publicationSites']>()
 const valid = defineModel<boolean>('valid', { default: true })
-const { datasetsMetadata } = defineProps<{ datasetsMetadata: Settings['datasetsMetadata'] }>()
+const { datasetsMetadata, department } = defineProps<{ datasetsMetadata: Settings['datasetsMetadata'], department?: string }>()
 
 const { t, locale } = useI18n()
 const { user } = useSessionAuthenticated()
 const publicationSitesSchema = publicationSitesContract(false)
 const publicationSitesAdminSchema = publicationSitesContract(true)
-const schema = computed(() => user.value.adminMode ? publicationSitesAdminSchema : publicationSitesSchema)
+const schema = computed(() => {
+  const schema = user.value.adminMode ? publicationSitesAdminSchema : publicationSitesSchema
+  if (!department) return schema
+  // contributor departments only apply to the portals of the organization root
+  const { contributorDepartments, ...siteSettings } = schema.items.properties.settings.properties
+  return { ...schema, items: { ...schema.items, properties: { ...schema.items.properties, settings: { ...schema.items.properties.settings, properties: siteSettings } } } }
+})
 
 const editPublicationSites = ref<Settings['publicationSites']>()
 watchDeepDiff(publicationSites, () => {

@@ -37,14 +37,13 @@
               >{{ site.title || site.url || site.id }}</a>
             </v-list-item-title>
             <v-list-item-subtitle
-              v-if="dataset.owner.department"
+              v-if="dataset.owner.type === 'organization'"
               class="mb-2"
             >
-              <span>{{ dataset.owner.name }}</span>
-              <span v-if="site.department"> - {{ site.departmentName || site.department }}</span>
+              {{ site.department ? t('departmentPortal', { department: departmentName(site.department) }) : t('rootPortal') }}
             </v-list-item-subtitle>
             <v-list-item-subtitle
-              v-if="(site as any).canContributeAsDepartment"
+              v-if="site.canContributeAsDepartment"
               class="mb-2"
             >
               {{ t('contributorPortal') }}
@@ -107,6 +106,8 @@ en:
   published: Published
   publicationRequested: Publication requested by a contributor
   contributorPortal: Portal open to contributions from your department
+  rootPortal: "Portal of the organization root"
+  departmentPortal: "Portal of the department {department}"
   hasWarning: "Missing metadata : "
   warning:
     title: title
@@ -136,6 +137,8 @@ fr:
   published: Publié
   publicationRequested: Publication demandée par un contributeur
   contributorPortal: Portail ouvert aux contributions de votre département
+  rootPortal: "Portail de la racine de l'organisation"
+  departmentPortal: "Portail du département {department}"
   hasWarning: "Métadonnées manquantes : "
   warning:
     title: titre
@@ -162,7 +165,8 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import type { Dataset, PublicationSite } from '#api/types'
+import type { Dataset } from '#api/types'
+import { usePublicationSites, type ListedPublicationSite } from '~/composables/use-publication-sites'
 import permissionsUtils from '~/utils/permissions'
 
 const { dataset, patchDataset, can, permissions } = useDatasetStore()
@@ -170,29 +174,7 @@ const { account } = useSessionAuthenticated()
 const { t } = useI18n()
 const { sendUiNotif } = useUiNotif()
 
-const settingsPath = computed(() => {
-  if (!dataset.value) return null
-  let path = `${dataset.value.owner.type}/${dataset.value.owner.id}`
-  if (dataset.value.owner.department) path += ':' + dataset.value.owner.department
-  return path
-})
-const publicationSitesFetch = useFetch<PublicationSite[]>(() => settingsPath.value ? $apiPath + `/settings/${settingsPath.value}/publication-sites` : null, { immediate: false, watch: false })
-watch(dataset, () => {
-  if (dataset.value) publicationSitesFetch.refresh()
-}, { immediate: true })
-const publicationSites = computed(() => {
-  const publicationSites = [...publicationSitesFetch.data.value ?? []]
-  publicationSites.sort((ps1, ps2) => {
-    const ps1Priority = !!dataset.value?.owner.department && (dataset.value.owner.department === ps1.department || (ps1 as any).canContributeAsDepartment)
-    const ps2Priority = !!dataset.value?.owner.department && (dataset.value.owner.department === ps2.department || (ps2 as any).canContributeAsDepartment)
-    if (ps1Priority && !ps2Priority) return -1
-    if (!ps1Priority && ps2Priority) return 1
-    if (!dataset.value?.owner.department && !ps1.department && !!ps2.department) return -1
-    if (!dataset.value?.owner.department && !!ps1.department && !ps2.department) return 1
-    return 0
-  })
-  return publicationSites
-})
+const { sitesFetch: publicationSitesFetch, sites: publicationSites, departmentName } = usePublicationSites(computed(() => dataset.value?.owner))
 
 const sitesWarnings = computed(() => {
   if (!dataset.value) return {}
@@ -219,7 +201,7 @@ const sitesWarnings = computed(() => {
   return sitesWarnings
 })
 
-const hasWarning = (site: PublicationSite) => {
+const hasWarning = (site: ListedPublicationSite) => {
   return sitesWarnings.value[`${site.type}:${site.id}`]?.length
 }
 
@@ -236,38 +218,38 @@ const sitesContribPermissionsRisk = computed(() => {
   return sitesContribPermissionsRisk
 })
 
-const isPublishedOnSite = (site: PublicationSite) => dataset.value?.publicationSites?.includes(`${site.type}:${site.id}`) ?? false
-const isRequestedOnSite = (site: PublicationSite) => dataset.value?.requestedPublicationSites?.includes(`${site.type}:${site.id}`) ?? false
+const isPublishedOnSite = (site: ListedPublicationSite) => dataset.value?.publicationSites?.includes(`${site.type}:${site.id}`) ?? false
+const isRequestedOnSite = (site: ListedPublicationSite) => dataset.value?.requestedPublicationSites?.includes(`${site.type}:${site.id}`) ?? false
 
-const canPublish = (site: PublicationSite) => {
+const canPublish = (site: ListedPublicationSite) => {
   const warnings = sitesWarnings.value[`${site.type}:${site.id}`]
   return warnings && warnings.length === 0 && can('writePublicationSites').value && (
     !account.value.department ||
     account.value.department === site.department ||
-    (site as any).canContributeAsDepartment
+    site.canContributeAsDepartment
   )
 }
 
-const canRequestPublication = (_site: PublicationSite) => {
+const canRequestPublication = (_site: ListedPublicationSite) => {
   return can('writeDescription').value
 }
 
-const publishSwitchDisabled = (site: PublicationSite) => {
+const publishSwitchDisabled = (site: ListedPublicationSite) => {
   const siteKey = `${site.type}:${site.id}`
   return ((hasWarning(site) || sitesContribPermissionsRisk.value[siteKey]) && !isPublishedOnSite(site)) ||
     (!canPublish(site) && !site.settings?.staging) ||
     !canRequestPublication(site)
 }
 
-const requestedSwitchVisible = (site: PublicationSite) => {
+const requestedSwitchVisible = (site: ListedPublicationSite) => {
   return dataset.value?.owner.type === 'organization' && !site.settings?.staging && !isPublishedOnSite(site)
 }
 
-const requestedSwitchDisabled = (site: PublicationSite) => {
+const requestedSwitchDisabled = (site: ListedPublicationSite) => {
   return (hasWarning(site) && !isRequestedOnSite(site)) || isPublishedOnSite(site) || canPublish(site) || !canRequestPublication(site)
 }
 
-const togglePublicationSites = async (site: PublicationSite) => {
+const togglePublicationSites = async (site: ListedPublicationSite) => {
   const siteKey = `${site.type}:${site.id}`
   const wasPublished = isPublishedOnSite(site)
   let publicationSites = [...dataset.value!.publicationSites ?? []]
@@ -282,7 +264,7 @@ const togglePublicationSites = async (site: PublicationSite) => {
   sendUiNotif({ type: 'success', msg: wasPublished ? t('unpublishedNotif') : t('publishedNotif') })
 }
 
-const toggleRequestedPublicationSites = async (site: PublicationSite) => {
+const toggleRequestedPublicationSites = async (site: ListedPublicationSite) => {
   const siteKey = `${site.type}:${site.id}`
   const wasRequested = isRequestedOnSite(site)
   let requestedPublicationSites = [...dataset.value!.requestedPublicationSites ?? []]

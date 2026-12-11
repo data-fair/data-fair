@@ -172,20 +172,23 @@ fr:
 
 <script setup lang="ts">
 import streamSaver from 'streamsaver'
-import LinkHeader from 'http-link-header'
 import { withQuery } from 'ufo'
+import LinkHeader from 'http-link-header'
 import { mdiFileDelimitedOutline, mdiFileTableOutline, mdiMicrosoftExcel, mdiMap, mdiCancel } from '@mdi/js'
 import debugModule from 'debug'
 
 const debug = debugModule('download-results')
 
-const pageSize = 10000
-
-const { baseUrl, selectedCols, total } = defineProps({
+const { baseUrl, selectedCols, total, pageSize } = defineProps({
   baseUrl: { type: String, required: true },
   selectedCols: { type: Array as () => String[], required: true },
-  total: { type: Number, required: true }
+  total: { type: Number, required: true },
+  // the lines of one CSV page of the large export, and the threshold of that large mode (smaller in tests)
+  pageSize: { type: Number, default: 10000 }
 })
+
+// the limit of the other formats and of the CSV of one request
+const maxLines = 10000
 
 const emit = defineEmits(['download'])
 
@@ -200,7 +203,7 @@ const showCsvOptions = ref(false)
 const csvSep = ref(',')
 
 const baseParams = computed(() => {
-  const p: Record<string, any> = { size: pageSize, page: 1, truncate: undefined }
+  const p: Record<string, any> = { size: maxLines, page: 1, truncate: undefined }
   if (selectedCols.length) p.select = selectedCols.join(',')
   return p
 })
@@ -212,56 +215,93 @@ const downloadUrls = computed(() => ({
   shp: withQuery(baseUrl, { ...baseParams.value, format: 'shp' })
 }))
 
+const pageRetries = 10
+const pageRetryDelay = 2000
+
+// the statuses ofetch retries, besides network errors and cut bodies
+const retryStatuses = [408, 409, 425, 429, 500, 502, 503, 504]
+
+// a page of the server's CSV is preceded by a BOM, the next ones too: the file keeps the first one only
+const bom = [0xEF, 0xBB, 0xBF]
+const hasBom = (bytes: Uint8Array) => bytes.length >= 3 && bom.every((b, i) => bytes[i] === b)
+
+// one format=csv page of /lines, read whole and retried as a whole on a failure (network, server error, cut body),
+// with the URL of the next page from its Link header
+const readCsvPage = async (url: string, first: boolean, signal: AbortSignal) => {
+  for (let attempt = 0; ; attempt++) {
+    let res: Response | undefined
+    try {
+      res = await fetch(url, { credentials: 'include', signal })
+      if (!res.ok) throw new Error(`${res.status} - ${await res.text()}`)
+      let bytes = new Uint8Array(await res.arrayBuffer())
+      if (!first && hasBom(bytes)) bytes = bytes.subarray(3)
+      const linkHeader = res.headers.get('link')
+      const nextLink = linkHeader ? LinkHeader.parse(linkHeader).rel('next')[0] : undefined
+      // the next pages without the header line
+      const next = nextLink ? withQuery(nextLink.uri, { header: 'false' }) : undefined
+      return { bytes, next }
+    } catch (err) {
+      if (attempt >= pageRetries || signal.aborted) throw err
+      if (res && !res.ok && !retryStatuses.includes(res.status)) throw err
+      debug('page read failed, retry', err)
+      await new Promise(resolve => setTimeout(resolve, pageRetryDelay))
+      if (signal.aborted) throw err
+    }
+  }
+}
+
 let fileStream: WritableStream | null = null
 let writer: WritableStreamDefaultWriter | null = null
+let abortController: AbortController | null = null
 const downloadLargeCSV = useAsyncAction(async () => {
   largeCsvCancelled.value = false
   largeCsvLoading.value = true
+  abortController = new AbortController()
+  const signal = abortController.signal
+  let complete = false
+  let failure: unknown
   try {
     streamSaver.mitm = `${$sitePath}/data-fair/streamsaver/mitm.html`
     fileStream = streamSaver.createWriteStream(`${dataset.value?.slug}.csv`)
     writer = fileStream.getWriter()
 
-    const nbChunks = Math.ceil(total / pageSize)
-    let nextUrl = downloadUrls.value.csv
-    let hasNext = true
+    // the server's CSV pages chained by their Link header: CSV is already the densest format, nothing to convert
+    const nbChunks = Math.max(Math.ceil(total / pageSize), 1)
+    const query: Record<string, any> = { size: pageSize, page: 1, format: 'csv', sep: csvSep.value }
+    // without a selection, the server's default columns
+    if (selectedCols.length) query.select = selectedCols.join(',')
+    let nextUrl: string | undefined = withQuery(baseUrl, query)
     let chunk = 0
     debug(`start download, nbChunks=${nbChunks}`)
-    while (hasNext && !largeCsvCancelled.value) {
-      largeCsvBufferProgress.value = ((chunk + 1) / nbChunks) * 100
-      debug('update progress', largeCsvBufferProgress.value)
+    while (nextUrl && !largeCsvCancelled.value) {
+      largeCsvBufferProgress.value = Math.min(((chunk + 1) / nbChunks) * 100, 100)
       debug('fetch next chunk', nextUrl)
-      const res = await $fetch.raw(nextUrl, {
-        retry: 10,
-        retryDelay: 2000
-      })
-      const { _data, headers } = res
-      const linkHeader = headers.get('link')
-      const parsedLinks = linkHeader ? LinkHeader.parse(linkHeader) : null
-      const nextLink = parsedLinks?.rel('next')[0]
-      if (nextLink) {
-      // Ensure we don't repeat headers in subsequent chunks
-        nextUrl = withQuery(nextLink.uri, { header: 'false' })
-      } else {
-        hasNext = false
-      }
-
+      // a page is written only once read whole, so that a retried page is never written twice
+      const page = await readCsvPage(nextUrl, chunk === 0, signal)
+      nextUrl = page.next
+      if (largeCsvCancelled.value) break
       debug('write data to stream')
-      await writer.write(new TextEncoder().encode(_data))
+      await writer.write(page.bytes)
       debug('data written')
-      largeCsvProgress.value = ((chunk + 1) / nbChunks) * 100
+      largeCsvProgress.value = Math.min(((chunk + 1) / nbChunks) * 100, 100)
       chunk += 1
     }
     if (!largeCsvCancelled.value) {
+      complete = true
       clickDownload('csv')
     }
   } catch (error) {
     debug('download loop error', error)
+    failure = error
     if (!largeCsvCancelled.value && !!error) throw error
   } finally {
+    // a complete export is closed; a failed one is aborted, so the browser never keeps a truncated file as done
+    // (a cancelled one was already aborted by cancelLargeCsv)
     if (writer && !largeCsvCancelled.value) {
-      await writer.close()
+      if (complete) await writer.close()
+      else await writer.abort(failure).catch(() => {})
     }
+    abortController = null
     largeCsvLoading.value = false
     largeCsvCancelled.value = false
     largeCsvBufferProgress.value = 0
@@ -272,6 +312,7 @@ const downloadLargeCSV = useAsyncAction(async () => {
 const cancelLargeCsv = () => {
   debug('cancel the download')
   largeCsvCancelled.value = true
+  abortController?.abort()
   if (writer) {
     try { writer.releaseLock() } catch (err) {}
   }

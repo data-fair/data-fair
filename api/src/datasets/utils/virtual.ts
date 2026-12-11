@@ -149,8 +149,8 @@ const prepareVirtualDataset = async (dataset: VirtualDataset): Promise<{ schema:
     const xLabels: Record<string, string> = {}
     for (const f of matchingFields) {
       if (f.type !== field.type) {
-        const numbers = ['number', 'integer'].includes(field.type) && ['number', 'integer'].includes(f.type)
-        throw noRetryError(400, numbers ? 'errors.virtual.conflictingNumberTypes' : 'errors.virtual.conflictingTypes', { field: field.key, value1: field.type, value2: f.type })
+        const numbers = !!field.type && ['number', 'integer'].includes(field.type) && ['number', 'integer'].includes(f.type)
+        throw noRetryError(400, numbers ? 'errors.virtual.conflictingNumberTypes' : 'errors.virtual.conflictingTypes', { field: field.key, value1: String(field.type), value2: f.type })
       }
       if (f.separator !== field.separator) throw noRetryError(400, 'errors.virtual.conflictingSeparators', { field: field.key, value1: String(field.separator), value2: String(f.separator) })
       let format = f.format
