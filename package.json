@@ -47,7 +47,7 @@
     "@anthropic-ai/claude-agent-sdk": "^0.3.270",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
-    "@data-fair/lib-types-builder": "^1.14.6",
+    "@data-fair/lib-types-builder": "^1.14.7",
     "@data-fair/lib-utils": "^1.16.0",
     "@data-fair/openapi-mcp": "^0.17.0",
     "@dsnp/parquetjs": "~1.8.8",
@@ -97,7 +97,7 @@
     "@data-fair/lib-vuetify": "../lib/packages/vuetify"
   },
   "dependencies": {
-    "@data-fair/lib-node": "^3.1.0",
+    "@data-fair/lib-node": "^4.0.0",
     "axios": "^1.9.0"
   },
   "overrides": {
