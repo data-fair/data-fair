@@ -133,7 +133,7 @@ export default async function (dataset: DatasetInternal) {
     } else {
       if (datasetFull.draft) Object.assign(datasetFull.draft, patch)
       const datasetDraft = datasetUtils.mergeDraft({ ...datasetFull })
-      const breakingChanges = schemaUtils.getSchemaBreakingChanges(datasetFull.schema ?? [], datasetDraft.schema, false, true)
+      const breakingChanges = schemaUtils.getSchemaBreakingChanges(datasetFull.schema ?? [], datasetDraft.schema ?? [], false, true)
       if (breakingChanges.length) {
         const validationError = 'The structure of the file contains breaking changes: ' + breakingChanges.map(b => b.summary).join(', ')
         await journals.log('datasets', dataset, { type: 'validation-error', data: validationError } as any)
@@ -163,7 +163,7 @@ export default async function (dataset: DatasetInternal) {
   let validationStream: ValidateStream | null = null
   const hasDateCoherence = (dataset.constraints ?? []).some((c: any) => c.type === 'dateCoherence') &&
     !!dateCoherenceProps(dataset.schema ?? [])
-  if (datasetUtils.schemaHasValidationRules(dataset.schema) || hasDateCoherence) {
+  if (datasetUtils.schemaHasValidationRules(dataset.schema ?? []) || hasDateCoherence) {
     debug('phase A: validate')
     const progress = taskProgress(dataset.id, 'validate', 100)
     await progress.inc(0)
