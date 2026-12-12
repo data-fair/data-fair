@@ -12,7 +12,7 @@ The integration follows a **browser-side tool exposure** pattern: the main appli
 - **Tools execute in the browser**: all tool logic runs client-side in the main application frame, with the user's session and permissions. The agent service never directly accesses the Data Fair API.
 - **Bilingual**: all tool annotations support French and English. Skill bodies are localized; skill descriptions (the index the model reads on every turn) are English.
 - **Progressive activation**: the feature is gated behind an environment variable, an organization setting, and responsive UI rules.
-- **Read-heavy, write-light**: of 55 tools (`grep -rho "useAgentTool(" ui/src --include=*.ts --include=*.vue | wc -l`), 12 write (navigate, set_dataset_metadata, set_expression, set_property_config, add_columns, annotate_schema, reorder_columns, set_column_labels, open_add_line_dialog, open_edit_line_dialog, set_application_summary, set_application_description), and all but `navigate` and the two dialog openers write into the page's edit form client-side — the user still presses Enregistrer. The nine creation-wizard tools likewise manipulate form state only; no agent tool reaches the API.
+- **Read-heavy, write-light**: of 56 tools (`grep -rho "useAgentTool(" ui/src --include=*.ts --include=*.vue | wc -l`), 13 write (navigate, set_dataset_metadata, set_expression, set_property_config, add_columns, annotate_schema, reorder_columns, set_column_labels, open_add_line_dialog, open_edit_line_dialog, set_application_summary, set_application_description, set_application_base_app), and all but `navigate`, the two dialog openers and `set_application_base_app` (which writes the application's `urlDraft`, as the page's version select does) write into the page's edit form client-side — the user still presses Enregistrer. The nine creation-wizard tools likewise manipulate form state only; no agent tool reaches the API.
 
 ### Activation flow
 
@@ -248,6 +248,7 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 | `set_column_labels` | Column labels | **W** | `dataset/agent-column-labels-tools.ts` |
 | `get_application_config_schema` | Application config | R | `application/agent-tools.ts` |
 | `get_application_config_draft` | Application config | R | `application/agent-tools.ts` |
+| `set_application_base_app` | Application config: the draft's base application (`urlDraft`) | **W** | `application/agent-base-app-tools.ts` |
 | **Source** | `ui/src/composables/dataset/agent-changes-summary-tools.ts` |
 
 ### 4.8 Write Calculated Expression
@@ -302,6 +303,7 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 | **Action ID** | `configure-application` |
 | **Skill** | `app-config-form` — published by the VJSF form itself, beside its `appConfig_` tools |
 | **Pattern** | **VJSF webmcp**: the VJSF component registers its form tools (prefixed `appConfig_`) and publishes its skill automatically, named from the prefix; no prop is needed. Agent asks what the user wants, loads the skill, then fills the form with the `appConfig_` tools itself. |
+| **Base application** | `set_application_base_app` moves the draft to another base application: a newer version (`baseApp.upgrade`) or the replacement a deprecated model names in its description. The version select offers neither to an agent, and no model of another name to anyone. The configuration stays in the draft, the tool says to rewrite it for the new schema, and the person's Validate applies both (`PATCH { url: urlDraft, urlDraft: '' }`, then the configuration). Pinned by `tests/features/ui/base-app-tool.e2e.spec.ts`. |
 | **Source** | `ui/src/components/application/application-config.vue` |
 
 ### 4.12 Enter Data (REST Dataset)

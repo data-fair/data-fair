@@ -1,0 +1,16 @@
+// Pure logic of set_application_base_app, extracted for unit testing.
+
+/** why the draft cannot move to `url`, or nothing */
+export const checkBaseAppChange = (url: string, currentUrl: string | undefined): string | undefined => {
+  if (!url) return 'Pass the url of the base application to move to.'
+  if (!/^https?:\/\//.test(url)) return `"${url}" is not the url of a base application: take it from list_base_applications (its url field).`
+  if (url === currentUrl) return 'The draft is already on this base application.'
+}
+
+/** what the agent is told once the draft is on the new base application */
+export const baseAppChangeResult = (baseAppDraft: { title?: string, version?: string, url: string }) => [
+  `The draft is now on ${baseAppDraft.title ?? baseAppDraft.url}${baseAppDraft.version ? ` (version ${baseAppDraft.version})` : ''}.`,
+  'Its configuration is still the previous one: the form now follows the new configuration schema, and the preview may fail until the configuration matches it.',
+  'Read get_application_config_schema and get_application_config_draft again, then rewrite what differs with the appConfig_ form tools, keeping what the application showed.',
+  'Nothing is live yet: the user reviews the preview and clicks Validate, which applies the new base application and the configuration together.'
+].join(' ')
