@@ -585,6 +585,22 @@
             },
             "description": "Keep only the applications published on these portals: their keys from datafair_list_publication_sites, e.g. [\"data-fair-portals:abc123\"]."
           },
+          "sort": {
+            "type": "string",
+            "description": "Fields separated by commas, prefixed by - for descending (-createdAt by default, relevance with q)."
+          },
+          "filterConcepts": {
+            "type": "boolean",
+            "description": "Seulement les applications dont l'application de base applique les filtres par concept qu'un tableau de bord lui transmet."
+          },
+          "syncState": {
+            "type": "boolean",
+            "description": "Seulement les applications dont l'application de base garde son état (filtres, sélection) dans son URL."
+          },
+          "overflow": {
+            "type": "boolean",
+            "description": "Seulement les applications dont la hauteur suit leur contenu."
+          },
           "baseAppOutdated": {
             "type": "boolean",
             "description": "true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. Each one's baseApp says which."
@@ -777,7 +793,7 @@
     },
     {
       "name": "datafair_list_base_applications",
-      "description": "List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Returns id (what datafair_create_application takes), title, description, needs (the datasets its configuration asks for) and meta: df:filter-concepts \"true\" when it applies the filters a dashboard passes on by concept, df:sync-state \"true\" when its state (filters, selection) follows its URL, df:overflow \"true\" when its height grows with its content, \"false\" when it fills a fixed frame.",
+      "description": "List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Deprecated base applications are never listed (an application using one says so in its baseApp). Returns id (what datafair_create_application takes), title, description, needs (the datasets its configuration asks for) and meta: df:filter-concepts \"true\" when it applies the filters a dashboard passes on by concept, df:sync-state \"true\" when its state (filters, selection) follows its URL, df:overflow \"true\" when its height grows with its content, \"false\" when it fills a fixed frame.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -788,6 +804,14 @@
           "privateAccess": {
             "type": "string",
             "description": "The active account as \"<type>:<id>\" (the account of sd_get_session), to include the base applications reserved to it."
+          },
+          "applicationName": {
+            "type": "string",
+            "description": "The applicationName of a base application, to list its versions (deprecated ones are never listed)."
+          },
+          "dataset": {
+            "type": "string",
+            "description": "A dataset id, or \"any\" for the account's datasets: each base application says what its configuration would still need from them."
           },
           "size": {
             "type": "integer",

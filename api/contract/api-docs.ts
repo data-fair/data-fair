@@ -541,6 +541,12 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
             utils.filterParam('ids', 'Restreindre sur les identifiants'),
             utils.filterParam('dataset', 'Restreindre sur les jeux de données utilisés'),
             utils.filterParam('publicationSites', 'Portails de publication', 'Restreindre aux applications publiées sur un ou plusieurs portails (clés `<type>:<id>`).'),
+            { in: 'query', name: 'sort', description: 'Tri : des champs séparés par des virgules, préfixés par `-` pour un ordre décroissant (`-createdAt` par défaut sans recherche textuelle, la pertinence avec).', required: false, schema: { type: 'string' } },
+            utils.booleanParam('count', 'Compter les résultats', 'Avec `false`, le total (`count`) n\'est pas calculé.'),
+            { in: 'query', name: 'service', description: 'Restreindre aux applications utilisant ce service distant (son identifiant ou son URL).', required: false, schema: { type: 'string' } },
+            utils.booleanParam('filterConcepts', 'Filtres par concept', 'Seulement les applications dont l\'application de base applique les filtres par concept qu\'un tableau de bord lui transmet.'),
+            utils.booleanParam('syncState', 'État dans l\'URL', 'Seulement les applications dont l\'application de base garde son état (filtres, sélection) dans son URL.'),
+            utils.booleanParam('overflow', 'Hauteur variable', 'Seulement les applications dont la hauteur suit leur contenu.'),
             utils.booleanParam('baseAppOutdated', 'Applications à maintenir', 'Seulement les applications dont l\'application de base est dépréciée (sa description nomme son remplaçant) ou a une version plus récente utilisable par le compte actif.'),
             utils.filterParam('partOf', 'Sous-applications', 'Les sous-applications, masquées par défaut : `application:<id>` celles d\'une application, `true` toutes, `false` aucune (le défaut) ; plusieurs valeurs séparées par des virgules s\'additionnent.'),
             ...utils.paginationParams,
@@ -610,6 +616,10 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
           parameters: [
             { in: 'query', name: 'q', description: 'Recherche textuelle.', required: false, schema: { type: 'string' } },
             { in: 'query', name: 'privateAccess', description: 'Comptes `<type>:<id>` séparés par des virgules : ajoute les applications de base réservées à ces comptes (membres seulement).', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'applicationName', description: "Le nom d'application (`applicationName`) d'une application de base : liste ses versions. Les versions dépréciées ne sont jamais listées.", required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'dataset', description: "L'identifiant d'un jeu de données, ou `any` pour ceux du compte : chaque application de base dit ce que sa configuration demanderait encore à ces données.", required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'thumbnail', description: 'Taille de la vignette retournée, `<largeur>x<hauteur>`.', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'html', description: 'Rendre la description en HTML (elle est en markdown).', required: false, schema: { type: 'boolean' } },
             { in: 'query', name: 'size', description: 'Nombre de résultats par page.', required: false, schema: { type: 'integer', default: 10 } },
             { in: 'query', name: 'page', description: 'Numéro de page.', required: false, schema: { type: 'integer', default: 1 } }
           ],
