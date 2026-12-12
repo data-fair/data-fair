@@ -47,7 +47,7 @@ test.describe('set_application_base_app', () => {
 
     await goToWithAuth(`/data-fair/application/${app.id}/config`, 'test_datafair_user1')
     await expect.poll(() => page.evaluate(() =>
-      (navigator as any).modelContext.listTools().some((t: { name: string }) => t.name === 'set_application_base_app')), { timeout: 15000 }).toBe(true)
+      !!(navigator as any).modelContext?.listTools?.().some((t: { name: string }) => t.name === 'set_application_base_app')), { timeout: 15000 }).toBe(true)
 
     const refused = await callTool(page, 'set_application_base_app', { url: mockAppUrl(oldApp) })
     expect(refused).toContain('already on this base application')
