@@ -197,6 +197,31 @@ export async function findUpgrade (baseApp: { url: string, applicationName?: str
   return best
 }
 
+/**
+ * The urls of the base applications to move away from, for an account (undefined: anonymous): the
+ * deprecated ones, and those with a newer version the account may use (findUpgrade's rule).
+ */
+export async function outdatedBaseAppUrls (account?: { type: string, id: string }): Promise<string[]> {
+  const all = await mongo.baseApplications.find({}, { projection: { id: 1, url: 1, meta: 1, title: 1, applicationName: 1, version: 1, deprecated: 1, public: 1, privateAccess: 1 } }).toArray()
+  const usable = (b: any) => !b.deprecated && (b.public || (account && (b.privateAccess ?? []).some((p: any) => p.type === account.type && p.id === account.id)))
+  const latest = new Map<string, string>()
+  for (const b of all) {
+    const { applicationName, version } = baseAppReference(b) as { applicationName?: string, version?: string }
+    if (!applicationName || !version || !validateVersion(version) || !usable(b)) continue
+    const current = latest.get(applicationName)
+    if (!current || compareVersions(version, current, '>')) latest.set(applicationName, version)
+  }
+  const urls: string[] = []
+  for (const b of all) {
+    if (b.deprecated) { urls.push(b.url); continue }
+    const { applicationName, version } = baseAppReference(b) as { applicationName?: string, version?: string }
+    if (!applicationName || !version || !validateVersion(version)) continue
+    const newest = latest.get(applicationName)
+    if (newest && compareVersions(newest, version, '>')) urls.push(b.url)
+  }
+  return urls
+}
+
 export async function syncBaseApp (baseApp: BaseApp) {
   const reference = baseAppReference(baseApp)
   await mongo.applications.updateMany({ url: baseApp.url }, { $set: { baseApp: reference } })

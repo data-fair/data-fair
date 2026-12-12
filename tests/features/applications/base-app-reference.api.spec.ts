@@ -89,6 +89,17 @@ test.describe('The base application of an application', () => {
     assert.equal(read.baseApp.upgrade?.version, '2.0')
   })
 
+  test('the listing finds the applications to maintain', async () => {
+    const old = 'test_datafair_maint-old/1.0'
+    await registerBaseApp(old, 'maint-old')
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId(old)}`, { deprecated: true, description: 'Replaced by maint-app' })
+    const onDeprecated = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(old), title: 'on deprecated' })).data
+    const onV1 = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'on v1' })).data
+    await testUser1.post('/api/v1/applications', { url: mockAppUrl(v2), title: 'on v2' })
+    const res = await testUser1.get('/api/v1/applications', { params: { baseAppOutdated: true, owner: 'user:test_datafair_user1', size: 100 } })
+    assert.deepEqual(res.data.results.map((a: any) => a.id).sort(), [onDeprecated.id, onV1.id].sort())
+  })
+
   test('a version that is not semver gets no upgrade and no error', async () => {
     const master = 'test_datafair_maint-app/master'
     await registerBaseApp(master, 'maint-app')

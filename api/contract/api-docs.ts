@@ -541,6 +541,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
             utils.filterParam('ids', 'Restreindre sur les identifiants'),
             utils.filterParam('dataset', 'Restreindre sur les jeux de données utilisés'),
             utils.filterParam('publicationSites', 'Portails de publication', 'Restreindre aux applications publiées sur un ou plusieurs portails (clés `<type>:<id>`).'),
+            utils.booleanParam('baseAppOutdated', 'Applications à maintenir', 'Seulement les applications dont l\'application de base est dépréciée (sa description nomme son remplaçant) ou a une version plus récente utilisable par le compte actif.'),
             utils.filterParam('partOf', 'Sous-applications', 'Les sous-applications, masquées par défaut : `application:<id>` celles d\'une application, `true` toutes, `false` aucune (le défaut) ; plusieurs valeurs séparées par des virgules s\'additionnent.'),
             ...utils.paginationParams,
             ...utils.visibilityParams

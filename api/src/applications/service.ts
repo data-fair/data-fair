@@ -9,6 +9,7 @@ import type { AccountKeys, SessionState, SessionStateAuthenticated } from '@data
 import * as fragmentsService from '../fragments/service.ts'
 import { partOfListFilter } from '../fragments/operations.ts'
 import { baseAppReference } from '../base-applications/operations.ts'
+import { outdatedBaseAppUrls } from '../base-applications/service.ts'
 import log from '@data-fair/lib-node/log.js'
 import { ownerLogFields, resourceLogFields } from '../misc/utils/log-fields.ts'
 import * as wsEmitter from '@data-fair/lib-node/ws-emitter.js'
@@ -84,6 +85,12 @@ export const findApplications = async (locale: string, publicationSite: any, pub
   }
   if (reqQuery.overflow === 'true') {
     extraFilters.push({ 'baseApp.meta.df:overflow': 'true' })
+  }
+
+  // the applications to maintain: a deprecated base application, or one with a newer version for the active account
+  if (reqQuery.baseAppOutdated === 'true') {
+    const account = sessionState.account ? { type: sessionState.account.type, id: sessionState.account.id } : undefined
+    extraFilters.push({ $or: [{ 'baseApp.deprecated': true }, { url: { $in: await outdatedBaseAppUrls(account) } }] })
   }
 
   // fragments are reached from their parent, not from the catalog (spec §4)

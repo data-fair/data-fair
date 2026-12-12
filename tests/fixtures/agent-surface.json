@@ -585,6 +585,10 @@
             },
             "description": "Keep only the applications published on these portals: their keys from datafair_list_publication_sites, e.g. [\"data-fair-portals:abc123\"]."
           },
+          "baseAppOutdated": {
+            "type": "boolean",
+            "description": "true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. Each one's baseApp says which."
+          },
           "partOf": {
             "type": "array",
             "items": {

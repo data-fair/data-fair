@@ -387,6 +387,7 @@ export const operations = {
       q: { description: 'Keywords for full-text search.' },
       dataset: { description: 'Restrict to the applications using these datasets (ids from datafair_list_account_datasets).' },
       partOf: { description: 'The sub-applications, hidden from this list by default: ["application:<id>"] lists those of a dashboard, its blocks. Check them before creating a block again after a call whose outcome is unknown.' },
+      baseAppOutdated: { description: 'true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. Each one\'s baseApp says which.' },
       publicationSites: publicationSitesFilter('applications'),
       size: { default: 10, maximum: 50 },
       page: { default: 1 },
