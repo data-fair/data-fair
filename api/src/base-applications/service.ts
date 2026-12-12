@@ -6,7 +6,7 @@ import * as parse5 from 'parse5'
 import slug from 'slugify'
 import log from '@data-fair/lib-node/log.js'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
-import { clean, prepareQuery, getFragmentFetchUrl } from './operations.ts'
+import { clean, prepareQuery, getFragmentFetchUrl, baseAppReference } from './operations.ts'
 import { resolveLocalRefs } from '../misc/utils/json-refs.ts'
 import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
 import { completeConfigSchema, resolveConfigSchemaContext, applicationConfigContext } from '@data-fair/data-fair-shared/application-config-schema.ts'
@@ -171,7 +171,7 @@ export async function readApplicationConfigSchema (application: Pick<Application
 }
 
 export async function syncBaseApp (baseApp: BaseApp) {
-  const baseAppReference = { id: baseApp.id, url: baseApp.url, meta: baseApp.meta, datasetsFilters: baseApp.datasetsFilters }
-  await mongo.applications.updateMany({ url: baseApp.url }, { $set: { baseApp: baseAppReference } })
-  await mongo.applications.updateMany({ urlDraft: baseApp.url }, { $set: { baseAppDraft: baseAppReference } })
+  const reference = baseAppReference(baseApp)
+  await mongo.applications.updateMany({ url: baseApp.url }, { $set: { baseApp: reference } })
+  await mongo.applications.updateMany({ urlDraft: baseApp.url }, { $set: { baseAppDraft: reference } })
 }

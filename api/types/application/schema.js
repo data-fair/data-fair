@@ -9,7 +9,12 @@ const baseAppReference = {
     url: { type: 'string' },
     meta: {
       type: 'object'
-    }
+    },
+    title: { type: 'string' },
+    applicationName: { type: 'string' },
+    version: { type: 'string' },
+    description: { type: 'string', description: 'The description of the base application. A deprecated one names its replacement here.' },
+    deprecated: { type: 'boolean' }
   }
 }
 

@@ -8,6 +8,7 @@ import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import type { AccountKeys, SessionState, SessionStateAuthenticated } from '@data-fair/lib-express'
 import * as fragmentsService from '../fragments/service.ts'
 import { partOfListFilter } from '../fragments/operations.ts'
+import { baseAppReference } from '../base-applications/operations.ts'
 import log from '@data-fair/lib-node/log.js'
 import { ownerLogFields, resourceLogFields } from '../misc/utils/log-fields.ts'
 import * as wsEmitter from '@data-fair/lib-node/ws-emitter.js'
@@ -141,20 +142,21 @@ export const findApplications = async (locale: string, publicationSite: any, pub
 
 export const curateApplication = async (application: Application) => {
   trimApplication(application)
-  const projection = { id: 1, url: 1, meta: 1, datasetsFilters: 1 }
   if (application.url) {
-    application.baseApp = await mongo.baseApplications.findOne({ url: application.url }, { projection }) as any
-    if (!application.baseApp) {
+    const baseApp = await mongo.baseApplications.findOne({ url: application.url })
+    if (!baseApp) {
       throw httpError(400, 'Base application not found')
     }
+    application.baseApp = baseAppReference(baseApp) as any
   } else {
     delete application.baseApp
   }
   if (application.urlDraft) {
-    application.baseAppDraft = await mongo.baseApplications.findOne({ url: application.urlDraft }, { projection }) as any
-    if (!application.baseAppDraft) {
+    const baseAppDraft = await mongo.baseApplications.findOne({ url: application.urlDraft })
+    if (!baseAppDraft) {
       throw httpError(400, 'Base draft application not found')
     }
+    application.baseAppDraft = baseAppReference(baseAppDraft) as any
   } else {
     delete application.baseAppDraft
   }

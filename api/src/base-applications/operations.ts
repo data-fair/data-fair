@@ -12,6 +12,25 @@ export const clean = (publicUrl: string, baseApp: any, thumbnail?: string, html 
   return baseApp
 }
 
+/**
+ * The copy of a base application stored on the applications using it (baseApp, baseAppDraft): what a
+ * reader of the application needs without fetching the base application, kept in sync by syncBaseApp.
+ * The descriptive fields fall back on the page's meta as clean does.
+ */
+export const baseAppReference = (baseApp: any) => {
+  const reference: Record<string, unknown> = { id: baseApp.id, url: baseApp.url, meta: baseApp.meta, datasetsFilters: baseApp.datasetsFilters }
+  const title = baseApp.title || baseApp.meta?.title
+  const applicationName = baseApp.applicationName || baseApp.meta?.['application-name']
+  const version = baseApp.version || baseApp.meta?.version || baseApp.url?.split('/').slice(-2, -1).pop()
+  const description = baseApp.description || baseApp.meta?.description
+  if (title) reference.title = title
+  if (applicationName) reference.applicationName = applicationName
+  if (version) reference.version = version
+  if (description) reference.description = description
+  if (baseApp.deprecated) reference.deprecated = true
+  return reference
+}
+
 type Translate = (key: string, params?: Record<string, string>) => string
 
 /**
