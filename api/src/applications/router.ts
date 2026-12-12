@@ -116,7 +116,8 @@ router.get('/:applicationId', readApplication, permissionMiddleware('readDescrip
   const userPermissions = permissions.list('applications', application, reqSession(req))
   ;(application as Application & { userPermissions?: string[] }).userPermissions = userPermissions
   // the newer version its owner may move to depends on the other base applications: read now, never stored
-  if (application.baseApp && userPermissions.includes('readBaseApp')) {
+  // only for who may act on it: what the owner may move to is no reader's concern
+  if (application.baseApp && userPermissions.includes('writeConfig')) {
     const upgrade = await findUpgrade(application.baseApp as { url: string, applicationName?: string, version?: string }, application.owner)
     if (upgrade) application.baseApp = { ...application.baseApp, upgrade } as Application['baseApp']
   }

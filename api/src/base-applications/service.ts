@@ -82,7 +82,8 @@ async function removeDeprecated () {
 
 async function failSafeInitBaseApp (app) {
   try {
-    await initBaseApp(app)
+    // refreshed from its page at startup: the copies stored on its applications follow
+    await syncBaseApp(await initBaseApp(app))
   } catch (err) {
     log.error('failed to initialize a base application', { code: 'app-init', err })
   }

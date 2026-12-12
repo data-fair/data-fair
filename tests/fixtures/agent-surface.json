@@ -591,19 +591,19 @@
           },
           "filterConcepts": {
             "type": "boolean",
-            "description": "Seulement les applications dont l'application de base applique les filtres par concept qu'un tableau de bord lui transmet."
+            "description": "true: only the applications applying the filters a dashboard passes on by concept."
           },
           "syncState": {
             "type": "boolean",
-            "description": "Seulement les applications dont l'application de base garde son état (filtres, sélection) dans son URL."
+            "description": "true: only the applications keeping their state (filters, selection) in their URL."
           },
           "overflow": {
             "type": "boolean",
-            "description": "Seulement les applications dont la hauteur suit leur contenu."
+            "description": "true: only the applications whose height follows their content."
           },
           "baseAppOutdated": {
             "type": "boolean",
-            "description": "true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. Each one's baseApp says which."
+            "description": "true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. datafair_describe_application on each says which (baseApp.deprecated with its description, baseApp.upgrade)."
           },
           "partOf": {
             "type": "array",

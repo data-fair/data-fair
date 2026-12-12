@@ -1,6 +1,6 @@
 import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
-import { axiosAuth, clean, checkPendingTasks, mockAppUrl, mockAppId } from '../../support/axios.ts'
+import { axios, axiosAuth, clean, checkPendingTasks, mockAppUrl, mockAppId } from '../../support/axios.ts'
 import { setupMockRoute, clearMockRoutes } from '../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
@@ -64,6 +64,14 @@ test.describe('The base application of an application', () => {
     const read = (await testUser1.get(`/api/v1/applications/${app.id}`)).data
     assert.equal(read.baseApp.upgrade?.version, '2.0')
     assert.equal(read.baseApp.upgrade?.url, mockAppUrl(v2))
+  })
+
+  test('a reader who cannot change the configuration is not told of a newer version', async () => {
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
+    await testUser1.put(`/api/v1/applications/${app.id}/permissions`, [{ classes: ['read'] }])
+    const read = (await axios().get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.baseApp.version, '1.0')
+    assert.equal(read.baseApp.upgrade, undefined)
   })
 
   test('an application on the latest version is offered nothing', async () => {
