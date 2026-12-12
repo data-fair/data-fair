@@ -58,4 +58,43 @@ test.describe('The base application of an application', () => {
     assert.equal(read.baseAppDraft.version, '2.0')
     assert.equal(read.baseAppDraft.applicationName, 'maint-app')
   })
+
+  test('an application on 1.0 is offered 2.0', async () => {
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
+    const read = (await testUser1.get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.baseApp.upgrade?.version, '2.0')
+    assert.equal(read.baseApp.upgrade?.url, mockAppUrl(v2))
+  })
+
+  test('an application on the latest version is offered nothing', async () => {
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v2), title: 'a' })).data
+    const read = (await testUser1.get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.baseApp.upgrade, undefined)
+  })
+
+  test('a deprecated newer version is not offered', async () => {
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId(v2)}`, { deprecated: true })
+    const read = (await testUser1.get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.baseApp.upgrade, undefined)
+  })
+
+  test('a newer version reserved to another account is not offered', async () => {
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId(v2)}`, { public: false, privateAccess: [{ type: 'user', id: 'test_datafair_user2' }] })
+    let read = (await testUser1.get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.baseApp.upgrade, undefined)
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId(v2)}`, { privateAccess: [{ type: 'user', id: 'test_datafair_user1' }] })
+    read = (await testUser1.get(`/api/v1/applications/${app.id}`)).data
+    assert.equal(read.baseApp.upgrade?.version, '2.0')
+  })
+
+  test('a version that is not semver gets no upgrade and no error', async () => {
+    const master = 'test_datafair_maint-app/master'
+    await registerBaseApp(master, 'maint-app')
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(master), title: 'a' })).data
+    const res = await testUser1.get(`/api/v1/applications/${app.id}`)
+    assert.equal(res.status, 200)
+    assert.equal(res.data.baseApp.upgrade, undefined)
+  })
 })

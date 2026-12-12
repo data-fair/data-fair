@@ -9,7 +9,7 @@ import applicationAPIDocs from '../../contract/application-api-docs.ts'
 import * as ajv from '../misc/utils/ajv.ts'
 import applicationKeys from '../../contract/application-keys.js'
 import { clean as cleanBaseApp } from '../base-applications/operations.ts'
-import { readApplicationConfigSchema } from '../base-applications/service.ts'
+import { readApplicationConfigSchema, findUpgrade } from '../base-applications/service.ts'
 import * as permissions from '../misc/utils/permissions.ts'
 import * as usersUtils from '../misc/utils/users.ts'
 import * as capture from '../misc/utils/capture.ts'
@@ -110,10 +110,16 @@ router.use('/:applicationId/permissions', readApplication, permissions.router('a
 }))
 
 // retrieve a application by its id
-router.get('/:applicationId', readApplication, permissionMiddleware('readDescription', 'read'), cacheHeaders.noCache, (req, res, next) => {
+router.get('/:applicationId', readApplication, permissionMiddleware('readDescription', 'read'), cacheHeaders.noCache, async (req, res, next) => {
   const application = reqApplication(req)
   // userPermissions is a request-time enrichment not in the Application schema (same gap as utils.ts clean); precise cast, not `any`
-  ;(application as Application & { userPermissions?: string[] }).userPermissions = permissions.list('applications', application, reqSession(req))
+  const userPermissions = permissions.list('applications', application, reqSession(req))
+  ;(application as Application & { userPermissions?: string[] }).userPermissions = userPermissions
+  // the newer version its owner may move to depends on the other base applications: read now, never stored
+  if (application.baseApp && userPermissions.includes('readBaseApp')) {
+    const upgrade = await findUpgrade(application.baseApp as { url: string, applicationName?: string, version?: string }, application.owner)
+    if (upgrade) application.baseApp = { ...application.baseApp, upgrade } as Application['baseApp']
+  }
   res.status(200).send(clean(application, reqPublicBaseUrl(req), reqPublicationSite(req), req.query as Record<string, string>))
 })
 

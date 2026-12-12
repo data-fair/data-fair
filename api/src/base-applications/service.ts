@@ -8,6 +8,7 @@ import log from '@data-fair/lib-node/log.js'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { clean, prepareQuery, getFragmentFetchUrl, baseAppReference } from './operations.ts'
 import { resolveLocalRefs } from '../misc/utils/json-refs.ts'
+import { compare as compareVersions, validate as validateVersion } from 'compare-versions'
 import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
 import { completeConfigSchema, resolveConfigSchemaContext, applicationConfigContext } from '@data-fair/data-fair-shared/application-config-schema.ts'
 import type { Application, BaseApp } from '#types'
@@ -168,6 +169,32 @@ export async function readApplicationConfigSchema (application: Pick<Application
     throw i18nHttpError(502, 'errors.baseAppConfigSchemaUnavailable', { url, reason: 'not a JSON object' })
   }
   return resolveConfigSchemaContext(completeConfigSchema(schema), { ...applicationConfigContext(application), publicUrl })
+}
+
+/**
+ * The newer version of a base application that an owner may move to, as the back-office offers it:
+ * same application name, not deprecated, public or reserved to the owner, the greatest semver strictly
+ * greater than the current one. Nothing for a version that is not semver (master, a branch).
+ */
+export async function findUpgrade (baseApp: { url: string, applicationName?: string, version?: string }, owner: { type: string, id: string }): Promise<{ url: string, version: string, title?: string } | undefined> {
+  const { applicationName, version } = baseApp
+  if (!applicationName || !version || !validateVersion(version)) return
+  const candidates = await mongo.baseApplications.find({
+    $and: [
+      { $or: [{ applicationName }, { 'meta.application-name': applicationName }] },
+      { deprecated: { $ne: true } },
+      { url: { $ne: baseApp.url } },
+      { $or: [{ public: true }, { privateAccess: { $elemMatch: { type: owner.type, id: owner.id } } }] }
+    ]
+  }, { projection: { id: 1, url: 1, meta: 1, title: 1, applicationName: 1, version: 1, datasetsFilters: 1 } }).toArray()
+  let best: { url: string, version: string, title?: string } | undefined
+  for (const candidate of candidates) {
+    const reference = baseAppReference(candidate) as { url: string, version?: string, title?: string }
+    if (!reference.version || !validateVersion(reference.version)) continue
+    if (!compareVersions(reference.version, best?.version ?? version, '>')) continue
+    best = { url: reference.url, version: reference.version, ...(reference.title ? { title: reference.title } : {}) }
+  }
+  return best
 }
 
 export async function syncBaseApp (baseApp: BaseApp) {
