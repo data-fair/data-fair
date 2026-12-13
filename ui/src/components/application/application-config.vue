@@ -177,6 +177,7 @@ useAgentState('configure-guidance', () => canWriteConfig.value
   ? 'Application configuration page. Prepare with get_application_config_schema (the expected structure) and get_application_config_draft (the current state), then write through the appConfig_ form tools, following the app-config-form skill. ' +
     'The draft is only saved while the form is valid: always leave the form in a valid, complete state, or nothing is persisted. The form tools report the remaining errors. ' +
     'To move the application to a newer version of its model or to the replacement of a deprecated one, set_application_base_app changes the draft\'s base application; then rewrite the configuration for the new schema. ' +
+    'Before asking the user to validate, look at the draft with datafair_preview_application (draft: true) and say what it shows. ' +
     'Never validate the draft yourself — the user reviews the live preview and clicks Validate.'
   : '')
 

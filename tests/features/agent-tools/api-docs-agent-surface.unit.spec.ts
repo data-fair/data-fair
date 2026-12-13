@@ -137,6 +137,16 @@ test.describe('agent surface of the root document', () => {
     assert.match(calculated[0], /computed by the platform, not part of the data/)
   })
 
+  // On an application's configuration page, the assistant changed the draft and told the person it could not
+  // see the result: the description sent it to a form_saveForm that page does not have.
+  test('preview_application says to look at a changed draft before the person validates it', async () => {
+    const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
+    const preview = toolSet.tools.find(t => t.name === 'datafair_preview_application')!
+    assert.doesNotMatch(preview.description, /form_saveForm/)
+    assert.match(preview.description, /draft: true/)
+    assert.match(preview.description, /before asking the user to validate/)
+  })
+
   test('an unscoped session reaches every tool', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
     assert.deepEqual(toolsForScopes(toolSet, undefined).tools.map(t => t.name), toolSet.tools.map(t => t.name))
