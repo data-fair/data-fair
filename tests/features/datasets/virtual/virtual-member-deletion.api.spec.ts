@@ -39,6 +39,7 @@ test.describe('deleting a member of a virtual dataset', () => {
     const child = await sendDataset('datasets/dataset1.csv', testUser1Org)
     // readable by the whole platform, so another account may aggregate it
     await testUser1Org.put(`/api/v1/datasets/${child.id}/permissions`, [{ classes: ['list', 'read'] }])
+    await testUser1Org.patch(`/api/v1/datasets/${child.id}`, { masterData: { virtualDatasets: { active: true } } })
     const virtual = (await testUser1.post('/api/v1/datasets', {
       isVirtual: true,
       virtual: { children: [child.id] },

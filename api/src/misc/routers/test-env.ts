@@ -95,7 +95,7 @@ router.delete('/', async (req, res, next) => {
       // not keyed by owner: only emptied for data-fair's own suite
       ...(ownSuite ? [mongo.db.collection('extensions-cache').deleteMany({}), mongo.db.collection('thumbnails-cache').deleteMany({})] : []),
       // remote services declared under the prefix, or mirroring a master data dataset of the sub-space
-      mongo.remoteServices.deleteMany({ $or: [testIdFilter, { 'virtualDatasets.parent.owner.id': { $regex: prefixRegexp } }] }),
+      mongo.remoteServices.deleteMany({ $or: [testIdFilter, { id: { $in: testDatasets.map(d => `dataset:${d.id}`) } }] }),
       // base applications served under the prefix (http://host/<prefix>…)
       mongo.baseApplications.deleteMany({ url: { $regex: new RegExp('^[a-z]+://[^/]+/' + prefix) } })
     ])

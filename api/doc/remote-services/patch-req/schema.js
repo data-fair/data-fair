@@ -1,7 +1,7 @@
 import jsonSchema from '@data-fair/lib-utils/json-schema.js'
 import remoteServiceSchema from '#types/remote-service/schema.js'
 
-export const patchKeys = ['apiDoc', 'apiKey', 'server', 'description', 'title', 'parameters', 'public', 'privateAccess', 'virtualDatasets']
+export const patchKeys = ['apiDoc', 'apiKey', 'server', 'description', 'title', 'parameters', 'public', 'privateAccess']
 
 const body = jsonSchema(remoteServiceSchema)
   .makePatchSchema(patchKeys)

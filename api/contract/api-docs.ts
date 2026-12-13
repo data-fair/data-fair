@@ -337,6 +337,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
             utils.booleanParam('rest', 'Restreindre aux jeux éditables'),
             utils.booleanParam('bbox', 'Restreindre aux jeux géographiques'),
             utils.booleanParam('queryable', 'Restreindre aux jeux requêtables et utilisables dans des applications'),
+            utils.filterParam('masterData', 'Fonctionnalités de données de référence', 'Restreindre aux données de référence qui autorisent la création de jeux virtuels (`virtualDatasets`) ou l\'initialisation de jeux éditables (`standardSchema`).'),
             ...utils.paginationParams,
             ...utils.visibilityParams
           ],

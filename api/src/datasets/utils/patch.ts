@@ -245,7 +245,9 @@ export const preparePatch = async (app: any, patch: any, dataset: any, sessionSt
     patch.draftReason = { key: 'file-updated', message: 'Nouveau fichier chargé sur un jeu de données existant', validationMode: draftValidationMode }
   } else if (dataset.isVirtual) {
     if (patch.schema || patch.virtual) {
+      // readability is checked first (by the schema preparation): the box error names the child
       const virtualPatch = await virtualDatasetsUtils.prepareVirtualDatasetPatch({ ...dataset, ...patch })
+      if (patch.virtual) await virtualDatasetsUtils.assertAddedChildrenOpen(dataset.owner, patch.virtual.children, dataset.virtual?.children)
       patch.schema = virtualPatch.schema
       if ('attachmentsAsImage' in virtualPatch) patch.attachmentsAsImage = virtualPatch.attachmentsAsImage
       patch.status = 'indexed'

@@ -457,8 +457,8 @@ test.describe('shelve and restore', () => {
   test('the master-data remote service is removed while shelved, even on a partner withdrawal, and back on restore', async () => {
     await enableBin()
     const id = 'bin-master-rs'
-    await testUser1Org.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'code', type: 'string' }], masterData: { virtualDatasets: { active: true } } })
-    await testUser1Org.patch('/api/v1/datasets/' + id, { masterData: { virtualDatasets: { active: true }, shareOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }] } })
+    await testUser1Org.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema: [{ key: 'code', type: 'string' }], masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }] } })
+    await testUser1Org.patch('/api/v1/datasets/' + id, { masterData: { singleSearchs: [{ title: 'Search code', output: { key: 'code' }, label: { key: 'code' } }], shareOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }, { id: 'test_datafair_org3', name: 'Test Org 3' }] } })
     const remoteService = () => testSuperadmin.get('/api/v1/remote-services/dataset:' + id, { params: { showAll: true } })
     assert.deepEqual((await remoteService()).data.privateAccess.map((p: any) => p.id), ['test_datafair_org1', 'test_datafair_org2', 'test_datafair_org3'])
 

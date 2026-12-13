@@ -39,6 +39,7 @@ import { fragmentWriteGuard } from '../../fragments/middlewares.ts'
 import { reqBypassPermissions } from '../../misc/utils/req-context.ts'
 import { preparePatch } from '../utils/patch.ts'
 import * as datasetUtils from '../utils/index.ts'
+import * as virtualDatasetsUtils from '../utils/virtual.ts'
 import * as agentText from '../utils/agent-text.ts'
 import { tableSchema, jsonSchema, getSchemaBreakingChanges, schemasFullyCompatible, filterSchema } from '../utils/data-schema.ts'
 import { filterByContextualCardinality, filterByUniqueValues, createEsRequestOptions, hasDataFilters } from '../es/index.ts'
@@ -253,6 +254,8 @@ export const registerMetadataRoutes = (router: Router) => {
       // applyPatch does Object.assign(dataset, patch), so the pre-patch schema has to be kept aside
       // to diff it below
       const previousSchema = dataset.schema
+      const previousVirtualDatasets = dataset.masterData?.virtualDatasets
+      virtualDatasetsUtils.keepSuperadminMasterData(!!sessionState.user?.adminMode, patch.masterData, dataset.masterData)
       const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale)
 
       if (!isEmpty) {
@@ -304,6 +307,9 @@ export const registerMetadataRoutes = (router: Router) => {
         }, sessionState)
 
         await syncRemoteService(dataset)
+        if (patch.masterData && virtualDatasetsUtils.virtualDatasetsSettingsChanged(previousVirtualDatasets, patch.masterData.virtualDatasets)) {
+          await virtualDatasetsUtils.refreshVirtualParents([dataset.id])
+        }
       }
 
       res.status(200).json(clean(req as DfRequest, dataset))

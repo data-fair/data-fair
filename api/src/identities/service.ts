@@ -114,6 +114,12 @@ export const renameIdentity = async (identity: Identity, departments?: Departmen
         if (dataset) await syncRemoteService(dataset)
       }
     }
+
+    await mongo.datasets.updateMany(
+      { 'masterData.virtualDatasets.freeOrgs.id': identity.id },
+      { $set: { 'masterData.virtualDatasets.freeOrgs.$[o].name': identity.name } },
+      { arrayFilters: [{ 'o.id': identity.id }] }
+    )
   }
 }
 
@@ -162,6 +168,10 @@ export const deleteIdentity = async (app: Application, identity: Identity) => {
     // shareOrgs ids are covered by the integrity hash, stamp before the $pull invalidates the filter
     await stampHistorizeMany(filter)
     await mongo.datasets.updateMany(filter, { $pull: { 'masterData.shareOrgs': { id: identity.id } } } as any)
+    // the virtual datasets that benefited from these free shares belonged to the deleted organization
+    const freeFilter = { 'masterData.virtualDatasets.freeOrgs.id': identity.id }
+    await stampHistorizeMany(freeFilter)
+    await mongo.datasets.updateMany(freeFilter, { $pull: { 'masterData.virtualDatasets.freeOrgs': { id: identity.id } } } as any)
   }
 
   // whole data directory
