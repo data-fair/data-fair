@@ -51,7 +51,7 @@ export const registerMasterDataRoutes = (router: Router) => {
     if (qs.length) params.qs = qs.map(f => `(${f})`).join(' AND ')
     const esAbortContext = esUtils.createEsRequestOptions(req, res)
     try {
-      esResponse = await esUtils.search(req.app.get('es'), dataset, params, undefined, undefined, esAbortContext)
+      esResponse = await esUtils.search(req.app.get('es'), dataset, params, undefined, esAbortContext)
     } catch (err) {
       await manageESError(req, err)
     }

@@ -20,9 +20,11 @@ export const estimateHitBytes = (indexedBytes: number | undefined, count: number
 
 // rows of the first chunk: as many as the estimated hit weight lets into chunkBytes, never fewer than
 // FIRST_CHUNK_ROWS (also the first chunk without an estimate); the next ones are sized from measures
-export const firstChunkRows = (pageSize: number, chunkBytes?: number, hitBytes?: number): number => {
+// maxRows: the most rows one request may ask for, when the page is larger than that (a vector tile filled
+// from several pages: elasticsearch refuses a request past its result window)
+export const firstChunkRows = (pageSize: number, chunkBytes?: number, hitBytes?: number, maxRows = Infinity): number => {
   const estimated = chunkBytes && hitBytes ? Math.floor(chunkBytes / hitBytes) : 0
-  return Math.min(pageSize, Math.max(FIRST_CHUNK_ROWS, estimated))
+  return Math.min(pageSize, maxRows, Math.max(FIRST_CHUNK_ROWS, estimated))
 }
 
 // rows of the next chunk so that it weighs about chunkBytes, judging from the last measured chunk

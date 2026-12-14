@@ -208,7 +208,8 @@ export default async function (_dataset: DatasetInternal) {
     result._indexShape = {
       singleTextField: descendants.length > 0 && descendants.every(d => d._indexShape?.singleTextField === true),
       wordAggField: descendants.length > 0 && descendants.every(d => d._indexShape?.wordAggField === true),
-      noNumericText: descendants.length > 0 && descendants.every(d => d._indexShape?.noNumericText === true)
+      noNumericText: descendants.length > 0 && descendants.every(d => d._indexShape?.noNumericText === true),
+      vtPreparedByKey: descendants.length > 0 && descendants.every(d => d._indexShape?.vtPreparedByKey === true)
     }
     result.count = dataset.count = await esUtils.count(queryableDataset, {})
   }

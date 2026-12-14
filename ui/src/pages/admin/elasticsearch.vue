@@ -710,6 +710,57 @@
       </template>
     </template>
 
+    <!-- Datasets whose prepared tiles (vtPrepare) are in the layout of an older index: read with a
+         script, slower, until a full reindex rebuilds the index. Nothing is broken. -->
+    <template v-if="data?.datasetsWithLegacyPreparedTiles">
+      <h3 class="text-title-large mt-6">
+        {{ t('legacyTiles.title') }}
+      </h3>
+      <p
+        v-if="data.datasetsWithLegacyPreparedTiles.count === 0"
+        class="text-medium-emphasis"
+      >
+        {{ t('legacyTiles.none') }}
+      </p>
+      <template v-else>
+        <p class="text-medium-emphasis">
+          {{ t('legacyTiles.help', { count: data.datasetsWithLegacyPreparedTiles.count }) }}
+        </p>
+        <v-sheet
+          class="my-4"
+          style="max-height:800px; overflow-y: scroll;"
+        >
+          <v-list lines="two">
+            <v-list-item
+              v-for="d in data.datasetsWithLegacyPreparedTiles.results"
+              :key="d.id"
+            >
+              <v-list-item-title>
+                <a
+                  :href="`/data-fair/dataset/${d.id}`"
+                  target="_top"
+                  class="simple-link"
+                >{{ d.title }} ({{ d.owner.name }})</a>
+              </v-list-item-title>
+              <v-list-item-subtitle>
+                {{ t('legacyTiles.subtitle', { status: d.status, count: d.count ?? 0, date: d.dataUpdatedAt ? dayjs(d.dataUpdatedAt).format('lll') : '-' }) }}
+              </v-list-item-subtitle>
+              <template #append>
+                <v-btn
+                  :icon="mdiPlay"
+                  :title="t('legacyTiles.reindex')"
+                  :loading="reindex.loading.value"
+                  color="primary"
+                  variant="text"
+                  @click="reindex.execute(d.id)"
+                />
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-sheet>
+      </template>
+    </template>
+
     <v-progress-circular
       v-if="diagnoseFetch.loading.value && !data"
       color="admin"
@@ -804,6 +855,12 @@ en:
     help: "{count} editable dataset(s) on an index built before version 6.18.0: line-by-line writes were lost there between the 6.18.0 deployment and its fix, a full reindex rebuilds the index from the stored data."
     subtitle: "status {status}, {count} lines, last write {date}"
     reindex: Reindex
+  legacyTiles:
+    title: Prepared vector tiles to reindex
+    none: No dataset with prepared vector tiles in the former storage
+    help: "{count} dataset(s) with vector tiles prepared at indexing, still in the former storage: their tiles work but cost more than twice as much to read. A full reindex stores them the new way; it also happens by itself the next time the dataset is fully indexed."
+    subtitle: "status {status}, {count} lines, last data update {date}"
+    reindex: Reindex
 fr:
   title: Elasticsearch
   refresh: Rafraîchir
@@ -889,6 +946,12 @@ fr:
     help: "{count} jeu(x) de données éditable(s) sur un index construit avant la version 6.18.0 : les écritures ligne à ligne y ont été perdues entre le déploiement de la 6.18.0 et son correctif, une réindexation complète reconstruit l'index à partir des données stockées."
     subtitle: "état {status}, {count} lignes, dernière écriture {date}"
     reindex: Réindexer
+  legacyTiles:
+    title: Tuiles vectorielles préparées à réindexer
+    none: Aucun jeu de données avec des tuiles vectorielles préparées dans l'ancien stockage
+    help: "{count} jeu(x) de données avec des tuiles vectorielles préparées à l'indexation, encore dans l'ancien stockage : leurs tuiles fonctionnent mais coûtent plus de deux fois plus cher à lire. Une réindexation complète les stocke de la nouvelle façon ; elle se fait aussi d'elle-même à la prochaine indexation complète du jeu de données."
+    subtitle: "état {status}, {count} lignes, dernière mise à jour des données {date}"
+    reindex: Réindexer
 </i18n>
 
 <script setup lang="ts">
@@ -918,6 +981,7 @@ type DiagnoseResponse = {
   } | null
   datasetsWithEsWarnings: { count: number, results: any[] }
   restDatasetsWithoutLineBytes: { count: number, results: any[] }
+  datasetsWithLegacyPreparedTiles: { count: number, results: any[] }
   errors: Array<{ section: string, message: string }>
 }
 

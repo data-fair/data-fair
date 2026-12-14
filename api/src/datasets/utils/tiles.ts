@@ -28,9 +28,9 @@ export const xyz2bbox = (x, y, z) => {
   return [tile2long(x, z), tile2lat(y + 1, z), tile2long(x + 1, z), tile2lat(y, z)]
 }
 
-export const geojson2pbf = async (geojson: any, xyz: any, vtPrepared?: any) => {
+export const geojson2pbf = async (geojson: any, xyz: any) => {
   if (!geojson || !geojson.features || !geojson.features.length) return null
-  const buf = Buffer.from(await geojson2pbfPiscina.run({ geojson, xyz, vtPrepared }))
+  const buf = Buffer.from(await geojson2pbfPiscina.run({ geojson, xyz }))
   return buf
 }
 
@@ -38,9 +38,10 @@ export const geojson2pbf = async (geojson: any, xyz: any, vtPrepared?: any) => {
 // buffer to the worker (which parses + builds geojson + renders), rather than parsing/structured-cloning a
 // geojson object graph on the main thread. Returns the ES count/total alongside the tile so the caller can
 // set the same x-tilesampling header and VT cache entry the esResponse path produced.
-export const geojson2pbfFromBuffer = async (rawBuffers: Buffer[][], xyz: any, dataset: any): Promise<{ tile: Buffer | null, count: number, total: number | undefined }> => {
+// preparedKey: the hits carry the tile prepared for their line (utils/prepared-tiles.ts), put together as is
+export const geojson2pbfFromBuffer = async (rawBuffers: Buffer[][], xyz: any, dataset: any, preparedKey?: string): Promise<{ tile: Buffer | null, count: number, total: number | undefined }> => {
   const { payload, transferList } = transferableRawBuffers(rawBuffers)
-  const { pbf, count, total } = await geojson2pbfPiscina.run({ rawBuffers: payload, xyz, dataset: slimDatasetForFlatten(dataset) }, { transferList })
+  const { pbf, count, total } = await geojson2pbfPiscina.run({ rawBuffers: payload, xyz, dataset: slimDatasetForFlatten(dataset), preparedKey }, { transferList })
   return { tile: count ? Buffer.from(pbf) : null, count, total }
 }
 

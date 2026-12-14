@@ -105,7 +105,7 @@ async function indexLines (dataset: DatasetInternal, state: { tempIndex?: string
   // datasets the sink is a no-op, so skip the per-line copy on the readable side
   // a full reindex targets a fresh index that maps _bytes; a partial REST sync targets the
   // existing one, which maps it iff the dataset is marked _esLineBytes
-  const indexStream = getIndexStream({ indexName, dataset, attachments: !!attachmentsProperty, reemit: isRestDataset(dataset), stampBytes: !partialUpdate || !!dataset._esLineBytes })
+  const indexStream = getIndexStream({ indexName, dataset, attachments: !!attachmentsProperty, reemit: isRestDataset(dataset), stampBytes: !partialUpdate || !!dataset._esLineBytes, shape: partialUpdate ? undefined : NEW_INDEX_SHAPE })
 
   if (!dataset.extensions || dataset.extensions.filter(e => e.active).length === 0) {
     if (dataset.file && await filesStorage.fileExists(datasetUtils.fullFilePath(dataset))) {

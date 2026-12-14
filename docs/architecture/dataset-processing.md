@@ -51,6 +51,18 @@ flowchart LR
     style finalized fill:#e8f5e9
 ```
 
+### Type change
+
+`POST /datasets/{id}/type` (operation `changeType`, admin class) changes the type of a dataset in place: id, slug, metadata, metadata attachments, publications and history are kept. The allowed targets are `datasetTypeTargets` in `shared/permissions/operations.ts`: metadata-only to file (multipart, with the file) or REST, file to REST or metadata-only, REST to metadata-only.
+
+- The body takes the creation options of the target type, validated as the body of `POST /datasets`: `attachmentsAsImage` and `analysis` for a file, `rest`, `attachmentsAsImage` and (from metadata-only) `schema` for REST. The UI builds them with the same components and helpers as the creation page (`dataset-file-params.vue`, `dataset-rest-params.vue`, `ui/src/utils/dataset-params.ts`).
+- Towards file or REST, the route writes the target type's fields (`loaded` for a file, `isRest` and `rest` for REST), sets the status back to `created`, and the pipeline above runs as for a new dataset of that type, without a draft.
+- File to REST sets `initFrom` to the dataset itself: the initializer copies the lines from the dataset's own index (its alias still points to the file's index), then unsets `file` and removes the data files before setting the REST status, so that no file task picks the dataset up. The REST indexing then builds a new index and switches the alias. No primary key, as for a new REST dataset. Refused when the file has line attachments, laid out differently in a REST dataset.
+- Towards metadata-only, the route removes the data itself (index, REST collections, data files, line attachments, loading directory) and unsets every data field.
+- Preconditions, in `datasetTypeChangeRefusal` (shared by the route and the dialog): a file or REST dataset must be finalized without a draft, and not under integrity control (the chains of the two types do not carry over); no fragments; virtual parents and master-data consumers block a change towards metadata-only. The dialog finds the dependents with the usual listings (`children`, `services` and `dataset` filters), so it lists only those the user can see; the route counts them all.
+
+Permission classes are kept, single operations that do not apply to the new type are dropped (`permissionsForDatasetContext`). It records a `type-changed` journal entry, a `dataset-type-changed` event (`type-changed-<from>-<to>` text) and, under integrity control, a `changeType` revision. A dataset that is the parent of fragments is refused: only virtual and metadata-only datasets can be.
+
 ### Error and retry
 
 Any step can fail and set the status to `error`. The `errorStatus` field preserves the previous status so the retry mechanism knows where to resume.

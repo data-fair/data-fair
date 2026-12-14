@@ -31,6 +31,13 @@
         "en": "the dataset was created"
       }
     },
+    "type-changed": {
+      "icon": "mdi-swap-horizontal",
+      "text": {
+        "fr": "le type du jeu de données a changé",
+        "en": "the dataset type changed"
+      }
+    },
     "data-updated": {
       "icon": "mdi-pencil",
       "text": {

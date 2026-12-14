@@ -22,6 +22,8 @@ export interface ChunkedOptions {
   chunkBytes: number
   // rows of the first chunk (default: firstChunkRows' fixed one), from an estimate of the hit weight
   firstRows?: number
+  // the most rows of one request (default: no other limit than the page)
+  maxRows?: number
   timeoutMs: number
   signal?: AbortSignal
   mapError: (err: unknown) => Promise<never>
@@ -87,7 +89,7 @@ const startChain = async <T>(open: OpenChunk, esQuery: any, opts: ChunkedOptions
         try { opts.onChunk?.(stats.bytes) } catch (err) { refusal = err; throw err }
         if (chunkDone({ rowsRead, pageSize: esQuery.size, lastRequested: requested, lastReturned: stats.rows })) break
         if (clock.signal.aborted) throw new Error('aborted between chunks')
-        requested = nextChunkRows(opts.chunkBytes, esQuery.size - rowsRead, stats)
+        requested = nextChunkRows(opts.chunkBytes, Math.min(esQuery.size - rowsRead, opts.maxRows ?? Infinity), stats)
         current = await openChunk(nextChunkQuery(firstQuery, {
           rowsRead, size: requested, lastSort: stats.lastSort, collapsed: !!esQuery.collapse, pageFrom: esQuery.from ?? 0
         }))
@@ -110,21 +112,25 @@ const startChain = async <T>(open: OpenChunk, esQuery: any, opts: ChunkedOptions
 
 export const createChunkedSource = async (open: OpenChunk, esQuery: any, opts: ChunkedOptions): Promise<LinesSource> => {
   let envelope: any
+  let head: any // the first chunk's, as soon as its first bulk is read
   const chain = await startChain(open, esQuery, opts, async function * (stream, first) {
     const src = streamToSource(stream)
     let rows = 0
     let last: any
     for await (const bulk of src.hits) {
+      if (first) head ??= src.head?.()
       rows += bulk.length
       if (bulk.length) last = bulk[bulk.length - 1]
       yield bulk
     }
     const tail = await src.tail()
+    if (first) head ??= src.head?.()
     if (first) envelope = tail // later chunks' envelopes are dropped: total & co. come from the first
     return { rows, bytes: src.bytesRead(), lastSort: last?.sort }
   })
   return {
     hits: chain.items,
+    head: () => head,
     async tail () {
       // drain the rest of the chain (if not already done), as streamToSource's tail does
       while (!(await chain.items.next()).done) { /* dropped: the consumer did not want these hits */ }

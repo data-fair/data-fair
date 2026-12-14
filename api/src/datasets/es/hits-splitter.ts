@@ -7,7 +7,7 @@ import { HitScanner } from '../../../../native-utils/index.js'
 // No hit byte is copied: each hit reaches `onHit` as pieces, views on the written parts. A hit within one
 // part is one piece; a hit spanning parts comes as one piece per part, the last one flagged `complete`.
 // The caller keeps the parts alive as long as it holds the pieces.
-export interface HitSplitter { write(part: Buffer): void, end(): void, envelope(): any }
+export interface HitSplitter { write(part: Buffer): void, end(): void, envelope(): any, head(): any }
 export type OnHitPiece = (piece: Buffer, complete: boolean) => void
 
 // reused by every splitter: a scan is synchronous and its results are read before the next one
@@ -19,7 +19,9 @@ export function createHitSplitter (onHit: OnHitPiece): HitSplitter {
   let phase: 'prefix' | 'array' | 'tail' = 'prefix'
   const prefix: Buffer[] = []  // start .. '[' inclusive
   const tail: Buffer[] = []    // ']' inclusive .. end
-  let inHit = false            // boundaries alternate start, end across parts
+  let prefixDone = false       // the `[` of the hits array was seen
+  let head: any
+  let inHit = false           // boundaries alternate start, end across parts
 
   return {
     write (part: Buffer) {
@@ -34,6 +36,7 @@ export function createHitSplitter (onHit: OnHitPiece): HitSplitter {
           if (start === -1) { prefix.push(part); return }
           prefix.push(part.subarray(0, start))
           phase = 'array'
+          prefixDone = true
         }
         for (let k = FIRST; k < FIRST + n; k++) {
           if (inHit) { onHit(part.subarray(pieceStart, out[k]), true); inHit = false } else { pieceStart = out[k]; inHit = true }
@@ -46,6 +49,12 @@ export function createHitSplitter (onHit: OnHitPiece): HitSplitter {
       if (inHit) onHit(part.subarray(pieceStart), false)
     },
     end () { if (phase === 'prefix') phase = 'tail' },
+    head () {
+      if (!prefixDone) return undefined
+      // the prefix ends at the `[` of the hits array: close it and the objects holding it
+      head ??= JSON.parse(Buffer.concat([...prefix, Buffer.from(']}}')]).toString())
+      return head
+    },
     envelope () {
       try {
         return JSON.parse(Buffer.concat([...prefix, ...tail]).toString())  // prefix ends '[', tail starts ']'

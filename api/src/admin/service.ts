@@ -34,6 +34,28 @@ export async function listRestDatasetsWithoutLineBytes (size = 1000, skip = 0) {
   return { count, results }
 }
 
+// Datasets whose tiles prepared at index time are still in the legacy layout (no
+// `_indexShape.vtPreparedByKey`, see datasets/utils/prepared-tiles.ts): their tiles are read with a
+// script, at more than twice the cost, until a full indexing rebuilds the index. Nothing is broken, so
+// nothing forces the reindex. A virtual dataset has no index of its own: it follows its children.
+export async function listDatasetsWithLegacyPreparedTiles (size = 1000, skip = 0) {
+  const datasets = mongo.db.collection('datasets')
+  const query = {
+    isVirtual: { $ne: true },
+    '_indexShape.vtPreparedByKey': { $ne: true },
+    schema: { $elemMatch: { key: '_geoshape', 'x-capabilities.vtPrepare': true } }
+  }
+  const resultsPromise = datasets
+    .find(query)
+    .sort({ count: -1 })
+    .skip(skip)
+    .limit(size)
+    .project({ _id: 0, id: 1, title: 1, owner: 1, status: 1, count: 1, updatedAt: 1, dataUpdatedAt: 1 })
+    .toArray()
+  const [count, results] = await Promise.all([datasets.countDocuments(query), resultsPromise])
+  return { count, results }
+}
+
 export async function findDatasetsErrors (reqQuery: Record<string, any>) {
   const datasets = mongo.db.collection('datasets')
   // A compromised dataset deliberately keeps its real status ('finalized' — see

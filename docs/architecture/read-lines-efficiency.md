@@ -210,10 +210,10 @@ values for a deployment come from its capacity model, not from this document.
 
 ## Per-format routing
 
-- **json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
+- **json / compact-json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's
   `bbox` is a separate `bboxAgg` that runs concurrently with hit consumption; csv rows go through the same
   compiled serializer as the buffered export.
-- **pbf tiles (neighbors, non-vtPrepared), shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
+- **pbf tiles, shp, wkt, xlsx / ods → zero-copy raw-buffer-to-worker** (always
   on, byte-identical). These render/serialize whole pages, so the main thread used to parse ES and either
   run the serialization itself (wkt: one monolithic `geojsonToWKT`, ~220ms at 10k polygons) or
   structured-clone a big object graph across the thread boundary (tiles/shp: the geojson; sheets: the
@@ -226,15 +226,94 @@ values for a deployment come from its capacity model, not from this document.
   streamed json/csv/geojson modes rely on (pinned by `sheet-zero-copy.unit.spec.ts` /
   `wkt-zero-copy.unit.spec.ts`). Workers that report page pagination (wkt, sheets) return
   `count + lastHitSort` so read.ts emits the exact `Link` header the buffered path produced.
-- **vtPrepared / max-sampling tiles → still buffered.** `max` fetches up to 4 sequential pages where each
-  `after` cursor comes from the *parsed* last hit of the previous page — a raw-buffer path would have to
-  parse on the main thread anyway. Bounded: the concat is capped at 10 MB of ES content (~47ms worst-case
-  clone, measured). vtPrepared rides the same path (`max` is its default sampling) and additionally needs
-  `script_fields` shaping that the raw chunk reads (`searchRawChunks`) deliberately omit.
+- **Tiles: what their read adds** (`TileRead` in `es/search-stream.ts`). Every tile goes through the raw
+  chunks, but for the two cases above that stay buffered (a collapse, a select of `_attachment_url`: one
+  page, rendered from the geometries).
+  - *`sampling=max`* (the default of a dataset with prepared tiles) fills the tile from up to 4 pages of
+    `size` rows. The chain reads them as one page of 4 × `size` rows in which no request asks for more
+    than `size` (elasticsearch refuses a request past its result window). The bytes are counted in the
+    read budget like any page; the former cap of 10 MB of hits between two pages is gone.
+  - *Prepared tiles* (`vtPrepare`, up to `tiles.vtPrepareMaxZoom`): each hit comes with the tile prepared
+    for its line at index time, and the worker puts them together without rendering
+    (`encodePreparedTile`). `utils/prepared-tiles.ts` holds the whole contract: how the tiles are written
+    with a line, asked for and read back. Two layouts of `_vt_prepared`, by generation of the index
+    (`_indexShape.vtPreparedByKey`, stamped when an index is built): by key, an object that is not indexed
+    and from which source filtering returns the one key asked for; and the legacy list, from which a
+    script picks the tile, which makes elasticsearch build each stored line in memory. In both, the query
+    also keeps only the lines that have the tile asked for (a `term` on its key): a geometry too small
+    for a zoom has no tile there, and without the filter a tile at such a zoom read pages of lines to
+    find nothing in them. A legacy index is
+    never rebuilt for it: it keeps being written and read in its layout until its next full indexing
+    (the writers of lines pass the shape of the index they write to, like `stampBytes`). A virtual dataset
+    is by key only when all its children are; otherwise both ways are asked for and each hit answers in
+    its own. Measures: `benchmark/INVESTIGATIONS.md` §20.
+
+## compact-json
+
+The format's contract (the numbered rules a consumer relies on, compatibility, how the
+tests enforce it): [compact-json.md](compact-json.md). This section is about the send path.
+
+`format=compact-json` is one JSON document, line-oriented: line 1 opens the envelope (`{`, plus `"total":N,`
+when ES counted exactly) and ends with `"columns":`, line 2 is `[…],"rows":[` (`columns`: the plain field keys
+of the row positions, from `utils/compact-json.ts`, on their own line so they line up with the values); then one compact array row per line; then a last line that closes the rows and carries the
+keys known only at the end (`next`, an estimated `total` with `meta.totalMarginPct`, `totalCollapse`,
+`meta`). Bodies are about half the size of `json` (keys are not repeated per row).
+
+Send path (`streamCompactJson` in `routes/lines-pipeline.ts`): the source, the per-hit `prepareResultItem`
+and the ~64 KB part batching (`PartBatcher`, shared with `BodyAccumulator`) are those of `streamJson`; only
+the end differs. Lines 1 and 2 are written once the first hit is in hand (the exact `total` comes from the first ES
+chunk's prefix, `LinesSource.head`). The response starts with the first complete part (status 200, headers,
+`res.streamParts()`, which takes the send slot then, not at the first hit), or at the end for a page smaller
+than one part; then each part goes to `res.streamParts()` as soon as it is complete:
+same bandwidth token bucket and send-slot queue as `res.endParts`, but the producer is never slowed, so ES
+is still consumed at its own speed. There is no hash pass, no `Content-Length`, no `Link` header and no
+content-derived ETag; the pre-query `finalizedAt` 304 and the `?finalizedAt=` caching still apply. A
+throttled client still holds about 1× its page in the send queue (the page is smaller); without those
+headers, moving the pacing out of this process later makes data-fair's memory independent of the page
+size, which is why the contract does not promise them.
+
+Errors: before the first part is sent, a clean HTTP error as for the other formats (the rows batched so far
+are dropped). After it, the error is logged (`compact-json-interrupted`, counted in `df_internal_error`,
+whatever its status) since the error handler never sees it, and the response is destroyed without its last
+line nor final chunk: nothing is written about the error, the body is not valid JSON and a consumer treats
+it as a 500. Through nginx the truncation reaches the client (the transfer ends without the last chunk)
+and a truncated response is not stored in the cache. A browser then rejects the read of the body
+(`TypeError: network error`). `agent_text=true` is refused (400).
+Metrics: mode `streamed-output`, bytes from `res.locals.streamedBytes` since there is no `Content-Length`.
+
+### Reading recipes
+
+The reader and the in-memory shapes of the rows live in the shared lib,
+`@data-fair/lib-utils/compact-json/*`: its
+[README](https://github.com/data-fair/lib/blob/main/packages/utils/compact-json/README.md) describes the
+streamed reader `readCompactJson`, the whole-text `iterateCompactJson`, and the shapes a
+client can hold the rows in (row arrays, row arrays behind an accessor class), with the measured memory and time of
+the alternatives studied (columnar, interned strings). The format is a convenience, never a requirement: it reads with any JSON parser.
+
+What is specific to data-fair's UI:
+
+- The large CSV export (`dataset-download-results.vue`) does not use compact-json: it chains the
+  `format=csv` pages by their `Link` header and writes their bytes. CSV is already the densest format, a
+  client-side serializer pays only for a format the server cannot chain (a GeoJSON export, capped at
+  10,000 rows today, would be built from compact-json pages).
+- The dataset table (`composables/dataset/lines.ts`) reads its small pages (40 rows) with
+  `res.json()`: a page is used only once complete, and the stream's fixed
+  per-page cost (decoder pipe, async reads, one `JSON.parse` per row) showed in the table's search time
+  under CPU throttling. It holds each row array behind the lib's accessor class (`rowClass`, one class per
+  page) as `raw`: objects rebuilt from the arrays retained about twice the memory of `format=json` objects.
+  `raw` has no own keys: code that enumerates or copies a row calls `rowToObject(raw)`
+  (`composables/dataset/compact-rows.ts`). A page whose columns the accessor class refuses (a column named
+  `toJSON`) falls back to plain objects for that page, decided once per page. A cut body rejects
+  the read: the page fails like any failed request.
+- The table does not use the lazy recipe (the page's text and its line offsets, a row parsed when shown:
+  the lib's README, shapes section): its pages are small and every row of a page is rendered.
+
+Measured and not recommended: a hand-written scanner (no faster than `JSON.parse`, no less memory),
+batched `JSON.parse` of several lines (slower).
 
 ## Errors and limits
 
-Everything resolves **before the first byte is written**: an ES non-200, a transform throw, or a
+Everything resolves **before the first byte is written** (compact-json aside, see above): an ES non-200, a transform throw, or a
 mid-stream read error becomes a clean HTTP error with no partial body. Any error while iterating destroys the source stream
 (`LinesSource.destroy`) so the ES transport connection is released; client abort destroys it via the
 `esAbortContext` signal. Bandwidth throttling (`res.throttleEnd()`) and all caching layers (pre-query
@@ -245,14 +324,14 @@ piped through `createGunzip` (asStream bypasses auto-decompression).
 
 | Idea | Verdict | Why (record) |
 |---|---|---|
-| Stream the HTTP response | **Rejected** | Loses `Link: next` + the content-derived ETag — the response contract is worth more than the last ~1× of peak. This rejection is about streaming *while consuming ES* (headers before the body is known); writing the assembled parts sequentially **after** the body is fully determined (`sendPreparedParts`, 2026-07) keeps every header byte-identical and does not contradict it — it refines it. |
+| Stream the HTTP response | **Rejected** | Loses `Link: next` + the content-derived ETag — the response contract is worth more than the last ~1× of peak. This rejection is about streaming *while consuming ES* (headers before the body is known); writing the assembled parts sequentially **after** the body is fully determined (`sendPreparedParts`, 2026-07) keeps every header byte-identical and does not contradict it — it refines it. The rejection protects the existing contract of json/csv/geojson: `format=compact-json` (2026-12) streams its response, but as a separate contract a client opts into, designed without those headers from the start (see [compact-json](#compact-json)). |
 | Streaming/SIMD JSON parsers (`@streamparser/json`, `jsonparse`, `stream-json`, `simdjson`) | **Negative** | V8 allocates least and is fastest on total bytes — `benchmark/results/streaming-parse-bakeoff.md`. Total-bytes was the wrong axis; peak-live was the right one (same code, opposite conclusion). |
 | Rust napi hot path | **Negative** | v1 ~2.3× slower; `serde_json::Value` can't beat V8. Rust pays where it returns offsets, not objects: the hit scanner (`native-utils`) does. |
 | Compiled fused `(hit)→jsonString` serializer | **Shelved** | ~1.41× on the plain slice only; rich requests are dominated by `marked`/`sanitize-html` — `benchmark/results/compiled-serializer.md`. |
 | Size threshold for streaming (500 KB content-length gate, `streamReadLinesMinBytes`) | **Dropped** | The gate was designed for the earlier streamed-*output* model, where streaming a response also changed its HTTP semantics — small responses were spared that plus streaming's *relative* CPU tax (~1.0–1.3× fat rows … ~2.7–4× tiny rows, `benchmark/results/streaming-threshold-sweep.md`). The assemble-then-send pivot removed the semantics difference entirely, and the only responses a threshold can exempt are small ones — where the absolute overhead is negligible. The relative tax on *large* tiny-row responses exists with or without a gate (it's the memory-for-CPU trade itself; CPU was watched in the staging measurement). No gate also means one single code path per format now that the flag is retired. |
 | Synthetic pre-query ETag (skip ES on `If-None-Match`) | **Shelved** | The pre-query `finalizedAt`/`Last-Modified` 304 already covers most of it. |
 | xlsx zero-copy worker | **Done (2026-07)** | Un-shelved by the stall audit: the rows-array clone measured 38–234ms of main-thread stall per export. Shipped as raw-buffer + in-worker `prepareResultItem` (not `aoa`-transfer): the worker parses the transferred ES bytes and preps rows itself, so the per-row cost leaves the loop too. |
-| pbf `max`/vtPrepared zero-copy | **Rejected (2026-07)** | Sequential `after` pagination needs the parsed last hit per page — raw-buffer transfer can't avoid the main-thread parse. Bounded at ~47ms by the 10 MB concat cap. |
+| pbf `max`/vtPrepared zero-copy | **Done (2026-12)** | Rejected in 2026-07 because the `after` pagination needed the parsed last hit of each page. The chunked read has since read that hit's `sort` from the raw bytes (the splitter), so these tiles take the same path as the others. |
 
 ## Key modules
 

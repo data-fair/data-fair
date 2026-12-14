@@ -483,6 +483,46 @@ router.post('/es-strip-mapping-field/:datasetId', async (req, res, next) => {
   }
 })
 
+// Rebuild a dataset's index with its prepared tiles in the legacy layout (utils/prepared-tiles.ts), point
+// the alias at it and remove the stamp: models an index built before the layout by key, that no release
+// can create anymore. The orphan copy is cleaned by nothing: test-env only.
+router.post('/es-legacy-prepared-tiles/:datasetId', async (req, res, next) => {
+  try {
+    const dataset = await mongo.datasets.findOne({ id: req.params.datasetId })
+    if (!dataset) return res.status(404).send()
+    const { aliasName } = await import('../../datasets/es/commons.ts')
+    const { preparedTilesMappings, PREPARED_TILES_FIELD, PREPARED_KEYS_FIELD } = await import('../../datasets/utils/prepared-tiles.ts')
+    const alias = aliasName(dataset)
+    const current = Object.keys(await es.client.indices.getAlias({ name: alias }))[0]
+    const definition = (await es.client.indices.get({ index: current }))[current]
+    const settings = { ...definition.settings }
+    settings.index = { ...settings.index }
+    for (const key of ['uuid', 'provided_name', 'creation_date', 'version']) delete settings.index[key]
+    const mappings: any = definition.mappings ?? {}
+    delete mappings.properties[PREPARED_KEYS_FIELD]
+    Object.assign(mappings.properties, preparedTilesMappings(false))
+    const legacy = `${current}-legacy-${Date.now()}`
+    await es.client.indices.create({ index: legacy, body: { settings, mappings } })
+    await es.client.reindex({
+      body: {
+        source: { index: current },
+        dest: { index: legacy },
+        script: {
+          source: "def l = new ArrayList(); for (e in ctx._source[params.tiles].entrySet()) { l.add(['xyz': e.getKey(), 'pbf': e.getValue()]) } ctx._source[params.tiles] = l; ctx._source.remove(params.keys)",
+          params: { tiles: PREPARED_TILES_FIELD, keys: PREPARED_KEYS_FIELD }
+        }
+      },
+      refresh: true,
+      wait_for_completion: true
+    })
+    await es.client.indices.updateAliases({ body: { actions: [{ remove: { alias, index: current } }, { add: { alias, index: legacy } }] } })
+    await mongo.datasets.updateOne({ id: dataset.id }, { $unset: { '_indexShape.vtPreparedByKey': '' } })
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // The integrity passes below (purge, stale alerts, scope audit, storage measure) are bucket-wide
 // in production. Run on demand they act only on the owners of one test sub-space
 // (?prefix=test_<suite>_, required): a suite must not alert, measure or purge another one's data.

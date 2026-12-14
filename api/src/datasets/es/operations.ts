@@ -5,6 +5,7 @@ import { getFlattenNoCache, isFlattenIdentity } from '../utils/flatten.ts'
 import { unknownFieldError, missingCapabilityError, fieldAction } from '../utils/field-errors.ts'
 import { i18nHttpError, i18nMessage, type I18nParams } from '../../misc/utils/i18n-errors.ts'
 import { parseIndexName } from './index-name.ts'
+import { preparedTilesMappings } from '../utils/prepared-tiles.ts'
 
 export interface ExtractedError {
   message: string
@@ -272,6 +273,9 @@ export interface IndexShape {
   // numeric (integer/number) columns carry no `.text_standard` inner field; their `q`
   // matching goes through the main long/double field (lenient clause, see buildQClauses)
   noNumericText?: boolean
+  // the tiles prepared at index time are stored by key and not indexed (utils/prepared-tiles.ts). The one
+  // flag that also decides the content of the lines: whoever writes lines passes the shape of their index
+  vtPreparedByKey?: boolean
 }
 
 // The analyzer family is derived from `defaultAnalyzer` by naming convention; all three must be
@@ -288,7 +292,7 @@ export const EXACT_MATCH_BOOST = 0.5
 
 // New shape: one analyzed `.text` per column (indexed original + stem via keyword_repeat, searched
 // on the stem), plus `.words` on textAgg columns.
-export const NEW_INDEX_SHAPE: IndexShape = Object.freeze({ singleTextField: true, wordAggField: true, noNumericText: true })
+export const NEW_INDEX_SHAPE: IndexShape = Object.freeze({ singleTextField: true, wordAggField: true, noNumericText: true, vtPreparedByKey: true })
 // Legacy shape: dual `.text` + `.text_standard`, what every index carries until its next reindex.
 export const LEGACY_INDEX_SHAPE: IndexShape = Object.freeze({})
 
@@ -870,12 +874,7 @@ export const buildIndexMappings = (
       }
     }
     if (jsProp.key === '_geoshape' && jsProp['x-capabilities']?.vtPrepare) {
-      properties._vt_prepared = {
-        properties: {
-          xyz: { type: 'keyword', index: true, doc_values: false },
-          pbf: { type: 'binary', store: false, doc_values: false }
-        }
-      }
+      Object.assign(properties, preparedTilesMappings(!!shape.vtPreparedByKey))
     }
   }
   return { properties, wide }

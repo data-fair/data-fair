@@ -208,8 +208,32 @@ export const maxQLength = 1000
  * which address nothing it can use (`_id` addresses a row: a select naming it keeps it). The MCP tools return
  * the rows beside the text, so both say the same.
  */
-const isAgentRead = (query: Record<string, any>) => query.agent_text === 'true'
+export const isAgentRead = (query: Record<string, any>) => query.agent_text === 'true'
 const agentHiddenKeys = ['_i', '_rand']
+
+/**
+ * The `_source` keys of a read: the select (default: every schema key but the heavy calculated geo ones and,
+ * for an agent's read, the internal columns), the image field a thumbnail needs, `_geopoint` for a geo
+ * distance. Shared by prepareQuery and the compact-json columns, which must describe the same fields.
+ */
+export const sourceKeys = (dataset: any, query: Record<string, any>): string[] => {
+  const fields = dataset.schema.map((f: any) => f.key)
+  // do not include by default heavy calculated fields used for indexing geo data, nor, for an agent's read
+  // (agent_text), the internal columns
+  const keys: string[] = (query.select && query.select !== '*')
+    ? query.select.split(',')
+    : fields.filter((key: string) => key !== '_geoshape' && key !== '_geocorners' && !(isAgentRead(query) && agentHiddenKeys.includes(key)))
+  const unknownField = keys.find((s: string) => !fields.includes(s))
+  if (unknownField) throw unknownFieldError('select', unknownField)
+
+  // Others are included depending on the context
+  if (query.thumbnail) {
+    const imageField = dataset.schema.find((f: any) => f['x-refersTo'] === 'http://schema.org/image')
+    if (imageField && query.select && !keys.includes(imageField.key)) keys.push(imageField.key)
+  }
+  if ((query.geo_distance ?? query._c_geo_distance) && !keys.includes('_geopoint')) keys.push('_geopoint')
+  return keys
+}
 
 export const prepareQuery = (dataset: any, query: Record<string, any>, qFields?: string[], sqsOptions: any = {}, qsAsFilter?: boolean, ignoreInvalidQS?: boolean) => {
   const esQuery: any = {}
@@ -258,21 +282,7 @@ export const prepareQuery = (dataset: any, query: Record<string, any>, qFields?:
 
   // Select fields to return
   const fields = dataset.schema.map((f: any) => f.key)
-  // do not include by default heavy calculated fields used for indexing geo data, nor, for an agent's read
-  // (agent_text), the internal columns
-  esQuery._source = (query.select && query.select !== '*')
-    ? query.select.split(',')
-    : fields.filter((key: string) => key !== '_geoshape' && key !== '_geocorners' && !(isAgentRead(query) && agentHiddenKeys.includes(key)))
-  const unknownField = esQuery._source.find((s: string) => !fields.includes(s))
-  if (unknownField) throw unknownFieldError('select', unknownField)
-
-  // Others are included depending on the context
-  if (query.thumbnail) {
-    const imageField = dataset.schema.find((f: any) => f['x-refersTo'] === 'http://schema.org/image')
-    if (imageField && query.select && !esQuery._source.includes(imageField.key)) {
-      esQuery._source.push(imageField.key)
-    }
-  }
+  esQuery._source = sourceKeys(dataset, query)
 
   // Sort by list of fields (prefixed by - for descending sort)
   esQuery.sort = query.sort ? parseSort(query.sort, fields, dataset) : []
@@ -283,9 +293,6 @@ export const prepareQuery = (dataset: any, query: Record<string, any>, qFields?:
     if (!esQuery.sort.some((s: any) => !!s._geo_distance)) {
       const [lon, lat] = (query.geo_distance ?? query._c_geo_distance).split(/[,:]/)
       esQuery.sort.push({ _geo_distance: { _geopoint: { lon, lat }, order: 'asc', ignore_unmapped: true } })
-    }
-    if (!esQuery._source.includes('_geopoint')) {
-      esQuery._source.push('_geopoint')
     }
   }
   // every other things equal, sort by original line order
