@@ -306,6 +306,14 @@ const datasetTasks: DatasetTask[] = [{
   // matching: the task clears the flag itself even when the recompute fails, and must never let an
   // error reach the generic handler (see drainSearchIndex in short-processor/index.ts).
   mongoFilter: () => ({ _needsSearchIndex: true })
+}, {
+  name: 'computeGeoDensity',
+  worker: 'shortProcessor',
+  // backfill of the geographic density (docs/architecture/map-tiles.md, "Density and prepared tiles"):
+  // selected on the flag alone like computeDatasetSearchIndex, and one at a time so that the backfill
+  // stays one ES aggregation at a time. The task clears the flag even when it fails.
+  maxConcurrency: 1,
+  mongoFilter: () => ({ _needsGeoDensity: true })
 }]
 
 const applicationTasks: DatasetTask[] = [{
@@ -329,4 +337,4 @@ export const tasks = { datasets: datasetTasks, applications: applicationTasks }
 // so this is an overlap in selection only. Narrowing the predicate to restore exclusivity would
 // mean never recomputing the index of a dataset parked in 'error' or mid-pipeline, which is worse
 // than the overlap; instead the dev-only exclusive-selection assertion in ./index.ts ignores them.
-export const nonExclusiveTaskNames = new Set(['computeDatasetSearchIndex', 'computeApplicationSearchIndex'])
+export const nonExclusiveTaskNames = new Set(['computeDatasetSearchIndex', 'computeApplicationSearchIndex', 'computeGeoDensity'])

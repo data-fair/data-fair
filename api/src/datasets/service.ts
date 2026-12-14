@@ -587,7 +587,7 @@ export const changeDatasetOwner = async (ctx: { sessionState: SessionStateAuthen
 }
 
 // the fields that only describe data: a dataset going back to metadata only loses them all
-const dataFields = ['isRest', 'rest', 'file', 'originalFile', 'loaded', 'status', 'finalizedAt', 'errorStatus', 'errorRetry', 'dataUpdatedAt', 'dataUpdatedBy', 'primaryKey', 'count', 'bbox', 'timePeriod', 'timeZone', 'projection', 'constraints', 'extensions', 'masterData', 'exports', 'hasFiles', 'attachmentsAsImage', 'analysis', 'previews', 'readApiKey', 'esWarning', 'nonBlockingValidation', '_partialRestStatus', '_needsHistorizingLines', '_esLineBytes', '_indexShape', '_esCopyToSearch', '_esIgnoredKeywordFields']
+const dataFields = ['isRest', 'rest', 'file', 'originalFile', 'loaded', 'status', 'finalizedAt', 'errorStatus', 'errorRetry', 'dataUpdatedAt', 'dataUpdatedBy', 'primaryKey', 'count', 'bbox', 'timePeriod', 'timeZone', 'projection', 'constraints', 'extensions', 'masterData', 'exports', 'hasFiles', 'attachmentsAsImage', 'analysis', 'previews', 'readApiKey', 'esWarning', 'nonBlockingValidation', '_partialRestStatus', '_needsHistorizingLines', '_esLineBytes', '_indexShape', '_esCopyToSearch', '_esIgnoredKeywordFields', '_geoDensity', '_geoVertices']
 
 /** The datasets that use this dataset's data: a change of type towards metadata only is refused while they exist. */
 export const typeChangeDependents = async (datasetId: string) => ({

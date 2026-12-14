@@ -56,6 +56,42 @@ export async function listDatasetsWithLegacyPreparedTiles (size = 1000, skip = 0
   return { count, results }
 }
 
+// The geographic density of the datasets (docs/architecture/map-tiles.md, "Density and prepared tiles"):
+// - candidates: a geometry column without prepared tiles, and tiles served sampled at zoom <= 10 (the
+//   zooms prepared tiles cover), ranked by those tiles;
+// - notPreparable: tiles served sampled that prepared tiles would not fill: lat/lon points (no geometry
+//   column to prepare), or saturation above zoom 10 only;
+// - pending: the datasets the backfill drain has not computed yet.
+const geometryColumn = { $elemMatch: { 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' } }
+const preparedTiles = { $elemMatch: { key: '_geoshape', 'x-capabilities.vtPrepare': true } }
+export async function listGeoDensity (size = 100) {
+  const datasets = mongo.db.collection('datasets')
+  const project = { _id: 0, id: 1, title: 1, owner: 1, count: 1, geoDensity: '$_geoDensity', geoVertices: '$_geoVertices' }
+  const candidatesQuery = {
+    ...notShelved,
+    '_geoDensity.rank': { $gte: 1 },
+    $and: [{ schema: geometryColumn }, { schema: { $not: preparedTiles } }]
+  }
+  const notPreparableQuery = {
+    ...notShelved,
+    '_geoDensity.rankAll': { $gte: 1 },
+    $or: [{ schema: { $not: geometryColumn } }, { '_geoDensity.rank': { $lt: 1 } }]
+  }
+  const list = async (query: any, sortKey: string) => {
+    const [count, results] = await Promise.all([
+      datasets.countDocuments(query),
+      datasets.find(query).sort({ [sortKey]: -1 }).limit(size).project(project).toArray()
+    ])
+    return { count, results }
+  }
+  const [candidates, notPreparable, pending] = await Promise.all([
+    list(candidatesQuery, '_geoDensity.rank'),
+    list(notPreparableQuery, '_geoDensity.rankAll'),
+    datasets.countDocuments({ _needsGeoDensity: true })
+  ])
+  return { candidates, notPreparable, pending }
+}
+
 export async function findDatasetsErrors (reqQuery: Record<string, any>) {
   const datasets = mongo.db.collection('datasets')
   // A compromised dataset deliberately keeps its real status ('finalized' — see

@@ -761,6 +761,110 @@
       </template>
     </template>
 
+    <!-- Geographic density (docs/architecture/map-tiles.md, "Density and prepared tiles"): the
+         datasets whose vector tiles are served sampled, those prepared tiles would fill, and the others -->
+    <template v-if="data?.geoDensity">
+      <h3 class="text-title-large mt-6">
+        {{ t('geoDensity.title') }}
+      </h3>
+      <p class="text-medium-emphasis">
+        {{ t('geoDensity.help', { maxPageSize: (data.geoDensity.candidates.results[0] ?? data.geoDensity.notPreparable.results[0])?.geoDensity.maxPageSize ?? 10000 }) }}
+      </p>
+      <p
+        v-if="data.geoDensity.pending"
+        class="text-medium-emphasis"
+      >
+        {{ t('geoDensity.pending', { count: data.geoDensity.pending }) }}
+      </p>
+      <template
+        v-for="list in (['candidates', 'notPreparable'] as const)"
+        :key="list"
+      >
+        <h4 class="text-title-medium mt-4">
+          {{ t(`geoDensity.${list}.title`, { count: data.geoDensity[list].count }) }}
+        </h4>
+        <p class="text-medium-emphasis">
+          {{ t(`geoDensity.${list}.help`) }}
+        </p>
+        <p
+          v-if="data.geoDensity[list].count === 0"
+          class="text-medium-emphasis"
+        >
+          {{ t('geoDensity.none') }}
+        </p>
+        <v-table
+          v-else
+          density="compact"
+          class="my-2"
+        >
+          <thead>
+            <tr>
+              <th>{{ t('geoDensity.dataset') }}</th>
+              <th class="text-right">
+                {{ t('geoDensity.lines') }}
+              </th>
+              <th
+                v-for="z in densityZooms(list)"
+                :key="z"
+                class="text-right"
+              >
+                {{ t('geoDensity.zoom', { z }) }}
+              </th>
+              <th
+                v-if="list === 'candidates'"
+                class="text-right"
+              >
+                {{ t('geoDensity.vertices') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="d in data.geoDensity[list].results"
+              :key="d.id"
+              :data-dataset="d.id"
+            >
+              <td>
+                <a
+                  :href="`/data-fair/dataset/${d.id}`"
+                  target="_top"
+                  class="simple-link"
+                >{{ d.title }}</a>
+                <span class="text-medium-emphasis"> ({{ d.owner.name }})</span>
+              </td>
+              <td class="text-right">
+                {{ (d.count ?? 0).toLocaleString(locale) }}
+              </td>
+              <td
+                v-for="z in densityZooms(list)"
+                :key="z"
+                :class="{ 'font-weight-bold': zoomOf(d, z)?.saturatedTiles }"
+                :title="t('geoDensity.cellTitle', { saturated: zoomOf(d, z)?.saturatedTiles ?? 0, max: (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) })"
+                class="text-right"
+              >
+                {{ zoomOf(d, z)?.saturatedTiles ?? 0 }}
+                <span class="text-medium-emphasis">/ {{ (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) }}</span>
+              </td>
+              <td
+                v-if="list === 'candidates'"
+                class="text-right"
+              >
+                <template v-if="d.geoVertices">
+                  {{ Math.round(d.geoVertices.avg).toLocaleString(locale) }}
+                  <span class="text-medium-emphasis">/ {{ d.geoVertices.max.toLocaleString(locale) }}</span>
+                </template>
+                <span
+                  v-else
+                  :title="t('geoDensity.noVertices')"
+                  class="text-medium-emphasis"
+                >-</span>
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </template>
+    </template>
+
     <v-progress-circular
       v-if="diagnoseFetch.loading.value && !data"
       color="admin"
@@ -861,6 +965,23 @@ en:
     help: "{count} dataset(s) with vector tiles prepared at indexing, still in the former storage: their tiles work but cost more than twice as much to read. A full reindex stores them the new way; it also happens by itself the next time the dataset is fully indexed."
     subtitle: "status {status}, {count} lines, last data update {date}"
     reindex: Reindex
+  geoDensity:
+    title: Density of vector tiles
+    help: "A vector tile holds at most {maxPageSize} features: beyond that it is served sampled, which also costs the most Elasticsearch time. Each zoom column gives the number of such tiles / the features of the densest tile."
+    pending: "{count} dataset(s) still waiting for their density (computed in the background)."
+    none: None
+    dataset: Dataset
+    lines: Lines
+    zoom: "zoom {z}"
+    vertices: "Vertices (avg / max)"
+    noVertices: Counted at the next full indexing of the dataset
+    cellTitle: "{saturated} tile(s) served sampled, {max} features in the densest tile"
+    candidates:
+      title: "Candidates for prepared tiles ({count})"
+      help: "A geometry column without the \"Prepared vector tiles\" capability, and tiles served sampled at zoom 10 or below, where prepared tiles are full instead of sampled. Activate the capability on the geometry column, then reindex."
+    notPreparable:
+      title: "Dense, not helped by prepared tiles ({count})"
+      help: "Tiles served sampled that prepared tiles would not fill: latitude / longitude points (no geometry column to prepare), or saturated above zoom 10 only."
 fr:
   title: Elasticsearch
   refresh: Rafraîchir
@@ -952,6 +1073,23 @@ fr:
     help: "{count} jeu(x) de données avec des tuiles vectorielles préparées à l'indexation, encore dans l'ancien stockage : leurs tuiles fonctionnent mais coûtent plus de deux fois plus cher à lire. Une réindexation complète les stocke de la nouvelle façon ; elle se fait aussi d'elle-même à la prochaine indexation complète du jeu de données."
     subtitle: "état {status}, {count} lignes, dernière mise à jour des données {date}"
     reindex: Réindexer
+  geoDensity:
+    title: Densité des tuiles vectorielles
+    help: "Une tuile vectorielle contient au plus {maxPageSize} éléments : au-delà elle est servie échantillonnée, et c'est aussi elle qui coûte le plus de temps Elasticsearch. Chaque colonne de zoom donne le nombre de ces tuiles / les éléments de la tuile la plus dense."
+    pending: "{count} jeu(x) de données en attente de leur densité (calculée en arrière-plan)."
+    none: Aucun
+    dataset: Jeu de données
+    lines: Lignes
+    zoom: "zoom {z}"
+    vertices: "Sommets (moy. / max)"
+    noVertices: Comptés à la prochaine indexation complète du jeu de données
+    cellTitle: "{saturated} tuile(s) servie(s) échantillonnée(s), {max} éléments dans la tuile la plus dense"
+    candidates:
+      title: "Candidats aux tuiles préparées ({count})"
+      help: "Une colonne géométrie sans la capacité « Tuiles vectorielles préparées », et des tuiles servies échantillonnées au zoom 10 ou moins, où les tuiles préparées sont complètes au lieu d'échantillonnées. Activer la capacité sur la colonne géométrie, puis réindexer."
+    notPreparable:
+      title: "Denses, sans gain des tuiles préparées ({count})"
+      help: "Des tuiles servies échantillonnées que les tuiles préparées ne rempliraient pas : des points latitude / longitude (pas de colonne géométrie à préparer), ou une saturation au-delà du zoom 10 seulement."
 </i18n>
 
 <script setup lang="ts">
@@ -968,6 +1106,14 @@ type LongTaskBucket = {
   totalCount: number
   truncated: boolean
 }
+type GeoDensityRow = {
+  id: string
+  title: string
+  owner: { name: string }
+  count?: number
+  geoDensity: { maxPageSize: number, zooms: { z: number, maxCount: number, saturatedTiles: number }[] }
+  geoVertices?: { avg: number, max: number }
+}
 type DiagnoseResponse = {
   cluster: any | null
   nodes: any[]
@@ -982,6 +1128,11 @@ type DiagnoseResponse = {
   datasetsWithEsWarnings: { count: number, results: any[] }
   restDatasetsWithoutLineBytes: { count: number, results: any[] }
   datasetsWithLegacyPreparedTiles: { count: number, results: any[] }
+  geoDensity: {
+    candidates: { count: number, results: GeoDensityRow[] }
+    notPreparable: { count: number, results: GeoDensityRow[] }
+    pending: number
+  }
   errors: Array<{ section: string, message: string }>
 }
 
@@ -996,6 +1147,10 @@ const lastFetchedLabel = computed(() => lastFetchedAt.value
   : '')
 
 const refresh = () => diagnoseFetch.refresh()
+
+// candidates are about the zooms prepared tiles cover (<= 10), the others show zoom 12 too
+const densityZooms = (list: 'candidates' | 'notPreparable') => list === 'candidates' ? [6, 8, 10] : [6, 8, 10, 12]
+const zoomOf = (d: GeoDensityRow, z: number) => d.geoDensity.zooms.find(zoom => zoom.z === z)
 
 const reindex = useAsyncAction(async (datasetId: string) => {
   await $fetch(`datasets/${datasetId}/_reindex`, { method: 'POST' })

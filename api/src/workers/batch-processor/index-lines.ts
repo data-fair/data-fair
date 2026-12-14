@@ -240,6 +240,8 @@ async function indexLines (dataset: DatasetInternal, state: { tempIndex?: string
     await switchAlias(dataset, indexName)
     state.tempIndex = undefined
     result.count = indexStream.i
+    const { n, sum, max } = indexStream.geoVertices
+    result._geoVertices = n ? { avg: sum / n, max, indexedAt: new Date().toISOString() } : null
   }
 
   // Some data was updated in the interval during which we performed indexation

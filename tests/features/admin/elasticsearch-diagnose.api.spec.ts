@@ -119,4 +119,48 @@ test.describe('admin/elasticsearch/diagnose', () => {
     await waitForFinalize(testUser1, 'esdiag-vt')
     assert.deepEqual(await listed(), [])
   })
+
+  // the density itself is computed at finalize (tests/features/datasets/geo-density.api.spec.ts): a
+  // small fixture never saturates a tile, so the stored values are patched here
+  test('ranks the geometry datasets without prepared tiles by density, and lists apart the dense ones preparation does not help', async () => {
+    const geom = { key: 'geom', type: 'string', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' }
+    const latlon = [{ key: 'lat', type: 'number', 'x-refersTo': 'http://schema.org/latitude' }, { key: 'lon', type: 'number', 'x-refersTo': 'http://schema.org/longitude' }]
+    const shapeLine = { geom: JSON.stringify({ type: 'Point', coordinates: [2, 48] }) }
+    const datasets: [string, any[], any][] = [
+      ['esdiag-dense-a', [geom], shapeLine],
+      ['esdiag-dense-b', [geom], shapeLine],
+      ['esdiag-dense-prepared', [{ ...geom, 'x-capabilities': { vtPrepare: true } }], shapeLine],
+      ['esdiag-dense-z12', [geom], shapeLine],
+      ['esdiag-dense-points', latlon, { lat: 48, lon: 2 }],
+      ['esdiag-sparse', [geom], shapeLine]
+    ]
+    for (const [id, schema, line] of datasets) {
+      await testUser1.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema })
+      await testUser1.post(`/api/v1/datasets/${id}/_bulk_lines`, [line])
+      await waitForFinalize(testUser1, id)
+    }
+    // saturated tiles at zoom 6, 8, 10, 12
+    const density = (s6: number, s8: number, s10: number, s12: number) => {
+      const zooms = [[6, s6], [8, s8], [10, s10], [12, s12]].map(([z, s]) => ({ z, maxCount: s ? 20000 : 5000, saturatedTiles: s }))
+      return { maxPageSize: 10000, zooms, rank: s6 + s8 + s10 + 0.00002, rankAll: s6 + s8 + s10 + s12 + 0.00002, computedAt: new Date().toISOString() }
+    }
+    await patchRawDataset('esdiag-dense-a', { _geoDensity: density(1, 1, 1, 0), _geoVertices: { avg: 120, max: 900, indexedAt: new Date().toISOString() } })
+    await patchRawDataset('esdiag-dense-b', { _geoDensity: density(1, 2, 2, 3) })
+    await patchRawDataset('esdiag-dense-prepared', { _geoDensity: density(5, 5, 5, 5) })
+    await patchRawDataset('esdiag-dense-z12', { _geoDensity: density(0, 0, 0, 4) })
+    await patchRawDataset('esdiag-dense-points', { _geoDensity: density(1, 1, 1, 0) })
+    await clearDatasetCache()
+
+    const ourIds = datasets.map(d => d[0])
+    const { geoDensity } = (await adminUser.get('/api/v1/admin/elasticsearch/diagnose')).data
+    const ours = (list: any[]) => list.map((d: any) => d.id).filter((id: string) => ourIds.includes(id))
+    assert.deepEqual(ours(geoDensity.candidates.results), ['esdiag-dense-b', 'esdiag-dense-a'])
+    assert.deepEqual(ours(geoDensity.notPreparable.results), ['esdiag-dense-z12', 'esdiag-dense-points'])
+    const a = geoDensity.candidates.results.find((d: any) => d.id === 'esdiag-dense-a')
+    assert.equal(a.title, 'esdiag-dense-a')
+    assert.equal(a.count, 1)
+    assert.equal(a.geoDensity.zooms[0].saturatedTiles, 1)
+    assert.equal(a.geoVertices.avg, 120)
+    assert.equal(typeof geoDensity.pending, 'number')
+  })
 })

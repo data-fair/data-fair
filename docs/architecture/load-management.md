@@ -135,6 +135,10 @@ accumulated by `timedEsCall` (`es/abort.ts`) wrapped around every ES call on the
 is still billed for the partial work it kicked off. The bucket refills continuously and may go
 negative, floored at `-computeMs`, so one over-budget query imposes a cool-down of up to one window.
 
+Dense map tiles are the typical heavy reads here: the datasets whose tiles are served sampled, and
+which would gain from tiles prepared at index time, are listed by their geographic density
+([`map-tiles.md`](./map-tiles.md), "Density and prepared tiles").
+
 Because it bills *measured* cost, it discriminates a heavy consumer ~50–100× harder than a cheap
 one and **self-adapts**: when the cluster slows down every query bills more → budgets drain faster
 → fewer queries admitted → the cluster recovers. Limitations (all carried over from the
