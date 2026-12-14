@@ -28,4 +28,10 @@ test.describe('the page tool that moves the application draft to another base ap
     assert.match(text, /still the previous one/)
     assert.match(text, /Validate/)
   })
+
+  test('the result says to remove the old keys the new schema does not read', () => {
+    // an application moved off a deprecated base application kept every key of the old one
+    const text = baseAppChangeResult({ title: 'Carto Explore', version: '1.0', url: 'https://apps.example/carto-explore/1.0/' })
+    assert.match(text, /remove the keys the new schema does not read/)
+  })
 })

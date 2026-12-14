@@ -11,6 +11,6 @@ export const checkBaseAppChange = (url: string, currentUrl: string | undefined):
 export const baseAppChangeResult = (baseAppDraft: { title?: string, version?: string, url: string }) => [
   `The draft is now on ${baseAppDraft.title ?? baseAppDraft.url}${baseAppDraft.version ? ` (version ${baseAppDraft.version})` : ''}.`,
   'Its configuration is still the previous one: the form now follows the new configuration schema, and the preview may fail until the configuration matches it.',
-  'Read get_application_config_schema and get_application_config_draft again, then rewrite what differs with the appConfig_ form tools, keeping what the application showed.',
+  'Read get_application_config_schema and get_application_config_draft again, then rewrite what differs with the appConfig_ form tools, keeping what the application showed, and remove the keys the new schema does not read: the new application ignores them.',
   'Nothing is live yet: the user reviews the preview and clicks Validate, which applies the new base application and the configuration together.'
 ].join(' ')
