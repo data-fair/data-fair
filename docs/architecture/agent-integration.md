@@ -306,6 +306,16 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 | **Base application** | `set_application_base_app` moves the draft to another base application: a newer version (`baseApp.upgrade`) or the replacement a deprecated model names in its description. The version select offers neither to an agent, and no model of another name to anyone. The configuration stays in the draft, the tool says to rewrite it for the new schema once with `appConfig_setData` and `merge: false` (the form keeps keys outside the schema, json-layout's `removeAdditional: 'error'`, and removing them by default is unsafe: the page re-saves on opening a section, and some applications write keys their schema does not declare), and the person's Validate applies both (`PATCH { url: urlDraft, urlDraft: '' }`, then the configuration). Pinned by `tests/features/ui/base-app-tool.e2e.spec.ts`. |
 | **Source** | `ui/src/components/application/application-config.vue` |
 
+### 4.11b Maintain an Application
+
+| | |
+|---|---|
+| **Trigger** | Action buttons on the application page, shown to whoever may write the configuration: in the « Version X disponible » alert, in an alert of a deprecated model (with the model's description, which names its replacement), in the alert of an application in error |
+| **Action ID** | `upgrade-application`, `migrate-application`, `fix-application-error` |
+| **Pattern** | **Navigate, then configure**: the work happens on the configuration page, where `set_application_base_app` and the `appConfig_` tools live, so the hidden context tells the agent to `navigate` to `/application/{id}/config` first (the destination's tools are callable from the next step, and the page publishes its `configure-guidance` on arrival). The upgrade names both versions and the new url; the migration quotes the deprecation and has the replacement found with `list_base_applications`; the error quotes the message as plain text (tags stripped, 1,000 characters at most) and asks for the cause before any write: the configuration against the application's datasets. All end on a preview of the draft and the person's Validate. |
+| **Error signal** | The application's own `status: 'error'` / `errorMessage`, as an application declares it (`POST /applications/{id}/error`): the button does not look for the cause (a dataset's breaking change, a removed column), the agent does. Applications report their errors unevenly today, so the button shows only for those that do. |
+| **Source** | `ui/src/pages/application/[id]/index.vue`, contexts in `ui/src/composables/application/agent-maintenance-actions-logic.ts` (`agent-maintenance-actions.unit.spec.ts`), visibility in `tests/features/ui/application-maintenance-actions.e2e.spec.ts` |
+
 ### 4.12 Enter Data (REST Dataset)
 
 | | |

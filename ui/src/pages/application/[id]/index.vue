@@ -17,6 +17,35 @@
       >
         {{ t('upgradeAction') }}
       </v-btn>
+      <df-agent-chat-action
+        :visible-prompt="t('upgradePrompt', { version: upgradeAvailable.version })"
+        :hidden-context="upgradeContext(maintenanceApp)"
+        :title="t('upgradeWithAssistant')"
+        action-id="upgrade-application"
+        class="ml-2"
+      />
+    </v-alert>
+
+    <v-alert
+      v-if="baseAppFetch.data.value?.deprecated && can('writeConfig')"
+      type="warning"
+      variant="tonal"
+      class="mb-4"
+    >
+      <p>{{ t('deprecatedModel') }}</p>
+      <p
+        v-if="baseAppFetch.data.value.description"
+        class="mb-0"
+      >
+        {{ baseAppFetch.data.value.description }}
+      </p>
+      <df-agent-chat-action
+        :visible-prompt="t('migratePrompt')"
+        :hidden-context="deprecatedContext(maintenanceApp)"
+        :title="t('migrateWithAssistant')"
+        action-id="migrate-application"
+        class="mt-2"
+      />
     </v-alert>
 
     <v-dialog
@@ -206,6 +235,14 @@
               <p
                 class="mb-0"
                 v-html="/*eslint-disable-line vue/no-v-html*/application.errorMessage"
+              />
+              <df-agent-chat-action
+                v-if="can('writeConfig')"
+                :visible-prompt="t('fixErrorPrompt')"
+                :hidden-context="errorContext(maintenanceApp)"
+                :title="t('fixWithAssistant')"
+                action-id="fix-application-error"
+                class="mt-2"
               />
             </v-alert>
             <v-btn
@@ -579,6 +616,13 @@ en:
   webhooks: Webhooks
   upgradeAvailable: "Version {version} available"
   upgradeAction: Upgrade
+  upgradeWithAssistant: Upgrade with the assistant
+  upgradePrompt: "Upgrade this application to version {version} without losing what it shows."
+  deprecatedModel: This application model is deprecated.
+  migrateWithAssistant: Migrate with the assistant
+  migratePrompt: Move this application to the model that replaces its deprecated one, without losing what it shows.
+  fixWithAssistant: Fix with the assistant
+  fixErrorPrompt: This application reports an error. Help me fix it.
   upgradeTitle: Version upgrade
   upgradeConfirm: "Do you want to upgrade the application to version {version}? The application will be reconfigured with the new version."
   details: Details
@@ -636,6 +680,13 @@ fr:
   webhooks: Webhooks
   upgradeAvailable: "Version {version} disponible"
   upgradeAction: Mettre à jour
+  upgradeWithAssistant: Mettre à jour avec l'assistant
+  upgradePrompt: "Mets à jour cette application vers la version {version} sans perdre ce qu'elle montre."
+  deprecatedModel: Ce modèle d'application est déprécié.
+  migrateWithAssistant: Migrer avec l'assistant
+  migratePrompt: Passe cette application sur le modèle qui remplace son modèle déprécié, sans perdre ce qu'elle montre.
+  fixWithAssistant: Résoudre avec l'assistant
+  fixErrorPrompt: Cette application signale une erreur. Aide-moi à la résoudre.
   upgradeTitle: Mise à jour de version
   upgradeConfirm: "Voulez-vous mettre à jour l'application vers la version {version} ? L'application sera reconfigurée avec la nouvelle version."
   details: Détails
@@ -688,6 +739,8 @@ import { useAgentApplicationMetadataTools } from '~/composables/application/agen
 import { useAgentApplicationPageGuidance } from '~/composables/application/agent-page-guidance-tools'
 import { $uiConfig, $apiPath } from '~/context'
 import { usePermissions } from '~/composables/use-permissions'
+import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
+import { upgradeContext, deprecatedContext, errorContext, type MaintenanceApp } from '~/composables/application/agent-maintenance-actions-logic'
 
 // the audience is reserved to the admins and contributors of the active account (metrics checks it too)
 const { canContribDep } = usePermissions()
@@ -795,6 +848,25 @@ const upgradeAvailable = computed(() => {
   const latest = availableVersions.value[0]
   if (latest.version === currentVersion) return null
   return latest
+})
+
+// what the maintenance actions tell the assistant: the base application as this page reads it
+const maintenanceApp = computed<MaintenanceApp>(() => {
+  const baseApp = baseAppFetch.data.value
+  return {
+    id: application.value?.id ?? '',
+    title: application.value?.title,
+    // stored as an app sent it: a string, or an object with a message
+    errorMessage: typeof application.value?.errorMessage === 'object' ? application.value.errorMessage.message : application.value?.errorMessage,
+    baseApp: {
+      title: baseApp?.title,
+      version: baseApp?.version,
+      url: baseApp?.url,
+      description: baseApp?.description,
+      deprecated: baseApp?.deprecated,
+      upgrade: upgradeAvailable.value ? { url: upgradeAvailable.value.url, version: upgradeAvailable.value.version, title: upgradeAvailable.value.title } : undefined
+    }
+  }
 })
 
 const confirmUpgrade = async () => {
