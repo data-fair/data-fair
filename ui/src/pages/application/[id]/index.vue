@@ -1,32 +1,6 @@
 <template>
   <v-container v-if="application">
     <v-alert
-      v-if="upgradeAvailable && can('writeConfig')"
-      type="info"
-      variant="tonal"
-      class="mb-4"
-      closable
-    >
-      {{ t('upgradeAvailable', { version: upgradeAvailable.version }) }}
-      <v-btn
-        color="accent"
-        variant="text"
-        size="small"
-        class="ml-2"
-        @click="showUpgradeDialog = true"
-      >
-        {{ t('upgradeAction') }}
-      </v-btn>
-      <df-agent-chat-action
-        :visible-prompt="t('upgradePrompt', { version: upgradeAvailable.version })"
-        :hidden-context="upgradeContext(maintenanceApp)"
-        :title="t('upgradeWithAssistant')"
-        action-id="upgrade-application"
-        class="ml-2"
-      />
-    </v-alert>
-
-    <v-alert
       v-if="baseAppFetch.data.value?.deprecated && can('writeConfig')"
       type="warning"
       variant="tonal"
@@ -45,6 +19,34 @@
         :title="t('migrateWithAssistant')"
         action-id="migrate-application"
         class="mt-2"
+      />
+    </v-alert>
+
+    <v-alert
+      v-if="upgradeAvailable && can('writeConfig')"
+      type="info"
+      variant="tonal"
+      class="mb-4"
+      closable
+    >
+      {{ t('upgradeAvailable', { version: upgradeAvailable.version }) }}
+      <v-btn
+        color="accent"
+        variant="text"
+        size="small"
+        class="ml-2"
+        @click="showUpgradeDialog = true"
+      >
+        {{ t('upgradeAction') }}
+      </v-btn>
+      <!-- a deprecated model: its migration is the assistant's action, not a version of it -->
+      <df-agent-chat-action
+        v-if="!baseAppFetch.data.value?.deprecated"
+        :visible-prompt="t('upgradePrompt', { version: upgradeAvailable.version })"
+        :hidden-context="upgradeContext(maintenanceApp)"
+        :title="t('upgradeWithAssistant')"
+        action-id="upgrade-application"
+        class="ml-2"
       />
     </v-alert>
 

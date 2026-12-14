@@ -80,6 +80,20 @@ test.describe('the maintenance actions of the application page', () => {
     expect(context).toContain('Remplacée par « Cartographie ».')
   })
 
+  test('a deprecated model with a newer version: the deprecation first, the only robot button', async ({ page, goToWithAuth }) => {
+    await registerBaseApp('test_datafair_old-map/1.0', 'old-map', { deprecated: true, description: 'Remplacée par « Cartographie ».' })
+    await registerBaseApp('test_datafair_old-map/2.0', 'old-map')
+    const { app } = await orgApp('test_datafair_old-map/1.0', 'Carte')
+    await standInForTheChat(page)
+    await goToWithAuth(`/data-fair/application/${app.id}`, 'test_datafair_user1', { org: 'test_datafair_org1' })
+    await expect(page.getByTitle(MIGRATE)).toBeVisible()
+    await expect(page.getByTitle(UPGRADE)).toHaveCount(0)
+    // the plain upgrade stays offered, under the deprecation
+    const deprecation = page.getByText('Remplacée par « Cartographie ».')
+    const upgrade = page.getByRole('button', { name: 'Mettre à jour', exact: true })
+    expect((await deprecation.boundingBox())!.y).toBeLessThan((await upgrade.boundingBox())!.y)
+  })
+
   test('an application that reported an error: fix it with the assistant', async ({ page, goToWithAuth }) => {
     await registerBaseApp('test_datafair_figures/1.0', 'figures')
     const { ax, app } = await orgApp('test_datafair_figures/1.0', 'Chiffres')
