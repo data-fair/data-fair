@@ -1,0 +1,66 @@
+// Pure logic of the application page's maintenance actions (robot buttons), extracted for unit testing.
+// The work happens on the configuration page, where the form tools and set_application_base_app live:
+// each context sends the assistant there first.
+
+export type MaintenanceApp = {
+  id: string
+  title?: string
+  baseApp?: {
+    title?: string
+    version?: string
+    url?: string
+    description?: string
+    deprecated?: boolean
+    upgrade?: { url: string, version: string, title?: string }
+  }
+  errorMessage?: string
+}
+
+const MAX_ERROR_LENGTH = 1000
+
+export const configPath = (app: MaintenanceApp) => `/application/${app.id}/config`
+
+const named = (app: MaintenanceApp) => `the application "${app.title ?? app.id}"`
+const model = (app: MaintenanceApp) => `"${app.baseApp?.title ?? app.baseApp?.url}"${app.baseApp?.version ? ` (version ${app.baseApp.version})` : ''}`
+const goToConfig = (app: MaintenanceApp, tools: string) => `First navigate to its configuration page, ${configPath(app)}, with navigate: ${tools} are there.`
+const finish = 'Before asking the user to validate, look at the draft with datafair_preview_application (draft: true) and say what it shows and what changed for them. Never validate the draft yourself: the user reviews the preview and clicks Validate.'
+
+/** a newer version of the application's model */
+export const upgradeContext = (app: MaintenanceApp) => {
+  const upgrade = app.baseApp?.upgrade
+  return [
+    `The user wants to move ${named(app)} from its model ${model(app)} to version ${upgrade?.version} of it, without losing what it shows today.`,
+    goToConfig(app, 'the form tools and set_application_base_app'),
+    `Then move the draft with set_application_base_app (url ${upgrade?.url}) and follow its result to rewrite the configuration for the new schema.`,
+    finish
+  ].join(' ')
+}
+
+/** a deprecated model, whose description names its replacement */
+export const deprecatedContext = (app: MaintenanceApp) => {
+  const description = app.baseApp?.description
+  return [
+    `The model ${model(app)} of ${named(app)} is deprecated. The user wants the application to keep working, at the same address, showing the same things.`,
+    description ? `The model's description says: « ${description} »` : 'Its description names no replacement: no replacement is named.',
+    'Find the replacement with list_base_applications.',
+    goToConfig(app, 'the form tools and set_application_base_app'),
+    'Then move the draft with set_application_base_app to the replacement and follow its result to rewrite the configuration for the new schema.',
+    finish
+  ].join(' ')
+}
+
+/** the plain text of an error message, which the page renders as HTML */
+const plainText = (message: string) => {
+  const text = message.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  return text.length > MAX_ERROR_LENGTH ? text.slice(0, MAX_ERROR_LENGTH) + '…' : text
+}
+
+/** an application that reported an error */
+export const errorContext = (app: MaintenanceApp) => [
+  `${named(app)[0].toUpperCase()}${named(app).slice(1)} reported an error and the user wants it fixed.`,
+  `The error: « ${plainText(app.errorMessage ?? '')} »`,
+  goToConfig(app, 'the appConfig_ form tools'),
+  'Find the cause before writing: read the configuration with get_application_config_draft and compare it with what the application reads, its datasets above all (their current schema: a column renamed or removed is a frequent cause).',
+  'Then fix the configuration with the appConfig_ form tools, keeping what the application showed.',
+  finish
+].join(' ')
