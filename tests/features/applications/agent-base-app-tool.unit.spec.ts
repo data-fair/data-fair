@@ -29,6 +29,12 @@ test.describe('the page tool that moves the application draft to another base ap
     assert.match(text, /Validate/)
   })
 
+  test('the result says to compare the draft\'s render with the live one, still on the previous model', () => {
+    const text = baseAppChangeResult({ title: 'Sankey', version: '1.6', url: 'https://apps.example/sankey/1.6/' })
+    assert.match(text, /datafair_preview_application without draft/)
+    assert.match(text, /colours/)
+  })
+
   test('the result says to remove the old keys the new schema does not read', () => {
     // an application moved off a deprecated base application kept every key of the old one
     const text = baseAppChangeResult({ title: 'Carto Explore', version: '1.0', url: 'https://apps.example/carto-explore/1.0/' })

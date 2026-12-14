@@ -152,6 +152,7 @@ import equal from 'fast-deep-equal'
 import Debug from 'debug'
 import { completeConfigSchema, applicationConfigContext } from '@data-fair/data-fair-shared/application-config-schema.ts'
 import { useAgentApplicationBaseAppTool } from '~/composables/application/agent-base-app-tools'
+import { configGuidance } from '~/composables/application/agent-maintenance-actions-logic'
 
 const debug = Debug('application-config')
 
@@ -170,16 +171,6 @@ useApplicationWatch('draft-error')
 
 if (!configFetch.initialized.value) configFetch.refresh()
 if (!configDraftFetch.initialized.value) configDraftFetch.refresh()
-
-// Whenever this page is open, not only after its assistant button: a configuration the assistant was
-// asked for elsewhere in the conversation is written here too.
-useAgentState('configure-guidance', () => canWriteConfig.value
-  ? 'Application configuration page. Prepare with get_application_config_schema (the expected structure) and get_application_config_draft (the current state), then write through the appConfig_ form tools, following the app-config-form skill. ' +
-    'The draft is only saved while the form is valid: always leave the form in a valid, complete state, or nothing is persisted. The form tools report the remaining errors. ' +
-    'To move the application to a newer version of its model or to the replacement of a deprecated one, set_application_base_app changes the draft\'s base application; then rewrite the configuration for the new schema. ' +
-    'Before asking the user to validate, look at the draft with datafair_preview_application (draft: true) and say what it shows. ' +
-    'Never validate the draft yourself — the user reviews the live preview and clicks Validate.'
-  : '')
 
 const configureContext = computed(() => {
   const baseApp = baseAppDraft.value
@@ -212,6 +203,10 @@ const hasModification = computed(() => {
 // a version change alone is a draft too: it does not touch the status
 const hasDraft = computed(() => application.value?.status === 'configured-draft' ||
   (!!application.value?.urlDraft && application.value.urlDraft !== application.value.url))
+
+// Whenever this page is open, not only after its assistant button: a configuration the assistant was
+// asked for elsewhere in the conversation is written here too.
+useAgentState('configure-guidance', () => configGuidance({ canWrite: !!canWriteConfig.value, hasDraft: hasDraft.value }))
 
 const showForm = ref(false)
 const draftSchema = ref<any>()

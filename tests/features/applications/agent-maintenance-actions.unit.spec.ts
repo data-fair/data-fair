@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { configPath, upgradeContext, deprecatedContext, errorContext, type MaintenanceApp } from '../../../ui/src/composables/application/agent-maintenance-actions-logic.ts'
+import { configPath, configGuidance, upgradeContext, deprecatedContext, errorContext, type MaintenanceApp } from '../../../ui/src/composables/application/agent-maintenance-actions-logic.ts'
 
 const sankey: MaintenanceApp = {
   id: 'app1',
@@ -70,8 +70,37 @@ test.describe('the hidden contexts of the application maintenance actions', () =
     assert.doesNotMatch(text, /set_application_base_app/)
   })
 
+  test('a model change compares the draft\'s render with the live application\'s', () => {
+    // a new version can change what the person sees with the same configuration (colours of a palette):
+    // only the two renders side by side show it
+    for (const text of [upgradeContext(sankey), deprecatedContext(deprecated)]) {
+      assert.match(text, /datafair_preview_application without draft/)
+      assert.match(text, /live/)
+      assert.match(text, /colours/)
+    }
+    assert.doesNotMatch(errorContext(broken), /without draft/)
+  })
+
   test('a long error is cut', () => {
     const text = errorContext({ ...broken, errorMessage: 'x'.repeat(5000) })
     assert.ok(!text.includes('x'.repeat(1001)))
+  })
+})
+
+test.describe('the guidance of the configuration page', () => {
+  test('nothing for a person who cannot write the configuration', () => {
+    assert.equal(configGuidance({ canWrite: false, hasDraft: true }), '')
+  })
+
+  test('a model change is compared with the live render', () => {
+    assert.match(configGuidance({ canWrite: true, hasDraft: false }), /datafair_preview_application without draft/)
+  })
+
+  test('a draft not validated is said before leaving the page', () => {
+    // the assistant fixed a draft, went on to another application's page: the person validated that one only
+    assert.doesNotMatch(configGuidance({ canWrite: true, hasDraft: false }), /not validated/)
+    const text = configGuidance({ canWrite: true, hasDraft: true })
+    assert.match(text, /not validated/)
+    assert.match(text, /before you navigate/)
   })
 })
