@@ -33,5 +33,8 @@ test.describe('the page tool that moves the application draft to another base ap
     // an application moved off a deprecated base application kept every key of the old one
     const text = baseAppChangeResult({ title: 'Carto Explore', version: '1.0', url: 'https://apps.example/carto-explore/1.0/' })
     assert.match(text, /remove the keys the new schema does not read/)
+    // the form tools merge by default and keep every old key: one replacement purges them
+    assert.match(text, /appConfig_setData with merge: false/)
+    assert.match(text, /removed/)
   })
 })
