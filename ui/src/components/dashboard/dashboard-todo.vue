@@ -176,6 +176,7 @@ const storagePercent = computed(() => {
 // each line is built on its own: an unexpected answer of one service only drops its line and counts as a failed check
 const lines = computed(() => {
   const builders: (() => Line)[] = [
+    () => ({ key: 'storage', count: storagePercent.value, icon: mdiHarddisk, color: (storagePercent.value ?? 0) >= 100 ? 'error' : 'warning', to: '/storage' }),
     () => ({ key: 'datasetsError', count: datasetsErrorFetch.data.value?.count, icon: mdiAlertCircle, color: 'error', to: { path: '/datasets', query: { status: 'error' } } }),
     () => ({ key: 'datasetsDraftError', count: datasetsDraftErrorFetch.data.value?.count, icon: mdiFileDocumentAlert, color: 'error', to: { path: '/datasets', query: { draftStatus: 'error' } } }),
     () => ({ key: 'processingsError', count: processingsErrorFetch.data.value?.facets?.statuses?.error, icon: mdiCogTransferOutline, color: 'error', to: { path: '/processings', query: { status: 'error' } } }),
@@ -185,7 +186,6 @@ const lines = computed(() => {
       const to = res?.results?.length === 1 ? { path: `/agents-activity/agents/${res.results[0].agentId}`, query: { view: 'runs', followUp: 'open' } } : '/agents-activity'
       return { key: 'agentsFollowUps', count: res?.count, icon: mdiRobotOutline, color: 'warning', to }
     },
-    () => ({ key: 'storage', count: storagePercent.value, icon: mdiHarddisk, color: 'warning', to: '/storage' }),
     () => ({ key: 'datasetsPublications', count: datasetsPublicationsFetch.data.value?.count, icon: mdiShareVariant, color: 'warning', to: { path: '/datasets', query: requestedSitesQuery(datasetsPublicationsFetch.data.value) } }),
     () => ({ key: 'applicationsPublications', count: applicationsPublicationsFetch.data.value?.count, icon: mdiImageMultiple, color: 'warning', to: { path: '/applications', query: requestedSitesQuery(applicationsPublicationsFetch.data.value) } }),
     () => ({ key: 'reusesPublications', count: sum(reusesPublicationsFetch.data.value?.facets?.requestedPortals), icon: mdiPageNext, color: 'warning', to: requestedPortalsLink('/reuses', reusesPublicationsFetch.data.value) }),
