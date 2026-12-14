@@ -306,7 +306,7 @@ export const descendants = async (dataset: VirtualDataset, extraProperties: stri
     for (const p of extraProperties) mongoOptions.projection![p] = 1
   }
   const docs = await resolveDescendants(dataset, mongoOptions, throwEmpty)
-  return docs.map((doc: any) => {
+  const result = docs.map((doc: any) => {
     const descendant: Descendant = { ...doc, index: `${config.indicesPrefix}-${doc.id}` }
     if (doc._inheritedFilters?.length) descendant.filters = doc._inheritedFilters
     delete descendant._inheritedFilters
@@ -318,6 +318,33 @@ export const descendants = async (dataset: VirtualDataset, extraProperties: stri
     if (!extraProperties?.includes('permissions')) delete descendant.permissions
     return descendant
   })
+  const tooMany = throwEmpty && tooManyIndices(result)
+  if (tooMany) throw cannotQueryError('errors.virtual.tooManyDescendants', { id: dataset.id, count: tooMany })
+  return result
+}
+
+// The indices of all the leaves, joined by commas, go in the URL of every search (aliasName in es/commons.ts),
+// which Elasticsearch refuses past its http.max_initial_line_length: elasticsearch.maxTargetBytes bounds that
+// target. Returns the number of indices when it is too long, 0 otherwise.
+const tooManyIndices = (descendants: { index: string }[]) => {
+  const indices = new Set(descendants.map(d => d.index))
+  let bytes = -1
+  for (const index of indices) bytes += Buffer.byteLength(index) + 1
+  return bytes > config.elasticsearch.maxTargetBytes ? indices.size : 0
+}
+
+// Refuses a write (creation, change of `virtual`) that would make the virtual dataset too wide to be queried.
+// The other failures of the traversal (a missing or unreadable child) are left to the finalization, as before.
+export const assertQueryableTarget = async (dataset: VirtualDataset) => {
+  if (!dataset.virtual?.children?.length) return
+  let resolved: Descendant[]
+  try {
+    resolved = await descendants(dataset, null, false)
+  } catch {
+    return
+  }
+  const tooMany = tooManyIndices(resolved)
+  if (tooMany) throw i18nHttpError(400, 'errors.virtual.tooManyDescendants', { id: dataset.id, count: tooMany })
 }
 
 /**

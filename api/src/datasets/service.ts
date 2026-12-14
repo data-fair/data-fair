@@ -390,6 +390,7 @@ export const createDataset = async (db: Db, es: Client, locale: string, sessionS
     if (!body.title) throw i18nHttpError(400, 'errors.datasets.virtualTitleRequired')
     if (attachmentsFile) throw i18nHttpError(400, 'errors.datasets.virtualNoAttachments')
     dataset.virtual = dataset.virtual || { children: [] }
+    await virtualDatasetsUtils.assertQueryableTarget(dataset)
     const virtualPatch = await virtualDatasetsUtils.prepareVirtualDatasetPatch(dataset)
     dataset.schema = virtualPatch.schema
     if (virtualPatch.attachmentsAsImage) dataset.attachmentsAsImage = true

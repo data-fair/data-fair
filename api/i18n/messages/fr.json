@@ -206,7 +206,8 @@
 			"conceptReused": "Le concept \"{{{concept}}}\" est référencé par plusieurs champs ({{{field1}}}, {{{field2}}}).",
 			"cannotQuery": "Le jeu de données virtuel \"{{{id}}}\" ne peut pas être requêté : {{{details}}}.",
 			"activeAccountChild": "Le jeu de données virtuel \"{{{id}}}\" ne peut pas être requêté : il utilise le jeu de données virtuel enfant \"{{{child}}}\" qui définit un filtre sur le compte actif, ce qui n'est pas supporté.",
-			"noQueryableChild": "Le jeu de données virtuel ne peut pas être requêté, il n'utilise aucun jeu de données requêtable."
+			"noQueryableChild": "Le jeu de données virtuel ne peut pas être requêté, il n'utilise aucun jeu de données requêtable.",
+			"tooManyDescendants": "Le jeu de données virtuel \"{{{id}}}\" agrège trop de jeux de données ({{{count}}}) pour être requêté en une seule requête Elasticsearch. Réduisez le nombre de jeux de données qu'il utilise, directement ou via ses enfants virtuels."
 		},
 		"constraints": {
 			"unsupportedDataset": "Les contraintes ne sont pas prises en charge sur les jeux de données virtuels ou sans données (isMetaOnly).",

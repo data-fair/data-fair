@@ -245,6 +245,7 @@ export const preparePatch = async (app: any, patch: any, dataset: any, sessionSt
     patch.draftReason = { key: 'file-updated', message: 'Nouveau fichier chargé sur un jeu de données existant', validationMode: draftValidationMode }
   } else if (dataset.isVirtual) {
     if (patch.schema || patch.virtual) {
+      if (patch.virtual) await virtualDatasetsUtils.assertQueryableTarget({ ...dataset, ...patch })
       const virtualPatch = await virtualDatasetsUtils.prepareVirtualDatasetPatch({ ...dataset, ...patch })
       patch.schema = virtualPatch.schema
       if ('attachmentsAsImage' in virtualPatch) patch.attachmentsAsImage = virtualPatch.attachmentsAsImage

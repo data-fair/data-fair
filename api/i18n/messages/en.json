@@ -206,7 +206,8 @@
 			"conceptReused": "The concept \"{{{concept}}}\" is referenced by several fields ({{{field1}}}, {{{field2}}}).",
 			"cannotQuery": "The virtual dataset \"{{{id}}}\" cannot be queried: {{{details}}}.",
 			"activeAccountChild": "The virtual dataset \"{{{id}}}\" cannot be queried: it uses the virtual child dataset \"{{{child}}}\" which defines a filter on the active account, this is not supported.",
-			"noQueryableChild": "The virtual dataset cannot be queried, it does not use any queryable dataset."
+			"noQueryableChild": "The virtual dataset cannot be queried, it does not use any queryable dataset.",
+			"tooManyDescendants": "The virtual dataset \"{{{id}}}\" aggregates too many datasets ({{{count}}}) to be queried in a single Elasticsearch request. Reduce the number of datasets it uses, directly or through its virtual children."
 		},
 		"constraints": {
 			"unsupportedDataset": "Constraints are not supported on virtual datasets or datasets without data (isMetaOnly).",

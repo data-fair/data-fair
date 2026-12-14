@@ -359,6 +359,71 @@ test.describe('virtual datasets core', () => {
     })
   })
 
+  // A virtual dataset's search targets the indices of all its leaves joined by commas, in the URL, which
+  // Elasticsearch refuses past http.max_initial_line_length (4kb by default): elasticsearch.maxTargetBytes (3500
+  // in dev) bounds that target. Leaves with long ids reach it within the dev account's dataset limit:
+  // dataset-development-vleaf-NN-xxx… is 225 bytes, 15 of them joined fit (3389), 16 do not (3615).
+  const longLeaves = async (ax: any, n: number) => {
+    const ids = Array.from({ length: n }, (_, i) => `vleaf-${String(i).padStart(2, '0')}-${'x'.repeat(196)}`)
+    for (const [i, id] of ids.entries()) {
+      await ax.put(`/api/v1/datasets/${id}`, { isRest: true, title: id, schema: [{ key: 'n', type: 'integer' }] })
+      await ax.post(`/api/v1/datasets/${id}/_bulk_lines`, [{ n: i }])
+      await waitForFinalize(ax, id)
+    }
+    return ids
+  }
+
+  test('A virtual dataset whose index target is too long is refused when written', async () => {
+    test.slow()
+    const ax = testUser1
+    const ids = await longLeaves(ax, 16)
+    await assert.rejects(ax.post('/api/v1/datasets', {
+      isVirtual: true,
+      title: 'too many leaves',
+      virtual: { children: ids },
+      schema: [{ key: 'n' }]
+    }), (err: any) => {
+      assert.equal(err.status, 400)
+      assert.match(err.data, /16/)
+      return true
+    })
+
+    const res = await ax.post('/api/v1/datasets', {
+      isVirtual: true,
+      title: 'enough leaves',
+      virtual: { children: ids.slice(0, 15) },
+      schema: [{ key: 'n' }]
+    })
+    const virtualDataset = await waitForFinalize(ax, res.data.id)
+    assert.equal(virtualDataset.count, 15)
+    await assert.rejects(ax.patch(`/api/v1/datasets/${virtualDataset.id}`, { virtual: { children: ids } }), (err: any) => {
+      assert.equal(err.status, 400)
+      return true
+    })
+  })
+
+  test('A virtual dataset whose index target grew too long through a child cannot be queried', async () => {
+    test.slow()
+    const ax = testUser1
+    const ids = await longLeaves(ax, 16)
+    const child1 = (await ax.post('/api/v1/datasets', { isVirtual: true, title: 'child1', virtual: { children: ids.slice(0, 8) }, schema: [{ key: 'n' }] })).data
+    await waitForFinalize(ax, child1.id)
+    const child2 = (await ax.post('/api/v1/datasets', { isVirtual: true, title: 'child2', virtual: { children: ids.slice(8, 15) }, schema: [{ key: 'n' }] })).data
+    await waitForFinalize(ax, child2.id)
+    const parent = (await ax.post('/api/v1/datasets', { isVirtual: true, title: 'parent', virtual: { children: [child1.id, child2.id] }, schema: [{ key: 'n' }] })).data
+    await waitForFinalize(ax, parent.id)
+    assert.equal((await ax.get(`/api/v1/datasets/${parent.id}/lines`)).data.total, 15)
+
+    // child2 alone stays under the limit, its parent goes past it
+    await ax.patch(`/api/v1/datasets/${child2.id}`, { virtual: { children: ids.slice(8, 16) } })
+    await waitForFinalize(ax, child2.id)
+    await assert.rejects(ax.get(`/api/v1/datasets/${parent.id}/lines`), (err: any) => {
+      assert.equal(err.status, 501)
+      assert.match(err.data, /16/)
+      return true
+    })
+  })
+
   test('A virtual dataset can have a child virtual dataset with filters', async () => {
     const ax = testUser1
     // the ODS compat API is opt-in per dataset owner (brief's snippet omitted this: without it
