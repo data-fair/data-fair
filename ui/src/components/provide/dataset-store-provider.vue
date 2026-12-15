@@ -8,7 +8,7 @@ import { type WatchKey } from '~/composables/dataset/watch'
 const { id, draft, html, journal, taskProgress, watch: shouldWatch } = defineProps({
   id: { type: String, required: true },
   draft: { type: Boolean, default: false },
-  html: { type: Boolean, default: false },
+  html: { type: [Boolean, String], default: false },
   journal: { type: Boolean, default: false },
   taskProgress: { type: Boolean, default: false },
   watch: { type: Boolean, default: true }

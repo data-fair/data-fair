@@ -89,9 +89,9 @@
         v-slot="{ datasetStore }"
         :journal="!selectedDataset?.isRest"
         :task-progress="!selectedDataset?.isRest"
+        html="vuetify"
         watch
         draft-mode
-        html
       >
         <v-alert
           v-if="currentDataset && missingPermissions.length"
@@ -223,6 +223,7 @@
                   />
                 </v-card>
               </template>
+              <workflow-attachments class="mx-4" />
             </v-stepper-window-item>
           </template>
 
@@ -326,6 +327,7 @@ const { sendUiNotif } = useUiNotif()
 const { t, locale } = useI18n()
 const { height } = useWindowSize()
 
+const updated = defineModel<string>('updated')
 const currentStep = ref(1)
 
 const fileParams = ref(newDatasetFileParams())
@@ -338,6 +340,9 @@ const datasetsFilter = computed(() => ({
 
 const selectedDataset = ref<ListedDataset>()
 const currentDatasetId = ref<string>()
+// back on the page after an upload (?updated=id), reopen the review step of that dataset
+let restoredId = updated.value
+if (restoredId) currentDatasetId.value = restoredId
 watch(selectedDataset, () => {
   debug('selectedDataset', selectedDataset.value)
   if (selectedDataset.value) {
@@ -350,7 +355,15 @@ watch(currentStep, () => {
   if (currentStep.value === 1) {
     selectedDataset.value = undefined
     currentDatasetId.value = undefined
+    updated.value = undefined
+    restoredId = undefined
+    imported.value = undefined
   }
+})
+
+// the parent window dropped ?updated (e.g. the portal menu opened the page again): start over
+watch(updated, (value) => {
+  if (!value && currentDatasetId.value) currentStep.value = 1
 })
 
 const providerRef = useTemplateRef<typeof DatasetStoreProvider>('dataset-store-provider')
@@ -381,8 +394,14 @@ const draftCancelledEvent = computed(() => {
 
 watch(currentDataset, (newValue, oldValue) => {
   if (newValue && !oldValue) {
-    currentStep.value = 2
+    currentStep.value = newValue.file && newValue.id === restoredId ? 4 : 2
   }
+})
+// without an upload in this session, the review step shows the last upload found in the journal
+watch(() => currentDatasetStore.value?.journal.value, (journal) => {
+  if (!journal || imported.value) return
+  imported.value = journal.find(e => e.type === 'data-updated')?.date
+  if (!imported.value && currentStep.value === 4) currentStep.value = 2
 })
 const digitalDocumentField = computed(() => currentDatasetStore.value?.digitalDocumentField.value)
 
@@ -404,6 +423,7 @@ const updateDataset = useAsyncAction(async () => {
     const res = await upload.post(`${$apiPath}/datasets/` + currentDataset.value.id, formData, { draft: 'compatibleOrCancel' })
     if (!res) return
     imported.value = res.updatedAt
+    updated.value = currentDataset.value.id
     currentStep.value += 1
   } catch (error: any) {
     sendUiNotif({ type: 'error', msg: error.response ? t('importError') : error.message })
