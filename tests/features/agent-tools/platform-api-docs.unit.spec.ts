@@ -630,7 +630,7 @@ test.describe('platform api docs', () => {
     const result = prepareFragment(datafair, apiDocs('https://example.test/data-fair'))
     assert.ok('fragment' in result, 'refused' in result ? result.refused : '')
     assert.deepEqual(result.fragment.warnings, [])
-    assert.deepEqual(result.fragment.skills.map(s => s.name), ['datafair-workflow'])
+    assert.deepEqual(result.fragment.skills.map(s => s.name), ['datafair-workflow', 'datafair-applications'])
     assert.ok(Object.keys(result.fragment.scopes).includes('datasets:read'))
 
     const doc = mergePlatformDoc('https://example.test', [{ service: datafair, fragment: result.fragment, status: 'ok' }], { version: '1.0.0', oauth2Description: 'tokens' })

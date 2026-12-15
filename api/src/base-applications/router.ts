@@ -4,7 +4,7 @@ import express from 'express'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import * as i18nUtils from '../../i18n/utils.ts'
 import * as findUtils from '../misc/utils/find.ts'
-import { clean } from './operations.ts'
+import { clean, datasetsNeeds, slotRequirements } from './operations.ts'
 import * as cacheHeaders from '../misc/utils/cache-headers.ts'
 import { getThumbnail } from '../misc/utils/thumbnails.ts'
 import { reqAdminMode, reqUser, reqUserAuthenticated, reqSession, allowAnyScope } from '@data-fair/lib-express'
@@ -86,8 +86,12 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
     .toArray()
   const countPromise = baseApplications.countDocuments(query)
   const [results, count] = await Promise.all([findPromise, countPromise])
+  // what the datasets of each must hold, said once for any reader (the dataset param below checks it against the account's)
+  const needsVocabulary = i18nUtils.vocabulary[req.getLocale() as keyof typeof i18nUtils.vocabulary]
+  const translate = (key: string, params?: Record<string, string>) => params ? req.__(key, params) : req.__(key)
   for (const result of results) {
     clean(reqPublicBaseUrl(req), result, req.query.thumbnail, req.query.html === 'true')
+    ;(result as typeof result & { needs?: string }).needs = datasetsNeeds(result.datasetsFilters, translate, concept => needsVocabulary[concept]?.title ?? concept)
     // keep only the private access that concerns the current request
     result.privateAccess = (result.privateAccess || []).filter(p => privateAccess.find(p2 => p2.type === p.type && p2.id === p.id))
   }
@@ -139,34 +143,9 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
         if (application.datasetsFilters && application.datasetsFilters.length && !datasetCount) {
           requirements.push(req.__('appRequire.aDataset'))
         } else {
+          const available = { bbox: !!datasetBBox, concepts: datasetVocabulary ?? [], types: datasetTypes ?? [] }
           for (const filter of application.datasetsFilters || []) {
-            if (filter.bbox && !datasetBBox) {
-              requirements.push(req.__('appRequire.geoData'))
-            }
-            if (filter.concepts) {
-              const concepts = filter.concepts as string[]
-              const foundConcepts: string[] = []
-              for (const concept of concepts) {
-                if (datasetVocabulary.includes(concept)) {
-                  foundConcepts.push(concept)
-                }
-              }
-              if (!foundConcepts.length) {
-                if (concepts.length === 1) {
-                  requirements.push(req.__('appRequire.aConcept', { concept: vocabulary[filter.concepts[0]].title }))
-                } else {
-                  requirements.push(req.__('appRequire.oneOfConcepts', { concepts: concepts.map(concept => vocabulary[concept].title).join(req.__('appRequire.orJoin')) }))
-                }
-              }
-            }
-            const fieldTypes = filter['field-type'] as string[]
-            if (fieldTypes && !datasetTypes.find(t => fieldTypes.includes(t))) {
-              if (fieldTypes.length === 1) {
-                requirements.push(req.__('appRequire.aType', { type: fieldTypes[0] }))
-              } else {
-                requirements.push(req.__('appRequire.oneOfTypes', { types: fieldTypes.join(req.__('appRequire.orJoin')) }))
-              }
-            }
+            requirements.push(...slotRequirements(filter, translate, concept => vocabulary[concept]?.title ?? concept, available))
           }
         }
         if (requirements.length) {
@@ -176,6 +155,12 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
     }
   }
 
+  // an agent searching a kind of chart in its own words ("courbe") finds nothing and concludes no model exists
+  // (plain English, as the data endpoints' meta.hints)
+  if (req.query.q && count === 0) {
+    res.send({ count, results, hints: ['q matched no base application: it searches whole words of their titles, descriptions and application names. List them without q (there are few) and read their descriptions.'] })
+    return
+  }
   res.send({ count, results })
 })
 

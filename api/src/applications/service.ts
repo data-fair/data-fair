@@ -8,6 +8,8 @@ import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import type { AccountKeys, SessionState, SessionStateAuthenticated } from '@data-fair/lib-express'
 import * as fragmentsService from '../fragments/service.ts'
 import { partOfListFilter } from '../fragments/operations.ts'
+import { baseAppReference } from '../base-applications/operations.ts'
+import { outdatedBaseAppUrls } from '../base-applications/service.ts'
 import log from '@data-fair/lib-node/log.js'
 import { ownerLogFields, resourceLogFields } from '../misc/utils/log-fields.ts'
 import * as wsEmitter from '@data-fair/lib-node/ws-emitter.js'
@@ -85,6 +87,12 @@ export const findApplications = async (locale: string, publicationSite: any, pub
     extraFilters.push({ 'baseApp.meta.df:overflow': 'true' })
   }
 
+  // the applications to maintain: a deprecated base application, or one with a newer version for the active account
+  if (reqQuery.baseAppOutdated === 'true') {
+    const account = sessionState.account ? { type: sessionState.account.type, id: sessionState.account.id } : undefined
+    extraFilters.push({ $or: [{ 'baseApp.deprecated': true }, { url: { $in: await outdatedBaseAppUrls(account) } }] })
+  }
+
   // fragments are reached from their parent, not from the catalog (spec §4)
   const partOfFilter = partOfListFilter(reqQuery)
   if (partOfFilter) extraFilters.push(partOfFilter)
@@ -141,20 +149,21 @@ export const findApplications = async (locale: string, publicationSite: any, pub
 
 export const curateApplication = async (application: Application) => {
   trimApplication(application)
-  const projection = { id: 1, url: 1, meta: 1, datasetsFilters: 1 }
   if (application.url) {
-    application.baseApp = await mongo.baseApplications.findOne({ url: application.url }, { projection }) as any
-    if (!application.baseApp) {
+    const baseApp = await mongo.baseApplications.findOne({ url: application.url })
+    if (!baseApp) {
       throw httpError(400, 'Base application not found')
     }
+    application.baseApp = baseAppReference(baseApp) as any
   } else {
     delete application.baseApp
   }
   if (application.urlDraft) {
-    application.baseAppDraft = await mongo.baseApplications.findOne({ url: application.urlDraft }, { projection }) as any
-    if (!application.baseAppDraft) {
+    const baseAppDraft = await mongo.baseApplications.findOne({ url: application.urlDraft })
+    if (!baseAppDraft) {
       throw httpError(400, 'Base draft application not found')
     }
+    application.baseAppDraft = baseAppReference(baseAppDraft) as any
   } else {
     delete application.baseAppDraft
   }
@@ -168,6 +177,27 @@ export const syncDatasets = async (newApp: any, oldApp: any = {}) => {
   for (const id of [...new Set(ids)]) {
     await syncApplications(id as string)
   }
+}
+
+/**
+ * The url of the base application a creation body names by its id (baseApp.id, as the base applications listing
+ * returns it) instead of its url: one the owner may use (public or in its private access, not deprecated).
+ * Unknown and inaccessible are the same 400.
+ */
+export const resolveBaseAppUrl = async (baseAppId: unknown, owner: AccountKeys) => {
+  if (typeof baseAppId !== 'string' || !baseAppId) throw httpError(400, 'the base application is required: its url or baseApp.id')
+  const baseApp = await mongo.baseApplications.findOne({
+    id: baseAppId,
+    deprecated: { $ne: true },
+    $or: [{ public: true }, { privateAccess: { $elemMatch: { type: owner.type, id: owner.id } } }]
+  }, { projection: { url: 1 } })
+  if (!baseApp) throw httpError(400, `unknown base application "${baseAppId}": use the id of a base application listed by GET /base-applications`)
+  return baseApp.url
+}
+
+/** The url a write body names its base application by: its url, else baseApp.id checked for the application's owner. */
+export const resolveBodyUrl = async (body: any, owner: AccountKeys) => {
+  if (!body.url) body.url = await resolveBaseAppUrl(body.baseApp?.id, owner)
 }
 
 export const initNewApplication = async (body: any, owner: AccountKeys, user: { id: string }, id?: string) => {
@@ -273,6 +303,8 @@ export const tryInsertApplication = async (ctx: ApplicationWriteContext, newAppl
 export const replaceApplication = async (ctx: ApplicationWriteContext, existingApplication: Application, newApplication: any, isNew: boolean) => {
   // the bin marker is set by DELETE only, never by a body (a shelved application 404s before here)
   delete newApplication.shelved
+  // a base application named by its id is one the application's owner may use (not the caller's account)
+  await resolveBodyUrl(newApplication, existingApplication.owner)
   // preserve all readonly properties, the rest is overwritten
   for (const key of Object.keys(existingApplication)) {
     if (!(patchKeys as string[]).includes(key)) {
@@ -287,6 +319,9 @@ export const replaceApplication = async (ctx: ApplicationWriteContext, existingA
   // upstream by the shared fragmentWriteGuard mounted on the route (fragments/middlewares.ts),
   // which also refuses the publication keys on a fragment
   if (existingApplication.partOf) newApplication.partOf = existingApplication.partOf
+
+  // baseApp is preserved above (not a patch key) while url may change: derive it from url again, as PATCH does
+  await curateApplication(newApplication)
 
   assignIndexFields(newApplication, indexPatch(applicationsTextSearch, newApplication))
 

@@ -153,3 +153,37 @@ export function projectConfigSchema (schema: any, path?: string, maxChars = SCHE
   }
   return out
 }
+
+/** The description of an application the page tools give the agent, in markdown. */
+export function serializeApplicationInfo (app: any): string {
+  const meta: string[] = [
+    `# ${app.title}`,
+    `- **ID:** \`${app.id}\``,
+    `- **Status:** ${app.status || 'unknown'}`,
+    `- **Owner:** ${app.owner?.name || '?'}`,
+    `- **Visibility:** ${app.visibility || '?'}`
+  ]
+  if (app.slug) meta.push(`- **Slug:** ${app.slug}`)
+  if (app.description) meta.push(`- **Description:** ${app.description.length > 2000 ? app.description.slice(0, 2000) + '…' : app.description}`)
+  if (app.url) meta.push(`- **Application model URL:** ${app.url}`)
+  if (app.baseApp) {
+    meta.push(`- **Application model:** ${app.baseApp.title || app.baseApp.url || '?'}`)
+    if (app.baseApp.version) meta.push(`- **Version:** ${app.baseApp.version}`)
+    if (app.baseApp.deprecated) meta.push(`- **Model deprecated:** ${app.baseApp.description || 'no replacement named'}`)
+    if (app.baseApp.upgrade?.version) meta.push(`- **Newer version available:** ${app.baseApp.upgrade.version} (current ${app.baseApp.version || '?'})`)
+  }
+  if (app.topics?.length) meta.push(`- **Topics:** ${app.topics.map((t: any) => t.title).join(', ')}`)
+  if (app.page) meta.push(`- **Link:** ${app.page}`)
+  if (app.updatedAt) meta.push(`- **Updated:** ${app.updatedAt}`)
+  if (app.createdAt) meta.push(`- **Created:** ${app.createdAt}`)
+
+  if (app.configuration?.datasets?.length) {
+    meta.push('')
+    meta.push('## Configured datasets')
+    for (const ds of app.configuration.datasets) {
+      meta.push(`- ${ds.title || ds.id} (id: \`${ds.id}\`)`)
+    }
+  }
+
+  return meta.join('\n')
+}

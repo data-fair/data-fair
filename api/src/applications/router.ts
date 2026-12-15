@@ -9,6 +9,7 @@ import applicationAPIDocs from '../../contract/application-api-docs.ts'
 import * as ajv from '../misc/utils/ajv.ts'
 import applicationKeys from '../../contract/application-keys.js'
 import { clean as cleanBaseApp } from '../base-applications/operations.ts'
+import { readApplicationConfigSchema, findUpgrade } from '../base-applications/service.ts'
 import * as permissions from '../misc/utils/permissions.ts'
 import * as usersUtils from '../misc/utils/users.ts'
 import * as capture from '../misc/utils/capture.ts'
@@ -81,8 +82,12 @@ router.get('', cacheHeaders.listBased, async (req, res) => {
 router.post('', async (req, res) => {
   const sessionState = reqSession(req)
   const { body } = (await import('#doc/applications/post-req/index.js')).returnValid(req)
-  const application = await service.initNewApplication(body, usersUtils.owner(req) as AccountKeys, reqUserAuthenticated(req))
-  if (!permissions.canDoForOwner(application.owner, 'applications', 'post', sessionState)) return res.status(403).type('text/plain').send()
+  const owner = usersUtils.owner(req) as AccountKeys
+  const user = reqUserAuthenticated(req)
+  // the permission first: the base application's access is checked for this owner, and must not be probed for another's
+  if (!permissions.canDoForOwner(owner, 'applications', 'post', sessionState)) return res.status(403).type('text/plain').send()
+  await service.resolveBodyUrl(body, owner)
+  const application = await service.initNewApplication(body, owner, user)
   await assertCreateBodyPermissions(application.owner, body, reqSessionAuthenticated(req))
   if ((await limits.remainingApplications(application.owner)) === 0) throw httpError(429, req.__('errors.exceedLimitNbApplications'))
 
@@ -105,10 +110,17 @@ router.use('/:applicationId/permissions', readApplication, permissions.router('a
 }))
 
 // retrieve a application by its id
-router.get('/:applicationId', readApplication, permissionMiddleware('readDescription', 'read'), cacheHeaders.noCache, (req, res, next) => {
+router.get('/:applicationId', readApplication, permissionMiddleware('readDescription', 'read'), cacheHeaders.noCache, async (req, res, next) => {
   const application = reqApplication(req)
   // userPermissions is a request-time enrichment not in the Application schema (same gap as utils.ts clean); precise cast, not `any`
-  ;(application as Application & { userPermissions?: string[] }).userPermissions = permissions.list('applications', application, reqSession(req))
+  const userPermissions = permissions.list('applications', application, reqSession(req))
+  ;(application as Application & { userPermissions?: string[] }).userPermissions = userPermissions
+  // the newer version its owner may move to depends on the other base applications: read now, never stored
+  // only for who may act on it: what the owner may move to is no reader's concern
+  if (application.baseApp && userPermissions.includes('writeConfig')) {
+    const upgrade = await findUpgrade(application.baseApp as { url: string, applicationName?: string, version?: string }, application.owner)
+    if (upgrade) application.baseApp = { ...application.baseApp, upgrade } as Application['baseApp']
+  }
   res.status(200).send(clean(application, reqPublicBaseUrl(req), reqPublicationSite(req), req.query as Record<string, string>))
 })
 
@@ -214,7 +226,8 @@ router.delete('/:applicationId', readApplication, permissionMiddleware('delete',
 
 // Get only the configuration part of the application
 const getConfig: express.RequestHandler = async (req, res, next) => {
-  await refreshConfigDatasetsRefs(req as Request, reqApplication(req), false, true)
+  // schemaOnly: the configuration form's view (the agents' form tools), without the keys it would strip
+  await refreshConfigDatasetsRefs(req as Request, reqApplication(req), false, true, req.query.schemaOnly === 'true')
   res.status(200).send(reqApplication(req).configuration || {})
 }
 // 2 paths kept for compatibility.. but /config is deprecated because not homogeneous with the structure of the object
@@ -257,6 +270,11 @@ router.delete('/:applicationId/configuration-draft', readApplication, permission
 
 router.get('/:applicationId/base-application', readApplication, permissionMiddleware('readBaseApp', 'read'), readBaseApp, cacheHeaders.noCache, async (req, res) => {
   res.send(cleanBaseApp(reqPublicBaseUrl(req), reqBaseApp(req), reqPublicBaseUrl(req), req.query.html as unknown as boolean))
+})
+
+// the configuration schema resolved for this application, for a form that runs outside the back-office
+router.get('/:applicationId/config-schema', readApplication, permissionMiddleware('readConfig', 'read'), cacheHeaders.noCache, async (req, res) => {
+  res.send(await readApplicationConfigSchema(reqApplication(req), reqPublicBaseUrl(req)))
 })
 
 router.get('/:applicationId/api-docs.json', readApplication, permissionMiddleware('readApiDoc', 'read'), cacheHeaders.resourceBased(), async (req, res) => {

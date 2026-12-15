@@ -59,10 +59,14 @@ const FILES = { urlPrefixes: ['https://files.example.test/agent-files/'] }
 
 const datasetsRead = [...datasetReads, ...datasetFileReads, ...prefixed('list_datasets', 'list_account_datasets', 'list_publication_sites')]
 const datasetsWrite = [...datasetsRead, ...datasetFileWrites, ...prefixed('update_dataset')]
-const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions')]
-const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application')
-const applicationsWrite = [...applicationsRead, ...prefixed('update_application')]
-const applicationsAdmin = [...applicationsWrite, ...prefixed('publish_application', 'delete_application')]
+// preview_change: what a permissions write would add or remove, for an approval review
+const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions'), 'preview_change']
+const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application', 'list_base_applications')
+/** the json-layout form tools of the platform document (openapi-mcp editor group), offered with the form datafair_application_config */
+const formTools = ['describeState', 'getData', 'setFieldValue', 'setData', 'getFieldSuggestions', 'editArray', 'saveForm', 'reloadForm'].map(verb => `form_${verb}`)
+// preview_change: what a form call would change, for an approval review (offered with the form)
+const applicationsWrite = [...applicationsRead, ...prefixed('update_application', 'create_application'), ...formTools, 'preview_change']
+const applicationsAdmin = [...applicationsWrite, ...prefixed('publish_application', 'delete_application', 'get_application_permissions', 'set_application_permissions')]
 
 /** The tools a token with these scopes reaches, with a file store. */
 const expectedTools: Record<string, string[]> = {
@@ -133,6 +137,16 @@ test.describe('agent surface of the root document', () => {
     assert.match(calculated[0], /computed by the platform, not part of the data/)
   })
 
+  // On an application's configuration page, the assistant changed the draft and told the person it could not
+  // see the result: the description sent it to a form_saveForm that page does not have.
+  test('preview_application says to look at a changed draft before the person validates it', async () => {
+    const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
+    const preview = toolSet.tools.find(t => t.name === 'datafair_preview_application')!
+    assert.doesNotMatch(preview.description, /form_saveForm/)
+    assert.match(preview.description, /draft: true/)
+    assert.match(preview.description, /before asking the user to validate/)
+  })
+
   test('an unscoped session reaches every tool', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
     assert.deepEqual(toolsForScopes(toolSet, undefined).tools.map(t => t.name), toolSet.tools.map(t => t.name))
@@ -162,9 +176,11 @@ test.describe('agent surface of the root document', () => {
     const doc = await platformDoc()
     for (const locale of ['fr', 'en']) {
       const toolSet = await load(doc, { fetch: skillFetch, files: FILES, locale })
-      const untitled = toolSet.tools.filter(t => !t.title).map(t => t.name)
+      // the form tools carry theirs in annotations.title (openapi-mcp: "<form title> — <verb>")
+      const title = (t: any) => t.title ?? t.annotations?.title
+      const untitled = toolSet.tools.filter(t => !title(t)).map(t => t.name)
       assert.deepEqual(untitled, [], `untitled in ${locale}`)
-      const titles = toolSet.tools.map(t => t.title)
+      const titles = toolSet.tools.map(title)
       assert.equal(new Set(titles).size, titles.length, `two tools share a title in ${locale}`)
     }
     const fr = await load(doc, { fetch: skillFetch, files: FILES, locale: 'fr' })
@@ -182,9 +198,10 @@ test.describe('agent surface of the root document', () => {
   test('places every application PATCH body field in exactly one view', async () => {
     const { apiDocs, xAgent } = await generators()
     const body = apiDocs(PUBLIC_URL).components.schemas.applicationPatch
-    const placed = [...xAgent.applicationPatchFields.write, ...xAgent.applicationPatchFields.manage]
+    // form: written through the configuration form only, offered by no view of the PATCH
+    const placed = [...xAgent.applicationPatchFields.write, ...xAgent.applicationPatchFields.manage, ...xAgent.applicationPatchFields.form]
     assert.equal(new Set(placed).size, placed.length, 'no field is in two views')
-    assert.deepEqual([...placed].sort(), Object.keys(body.properties).sort(), 'a new PATCH field must be placed in write or manage')
+    assert.deepEqual([...placed].sort(), Object.keys(body.properties).sort(), 'a new PATCH field must be placed in write, manage or form')
   })
 
   test('fields that change who can access a resource are offered in manage only', async () => {
@@ -255,23 +272,63 @@ test.describe('agent surface of the root document', () => {
     }
   })
 
-  test('update_application asks not to change application key permissions unless asked', async () => {
+  test('the configuration form asks not to change application key permissions unless asked', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch })
-    assert.match(toolSet.tools.find(t => t.name === 'datafair_update_application')!.description, /Do not change configuration\.datasets\[\]\.applicationKeyPermissions unless explicitly asked/)
+    const form = toolSet.skills.find(s => s.name === 'form')!
+    assert.match(form.body!, /Do not change datasets\[\]\.applicationKeyPermissions unless explicitly asked/)
   })
 
   test('the workflow skill is offered with its linked body, to a read token too', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch })
-    assert.deepEqual(toolSet.skills.map(s => s.name), ['datafair-workflow'])
-    assert.equal(toolSet.skills[0].error, undefined, 'the linked body is read, so the golden pins its real digest')
+    assert.deepEqual(toolSet.skills.map(s => s.name).sort(), ['datafair-applications', 'datafair-workflow', 'form'])
+    for (const skill of toolSet.skills) assert.equal(skill.error, undefined, `${skill.name}: the linked body is read, so the golden pins its real digest`)
     assert.deepEqual(toolsForScopes(toolSet, ['datasets:read']).skills.map(s => s.name), ['datafair-workflow'])
+  })
+
+  test('the applications skill goes with the application tools, the form skill with the write tier', async () => {
+    const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES })
+    const skills = (scopes: string[]) => toolsForScopes(toolSet, scopes).skills.map(s => s.name).sort()
+    assert.deepEqual(skills(['applications:read']), ['datafair-applications', 'datafair-workflow'])
+    assert.deepEqual(skills(['applications:write']), ['datafair-applications', 'datafair-workflow', 'form'])
+  })
+
+  test('the configuration of an application is written through the form, never through update_application', async () => {
+    const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
+    const tool = (name: string) => toolSet.tools.find(t => t.name === name)!
+    const update = tool('datafair_update_application')
+    assert.ok(!JSON.stringify(update.inputSchema).includes('"configuration"'), 'no configuration field')
+    for (const name of ['datafair_describe_application', 'datafair_update_application', 'datafair_create_application']) {
+      assert.match(tool(name).description, /form "datafair_application_config"/, name)
+    }
+    assert.deepEqual(tool('form_saveForm').inputSchema.properties.form.enum, ['datafair_application_config'])
+    // a change preview, on an approval card, names the application the form edits
+    const doc: any = await platformDoc()
+    const writeConfig: any = Object.values<any>(doc.paths).flatMap(item => Object.values<any>(item)).find(op => op?.operationId?.endsWith('writeConfig'))
+    assert.deepEqual(writeConfig['x-agent'].editor.label, { operation: 'datafair_getApplication', field: '/title' })
+    assert.ok(tool('form_saveForm').inputSchema.required.includes('id'))
+    assert.match(tool('form_saveForm').inputSchema.properties.id.description, /list_account_applications/)
+    // a read token gets describe_application but no form tool
+    assert.match(tool('datafair_describe_application').description, /write scope/)
+    const form = toolSet.skills.find(s => s.name === 'form')!
+    assert.match(form.body!, /datasets read scope/)
+    const create = tool('datafair_create_application')
+    // at creation: no detach advice, never a fragment of a dataset (refused 400)
+    assert.deepEqual(create.inputSchema.properties.partOf.properties.type.enum, ['application'])
+    assert.ok(!/detach/i.test(create.inputSchema.properties.partOf.description), create.inputSchema.properties.partOf.description)
+    // the base application by its id, never a url: an external address the person did not give stops the call reviewer
+    assert.deepEqual(Object.keys(create.inputSchema.properties).filter(k => k !== 'response_format').sort(), ['baseApp', 'description', 'partOf', 'summary', 'title'])
+    assert.deepEqual(create.inputSchema.required.sort(), ['baseApp', 'title'])
+    assert.deepEqual(Object.keys(create.inputSchema.properties.baseApp.properties), ['id'])
+    assert.match(create.inputSchema.properties.baseApp.properties.id.description, /datafair_list_base_applications/)
+    const list = tool('datafair_list_base_applications')
+    assert.ok(!/\burl\b/.test(list.description), list.description)
   })
 
   test('tool descriptions and skill bodies name tools by their platform names', async () => {
     // the platform document is where the tools come from: a text naming `search_data` sends the
     // agent to a tool that does not exist there
     const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES })
-    const baseNames = toolSet.tools.map(t => t.name.replace(/^datafair_/, ''))
+    const baseNames = toolSet.tools.filter(t => t.name.startsWith('datafair_')).map(t => t.name.replace(/^datafair_/, ''))
     const unprefixed = new RegExp(`(?<![A-Za-z0-9_])(${baseNames.join('|')})(?![A-Za-z0-9_])`, 'g')
     const texts = [
       ...toolSet.tools.map(t => ({ where: t.name, text: JSON.stringify({ description: t.description, inputSchema: t.inputSchema }) })),
@@ -313,7 +370,8 @@ test.describe('agent surface of the root document', () => {
 
   test('every write naming a dataset or an application by id carries its checked title, no read does', async () => {
     const toolSet = await load(await platformDoc(), { fetch: skillFetch, files: FILES, lint: 'error' })
-    const checked = Object.fromEntries(toolSet.tools.flatMap(t => Object.entries<any>(t.inputSchema.properties)
+    // the form tools' own checked fields (a list item, a suggestion) are json-layout's, not a resource title
+    const checked = Object.fromEntries(toolSet.tools.filter(t => !t.name.startsWith('form_')).flatMap(t => Object.entries<any>(t.inputSchema.properties)
       .filter(([, property]) => property['x-checked'])
       .map(([name, property]) => [t.name, `${name} ← ${property['x-checked'].against} ${property['x-checked'].field}`])))
     assert.deepEqual(checked, {
@@ -324,7 +382,8 @@ test.describe('agent surface of the root document', () => {
       datafair_set_dataset_permissions: 'datasetTitle ← datasetId /title',
       datafair_update_application: 'applicationTitle ← applicationId /title',
       datafair_publish_application: 'applicationTitle ← applicationId /title',
-      datafair_delete_application: 'applicationTitle ← applicationId /title'
+      datafair_delete_application: 'applicationTitle ← applicationId /title',
+      datafair_set_application_permissions: 'applicationTitle ← applicationId /title'
     })
   })
 

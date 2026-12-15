@@ -119,11 +119,12 @@ export const attemptInsert: RequestHandler = async (req, res, next) => {
   // reqUserAuthenticated (below) throws 401 for an anonymous request — same as the legacy code,
   // where initNew() called reqUserAuthenticated() before the session/permission checks. So an
   // anonymous PUT 401s here, exactly as before; it does not fall through to readApplication.
-  const newApplication = await service.initNewApplication(body, usersUtils.owner(req) as AccountKeys, reqUserAuthenticated(req), req.params.applicationId)
+  const owner = usersUtils.owner(req) as AccountKeys
+  const user = reqUserAuthenticated(req)
   const ctx = { sessionState: reqSessionAuthenticated(req) }
 
   // canDoForOwner alone does not tell apart a genuine create from a PUT to an existing document: it is
-  // evaluated against newApplication.owner, which for a caller with no active organization resolves to
+  // evaluated against the new application's owner, which for a caller with no active organization resolves to
   // their own personal account and is then almost always true, whether or not this application id already
   // exists. The existence check below is what actually distinguishes the two: without it, deriving/validating
   // a fragment's parent ACL (initApplicationPermissions) would run against a throwaway document on every PUT
@@ -132,10 +133,14 @@ export const attemptInsert: RequestHandler = async (req, res, next) => {
   // own — tryInsertApplication's duplicate-key handling right below remains the actual source of truth.
   const alreadyExists = await mongo.applications.countDocuments({ id: req.params.applicationId }, { limit: 1 }) > 0
   // the id or slug of a resource in the bin stays taken: an explicit create must not fall through to a 404
-  if (await findShelvedRef('applications', newApplication.owner, req.params.applicationId)) throw httpError(409, req.__('errors.shelvedRef'))
+  if (await findShelvedRef('applications', owner, req.params.applicationId)) throw httpError(409, req.__('errors.shelvedRef'))
 
   // Try insertion if the user is authorized, in case of conflict go on with the update scenario
-  if (!alreadyExists && permissions.canDoForOwner(newApplication.owner, 'applications', 'post', ctx.sessionState)) {
+  if (!alreadyExists && permissions.canDoForOwner(owner, 'applications', 'post', ctx.sessionState)) {
+    // the base application named by its id is checked for this owner, once the creation is allowed (an update
+    // checks it for the existing application's owner, service.replaceApplication)
+    await service.resolveBodyUrl(body, owner)
+    const newApplication = await service.initNewApplication(body, owner, user, req.params.applicationId)
     // a refusal here is final: it must not fall through to the update branch
     await assertCreateBodyPermissions(newApplication.owner, body, ctx.sessionState)
     if ((await limits.remainingApplications(newApplication.owner)) === 0) throw httpError(429, req.__('errors.exceedLimitNbApplications'))

@@ -8,12 +8,13 @@ import { resolvedSchema as application } from '../types/application/.type/index.
 import { resolvedSchema as applicationPatchReq } from '../doc/applications/patch-req/.type/index.js'
 import { resolvedSchema as applicationPostReq } from '../doc/applications/post-req/.type/index.js'
 import privateDatasetAPIDocs from './dataset-private-api-docs.ts'
+import applicationAPIDocs from './application-api-docs.ts'
 import { withAgentTextProperty } from './dataset-api-docs.ts'
 import * as utils from './utils.js'
 import { oauth2Scheme, applyOauth2Security, agentSecurity } from './scopes-security.ts'
 import publicationSitesSchema from './publication-sites.js'
 import pJson from './p-json.js'
-import { root as xAgentRoot, operations as xAgent, datasetSchemaKeyHint, datasetSchemaCalculatedHint, withDatasetLabels } from './x-agent.ts'
+import { root as xAgentRoot, operations as xAgent, datasetSchemaKeyHint, datasetSchemaCalculatedHint, withDatasetLabels, withApplicationLabels } from './x-agent.ts'
 import { consistencyGuide } from './consistency-guide.ts'
 
 // a publication site as the settings return it: the fields of the settings schema a publication uses
@@ -128,6 +129,64 @@ const annotateApplicationSchema = (schema: any) => {
 }
 
 /**
+ * The creation body of an application names its base application by `url` (the schema's deprecated stored
+ * field, replaced by baseApp.url in the stored application) or by `baseApp.id`, which the server resolves to the
+ * url of a base application the owner may use. The agent tool offers only the id: a url is an external address
+ * the automatic call reviewer stops when the person did not give it.
+ */
+const annotateApplicationPost = (schema: any) => {
+  const out = structuredClone(schema)
+  const { deprecated, ...url } = out.properties.url
+  out.properties.url = { ...url, description: 'The url of the base application the application is created from, as GET /base-applications lists it. Or give baseApp.id instead.' }
+  out.properties.baseApp = {
+    type: 'object',
+    description: 'The base application the application is created from, by its id: { "id": "<id>" }.',
+    required: ['id'],
+    properties: { id: { type: 'string', description: 'The "id" of a datafair_list_base_applications result.' } }
+  }
+  // at creation: the stored schema's text is about detaching (an admin act), and an application is never a fragment of a dataset (400)
+  out.properties.partOf = {
+    ...out.properties.partOf,
+    description: 'Creates the application as a sub-application (fragment) of a dashboard: { "type": "application", "id": <the dashboard\'s id> }. The dashboard must be the account\'s and writable by you.',
+    properties: { ...out.properties.partOf.properties, type: { type: 'string', enum: ['application'] } }
+  }
+  return out
+}
+
+/** A base application as the listing returns it (api/src/base-applications/router.ts), with the agent hints. */
+const baseApplicationSchema = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    url: { type: 'string', description: "URL de l'application de base, à donner à la création d'une application (ou son id, `baseApp.id`)." },
+    applicationName: { type: 'string' },
+    version: { type: 'string' },
+    category: { type: 'string' },
+    needs: { type: 'string', description: 'Les jeux de données que sa configuration demande, en une phrase.' },
+    meta: {
+      type: 'object',
+      description: "Les balises meta de l'application de base (df:filter-concepts, df:sync-state, df:overflow…).",
+      // the metas an agent choosing a base application needs; the others are rendering details
+      properties: Object.fromEntries(['title', 'description', 'viewport', 'application-name', 'df:vjsf', 'df:sync-config', 'df:capture-delay', 'thumbnail']
+        .map(key => [key, { type: 'string', 'x-agent': { exclude: true } }])),
+      additionalProperties: { type: 'string' }
+    },
+    image: { type: 'string', 'x-agent': { exclude: true } },
+    thumbnail: { type: 'string', 'x-agent': { exclude: true } },
+    datasetsFilters: { type: 'array', 'x-agent': { exclude: true } },
+    privateAccess: { type: 'array', 'x-agent': { exclude: true } },
+    _id: { type: 'string', 'x-agent': { exclude: true } }
+  }
+}
+
+/** The operations of the per-application document mounted on the root one: the tools, and the operations their forms read. */
+const mountedApplicationOperations = ['readConfig', 'writeConfig', 'readConfigSchema', 'getPermissions', 'setPermissions']
+/** operationIds the root document already gives to the dataset operations */
+const applicationOperationIds: Record<string, string> = { getPermissions: 'getApplicationPermissions', setPermissions: 'setApplicationPermissions' }
+
+/**
  * The multipart body of POST /datasets and PUT /datasets/{id}, as the upload routes read it
  * (api/src/datasets/utils/upload.ts, getFiles and getFormBody): the data file, an attachments
  * archive, and the metadata — one `body` part holding JSON, or one part per property. Nothing is
@@ -183,7 +242,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
         datasetPost: datasetPostMultipart,
         application: annotateApplicationSchema(application),
         applicationPatch: applicationPatchReq.properties.body,
-        applicationPost: applicationPostReq.properties.body,
+        applicationPost: annotateApplicationPost(applicationPostReq.properties.body),
       },
       securitySchemes: {
         apiKey: {
@@ -482,6 +541,14 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
             utils.filterParam('ids', 'Restreindre sur les identifiants'),
             utils.filterParam('dataset', 'Restreindre sur les jeux de données utilisés'),
             utils.filterParam('publicationSites', 'Portails de publication', 'Restreindre aux applications publiées sur un ou plusieurs portails (clés `<type>:<id>`).'),
+            { in: 'query', name: 'sort', description: 'Tri : des champs séparés par des virgules, préfixés par `-` pour un ordre décroissant (`-createdAt` par défaut sans recherche textuelle, la pertinence avec).', required: false, schema: { type: 'string' } },
+            utils.booleanParam('count', 'Compter les résultats', 'Avec `false`, le total (`count`) n\'est pas calculé.'),
+            { in: 'query', name: 'service', description: 'Restreindre aux applications utilisant ce service distant (son identifiant ou son URL).', required: false, schema: { type: 'string' } },
+            utils.booleanParam('filterConcepts', 'Filtres par concept', 'Seulement les applications dont l\'application de base applique les filtres par concept qu\'un tableau de bord lui transmet.'),
+            utils.booleanParam('syncState', 'État dans l\'URL', 'Seulement les applications dont l\'application de base garde son état (filtres, sélection) dans son URL.'),
+            utils.booleanParam('overflow', 'Hauteur variable', 'Seulement les applications dont la hauteur suit leur contenu.'),
+            utils.booleanParam('baseAppOutdated', 'Applications à maintenir', 'Seulement les applications dont l\'application de base est dépréciée (sa description nomme son remplaçant) ou a une version plus récente utilisable par le compte actif.'),
+            utils.filterParam('partOf', 'Sous-applications', 'Les sous-applications, masquées par défaut : `application:<id>` celles d\'une application, `true` toutes, `false` aucune (le défaut) ; plusieurs valeurs séparées par des virgules s\'additionnent.'),
             ...utils.paginationParams,
             ...utils.visibilityParams
           ],
@@ -513,6 +580,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
           summary: 'Configurer une application',
           description: 'Créer une nouvelle application.',
           operationId: 'postApplication',
+          'x-agent': xAgent.postApplication,
           tags: ['Applications'],
           requestBody: {
             description: "Les informations de configuration de l'application.",
@@ -533,6 +601,45 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
               }
             },
             ...writeErrorResponses
+          }
+        }
+      },
+      '/base-applications': {
+        get: {
+          summary: 'Lister les applications de base',
+          description: "Récupérer les applications de base (modèles d'applications) à partir desquelles une application peut être créée : publiques, et réservées aux comptes de `privateAccess`.",
+          operationId: 'listBaseApplications',
+          'x-agent': xAgent.listBaseApplications,
+          tags: ['Applications'],
+          // the catalog of base applications is read with any scope (allowAnyScope): its tool goes with the applications family
+          security: agentSecurity('applications', 'read'),
+          parameters: [
+            { in: 'query', name: 'q', description: 'Recherche textuelle.', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'privateAccess', description: 'Comptes `<type>:<id>` séparés par des virgules : ajoute les applications de base réservées à ces comptes (membres seulement).', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'applicationName', description: "Le nom d'application (`applicationName`) d'une application de base : liste ses versions. Les versions dépréciées ne sont jamais listées.", required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'dataset', description: "L'identifiant d'un jeu de données, ou `any` pour ceux du compte : chaque application de base dit ce que sa configuration demanderait encore à ces données.", required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'thumbnail', description: 'Taille de la vignette retournée, `<largeur>x<hauteur>`.', required: false, schema: { type: 'string' } },
+            { in: 'query', name: 'html', description: 'Rendre la description en HTML (elle est en markdown).', required: false, schema: { type: 'boolean' } },
+            { in: 'query', name: 'size', description: 'Nombre de résultats par page.', required: false, schema: { type: 'integer', default: 10 } },
+            { in: 'query', name: 'page', description: 'Numéro de page.', required: false, schema: { type: 'integer', default: 1 } }
+          ],
+          responses: {
+            200: {
+              description: 'Les applications de base.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      count: { type: 'integer' },
+                      results: { type: 'array', items: baseApplicationSchema },
+                      hints: { type: 'array', items: { type: 'string' }, description: 'Conseils (en anglais) quand la recherche `q` ne trouve rien.' }
+                    }
+                  }
+                }
+              }
+            },
+            ...readErrorResponses
           }
         }
       },
@@ -810,6 +917,24 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
         api.paths[fullPath][method] = { ...operation, 'x-agent': withDatasetLabels(operation['x-agent'], method) }
       } else {
         api.paths[fullPath][method] = operation
+      }
+    }
+  }
+
+  // The per-application operations the agents need, from the per-application document (served at
+  // /applications/{id}/api-docs.json), under /applications/{id} as the dataset ones above: its writes carry
+  // the application's checked title. The others stay in that document.
+  const applicationApi = applicationAPIDocs({ id: '{id}', title: '' } as any, {}, publicUrl)
+  for (const [path, methods] of Object.entries(applicationApi.paths) as [string, any][]) {
+    for (const [method, operation] of Object.entries(methods) as [string, any][]) {
+      if (!mountedApplicationOperations.includes(operation?.operationId)) continue
+      const fullPath = `/applications/{id}${path === '/' ? '' : path}`
+      api.paths[fullPath] ??= { parameters: [applicationIdParam] }
+      api.paths[fullPath][method] = {
+        ...operation,
+        operationId: applicationOperationIds[operation.operationId] ?? operation.operationId,
+        tags: ['Applications'],
+        ...(operation['x-agent'] ? { 'x-agent': withApplicationLabels(operation['x-agent'], method) } : {})
       }
     }
   }

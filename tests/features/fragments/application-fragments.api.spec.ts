@@ -2,6 +2,7 @@ import { test } from '../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import { axios, axiosAuth, clean, checkPendingTasks, mockAppUrl } from '../../support/axios.ts'
 import { sendDataset } from '../../support/workers.ts'
+import { nhiSession } from '../../support/nhi.ts'
 
 const testUser1Org = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')   // admin of test_datafair_org1
 const testUser5Org = await axiosAuth('test_datafair_user5@test.com', 'test_datafair_org1')   // contrib of test_datafair_org1
@@ -86,6 +87,25 @@ test.describe('application fragments', () => {
     await testUser1Org.put(`/api/v1/applications/${dashboard.id}/permissions`, parentPermissions)
     const sub = await createApp(testUser5Org, { title: 'sub', partOf: { type: 'application', id: dashboard.id } })
     assert.deepEqual(sub.partOf, { type: 'application', id: dashboard.id })
+  })
+
+  // creating a fragment takes over no prior state: a write tier token creates one under a parent it can
+  // write; changing the partOf of an existing application replaces its permissions, an admin tier act
+  test('a write tier token creates a sub-application, cannot attach nor publish one', async () => {
+    const dashboard = await createApp()
+    const ax = (await nhiSession('applications:write datasets:read')).bearerAx
+    const sub = (await ax.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'nhi sub', partOf: { type: 'application', id: dashboard.id } }))
+    assert.equal(sub.status, 201)
+    assert.deepEqual(sub.data.partOf, { type: 'application', id: dashboard.id })
+    const listed = (await ax.get('/api/v1/applications', { params: { select: 'id' } })).data.results.map((a: any) => a.id)
+    assert.ok(!listed.includes(sub.data.id), 'a fragment is hidden from the default listing')
+    const fragments = (await ax.get('/api/v1/applications', { params: { select: 'id', partOf: 'true' } })).data.results.map((a: any) => a.id)
+    assert.ok(fragments.includes(sub.data.id), 'listed with partOf=true')
+
+    const standalone = (await ax.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'nhi standalone' })).data
+    await assert.rejects(ax.patch(`/api/v1/applications/${standalone.id}`, { partOf: { type: 'application', id: dashboard.id } }), { status: 403 })
+    await assert.rejects(ax.patch(`/api/v1/applications/${sub.data.id}`, { partOf: null }), { status: 403 })
+    await assert.rejects(ax.patch(`/api/v1/applications/${sub.data.id}`, { publicationSites: [] }), { status: 400 })
   })
 
   test('refusals: an application cannot be a fragment of a dataset', async () => {

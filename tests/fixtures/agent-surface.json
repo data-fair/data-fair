@@ -585,6 +585,33 @@
             },
             "description": "Keep only the applications published on these portals: their keys from datafair_list_publication_sites, e.g. [\"data-fair-portals:abc123\"]."
           },
+          "sort": {
+            "type": "string",
+            "description": "Fields separated by commas, prefixed by - for descending (-createdAt by default, relevance with q)."
+          },
+          "filterConcepts": {
+            "type": "boolean",
+            "description": "true: only the applications applying the filters a dashboard passes on by concept."
+          },
+          "syncState": {
+            "type": "boolean",
+            "description": "true: only the applications keeping their state (filters, selection) in their URL."
+          },
+          "overflow": {
+            "type": "boolean",
+            "description": "true: only the applications whose height follows their content."
+          },
+          "baseAppOutdated": {
+            "type": "boolean",
+            "description": "true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. datafair_describe_application on each says which (baseApp.deprecated with its description, baseApp.upgrade)."
+          },
+          "partOf": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The sub-applications, hidden from this list by default: [\"application:<id>\"] lists those of a dashboard, its blocks. Check them before creating a block again after a call whose outcome is unknown."
+          },
           "page": {
             "type": "integer",
             "default": 1,
@@ -660,8 +687,207 @@
       ]
     },
     {
+      "name": "datafair_create_application",
+      "description": "Create an application of the active account from a base application (baseApp.id, the id of a datafair_list_base_applications result), with an empty configuration: fill it next with the form \"datafair_application_config\" (form_* tools), then check the render with datafair_preview_application. Returns its id, slug and page (its back-office screen, the link to give the person). partOf creates it as a sub-application (fragment) of a dashboard you can write: same owner, the dashboard's permissions, hidden from the account's listings, never published on its own, deleted with the dashboard. Only at creation: attaching an existing application is datafair_publish_application's.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Short title of the application"
+          },
+          "baseApp": {
+            "type": "object",
+            "description": "The base application the application is created from, by its id: { \"id\": \"<id>\" }.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The \"id\" of a datafair_list_base_applications result."
+              }
+            }
+          },
+          "summary": {
+            "type": "string",
+            "description": "Short description of the application"
+          },
+          "description": {
+            "type": "string",
+            "description": "Detailed description of the application"
+          },
+          "partOf": {
+            "type": "object",
+            "description": "Creates the application as a sub-application (fragment) of a dashboard: { \"type\": \"application\", \"id\": <the dashboard's id> }. The dashboard must be the account's and writable by you.",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "id"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "application"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "default": "concise",
+            "description": "concise: id, slug, title, page, partOf. detailed: every field."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "baseApp"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "datafair_list_base_applications",
+      "description": "List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Deprecated base applications are never listed (an application using one says so in its baseApp). Returns id (what datafair_create_application takes), title, description, needs (the datasets its configuration asks for) and meta: df:filter-concepts \"true\" when it applies the filters a dashboard passes on by concept, df:sync-state \"true\" when its state (filters, selection) follows its URL, df:overflow \"true\" when its height grows with its content, \"false\" when it fills a fixed frame.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Whole words searched in the titles, descriptions and application names, not the kinds of chart or map a model offers: without q, the list is short enough to read."
+          },
+          "privateAccess": {
+            "type": "string",
+            "description": "The active account as \"<type>:<id>\" (the account of sd_get_session), to include the base applications reserved to it."
+          },
+          "applicationName": {
+            "type": "string",
+            "description": "The applicationName of a base application, to list its versions (deprecated ones are never listed)."
+          },
+          "dataset": {
+            "type": "string",
+            "description": "A dataset id, or \"any\" for the account's datasets: each base application says what its configuration would still need from them."
+          },
+          "size": {
+            "type": "integer",
+            "default": 20,
+            "description": "Nombre de résultats par page.",
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "default": 1,
+            "description": "Numéro de page."
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "default": "concise",
+            "description": "concise: id, title, description, needs, meta. detailed: every field."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:read"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:read"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
       "name": "datafair_preview_application",
-      "description": "Render the application as a visitor would and return a screenshot with a report of what happened: errors, failed API calls, timeout. Call it after datafair_update_application to check the result. The text gives the page URL and title, the errors the application declared about its own configuration (\"Declared errors\", the most direct diagnosis), console errors, failed requests and the accessibility snapshot of the page in Playwright's YAML format. Read it first: an error there explains an empty or broken picture. Use this tool, not fetch_url, for this platform's applications: fetch_url runs no JavaScript and has no session. The render reads the datasets the application uses with your account's permissions, so their content in the result is expected. Do not use this tool to read data your scopes do not otherwise grant.",
+      "description": "Render the application as a visitor would and return a screenshot with a report of what happened: errors, failed API calls, timeout. Call it to check a configuration change: after changing an application's draft (its base application or its configuration), call it with draft: true before asking the user to validate, and describe what the picture shows, not only what the configuration says. The text gives the page URL and title, the errors the application declared about its own configuration (\"Declared errors\", the most direct diagnosis), console errors, failed requests and the accessibility snapshot of the page in Playwright's YAML format. Read it first: an error there explains an empty or broken picture. Use this tool, not fetch_url, for this platform's applications: fetch_url runs no JavaScript and has no session. The render reads the datasets the application uses with your account's permissions, so their content in the result is expected. Do not use this tool to read data your scopes do not otherwise grant.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -743,7 +969,7 @@
     },
     {
       "name": "datafair_describe_application",
-      "description": "Get the metadata of an application: title, summary, base application, status, and its links (page, exposedUrl). Its configuration is not part of the result.",
+      "description": "Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). baseApp says whether its model is deprecated (its description then names the replacement) and, in upgrade, the newer version it may move to. Its configuration is not part of the result: it is read and written with the form \"datafair_application_config\" (form_* tools), offered with the applications write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -758,7 +984,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, slug, title, summary, url, page, exposedUrl, baseApp, status. detailed: every field."
+            "description": "concise: id, slug, title, summary, url, page, exposedUrl, baseApp, status, partOf. detailed: every field."
           }
         },
         "additionalProperties": false,
@@ -871,7 +1097,7 @@
     },
     {
       "name": "datafair_update_application",
-      "description": "Update the metadata or configuration of an application: title, description, topics, configuration… Send only the fields to change. Array and object fields (topics, attachments, configuration…) replace the current value entirely: read it first with datafair_describe_application and send the complete new value. Publishing on portals, publications to remote catalogs and attaching to a parent (partOf) are done with datafair_publish_application. Do not change configuration.datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; send it back as you read it.",
+      "description": "Update the metadata of an application: title, summary, description, topics… Send only the fields to change. Array and object fields (topics, attachments…) replace the current value entirely: read it first with datafair_describe_application and send the complete new value. The configuration (what the application shows) is not here: read and write it with the form \"datafair_application_config\" (form_* tools). Publishing on portals, publications to remote catalogs and attaching to a parent (partOf) are done with datafair_publish_application.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -915,75 +1141,6 @@
               {
                 "type": "string",
                 "description": "URL of an image illustrating the application"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "configuration": {
-            "anyOf": [
-              {
-                "x-exports": [
-                  "types",
-                  "validate",
-                  "resolvedSchema"
-                ],
-                "title": "App config",
-                "type": "object",
-                "description": "A free format configuration object used by applications. A minimal common structure is used to ensure proper linking between applications and datasets and remote services",
-                "additionalProperties": true,
-                "properties": {
-                  "datasets": {
-                    "type": "array",
-                    "items": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "required": [
-                        "href"
-                      ],
-                      "properties": {
-                        "href": {
-                          "type": "string"
-                        },
-                        "key": {
-                          "type": "string",
-                          "description": "Not the id of the dataset, but a key inside this configuration object to define the role of the dataset in this context."
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "applicationKeyPermissions": {
-                          "type": "object",
-                          "description": "The permissions that should be applied to users accessing this dataset through a protected application key of this application",
-                          "default": {
-                            "classes": [
-                              "read"
-                            ]
-                          },
-                          "properties": {
-                            "operations": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "description": "API operation that can be used"
-                              }
-                            },
-                            "classes": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "description": "API permission classes that can be used"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
               },
               {
                 "type": "null"
@@ -2310,6 +2467,854 @@
           ]
         }
       ]
+    },
+    {
+      "name": "datafair_get_application_permissions",
+      "description": "Read who can access an application: its permission entries for users, organizations, roles and departments, or for everyone. A sub-application (partOf) has its dashboard's.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "description": "The \"id\" of a datafair_list_account_applications result."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "applicationId"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "datafair_set_application_permissions",
+      "description": "Replace the whole list of permission entries of an application. Read it with datafair_get_application_permissions first, then send the complete new list. Its sub-applications (partOf) follow; they cannot be given permissions of their own. Visitors also need to read the datasets it shows: check each one with datafair_describe_dataset.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "description": "The \"id\" of a datafair_list_account_applications result."
+          },
+          "body": {
+            "title": "Permissions",
+            "type": "array",
+            "items": {
+              "title": "Permission",
+              "type": "object",
+              "description": "Permission to do the operations (identified by their id). If type and id are not set, then the operation is set to public. roles array is used only with type organization",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "organization"
+                  ],
+                  "description": "If the entity is a user or an organization"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Identifier of the entity"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name of the entity"
+                },
+                "email": {
+                  "type": "string",
+                  "description": "Email of the user"
+                },
+                "department": {
+                  "type": "string",
+                  "description": "Identifier of the department or \"*\" for any department (same as empty) or \"-\" for no department"
+                },
+                "departmentName": {
+                  "type": "string",
+                  "description": "Name of the department"
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Role name"
+                  }
+                },
+                "operations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "API operation that can be used"
+                  }
+                },
+                "classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "API permission classes that can be used"
+                  }
+                }
+              }
+            }
+          },
+          "applicationTitle": {
+            "type": "string",
+            "description": "The application's current title, checked before the call (refused if it differs): it tells whoever reads the call what it acts on.",
+            "x-checked": {
+              "against": "applicationId",
+              "field": "/title"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "applicationId",
+          "body",
+          "applicationTitle"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_getData",
+      "description": "Get the form's current data and validity status. The data is always returned whole and unmodified, so on a large form pass \"path\" to read one part of it rather than the entire document.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "path": {
+            "type": "string",
+            "description": "Node path as returned by describeState (e.g. \"/address/city\"). Omit for the whole document."
+          }
+        },
+        "required": [
+          "form",
+          "id"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — read",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_setData",
+      "description": "Write several fields of the form at once: the given keys are merged into the current data, nested objects included; arrays you pass replace the existing ones. Pass only the keys that change: the ones you leave out stay as they are, and data re-sent unchanged reads, to whoever approves the call, as content being replaced. To change one item of a list, use setFieldValue on its field rather than re-sending the list. Check the errors and warnings in the response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "data": {
+            "description": "The form data object to set"
+          },
+          "merge": {
+            "type": "boolean",
+            "description": "Merge the given keys into the existing data, nested objects included (default); arrays you pass replace the existing ones. Set false to replace the whole object, which removes every key you do not pass."
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Save the form after this write, when the write leaves it valid (default false)."
+          }
+        },
+        "required": [
+          "form",
+          "id",
+          "data"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — set fields",
+        "readOnlyHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_describeState",
+      "description": "Describe the form: every field with its path, type, constraints, current value and errors. Pass \"path\" to describe one subtree instead of the whole form; what is too large to describe whole is answered as an outline. Each option of a choice is listed with the fields it brings, and a path to an option not chosen (\".../$oneOf/2\") or to an item of a list still empty describes what it would hold. To find a field without knowing which tab holds it, pass \"query\" with words of its name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "path": {
+            "type": "string",
+            "description": "Node path as returned by describeState (e.g. \"/address/city\"). Omit for the whole tree. It may name what does not exist yet: an option not chosen (\"/menu/0/$oneOf/2\"), or an item of a list still empty (\"/menu/0\")."
+          },
+          "query": {
+            "type": "string",
+            "description": "Words to look for instead of describing: lists the fields (under \"path\" if given) whose key, title, help or short text value holds all of them, accents and case apart, including those a condition hides."
+          }
+        },
+        "required": [
+          "form",
+          "id"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — form state",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_setFieldValue",
+      "description": "Set the value of a specific field of the form by path. To switch a variant selector, set value to the desired variant index (shown in describeState); the answer then lists the fields of the branch it activated. The returned errors are scoped to the modified field.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "path": {
+            "type": "string",
+            "description": "Node path as returned by describeState (e.g. \"/address/city\")."
+          },
+          "value": {
+            "description": "The value to set. For variant-selector fields, pass the variant index to switch variants. Exclusive with \"suggestionIndex\"."
+          },
+          "suggestionIndex": {
+            "type": "number",
+            "description": "Index from the last getFieldSuggestions call on this same path. On a field holding several values, the picked one is added to its list. Exclusive with \"value\"."
+          },
+          "suggestionTitle": {
+            "type": "string",
+            "description": "The title getFieldSuggestions gave the suggestion at \"suggestionIndex\", copied as listed. Checked: the write is refused if it is not that suggestion's title. Pass it with every suggestionIndex, so that the call says which option it picks.",
+            "x-checked": {
+              "against": "suggestionIndex",
+              "field": "/title"
+            }
+          },
+          "item": {
+            "type": "object",
+            "description": "Optional check of the list item this write applies to: keys and values that item must hold, e.g. { \"uuid\": \"a1b2\" } or { \"type\": \"title\" }. The write is refused, and nothing written, if the item at that position does not hold them. It makes a positional path such as /elements/1 say which item it means.",
+            "x-checked": {
+              "against": "path",
+              "field": ""
+            }
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Save the form after this write, when the write leaves it valid (default false)."
+          }
+        },
+        "required": [
+          "form",
+          "id",
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — set a field",
+        "readOnlyHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_getFieldSuggestions",
+      "description": "Get the accepted values of a field of the form that describeState marked \"suggestions\", optionally filtered by a query. A field whose values describeState already stated on its line as values=[...] needs no call — write one of them. Each option comes back with an index and a title; one whose value is not a short scalar is listed by title alone, exactly as a user sees it. To choose one, call setFieldValue with the same path, \"suggestionIndex\" set to its index and \"suggestionTitle\" to its title as listed, and the full original value is applied.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "path": {
+            "type": "string",
+            "description": "Node path as returned by describeState (e.g. \"/address/city\")."
+          },
+          "query": {
+            "type": "string",
+            "description": "Search query to filter suggestions"
+          }
+        },
+        "required": [
+          "form",
+          "id",
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — suggestions",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_editArray",
+      "description": "Add, remove or move items in an array field of the form. Use describeState to see current array contents. When adding an item it is activated for edition and its children fields are returned, they can then be filled with setFieldValue. The returned errors are scoped to this array. Moving an item keeps its data, so reorder with move rather than adding and removing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "path": {
+            "type": "string",
+            "description": "Node path as returned by describeState (e.g. \"/address/city\"). Must be an array field: a list, or a field holding several values."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "move"
+            ],
+            "description": "\"add\" to insert an item, \"remove\" to delete one, \"move\" to put an item at another place in the list"
+          },
+          "index": {
+            "type": "number",
+            "description": "Index to insert at (for add, defaults to end) or remove from (for remove, defaults to last)"
+          },
+          "from": {
+            "type": "number",
+            "description": "Index of the item to move (move only, required)"
+          },
+          "to": {
+            "type": "number",
+            "description": "Index the item should have afterwards (move only, required)"
+          },
+          "item": {
+            "type": "object",
+            "description": "Optional check of the list item this write applies to: keys and values that item must hold, e.g. { \"uuid\": \"a1b2\" } or { \"type\": \"title\" }. The write is refused, and nothing written, if the item at that position does not hold them. It makes a positional path such as /elements/1 say which item it means. For remove and move it checks the item removed or moved; for add, the list item the array is in, if any.",
+            "x-checked": {
+              "against": "path",
+              "field": ""
+            }
+          },
+          "value": {
+            "description": "Value for the new item (for add action). For an item that is a choice between options, choose its option by the discriminator value describeState lists for it, e.g. { \"type\": \"...\" }: \"$oneOf\" is a path segment, not a data key. Or omit the value and choose the option afterwards with setFieldValue on the item's $oneOf."
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Save the form after this write, when the write leaves it valid (default false)."
+          }
+        },
+        "required": [
+          "form",
+          "id",
+          "path",
+          "action"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — edit a list",
+        "readOnlyHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_saveForm",
+      "description": "Save the form: persist the data currently in it through the session's save function. Refuses while the form is invalid. On a version conflict, reload first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          }
+        },
+        "required": [
+          "form",
+          "id"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — save",
+        "readOnlyHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form_reloadForm",
+      "description": "Reload the form from its source, discarding local changes. Use it to resolve a save conflict.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "datafair_application_config"
+            ],
+            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+          },
+          "id": {
+            "type": "string",
+            "title": "Identifiant de l'application",
+            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          }
+        },
+        "required": [
+          "form",
+          "id"
+        ]
+      },
+      "annotations": {
+        "title": "Configuration of an application — reload",
+        "readOnlyHint": false,
+        "openWorldHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "preview_change",
+      "description": "What a call of a write tool would change, without making it: the target, counts of changed fields and lines, and each change by JSON pointer. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": [
+              "datafair_set_dataset_permissions",
+              "datafair_set_application_permissions",
+              "form_setData",
+              "form_setFieldValue",
+              "form_editArray",
+              "form_saveForm",
+              "form_reloadForm"
+            ],
+            "description": "The write tool whose call to preview."
+          },
+          "arguments": {
+            "type": "object",
+            "description": "The arguments of that call, as the tool would get them."
+          }
+        },
+        "required": [
+          "tool",
+          "arguments"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        }
+      ]
     }
   ],
   "skills": [
@@ -2317,6 +3322,16 @@
       "name": "datafair-workflow",
       "description": "How to explore datasets: find them, read their schema, then search rows, aggregate or compute metrics. Read it before querying data.",
       "digest": "sha256:881d71780a1e16040c4a10bfe994eabdd4ca8727cf7801824cfe29a4d26ecafe"
+    },
+    {
+      "name": "datafair-applications",
+      "description": "How to build an application or a dashboard from the account's datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application, and when a person asks for a chart, a map or key figures to show or share: those are applications. The form mechanics are in the form skill.",
+      "digest": "sha256:06c7d2d781b86798b4e3355ad51a1c7de27a5eac93cb662f15256d40b0f16545"
+    },
+    {
+      "name": "form",
+      "description": "How to use the form_* tools. Forms: \"datafair_application_config\": Configuration of an application.",
+      "digest": "sha256:ca195f0d61e8b110181885170562d414de3250900f1b0676e8858a39ca93fcaf"
     }
   ],
   "guides": []

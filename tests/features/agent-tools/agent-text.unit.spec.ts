@@ -69,6 +69,22 @@ test.describe('agent text of the data queries (unit)', () => {
     assert.ok(!/editable/i.test(text), text)
   })
 
+  // read granted to anonymous visitors without list ([{ classes: ['read'] }]) is visibility
+  // "protected": an agent told a person to open such a dataset to the public, which it already was
+  test('describe_dataset tells a dataset anyone can read from a protected one', async () => {
+    const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const visibilityLine = (dataset: any) => formatDescribeDataset({ id: 'd', title: 'D', status: 'finalized', ...dataset }).text.split('\n').find(l => l.includes('**Visibility:**'))!
+    const readable = visibilityLine({ visibility: 'protected', public: true })
+    assert.match(readable, /readable by anyone/, readable)
+    assert.match(readable, /not listed/, readable)
+    assert.ok(!/protected/.test(readable), readable)
+    const shared = visibilityLine({ visibility: 'protected', public: false })
+    assert.match(shared, /protected/, shared)
+    assert.match(shared, /not by anonymous visitors/, shared)
+    assert.match(visibilityLine({ visibility: 'public', public: true }), /public/)
+    assert.match(visibilityLine({ visibility: 'private', public: false }), /private/)
+  })
+
   test('x-agent: describe_dataset reads the agent text, no query tool fixes hint=true', async () => {
     const { operations } = await import('../../../api/contract/x-agent.ts')
     const readDescription = operations.readDescription as any
@@ -82,7 +98,7 @@ test.describe('agent text of the data queries (unit)', () => {
 
   test('x-agent: describe_application is concise, without the base application\'s form rules', async () => {
     const { operations } = await import('../../../api/contract/x-agent.ts')
-    assert.deepEqual((operations.getApplication as any).response.concise, ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status'])
+    assert.deepEqual((operations.getApplication as any).response.concise, ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status', 'partOf'])
     const apiDocs = (await import('../../../api/contract/api-docs.ts')).default
     const baseApp = apiDocs('https://example.test/data-fair').components.schemas.application.properties.baseApp
     assert.equal(baseApp.properties.datasetsFilters['x-agent'].exclude, true)
