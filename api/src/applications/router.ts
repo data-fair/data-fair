@@ -306,7 +306,7 @@ router.post('/:applicationId/error', readApplication, permissionMiddleware('writ
 })
 
 router.get('/:applicationId/capture', readApplication, permissionMiddleware('readCapture', 'read'), cacheHeaders.resourceBased(), async (req, res) => {
-  await capture.screenshot(req as RequestWithResource, res)
+  await capture.screenshot(req as Request as RequestWithResource, res)
 })
 const booleanQuery = (value: unknown, name: string): boolean => {
   if (value === undefined || value === 'false') return false
@@ -336,7 +336,7 @@ router.get('/:applicationId/preview', readApplication, permissionMiddleware('rea
   res.json(await capture.inspect(target.href, cookie, { mobile: query.viewport === 'mobile', fullPage, declaredErrorUrl }))
 })
 router.get('/:applicationId/print', readApplication, permissionMiddleware('readPrint', 'read'), cacheHeaders.resourceBased(), async (req, res) => {
-  await capture.print(req as RequestWithResource, res)
+  await capture.print(req as Request as RequestWithResource, res)
 })
 
 // keys for readonly access to application

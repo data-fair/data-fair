@@ -30,9 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout git repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         cache: 'npm'
@@ -68,7 +68,7 @@ jobs:
       run: npm -w ui run build
 
     - name: Upload build outputs
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: build
         include-hidden-files: true # the .type directories
@@ -88,9 +88,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout git repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         cache: 'npm'
@@ -99,7 +99,7 @@ jobs:
       run: npm ci
 
     - name: Download build outputs
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: build
 
@@ -149,9 +149,9 @@ jobs:
       TEST_BROWSER: ${{ inputs.browser }}
     steps:
     - name: Checkout git repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         cache: 'npm'
@@ -160,7 +160,7 @@ jobs:
       run: npm ci
 
     - name: Download build outputs
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: build
 
@@ -174,7 +174,7 @@ jobs:
     - name: Cache playwright browsers
       if: matrix.project == 'e2e'
       id: playwright-cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ inputs.browser || 'chromium' }}
@@ -213,7 +213,7 @@ jobs:
 
     - name: Start dev UI
       run: |
-        cd ui && NODE_CONFIG_DIR=../api/config/ ../node_modules/.bin/vite --port $DEV_UI_PORT > ../dev/logs/ui.log 2>&1 &
+        cd ui && NODE_CONFIG_DIR=../api/config/ ../node_modules/.bin/vite --port "$DEV_UI_PORT" > ../dev/logs/ui.log 2>&1 &
 
     # the e2e-warmup project then pays vite's first-request transforms
     - name: Wait for API and UI
@@ -228,7 +228,7 @@ jobs:
 
     - name: Upload test results
       if: failure()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: test-results-${{ strategy.job-index }}-${{ matrix.project }}
         path: |

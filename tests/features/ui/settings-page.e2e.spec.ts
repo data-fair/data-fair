@@ -478,7 +478,7 @@ test.describe('settings defaults filled by the form', () => {
       const row = catalog.locator('.vjsf-list-item').filter({ hasText: title })
       await row.hover()
       await row.getByRole('button', { name: 'Actions' }).click()
-      await page.getByRole('listitem').filter({ hasText: 'Éditer' }).click()
+      await page.getByRole('listitem').filter({ hasText: 'Modifier' }).click()
     }
 
     await catalog.getByRole('tab', { name: 'Vocabulaire privé' }).click()
@@ -639,7 +639,7 @@ test.describe('settings saves in flight', () => {
     const row = catalog.locator('.vjsf-list-item').filter({ hasText: 'Producteur' })
     await row.hover()
     await row.getByRole('button', { name: 'Actions' }).click()
-    await page.getByRole('menuitem', { name: 'Éditer' }).or(page.getByRole('listitem').filter({ hasText: 'Éditer' })).first().click()
+    await page.getByRole('menuitem', { name: 'Modifier' }).or(page.getByRole('listitem').filter({ hasText: 'Modifier' })).first().click()
     await row.getByRole('checkbox', { name: 'Proposer cette métadonnée' }).check()
     const saveButton = catalog.getByRole('button', { name: 'Enregistrer' })
     await saveButton.click()
