@@ -38,7 +38,7 @@
     "benchmark": "node --experimental-strip-types --disable-warning=ExperimentalWarning benchmark/src/index.ts"
   },
   "engines": {
-    "node": "v24"
+    "node": ">=24.24.0"
   },
   "author": "",
   "license": "AGPL-3.0-only",
