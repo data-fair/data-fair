@@ -40,6 +40,10 @@ export default defineConfig(({ command, isPreview }) => ({
       'slugify',
       'ajv/dist/2020.js',
       'ajv/dist/runtime/ucs2length.js',
+      // imported by shared/ajv.js, then by @data-fair/lib-validation through the generated #api/types
+      'ajv-i18n',
+      'ajv-i18n/localize/en/index.js',
+      'ajv-i18n/localize/fr/index.js',
       'dayjs',
       'dayjs/plugin/customParseFormat.js',
       'dayjs/plugin/timezone.js',
