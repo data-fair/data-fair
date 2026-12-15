@@ -10,6 +10,7 @@
     "checkJs": true,
     "skipLibCheck": true,
     "erasableSyntaxOnly": true,
+    "types": ["node"],
     "paths": {
       // same alias as ui/tsconfig.json — needed when a test imports a ui module
       // (the ui package "imports" target crosses package boundaries, which

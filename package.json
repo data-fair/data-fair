@@ -38,13 +38,12 @@
     "benchmark": "node --experimental-strip-types --disable-warning=ExperimentalWarning benchmark/src/index.ts"
   },
   "engines": {
-    "node": "v24"
+    "node": ">=24.24.0"
   },
   "author": "",
   "license": "AGPL-3.0-only",
   "type": "module",
   "devDependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.270",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@data-fair/lib-types-builder": "^1.14.7",
@@ -53,9 +52,7 @@
     "@dsnp/parquetjs": "~1.8.8",
     "@json-layout/agents": "^1.0.1",
     "@mapbox/vector-tile": "^2.0.4",
-    "@modelcontextprotocol/sdk": "^1.30.0",
     "@playwright/test": "^1.52.0",
-    "@reporters/bail": "^2.0.2",
     "@types/content-disposition": "^0.5.8",
     "@types/d3-hierarchy": "^3.1.7",
     "@types/mapbox__vector-tile": "^1.3.4",
@@ -68,11 +65,11 @@
     "@types/ws": "^8.18.1",
     "ajv": "^8.17.1",
     "dotenv": "^17.3.1",
-    "dotenv-cli": "^11.0.0",
     "eslint": "^10.12.0",
     "eslint-plugin-vue": "^10.11.1",
     "eslint-plugin-vuetify": "^2.7.3",
     "husky": "^9.1.7",
+    "jose": "^6.3.1",
     "neostandard": "^0.14.1",
     "nock": "^14.0.11",
     "nodemon": "^3.1.14",
@@ -101,6 +98,12 @@
     "axios": "^1.9.0"
   },
   "overrides": {
-    "axios": "$axios"
+    "axios": "$axios",
+    "nodemon": {
+      "minimatch": "^11.0.11"
+    },
+    "out-of-character": {
+      "glob": "^14.0.9"
+    }
   }
 }

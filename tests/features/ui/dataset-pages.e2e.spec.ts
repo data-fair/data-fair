@@ -140,8 +140,8 @@ test.describe('dataset detail pages', () => {
     await titleInput.fill('Title To Be Cancelled')
     await expect(page.getByRole('button', { name: /Enregistrer|Save/ })).toBeVisible({ timeout: 5000 })
 
-    // Click the Annuler button in the metadata section header (confirm-menu)
-    await page.locator('#metadata').getByRole('button', { name: /Annuler|Cancel/ }).click()
+    // Click the Annuler button in the metadata section header (confirm-menu), not the markdown editor's undo button, an icon labelled the same
+    await page.locator('#metadata').getByRole('button', { name: /Annuler|Cancel/ }).filter({ hasText: /Annuler|Cancel/ }).click()
     // Confirm the cancellation in the dialog popup
     await page.getByRole('button', { name: 'Confirmer', exact: true }).click()
 
@@ -161,7 +161,7 @@ test.describe('dataset detail pages', () => {
     await expect(page.getByRole('button', { name: /Enregistrer|Save/ })).toBeVisible({ timeout: 5000 })
 
     // Click the Annuler button in the structure section header (confirm-menu)
-    await page.locator('#structure').getByRole('button', { name: 'Annuler', exact: true }).click()
+    await page.locator('#structure').getByRole('button', { name: 'Annuler', exact: true }).filter({ hasText: 'Annuler' }).click()
     // Confirm the cancellation in the dialog popup
     await page.getByRole('button', { name: 'Confirmer', exact: true }).click()
 

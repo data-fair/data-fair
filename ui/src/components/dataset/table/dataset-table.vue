@@ -74,7 +74,7 @@
       divided
     >
       <dataset-table-select-display
-        v-if="can('display') && display.mdAndUp.value"
+        v-if="can('display') && vuetifyDisplay.mdAndUp.value"
         v-model="displayMode"
         :edit="edit"
       />
@@ -589,7 +589,7 @@ const showAgentActions = computed(() => can('agent') && showAgentChat.value)
 // fixing a column to the left is impossible when the first column is already sticky for the
 // row actions or the selection checkboxes
 const canFixCols = computed(() => can('fix-cols') && !selectable && !edit)
-const showBtnGroup = computed(() => (can('display') && display.mdAndUp.value) || can('select-cols') || can('download') || (can('fullscreen') && !!fullscreenTo))
+const showBtnGroup = computed(() => (can('display') && vuetifyDisplay.mdAndUp.value) || can('select-cols') || can('download') || (can('fullscreen') && !!fullscreenTo))
 // no pagination buttons without any interaction, nor when every line fits on the single page
 const showPaginationBtns = computed(() => pagination && activeInteractions.value.length > 0 && (total.value === undefined || canPrevPage.value || canNextPage.value))
 const showToolbar = computed(() => can('count') || can('search') || can('filters') || showPaginationBtns.value || showAgentActions.value || showBtnGroup.value)
@@ -634,7 +634,7 @@ const sort = computed<TableSort | undefined>({
   }
 })
 
-const display = useDisplay()
+const vuetifyDisplay = useDisplay()
 const session = useSession()
 
 const { dataset, id: datasetId, imageField } = useDatasetStore()

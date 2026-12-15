@@ -1,4 +1,4 @@
-FROM node:24.22.1-alpine3.24@sha256:1200d815de24f8dcca745fbf7651d166034a35adbcad8860a8538ffff44f1420 AS base
+FROM node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS base
 
 # pick up alpine security fixes published after the base image was built
 RUN apk upgrade --no-cache
@@ -12,7 +12,7 @@ FROM base AS geodeps
 RUN apk add --no-cache curl cmake make g++ linux-headers
 RUN apk add --no-cache gdal gdal-dev
 RUN apk add --no-cache boost-dev gmp gmp-dev mpfr-dev
-RUN apk add --no-cache libressl4.3-libcrypto
+RUN apk add --no-cache libressl4.4-libcrypto
 RUN apk add --no-cache git
 
 # build CGAL (not yet present in alpine repos)
@@ -121,7 +121,7 @@ FROM base AS rust-builder
 RUN apk add --no-cache curl build-base gcc
 RUN curl https://sh.rustup.rs -sSf | sh -s -- --default-toolchain stable -y
 ENV PATH=/root/.cargo/bin:$PATH
-RUN npm i -g @napi-rs/cli@3.9.0
+RUN npm i -g @napi-rs/cli@3.12.0
 ADD /parquet-writer parquet-writer
 RUN cd parquet-writer && npm run build
 ADD /xlsx-reader xlsx-reader

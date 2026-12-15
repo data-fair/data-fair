@@ -1,6 +1,8 @@
-node_modules
-coverage
-.nyc_output
+**/node_modules
+**/dist
+ui/dts
+.env
 data
-/doc
 .git
+# the rust modules' local build folders (hundreds of MB each)
+**/target
