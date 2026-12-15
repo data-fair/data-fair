@@ -93,7 +93,7 @@ test.describe('dataset activable metadata fields', () => {
     await expect(metadata).toBeVisible({ timeout: 15000 })
 
     // the help button vjsf renders from the schema description, next to the field
-    await metadata.locator('.vjsf-node:not(:has(.vjsf-node))').filter({ hasText: 'Service référent' }).getByRole('button', { name: "Afficher un message d'aide" }).click()
+    await metadata.locator('.vjsf-node:not(:has(.vjsf-node))').filter({ hasText: 'Service référent' }).getByRole('button', { name: "Afficher l'aide" }).click()
     await expect(page.locator('.v-overlay .v-alert')).toContainText('Service de la Ville qui répond aux questions sur ce jeu.')
   })
 
@@ -101,7 +101,7 @@ test.describe('dataset activable metadata fields', () => {
     await goToWithAuth(`/data-fair/dataset/${datasetId}`, 'test_datafair_user1')
     const metadata = page.locator('#metadata')
     await expect(metadata).toBeVisible({ timeout: 15000 })
-    const helpButton = "Afficher un message d'aide"
+    const helpButton = "Afficher l'aide"
 
     await metadata.locator('.vjsf-node:not(:has(.vjsf-node))').filter({ hasText: 'Provenance' }).getByRole('button', { name: helpButton }).click()
     await expect(page.locator('.v-overlay .v-alert')).toContainText('Page du producteur à renseigner.')

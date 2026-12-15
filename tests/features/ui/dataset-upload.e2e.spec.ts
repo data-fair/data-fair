@@ -44,8 +44,8 @@ test.describe('dataset upload dialog', () => {
     const dialogTitle = page.getByText(/Mettre à jour le fichier de données|Update data file/)
     await expect(dialogTitle).toBeVisible({ timeout: 5000 })
 
-    // Close via the cancel button
-    await page.getByRole('button', { name: /^Annuler$|^Cancel$/ }).click()
+    // Close via the dialog's cancel button (the markdown editor of the page has an undo button labelled the same)
+    await page.getByRole('dialog').getByRole('button', { name: /^Annuler$|^Cancel$/ }).click()
 
     // Dialog is gone and we stay on the dataset page
     await expect(dialogTitle).not.toBeVisible({ timeout: 5000 })
