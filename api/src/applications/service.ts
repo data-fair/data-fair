@@ -38,6 +38,7 @@ const applicationKeyOwner = (owner: { type: string, id: string, department?: str
 }
 
 const filterFields = {
+  status: 'status',
   url: 'url',
   'base-application': 'url',
   dataset: 'configuration.datasets.id',
@@ -54,7 +55,6 @@ const nullFacetFields = ['publicationSites']
 const fieldsMap = {
   ids: 'id',
   id: 'id',
-  status: 'status',
   ...filterFields
 }
 

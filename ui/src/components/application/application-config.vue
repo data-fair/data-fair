@@ -12,6 +12,7 @@
       >
         <v-alert
           v-if="!!application.errorMessageDraft"
+          ref="draftErrorAlert"
           :text="typeof application.errorMessageDraft === 'string' ? application.errorMessageDraft : application.errorMessageDraft.message"
           type="error"
           border="start"
@@ -19,9 +20,8 @@
           class="ma-4"
         />
         <d-frame
-          v-else
           ref="frame"
-          :height="`${windowHeight - 48}px`"
+          :height="`${windowHeight - 48 - (draftErrorAlertHeight ? draftErrorAlertHeight + 32 : 0)}px`"
           :src="`${applicationLink}?d-frame=true&draft=true&primary=${encodeURIComponent(theme.current.value.colors.primary as string)}`"
           :reload="draftPreviewInc"
           resize="no"
@@ -139,7 +139,7 @@ fr:
 <script setup lang="ts">
 import type { Options as VjsfOptions } from '@koumoul/vjsf'
 import type { AppConfig } from '#api/types'
-import { useWindowSize } from '@vueuse/core'
+import { useElementSize, useWindowSize } from '@vueuse/core'
 import { useTheme } from 'vuetify'
 import '@data-fair/frame/lib/d-frame.js'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
@@ -160,12 +160,14 @@ const theme = useTheme()
 const { sendUiNotif } = useUiNotif()
 const { t, locale } = useI18n()
 const { height: windowHeight } = useWindowSize()
+const draftErrorAlert = useTemplateRef('draftErrorAlert')
+const { height: draftErrorAlertHeight } = useElementSize(() => draftErrorAlert.value?.$el, undefined, { box: 'border-box' })
 
 const { roDataset } = defineProps({
   roDataset: { type: Boolean, default: false }
 })
 
-const { application, applicationLink, patch, canWriteConfig, configFetch, configDraftFetch, configDraft, writeConfig, writeConfigDraft, isSavingConfigDraft, cancelConfigDraft, baseAppDraft, schemaFetch } = useApplicationStore()
+const { application, applicationLink, patch, canWriteConfig, config, configFetch, configDraftFetch, configDraft, writeConfig, writeConfigDraft, isSavingConfigDraft, cancelConfigDraft, baseAppDraft, schemaFetch } = useApplicationStore()
 const { availableVersions } = useApplicationVersions()
 useApplicationWatch('draft-error')
 
@@ -201,7 +203,9 @@ const hasModification = computed(() => {
   return false
 })
 // a version change alone is a draft too: it does not touch the status
+// and the status "error" of the published version hides the one of the draft
 const hasDraft = computed(() => application.value?.status === 'configured-draft' ||
+  (application.value?.status === 'error' && !!config.value && !!configDraft.value && !equal(toRaw(config.value), toRaw(configDraft.value))) ||
   (!!application.value?.urlDraft && application.value.urlDraft !== application.value.url))
 
 // Whenever this page is open, not only after its assistant button: a configuration the assistant was
@@ -265,11 +269,12 @@ const saveDraft = async () => {
   const wasInError = !!application.value?.errorMessageDraft
   savedConfig = toRaw(editConfig.value)
   await writeConfigDraft(savedConfig)
-  if (baseAppDraft.value?.meta?.['df:sync-config'] === 'true') {
+  // saving clears the draft error: only a reloaded application reports it again
+  if (baseAppDraft.value?.meta?.['df:sync-config'] === 'true' && !wasInError) {
     debug('send set-config message to app', editConfig.value)
     // @ts-ignore
     frame.value?.postMessageToChild({ type: 'set-config', content: toRaw(editConfig.value) })
-  } else if (!wasInError) {
+  } else {
     debug('force draft preview refresh')
     draftPreviewInc.value++
   }

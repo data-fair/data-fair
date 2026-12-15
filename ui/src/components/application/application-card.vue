@@ -9,6 +9,20 @@
           :title="application.title || application.id"
           class="font-weight-bold"
         >{{ application.title || application.id }}</span>
+        <v-tooltip
+          v-if="application.status === 'error'"
+          :text="t('error')"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <v-icon
+              v-bind="tooltipProps"
+              :icon="mdiAlert"
+              color="error"
+              size="small"
+              class="ml-1"
+            />
+          </template>
+        </v-tooltip>
       </template>
       <template #append>
         <df-owner-avatar
@@ -75,14 +89,16 @@
 
 <i18n lang="yaml">
 en:
+  error: Error status
   updatedAt: Updated on {date}
 fr:
+  error: En erreur
   updatedAt: Mis à jour le {date}
 </i18n>
 
 <script setup lang="ts">
 import type { Application } from '#api/types'
-import { mdiImageOffOutline } from '@mdi/js'
+import { mdiAlert, mdiImageOffOutline } from '@mdi/js'
 import { foreignReferences, type ReferencingResource } from '~/utils/fragments'
 
 const { t, locale } = useI18n()

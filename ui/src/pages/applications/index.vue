@@ -131,6 +131,7 @@
       <!-- Facets -->
       <application-facets
         v-model:owner="facetOwner"
+        v-model:status="facetStatus"
         v-model:base-application="facetBaseApplication"
         v-model:visibility="facetVisibility"
         v-model:topics="facetTopics"
@@ -197,6 +198,7 @@ const viewMode = useViewMode('applications')
 // Facet filter URL params
 const facetOwner = useStringsArraySearchParam('owner')
 const facetBaseApplication = useStringsArraySearchParam('base-application')
+const facetStatus = useStringsArraySearchParam('status')
 const facetVisibility = useStringsArraySearchParam('visibility')
 const facetTopics = useStringsArraySearchParam('topics')
 const facetPublicationSites = useStringsArraySearchParam('publicationSites')
@@ -234,6 +236,7 @@ const applicationsQuery = computed(() => {
   else params.sort = sort.value
   if (ownerParam.value) params.owner = ownerParam.value
   if (facetBaseApplication.value?.length) params['base-application'] = facetBaseApplication.value.join(',')
+  if (facetStatus.value?.length) params.status = facetStatus.value.join(',')
   if (facetVisibility.value?.length) params.visibility = facetVisibility.value.join(',')
   if (facetTopics.value?.length) params.topics = facetTopics.value.join(',')
   if (facetPublicationSites.value?.length) params.publicationSites = facetPublicationSites.value.join(',')
@@ -247,7 +250,7 @@ const applicationsQuery = computed(() => {
 const catalog = useCatalogList<Application>({
   fetchUrl: computed(() => $apiPath + '/applications'),
   query: applicationsQuery,
-  facetsFields: 'visibility,topics,publicationSites,requestedPublicationSites,base-application,owner',
+  facetsFields: 'status,visibility,topics,publicationSites,requestedPublicationSites,base-application,owner',
 })
 
 // Breadcrumb updates

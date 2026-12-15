@@ -1,6 +1,6 @@
 import type { ApplicationStore } from './application-store'
 
-type WatchKey = 'draft-error' | 'journal'
+type WatchKey = 'draft-error' | 'error' | 'journal'
 
 export const useApplicationWatch = (keys: WatchKey | WatchKey[], storeOverride?: ApplicationStore) => {
   const { id, application, journal } = storeOverride ?? useApplicationStore()
@@ -11,6 +11,14 @@ export const useApplicationWatch = (keys: WatchKey | WatchKey[], storeOverride?:
     ws?.subscribe(`applications/${id}/draft-error`, (message) => {
       if (!application.value) return
       application.value.errorMessageDraft = message as string
+    })
+  }
+
+  if (keys.includes('error')) {
+    ws?.subscribe(`applications/${id}/error`, (message) => {
+      if (!application.value) return
+      application.value.errorMessage = message as string
+      application.value.status = 'error'
     })
   }
 

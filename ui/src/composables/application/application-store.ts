@@ -34,7 +34,8 @@ const createApplicationStore = (id: string) => {
 
   const canWriteConfig = computed(() => application.value?.userPermissions.includes('writeConfig'))
 
-  const configFetch = useFetch<AppConfig>($apiPath + `/applications/${id}/configuration`, { immediate: false })
+  // schemaOnly: same keys as the draft, to compare them
+  const configFetch = useFetch<AppConfig>($apiPath + `/applications/${id}/configuration?schemaOnly=true`, { immediate: false })
   const config = ref<AppConfig | null>(null)
   watch(configFetch.data, () => { config.value = configFetch.data.value })
   const writeConfig = async (newConfig: AppConfig) => {
@@ -50,6 +51,7 @@ const createApplicationStore = (id: string) => {
     configDraft.value = newConfig
     if (application.value) {
       application.value.status = 'configured'
+      delete application.value.errorMessage
       delete application.value.errorMessageDraft
     }
   }
@@ -76,7 +78,7 @@ const createApplicationStore = (id: string) => {
       configDraft.value = newConfigDraft
       if (application.value) {
         delete application.value.errorMessageDraft
-        application.value.status = 'configured-draft'
+        application.value.status = application.value.errorMessage ? 'error' : 'configured-draft'
       }
     }
   }
@@ -90,7 +92,7 @@ const createApplicationStore = (id: string) => {
   const cancelConfigDraft = async () => {
     await $fetch('/applications/' + id + '/configuration-draft', { method: 'DELETE' })
     configDraft.value = config.value
-    if (application.value) application.value.status = 'configured'
+    if (application.value) application.value.status = application.value.errorMessage ? 'error' : 'configured'
   }
 
   const schemaUrl = computed(() => {
