@@ -50,14 +50,17 @@ export const linkHeaderValue = (href: string): string => {
 // all hashed — identical rows with a different envelope `total` must not 304). Same weak format as the
 // `etag` package (W/"<hex byte length>-<base64 sha1, 27 chars>"); the value differs, so deploying a
 // scheme change costs each cached client one revalidation miss — harmless.
-export class BodyAccumulator {
-  private parts: Buffer[] = []
+// Batches the body substrings into ~flushChars parts, each encoded to ONE Buffer and handed to `onPart`:
+// the per-part batching shared by BodyAccumulator (which hashes and keeps the parts) and the streamed
+// compact-json output (which sends each part as soon as it is complete).
+export class PartBatcher {
   private pending: string[] = []
   private pendingChars = 0
-  private readonly flushChars: number
-  private readonly hash = createHash('sha1')
+  readonly flushChars: number
+  private readonly onPart: (part: Buffer) => void
 
-  constructor (opts?: { flushChars?: number }) {
+  constructor (onPart: (part: Buffer) => void, opts?: { flushChars?: number }) {
+    this.onPart = onPart
     this.flushChars = opts?.flushChars ?? 64 * 1024
   }
 
@@ -67,20 +70,38 @@ export class BodyAccumulator {
     if (this.pendingChars >= this.flushChars) this.flush()
   }
 
-  private flush (): void {
+  flush (): void {
     if (!this.pendingChars) return
     const part = Buffer.from(this.pending.join(''))
-    this.hash.update(part)
-    this.parts.push(part)
     this.pending = []
     this.pendingChars = 0
+    this.onPart(part)
+  }
+}
+
+export class BodyAccumulator {
+  private parts: Buffer[] = []
+  private readonly hash = createHash('sha1')
+  private readonly batcher: PartBatcher
+  private readonly flushChars: number
+
+  constructor (opts?: { flushChars?: number }) {
+    this.batcher = new PartBatcher(part => {
+      this.hash.update(part)
+      this.parts.push(part)
+    }, opts)
+    this.flushChars = this.batcher.flushChars
+  }
+
+  push (chunk: string): void {
+    this.batcher.push(chunk)
   }
 
   // The returned array is CONSUMED ON SEND: the write loop shifts parts out as they are accepted so
   // sent bytes become collectable. Ownership moves to the caller here (the accumulator drops its
   // reference) — a second finish() yields an empty body, never a corrupt shared array.
   finish (prefix: string, suffix: string): { parts: Buffer[], length: number, etag: string } {
-    this.flush()
+    this.batcher.flush()
     const prefixBuf = Buffer.from(prefix)
     const suffixBuf = Buffer.from(suffix)
     this.hash.update(suffixBuf)

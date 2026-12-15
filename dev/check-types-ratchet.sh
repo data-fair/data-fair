@@ -4,6 +4,8 @@
 # enforceable substitute until the count reaches 0, then check-types replaces it.
 set -e
 cd "$(dirname "$0")/.."
+# stale generated types after a pull inflate the count and block pushes
+npm run build-types >/dev/null
 output=$(npx tsc 2>&1) && tsc_status=0 || tsc_status=$?
 count=$(grep -c 'error TS' <<<"$output" || true)
 if [ "$tsc_status" -ne 0 ] && [ "$count" -eq 0 ]; then

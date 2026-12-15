@@ -2,22 +2,27 @@
   <div>
     <v-checkbox
       v-model="params.history"
+      :disabled="disabled"
       :label="t('history')"
       density="comfortable"
     />
     <v-checkbox
       v-model="params.lineOwnership"
+      :disabled="disabled"
       :label="t('lineOwnership')"
       density="comfortable"
     />
     <v-checkbox
+      v-if="withAttachments"
       v-model="params.attachments"
+      :disabled="disabled"
       :label="t('attachments')"
       density="comfortable"
     />
     <v-checkbox
-      v-if="params.attachments"
+      v-if="withAttachments && params.attachments"
       v-model="params.attachmentsAsImage"
+      :disabled="disabled"
       :label="t('attachmentsAsImage')"
       density="comfortable"
     />
@@ -39,6 +44,12 @@ fr:
 
 <script setup lang="ts">
 import type { DatasetRestParams } from '~/utils/dataset-params'
+
+// withAttachments: false when the dataset keeps the columns it has (a file changed into an editable dataset)
+defineProps<{
+  withAttachments?: boolean
+  disabled?: boolean
+}>()
 
 const params = defineModel<DatasetRestParams>({ required: true })
 

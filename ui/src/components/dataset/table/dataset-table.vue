@@ -1073,7 +1073,6 @@ watch(showEditDialog, async () => {
   const readBase = linesOwner.value ? `datasets/${datasetId}/own/${linesOwner.value}` : `datasets/${datasetId}`
   editedLine.value = await $fetch(`${readBase}/lines/${lineId}`, { params: { arrays: true } })
   loadedLineId.value = lineId
-  // JSON.parse(JSON.stringify(showEditDialog.value.raw))
   file.value = undefined
 })
 const editLineValid = ref(false)

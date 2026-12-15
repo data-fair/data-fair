@@ -29,6 +29,7 @@
           :base-url="baseUrl"
           :total="fetchTotal.data.value.total"
           :selected-cols="select"
+          :page-size="pageSize"
         />
       </v-col>
     </v-row>
@@ -48,6 +49,13 @@ const { dataset } = provideDatasetStore(route.params.id, false, false)
 
 const select = useStringsArraySearchParam('select')
 const header = useBooleanSearchParam('header')
+// for tests: smaller pages of the large CSV export, and its threshold (at most the 10000 lines of the default);
+// the other formats keep their 10000 lines
+const pageSizeParam = useNumberSearchParam('page-size')
+const pageSize = computed(() => {
+  const value = pageSizeParam.value
+  return value && Number.isInteger(value) && value > 0 && value < 10000 ? value : 10000
+})
 const filters = useFilters(dataset)
 const conceptFilters = useConceptFilters(useReactiveSearchParams())
 

@@ -61,7 +61,8 @@ export const schema = {
           url: { type: 'js-tpl', expr: '${context.directoryUrl}/api/${context.dataset.owner.type}s/${context.dataset.owner.id}', pure: true },
           itemKey: 'data["id"]',
           itemTitle: 'data["name"]',
-          itemsResults: 'data["partners"]'
+          // simple-directory omits the key for an organization without partners
+          itemsResults: 'data["partners"] || []'
         }
       }
     },

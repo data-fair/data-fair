@@ -78,6 +78,7 @@ fr:
 <script setup lang="ts">
 import type { SyntheticColumn } from '~/components/dataset/table/use-headers'
 import type { ExtendedResult } from '~/composables/dataset/lines'
+import { rowToObject } from '~/composables/dataset/compact-rows'
 import { useWindowSize, useResizeObserver } from '@vueuse/core'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import DatasetExprEvalDoc from './dataset-expr-eval-doc.vue'
@@ -133,7 +134,8 @@ const inputFieldKeys = computed<string[]>(() =>
 
 // WARNING: the body of this function mirrors logic in server/utils/extensions.ts
 function buildRowData (row: ExtendedResult): any {
-  const raw = row.raw
+  // the row's columns are getters of its prototype, not own keys: rowToObject() gives them as a plain object
+  const raw = rowToObject(row.raw)
   const rowData: any = {}
   for (const key of Object.keys(raw)) {
     const parts = key.split('.')
