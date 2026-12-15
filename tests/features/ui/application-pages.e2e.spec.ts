@@ -149,13 +149,15 @@ test.describe('application in error', () => {
     }
   })
 
-  test('a draft repairs an application in error', async ({ page, goToWithAuth }) => {
+  test('validating again or a draft repairs an application in error', async ({ page, goToWithAuth }) => {
     const ax = await axiosAuth('test_datafair_user1@test.com')
     const { data: app } = await ax.post('/api/v1/applications', { title: 'In error', url: mockAppUrl('monapp1') })
     const { data: dataset } = await ax.post('/api/v1/datasets', { isRest: true, title: 'Data', schema: [{ key: 'col', type: 'string' }] })
     const config = { datasets: [{ id: dataset.id, href: dataset.href, title: dataset.title }] }
     await ax.put(`/api/v1/applications/${app.id}/configuration`, config)
-    await ax.post(`/api/v1/applications/${app.id}/error`, { message: 'column "missing" not found' })
+    const declareError = (headers = {}) => ax.post(`/api/v1/applications/${app.id}/error`, { message: 'column "missing" not found' }, { headers })
+    await declareError()
+    await declareError({ referer: 'http://localhost/?draft=true' })
     await page.route('**/config-schema.json', route => route.fulfill({
       headers: { 'access-control-allow-origin': '*' },
       json: { type: 'object', allOf: [{ title: 'Options', properties: { first: { type: 'boolean', title: 'First option' }, datasets: { type: 'array', items: { type: 'object' }, layout: 'none' } } }] }
@@ -169,10 +171,18 @@ test.describe('application in error', () => {
     const cancel = page.getByRole('button', { name: 'Annuler' })
     await expect(page.getByRole('button', { name: 'Options' })).toBeVisible({ timeout: 10000 })
     await page.waitForLoadState('networkidle')
-    await expect(validate).toBeDisabled()
     await expect(cancel).toBeDisabled()
 
+    // the dataset was repaired since: the same configuration renders, validating it clears the error
+    await expect(validate).toBeEnabled()
+    await validate.click()
+    await expect(validate).toBeDisabled()
+    const { data: repaired } = await ax.get(`/api/v1/applications/${app.id}`)
+    expect(repaired.status).toBe('configured')
+    expect(repaired.errorMessage).toBeUndefined()
+
     // a draft saved earlier: both buttons act on it although the published version is in error
+    await declareError()
     await ax.put(`/api/v1/applications/${app.id}/configuration-draft`, { ...config, first: true })
     await page.reload()
     await expect(validate).toBeEnabled({ timeout: 10000 })

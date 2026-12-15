@@ -104,7 +104,7 @@
             />
             <v-btn
               v-if="editConfig"
-              :disabled="hasModification || !hasDraft || !!application?.errorMessageDraft"
+              :disabled="hasModification || !(hasDraft || application?.status === 'error') || !!application?.errorMessageDraft"
               color="accent"
               @click="validateDraft.execute()"
             >
@@ -139,7 +139,7 @@ fr:
 <script setup lang="ts">
 import type { Options as VjsfOptions } from '@koumoul/vjsf'
 import type { AppConfig } from '#api/types'
-import { useElementSize, useWindowSize } from '@vueuse/core'
+import { useElementSize, useWindowSize, whenever } from '@vueuse/core'
 import { useTheme } from 'vuetify'
 import '@data-fair/frame/lib/d-frame.js'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
@@ -170,6 +170,8 @@ const { roDataset } = defineProps({
 const { application, applicationLink, patch, canWriteConfig, config, configFetch, configDraftFetch, configDraft, writeConfig, writeConfigDraft, isSavingConfigDraft, cancelConfigDraft, baseAppDraft, schemaFetch } = useApplicationStore()
 const { availableVersions } = useApplicationVersions()
 useApplicationWatch('draft-error')
+// it may be fixed since (a repaired dataset), the preview about to load reports it again otherwise
+whenever(application, (app) => { delete app.errorMessageDraft }, { immediate: true, once: true })
 
 if (!configFetch.initialized.value) configFetch.refresh()
 if (!configDraftFetch.initialized.value) configDraftFetch.refresh()
