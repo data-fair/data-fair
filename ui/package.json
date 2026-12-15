@@ -25,7 +25,7 @@
     "@intlify/unplugin-vue-i18n": "^11.0.7",
     "@json-layout/core": "~2.15.1",
     "@koumoul/vjsf": "^4.8.1",
-    "@koumoul/vjsf-markdown": "^0.5.2",
+    "@koumoul/vjsf-markdown": "^0.6.0",
     "@mdi/js": "^7.4.47",
     "@turf/bbox": "^7.2.0",
     "@turf/bbox-polygon": "^7.2.0",
