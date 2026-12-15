@@ -87,6 +87,40 @@ test.describe('Applications', () => {
     assert.equal(all.data.hints, undefined, 'no hint on a listing without q')
   })
 
+  test('an error of the published version lives next to a draft, and is notified once', async () => {
+    const ax = testUser1
+    const { data: app } = await ax.post('/api/v1/applications', { title: 'in error', url: mockAppUrl('monapp1') })
+    const url = `/api/v1/applications/${app.id}`
+    const read = async () => (await ax.get(url)).data
+    const errorEvents = async () => (await ax.get(`${url}/journal`)).data.filter((e: any) => e.type === 'error').length
+    await ax.put(`${url}/configuration`, {})
+
+    // two views at the same time, then the same error in another language
+    await Promise.all([1, 2, 3].map(() => ax.post(`${url}/error`, { message: 'colonne introuvable' })))
+    await ax.post(`${url}/error`, { message: 'column not found' })
+    assert.equal((await read()).status, 'error')
+    assert.equal((await read()).errorMessage, 'column not found')
+    assert.equal(await errorEvents(), 1)
+
+    // a draft does not repair the published version
+    await ax.put(`${url}/configuration-draft`, { first: true })
+    assert.equal((await read()).status, 'error')
+    await ax.post(`${url}/error`, { message: 'column not found' })
+    assert.equal((await read()).status, 'error')
+    assert.equal((await read()).errorMessage, 'column not found')
+    assert.equal(await errorEvents(), 1)
+
+    // without the draft, the published version is still in error
+    await ax.delete(`${url}/configuration-draft`)
+    assert.equal((await read()).status, 'error')
+
+    await ax.put(`${url}/configuration`, { first: true })
+    assert.equal((await read()).status, 'configured')
+    assert.equal((await read()).errorMessage, undefined)
+    await ax.post(`${url}/error`, { message: 'column not found' })
+    assert.equal(await errorEvents(), 2)
+  })
+
   test('Create an application from the id of a base application', async () => {
     const ax = testUser1
     const res = await ax.post('/api/v1/applications', { title: 'by id', baseApp: { id: mockAppId('monapp1') } })

@@ -331,9 +331,15 @@ router.get('/:applicationId/preview', readApplication, permissionMiddleware('rea
   if (draft) target.searchParams.set('draft', 'true')
   const cookie = await pseudoSessionCookie(session)
   // the application declares the errors only its code can detect by POSTing to <application.href>/error (the
-  // route above), the render reports them and must not record them: it is a read and the session is GET-only
+  // route above), capture intercepts them and returns them in its report
   const declaredErrorUrl = `${config.publicUrl}/api/v1/applications/${encodeURIComponent(reqApplication(req).id)}/error`
-  res.json(await capture.inspect(target.href, cookie, { mobile: query.viewport === 'mobile', fullPage, declaredErrorUrl }))
+  const result = await capture.inspect(target.href, cookie, { mobile: query.viewport === 'mobile', fullPage, declaredErrorUrl })
+  // outside the draft, an error the render reports sets the application in error, as when an admin opens it
+  const declaredErrors = result?.report?.declaredErrors as string[] | undefined
+  if (!draft && declaredErrors?.length && permissions.can('applications', reqApplication(req), 'writeConfig', session)) {
+    await service.declareApplicationError(reqApplication(req), sanitizeHtml(declaredErrors[0]), false, { message: declaredErrors[0] })
+  }
+  res.json(result)
 })
 router.get('/:applicationId/print', readApplication, permissionMiddleware('readPrint', 'read'), cacheHeaders.resourceBased(), async (req, res) => {
   await capture.print(req as RequestWithResource, res)

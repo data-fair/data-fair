@@ -506,7 +506,7 @@
 		"applications": {
 			"error": {
 				"title": "Error of application {{{label}}}",
-				"body": "There was an error during processing of the application {{{label}}}: {{{detail}}}."
+				"body": "There was an error during processing of the application {{{label}}}: {{{detail}}}"
 			},
 			"application-created": {
 				"title": "New application {{{label}}}",

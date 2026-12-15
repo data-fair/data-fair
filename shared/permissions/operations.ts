@@ -229,6 +229,7 @@ const applicationOverrides: Record<string, OpOverride> = {
   downloadAttachment: { title: L('Télécharger une pièce jointe', 'Download an attachment') },
   readJournal: { title: L('Lister les événements', 'List the events') },
   'realtime-draft-error': { title: L('Suivre les erreurs du brouillon en temps réel', 'Track draft errors in real time') },
+  'realtime-error': { title: L('Suivre les erreurs en temps réel', 'Track errors in real time') },
   writeDescription: { title: L("Modifier l'application", 'Update the application') },
   writeConfig: { title: L('Modifier la configuration', 'Update the configuration') },
   postAttachment: { title: L('Charger une pièce jointe', 'Upload an attachment') },
@@ -247,7 +248,7 @@ const applicationOperations: OperationDescriptor[] = [
   ...expand('applications', {
     list: ['list'],
     read: ['readDescription', 'readConfig', 'readApiDoc', 'readBaseApp', 'readCapture', 'readPrint', 'downloadAttachment'],
-    readAdvanced: ['readJournal', 'realtime-draft-error'],
+    readAdvanced: ['readJournal', 'realtime-draft-error', 'realtime-error'],
     write: ['writeDescription', 'writeConfig', 'postAttachment', 'deleteAttachment'],
     admin: ['delete', 'getPermissions', 'setPermissions', 'getKeys', 'setKeys', 'writePublications', 'writePublicationSites']
   }, applicationOverrides),

@@ -132,7 +132,7 @@ test.describe('GET /applications/:id/preview', () => {
     assert.ok(!res.data.report.finalUrl.includes('/simple-directory/login'), res.data.report.finalUrl)
   })
 
-  test('reports the error the application declares, without recording it', async () => {
+  test('reports the error the application declares, and sets the application in error outside the draft', async () => {
     skipUnlessAvailable()
     // a base application that finds its configuration broken, like the real ones do with window.APPLICATION.href
     const html = `<html><head><title>Broken app</title><meta name="application-name" content="monapperror"><script>window.APPLICATION=%APPLICATION%;</script></head><body>Broken app
@@ -146,15 +146,30 @@ test.describe('GET /applications/:id/preview', () => {
       await superadmin.patch(`/api/v1/base-applications/${mockAppId('test_datafair_monapperror')}`, { public: true })
       const ax = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
       const { data: app } = await ax.post('/api/v1/applications', { url: mockAppUrl('test_datafair_monapperror'), title: 'preview-error' })
-      await ax.put(`/api/v1/applications/${app.id}/config`, {})
-      const res = await ax.get(`/api/v1/applications/${app.id}/preview`)
+      const id = app.id as string
+      await ax.put(`/api/v1/applications/${id}/config`, {})
+
+      // the draft render only reports
+      let res = await ax.get(`/api/v1/applications/${id}/preview`, { params: { draft: true } })
+      assert.deepEqual(res.data.report.declaredErrors, ['column "missing" not found'], res.data.text)
+      let after = (await ax.get(`/api/v1/applications/${id}`)).data
+      assert.equal(after.status, 'configured')
+      assert.equal(after.errorMessage, undefined)
+
+      // the published one also sets the application in error, as when its admin opens it
+      res = await ax.get(`/api/v1/applications/${id}/preview`)
       assert.equal(res.status, 200)
       assert.deepEqual(res.data.report.declaredErrors, ['column "missing" not found'], res.data.text)
       assert.equal(res.data.report.verdict, 'errors')
       assert.match(res.data.text, /### Declared errors\n- column "missing" not found\n/)
-      const after = (await ax.get(`/api/v1/applications/${app.id}`)).data
-      assert.equal(after.status, 'configured')
-      assert.equal(after.errorMessage, undefined)
+      after = (await ax.get(`/api/v1/applications/${id}`)).data
+      assert.equal(after.status, 'error')
+      assert.equal(after.errorMessage, 'column "missing" not found')
+
+      // reported again, the error is not logged (and notified) twice
+      await ax.get(`/api/v1/applications/${id}/preview`)
+      const journal = (await ax.get(`/api/v1/applications/${id}/journal`)).data
+      assert.equal(journal.filter((e: any) => e.type === 'error').length, 1)
     } finally {
       await clearMockRoutes()
     }
