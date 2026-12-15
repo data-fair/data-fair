@@ -168,6 +168,14 @@ test.describe('values on multi-valued columns — schema mutations', () => {
     await ax.patch('/api/v1/datasets/multival1', { schema })
     res = await ax.get('/api/v1/datasets/multival1/values-labels/tags?q=cin&q_mode=complete')
     assert.deepEqual(res.data[0], { value: 'cinema', label: 'Cinéma !' })
+
+    // a value found by its label is kept by the narrowing, its row siblings are not
+    schema.find((f: any) => f.key === 'tags')['x-labels'] = { cinema: 'Cinéma !', danse: 'Danse (arts vivants)' }
+    await ax.patch('/api/v1/datasets/multival1', { schema })
+    res = await ax.get('/api/v1/datasets/multival1/values-labels/tags?q=arts&q_mode=complete')
+    assert.deepEqual(res.data, [{ value: 'danse', label: 'Danse (arts vivants)' }])
+    res = await ax.get('/api/v1/datasets/multival1/values-labels/tags?q=cin&q_mode=complete')
+    assert.deepEqual(res.data.map((v: any) => v.value).sort(), ['cinema', 'cinema d auteur', 'cinéma'])
   })
 
   test('the labels-restricted shortcut narrows identically', async () => {

@@ -161,6 +161,33 @@ test.describe('values aggs', () => {
     assert.equal(res.data.length, 2)
     assert.deepEqual(res.data[0], { value: 'bidule', label: 'Bidule' })
 
+    // q also searches the labels, words prefixes ignoring case and accents, as autocompletes send it
+    dataset.schema[0]['x-labels'] = { bidule: 'Bidule', koumoul: 'Société Koumoul' }
+    await ax.patch(`/api/v1/datasets/${dataset.id}`, { schema: dataset.schema })
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=societe*`)
+    assert.deepEqual(res.data, [{ value: 'koumoul', label: 'Société Koumoul' }])
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=SOC&q_mode=complete`)
+    assert.deepEqual(res.data, [{ value: 'koumoul', label: 'Société Koumoul' }])
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=kou*`)
+    assert.deepEqual(res.data, [{ value: 'koumoul', label: 'Société Koumoul' }])
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=nothing*`)
+    assert.deepEqual(res.data, [])
+    // other filters still apply to the values matched by their label
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=societe*&id_eq=bidule`)
+    assert.deepEqual(res.data, [])
+    // the plain values endpoint has no labels and keeps searching the values only
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values/id?q=societe*`)
+    assert.deepEqual(res.data, [])
+
+    // the labels-restricted shortcut, answered from the schema, applies q the same way
+    dataset.schema[0]['x-labelsRestricted'] = true
+    await doAndWaitForFinalize(ax, dataset.id, () => ax.patch(`/api/v1/datasets/${dataset.id}`, { schema: dataset.schema }))
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=societe*`)
+    assert.deepEqual(res.data, [{ value: 'koumoul', label: 'Société Koumoul' }])
+    res = await ax.get(`/api/v1/datasets/${dataset.id}/values-labels/id?q=bid&q_mode=complete`)
+    assert.deepEqual(res.data, [{ value: 'bidule', label: 'Bidule' }])
+    delete dataset.schema[0]['x-labelsRestricted']
+
     // return readable errors for invalid parameters
     await assert.rejects(ax.get(`/api/v1/datasets/${dataset.id}/values_agg?field=unknown`), (err: any) => {
       assert.equal(err.status, 400)

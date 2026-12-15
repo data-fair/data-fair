@@ -987,7 +987,7 @@ Pour protéger l'infrastructure de publication de données, les appels sont limi
         }],
         get: {
           summary: 'Lister les valeurs avec libellés',
-          description: "Récupérer la liste des valeurs distinctes d'une colonne avec leurs libellés associés (`x-labels`). Utile pour des champs de type select/autocomplete.",
+          description: "Récupérer la liste des valeurs distinctes d'une colonne avec leurs libellés associés (`x-labels`). Utile pour des champs de type select/autocomplete. Le paramètre `q` cherche dans les valeurs et dans leurs libellés.",
           operationId: 'getValuesLabels',
           'x-permissionClass': 'read',
           tags: ['Données'],
