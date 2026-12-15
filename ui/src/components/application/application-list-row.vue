@@ -55,10 +55,10 @@
 
     <!-- columns of fixed width, aligned from one row to the next; a column empty on every row is left out -->
     <template #append>
-      <div class="d-none d-md-flex align-center ga-4">
+      <div class="d-flex align-center ga-4">
         <div
           v-if="columns.topics"
-          class="d-flex align-center justify-end ga-1"
+          class="d-none d-md-flex align-center justify-end ga-1"
           style="width: 240px"
         >
           <topic-chip
@@ -74,6 +74,7 @@
         </div>
         <div
           v-if="columns.owner"
+          class="d-none d-md-flex"
           style="min-width: 28px"
         >
           <df-owner-avatar
@@ -118,7 +119,8 @@ fr:
 import type { Application } from '#api/types'
 import { mdiAlert, mdiImageOffOutline, mdiProgressWrench } from '@mdi/js'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { dayjs } = useLocaleDayjs()
 const session = useSession()
 const showAll = useBooleanSearchParam('showAll')
 
@@ -141,7 +143,7 @@ const metaParts = computed(() => {
   const parts: { icon?: string, text: string, color?: string }[] = []
   if (application.status === 'configured-draft') parts.push({ icon: mdiProgressWrench, text: t('draft'), color: 'warning' })
   if (application.status === 'error') parts.push({ icon: mdiAlert, text: t('error'), color: 'error' })
-  if (application.updatedAt) parts.push({ text: t('updatedAt', { date: new Date(application.updatedAt).toLocaleDateString(locale.value) }) })
+  if (application.updatedAt) parts.push({ text: t('updatedAt', { date: dayjs(application.updatedAt).format('L') }) })
   return parts
 })
 </script>

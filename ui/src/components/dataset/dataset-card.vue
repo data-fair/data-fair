@@ -20,7 +20,7 @@
       <card-meta-line
         v-if="dataset.count != null"
         :icon="mdiViewHeadline"
-        :text="t('lines', { count: dataset.count.toLocaleString(locale) }, dataset.count)"
+        :text="t('lines', { count: formatNumber(dataset.count, locale) }, dataset.count)"
       />
     </div>
 
@@ -35,6 +35,12 @@
       v-if="dataset.status === 'error'"
       :icon="mdiAlert"
       :text="t('error')"
+      color="error"
+    />
+    <card-meta-line
+      v-if="dataset.integrity?.lastCheck?.status === 'breach'"
+      :icon="mdiShieldAlert"
+      :text="t('integrityBreach')"
       color="error"
     />
 
@@ -119,10 +125,10 @@ en:
   metaOnly: Metadata only
   draft: Draft · file to validate
   error: Processing error
+  integrityBreach: Integrity breach
   lines: "0 line | 1 line | {count} lines"
   fragmentOf: "Fragment of \"{title}\""
   foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
-  completeness: 'Metadata completeness score: {score} %'
 fr:
   file: Fichier
   virtual: Virtuel
@@ -130,14 +136,15 @@ fr:
   metaOnly: Métadonnées
   draft: Brouillon · fichier à valider
   error: Erreur lors du traitement
+  integrityBreach: Intégrité compromise
   lines: "0 ligne | 1 ligne | {count} lignes"
   fragmentOf: "Fragment de « {title} »"
   foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
-  completeness: 'Score de complétion des métadonnées : {score} %'
 </i18n>
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
+import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import {
   mdiPictureInPictureBottomRightOutline,
   mdiAllInclusive,
@@ -146,6 +153,7 @@ import {
   mdiAlert,
   mdiFile,
   mdiPuzzle,
+  mdiShieldAlert,
   mdiViewHeadline,
 } from '@mdi/js'
 import { foreignReferences, type ReferencingResource } from '~/utils/fragments'
@@ -173,8 +181,8 @@ const cardAccessSources = computed(() => (props.dataset as Dataset & { accessSou
 const foreign = computed(() => !!props.dataset.partOf && !!props.usedBy && foreignReferences(props.dataset.partOf, [props.usedBy]).length > 0)
 
 const type = computed(() => {
-  if (props.dataset.isRest) return { icon: mdiAllInclusive, label: 'editable' }
   if (props.dataset.isVirtual) return { icon: mdiPictureInPictureBottomRightOutline, label: 'virtual' }
+  if (props.dataset.isRest) return { icon: mdiAllInclusive, label: 'editable' }
   if (props.dataset.isMetaOnly) return { icon: mdiInformationOutline, label: 'metaOnly' }
   return { icon: mdiFile, label: 'file' }
 })

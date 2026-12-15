@@ -12,7 +12,7 @@
       width="3"
       style="transform: scaleX(-1)"
     />
-    <span :class="{ 'font-weight-bold': card }">{{ completeness.score }}&nbsp;%</span>
+    <span :class="{ 'font-weight-bold': card }">{{ locale === 'fr' ? `${completeness.score}\u00A0%` : `${completeness.score}%` }}</span>
     <template #help>
       <template v-if="todo.length">
         <div>{{ t('todo') }}</div>
@@ -49,7 +49,7 @@
 
 <i18n lang="yaml">
 en:
-  title: 'Metadata completeness: {score} %'
+  title: 'Metadata completeness: {score}%'
   todo: 'To fill first:'
   empty: not filled
   outOfBounds: outside the recommended size

@@ -43,10 +43,10 @@
 
     <!-- columns of fixed width, aligned from one row to the next; a column empty on every row is left out -->
     <template #append>
-      <div class="d-none d-md-flex align-center ga-4">
+      <div class="d-flex align-center ga-4">
         <div
           v-if="columns.topics"
-          class="d-flex align-center justify-end ga-1"
+          class="d-none d-md-flex align-center justify-end ga-1"
           style="width: 240px"
         >
           <topic-chip
@@ -62,7 +62,7 @@
         </div>
         <div
           v-if="columns.completeness"
-          class="d-flex align-center text-body-small"
+          class="d-none d-md-flex align-center text-body-small"
           style="width: 72px"
         >
           <dataset-completeness-info
@@ -73,6 +73,7 @@
         </div>
         <div
           v-if="columns.owner"
+          class="d-none d-md-flex"
           style="min-width: 28px"
         >
           <df-owner-avatar
@@ -127,6 +128,7 @@ fr:
 
 <script setup lang="ts">
 import type { Dataset } from '#api/types'
+import { formatNumber } from '@data-fair/lib-utils/format/number.js'
 import truncateMiddle from 'truncate-middle'
 import {
   mdiAlert,
@@ -139,6 +141,7 @@ import {
 } from '@mdi/js'
 
 const { t, locale } = useI18n()
+const { dayjs } = useLocaleDayjs()
 const session = useSession()
 const showAll = useBooleanSearchParam('showAll')
 
@@ -170,8 +173,8 @@ const metaParts = computed(() => {
   const file = dataset.originalFile || dataset.file || dataset.draft?.originalFile || dataset.draft?.file
   if (file) parts.push({ text: truncateMiddle(file.name, 40, 6, '...') + (file.size ? ` (${formatBytes(file.size)})` : '') })
   else parts.push({ text: typeLabel.value })
-  if (dataset.count != null) parts.push({ text: t('lines', { count: dataset.count.toLocaleString(locale.value) }, dataset.count) })
-  if (dataset.updatedAt) parts.push({ text: t('updatedAt', { date: new Date(dataset.updatedAt).toLocaleDateString(locale.value) }) })
+  if (dataset.count != null) parts.push({ text: t('lines', { count: formatNumber(dataset.count, locale.value) }, dataset.count) })
+  if (dataset.updatedAt) parts.push({ text: t('updatedAt', { date: dayjs(dataset.updatedAt).format('L') }) })
   return parts
 })
 </script>

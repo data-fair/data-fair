@@ -1,20 +1,33 @@
 <template>
   <v-container>
     <!-- Skeleton loader (initial load) -->
-    <v-row
-      v-if="!catalog.initialized.value"
-      class="d-flex align-stretch"
-    >
-      <v-col
-        v-for="i in 12"
-        :key="i"
-        cols="12"
-        sm="6"
-        md="4"
+    <template v-if="!catalog.initialized.value">
+      <v-row
+        v-if="viewMode === 'grid'"
+        class="d-flex align-stretch"
       >
-        <card-skeleton />
-      </v-col>
-    </v-row>
+        <v-col
+          v-for="i in 12"
+          :key="i"
+          cols="12"
+          sm="6"
+          md="4"
+        >
+          <card-skeleton />
+        </v-col>
+      </v-row>
+      <v-list
+        v-else
+        lines="two"
+        class="border rounded py-0"
+      >
+        <v-skeleton-loader
+          v-for="i in 12"
+          :key="i"
+          type="list-item-two-line"
+        />
+      </v-list>
+    </template>
 
     <!-- Empty state -->
     <df-layout-empty-state

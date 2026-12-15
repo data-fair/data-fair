@@ -21,7 +21,7 @@
     />
     <span
       v-if="text"
-      :class="strong ? `text-${color}` : ''"
+      :class="strong && color ? `text-${color}` : ''"
       class="font-weight-bold"
     >{{ text }}</span>
     <template #help>

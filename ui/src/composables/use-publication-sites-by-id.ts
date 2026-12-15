@@ -1,5 +1,5 @@
-import { ref, watch, computed } from 'vue'
 import type { PublicationSite } from '#api/types'
+import { ref, watch, computed } from 'vue'
 
 // shared by every card of a list: the account's publication sites (all departments) are fetched once, keyed "type:id"
 const sitesById = ref<Record<string, PublicationSite>>({})
@@ -9,17 +9,27 @@ export function usePublicationSitesById () {
   const session = useSession()
   const path = computed(() => {
     const a = session.account.value
-    return a ? `settings/${a.type}/${a.id}:*/publication-sites` : null
+    if (!a) return null
+    const id = a.type === 'organization' ? `${a.id}:*` : a.id
+    return `settings/${a.type}/${id}/publication-sites`
   })
   watch(path, async (p) => {
-    if (!p || p === loadedPath) return
+    if (!p) {
+      loadedPath = null
+      sitesById.value = {}
+      return
+    }
+    if (p === loadedPath) return
     loadedPath = p
+    sitesById.value = {}
     try {
       const sites = await $fetch<PublicationSite[]>(p)
-      sitesById.value = Object.fromEntries(sites.map(site => [`${site.type}:${site.id}`, site]))
+      if (loadedPath === p) {
+        sitesById.value = Object.fromEntries(sites.map(site => [`${site.type}:${site.id}`, site]))
+      }
     } catch {
       // the cards only lose their site lines, retry on the next mount
-      loadedPath = null
+      if (loadedPath === p) loadedPath = null
     }
   }, { immediate: true })
   return sitesById

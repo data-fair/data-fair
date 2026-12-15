@@ -49,7 +49,7 @@
             v-bind="globe"
             style="margin-top: 2px"
           />
-          <span>{{ siteName(s) }} <span>· {{ host(s.url) }}</span></span>
+          <span>{{ siteName(s) }}<span v-if="s.title && s.title !== host(s.url)"> · {{ host(s.url) }}</span></span>
         </div>
       </template>
     </card-meta-line>

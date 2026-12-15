@@ -25,6 +25,20 @@
       </v-img>
     </template>
 
+    <!-- Application status -->
+    <card-meta-line
+      v-if="application.status === 'configured-draft'"
+      :icon="mdiProgressWrench"
+      :text="t('draft')"
+      color="warning"
+    />
+    <card-meta-line
+      v-if="application.status === 'error'"
+      :icon="mdiAlert"
+      :text="t('error')"
+      color="error"
+    />
+
     <!-- Fragment parent -->
     <card-meta-line
       v-if="application.partOf"
@@ -90,16 +104,20 @@
 
 <i18n lang="yaml">
 en:
+  draft: Draft
+  error: Error status
   fragmentOf: "Fragment of \"{title}\""
   foreign: "Used here outside of its parent: its access derives from the parent and it will be deleted with it."
 fr:
+  draft: Brouillon
+  error: En erreur
   fragmentOf: "Fragment de « {title} »"
   foreign: "Utilisé ici en dehors de son parent : ses accès découlent du parent et il sera supprimé avec lui."
 </i18n>
 
 <script setup lang="ts">
 import type { Application } from '#api/types'
-import { mdiImageOffOutline, mdiPuzzle } from '@mdi/js'
+import { mdiAlert, mdiImageOffOutline, mdiProgressWrench, mdiPuzzle } from '@mdi/js'
 import { foreignReferences, type ReferencingResource } from '~/utils/fragments'
 
 const { t } = useI18n()
