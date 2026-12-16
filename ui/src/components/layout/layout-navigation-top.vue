@@ -58,6 +58,7 @@
     <v-toolbar-items v-if="$uiConfig.eventsIntegration && user">
       <df-notification-queue
         :events-url="$sitePath + '/events'"
+        notifications-path="/notifications"
       />
     </v-toolbar-items>
     <df-theme-switcher />
@@ -72,9 +73,9 @@
         <v-list-item
           v-if="$uiConfig.eventsIntegration && !missingSubscription"
           :prepend-icon="mdiBellPlus"
-          to="/notifications"
+          to="/manage-notifications"
         >
-          {{ t('notifications') }}
+          {{ t('manageNotifications') }}
         </v-list-item>
         <v-divider />
       </template>
@@ -91,12 +92,12 @@ en:
   title: Data Fair
   myAccount: Personal info
   menu: Open the menu
-  notifications: Notifications
+  manageNotifications: Manage notifications
 fr:
   title: Data Fair
   myAccount: Informations personnelles
   menu: Ouvrir le menu
-  notifications: Notifications
+  manageNotifications: Gérer les notifications
 </i18n>
 
 <script lang="ts" setup>
