@@ -91,6 +91,27 @@ test.describe('serializeServicesInfo', () => {
     assert.match(events, /default branch only/)
     assert.doesNotMatch(portals, /pull request|default branch/)
   })
+
+  test('reports what the default branch merged since the latest release of a staging build', () => {
+    const out = serializeServicesInfo([
+      {
+        name: 'data-fair/data-fair',
+        loaded: true,
+        version: 'staging',
+        baseCommit: 'abc',
+        pullRequests: [],
+        releaseTag: 'v6.24.1',
+        mergedSinceRelease: [
+          { sha: 'aaa', title: 'fix: map legend', number: 21, url: 'https://github.com/data-fair/data-fair/pull/21' },
+          { sha: 'bbb111222', title: 'chore: direct push' }
+        ]
+      },
+      { name: 'data-fair/events', loaded: true, version: 'staging', baseCommit: 'eee', pullRequests: [], releaseTag: 'v1.0.0', mergedSinceRelease: [] }
+    ])
+    const [dataFair, events] = out.split('\n').filter(line => line.startsWith('- '))
+    assert.match(dataFair, /merged into the default branch since v6\.24\.1: #21 fix: map legend; bbb1112 chore: direct push/)
+    assert.match(events, /nothing merged into the default branch since v1\.0\.0/)
+  })
 })
 
 test.describe('isAbsentService', () => {

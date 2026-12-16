@@ -6,6 +6,8 @@
 # repository labeled "staging", merged oldest first, then force-pushed. A pull request that does not merge
 # cleanly ("conflict"), or that changes workflow files ("workflow-files", which the workflow's token may
 # not push), is left out and told so in a comment. The caller builds the returned commit and deploys it.
+# The output also lists the commits of the default branch since its latest release tag, the lead of
+# staging over a production that runs that release.
 
 name: Staging rebuild
 
@@ -16,7 +18,7 @@ on:
         description: The commit pushed to the staging branch, empty when nothing was rebuilt
         value: ${{ jobs.rebuild.outputs.commit }}
       pull-requests:
-        description: 'JSON {baseCommit, pullRequests: [{number, title, url, sha}], excludedPullRequests: [{number, title, url, reason}]}'
+        description: 'JSON {baseCommit, pullRequests: [{number, title, url, sha}], excludedPullRequests: [{number, title, url, reason}], releaseTag?, mergedSinceRelease?: [{sha, title, number?, url?}]}'
         value: ${{ jobs.rebuild.outputs.pull-requests }}
 
 jobs:
@@ -54,12 +56,29 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
+        SERVER_URL: ${{ github.server_url }}
       run: |
         set -euo pipefail
         git config user.name 'github-actions[bot]'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
         base=$(git rev-parse HEAD)
+
+        # the default branch since its latest release tag, first parents only: one squash-merged pull
+        # request per commit, its number taken from the " (#123)" GitHub adds to the subject
+        since='{}'
+        tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$base" 2>/dev/null || true)
+        if [ -n "$tag" ]; then
+          since=$(git log --first-parent --max-count=200 --format='%H%x09%s' "$tag..$base" | \
+            jq -R -s -c --arg tag "$tag" --arg repo "$SERVER_URL/$REPO" '{
+              releaseTag: $tag,
+              mergedSinceRelease: (split("\n") | map(select(length > 0)
+                | index("\t") as $i | {sha: .[:$i], title: .[$i + 1:]}
+                | ([.title | capture("^(?<title>.*) \\(#(?<number>[0-9]+)\\)$")] | first) as $pr
+                | if $pr then . + {title: $pr.title, number: ($pr.number | tonumber), url: "\($repo)/pull/\($pr.number)"} else . end))
+            }')
+        fi
+
         included='[]'
         excluded='[]'
         prs=$(gh pr list -R "$REPO" --label staging --state open --limit 100 \
@@ -91,8 +110,8 @@ jobs:
           fi
         done
 
-        jq -n -c --arg base "$base" --argjson included "$included" --argjson excluded "$excluded" \
-          '{baseCommit: $base, pullRequests: $included, excludedPullRequests: $excluded}' > "$RUNNER_TEMP/staging.json"
+        jq -n -c --arg base "$base" --argjson included "$included" --argjson excluded "$excluded" --argjson since "$since" \
+          '{baseCommit: $base, pullRequests: $included, excludedPullRequests: $excluded} + $since' > "$RUNNER_TEMP/staging.json"
         cat "$RUNNER_TEMP/staging.json"
         echo "pull-requests=$(cat "$RUNNER_TEMP/staging.json")" >> "$GITHUB_OUTPUT"
         echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
