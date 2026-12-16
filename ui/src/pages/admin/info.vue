@@ -34,129 +34,214 @@
         </tr>
       </thead>
       <tbody>
-        <tr
+        <template
           v-for="service of services"
           :key="service.name"
-          class="align-top"
         >
-          <td class="py-2">
-            <a
-              :href="`https://github.com/${service.name}`"
-              target="_blank"
-            >{{ service.name.split('/')[1] }}</a> - {{ t('services.' + service.name) }}
-          </td>
-          <td class="py-2">
-            <v-progress-circular
-              v-if="statusKey(service) === 'loading'"
-              size="16"
-              indeterminate
-            />
-            <v-chip
-              v-else
-              :color="statusColors[statusKey(service)]"
-              :title="checksSummary(service)"
-              size="small"
-              variant="flat"
-            >
-              {{ t('statuses.' + statusKey(service)) }}
-            </v-chip>
-            <div
-              v-for="check of problems(service)"
-              :key="check.name"
-              :class="check.status === 'error' ? 'text-error' : 'text-warning'"
-              class="text-body-small mt-1"
-            >
-              <v-icon
-                :icon="mdiAlert"
-                size="small"
-              />
-              {{ check.name }} : {{ check.message }}
-            </div>
-          </td>
-          <td
-            v-if="service.error"
-            :colspan="hasStaging ? 3 : 2"
-            class="py-2 text-error"
-          >
-            {{ service.error }}
-          </td>
-          <template v-else>
-            <td class="py-2 text-no-wrap">
+          <tr class="align-top">
+            <td class="py-2">
+              <a
+                :href="`https://github.com/${service.name}`"
+                target="_blank"
+              >{{ service.name.split('/')[1] }}</a> - {{ t('services.' + service.name) }}
+            </td>
+            <td class="py-2">
               <v-progress-circular
-                v-if="!service.loaded"
+                v-if="statusKey(service) === 'loading'"
                 size="16"
                 indeterminate
               />
-              <span
+              <v-chip
                 v-else
-                :title="service.date"
+                :color="statusColors[statusKey(service)]"
+                :title="checksSummary(service)"
+                size="small"
+                variant="flat"
               >
-                {{ service.version }}
-                <template v-if="service.commit">
-                  ·
-                  <a
-                    :href="`https://github.com/${service.name}/commit/${service.commit}`"
-                    target="_blank"
-                  ><code>{{ service.commit.slice(0, 7) }}</code></a>
-                </template>
-              </span>
-            </td>
-            <td class="py-2">
-              <a
-                :href="`https://github.com/${service.name}/releases`"
-                target="_blank"
+                {{ t('statuses.' + statusKey(service)) }}
+              </v-chip>
+              <div
+                v-for="check of problems(service)"
+                :key="check.name"
+                :class="check.status === 'error' ? 'text-error' : 'text-warning'"
+                class="text-body-small mt-1"
               >
-                <img
-                  :alt="t('availableVersion')"
-                  :src="`https://img.shields.io/github/v/tag/${service.name}?sort=semver&label=${encodeURIComponent(t('available'))}`"
-                  class="d-block"
-                >
-              </a>
+                <v-icon
+                  :icon="mdiAlert"
+                  size="small"
+                />
+                {{ check.name }} : {{ check.message }}
+              </div>
             </td>
             <td
-              v-if="hasStaging"
+              v-if="service.error"
+              :colspan="hasStaging ? 3 : 2"
+              class="py-2 text-error"
+            >
+              {{ service.error }}
+            </td>
+            <template v-else>
+              <td class="py-2 text-no-wrap">
+                <v-progress-circular
+                  v-if="!service.loaded"
+                  size="16"
+                  indeterminate
+                />
+                <span
+                  v-else
+                  :title="service.date"
+                >
+                  {{ service.version }}
+                  <template v-if="service.commit">
+                    ·
+                    <a
+                      :href="`https://github.com/${service.name}/commit/${service.commit}`"
+                      target="_blank"
+                    ><code>{{ service.commit.slice(0, 7) }}</code></a>
+                  </template>
+                </span>
+              </td>
+              <td class="py-2">
+                <a
+                  :href="`https://github.com/${service.name}/releases`"
+                  target="_blank"
+                >
+                  <img
+                    :alt="t('availableVersion')"
+                    :src="`https://img.shields.io/github/v/tag/${service.name}?sort=semver&label=${encodeURIComponent(t('available'))}`"
+                    class="d-block"
+                  >
+                </a>
+              </td>
+              <td
+                v-if="hasStaging"
+                class="py-2"
+              >
+                <template v-if="service.loaded && service.pullRequests">
+                  <div>
+                    {{ t('stagingBase') }}
+                    <a
+                      :href="`https://github.com/${service.name}/commit/${service.baseCommit}`"
+                      target="_blank"
+                    ><code>{{ service.baseCommit?.slice(0, 7) }}</code></a>
+                    <span
+                      v-if="!service.pullRequests.length && !service.excludedPullRequests?.length"
+                      class="text-medium-emphasis"
+                    > · {{ t('stagingDefaultOnly') }}</span>
+                  </div>
+                  <div v-if="service.pullRequests.length || service.excludedPullRequests?.length">
+                    <v-btn
+                      :append-icon="expanded[service.name + ':staging'] ? mdiChevronUp : mdiChevronDown"
+                      :aria-expanded="!!expanded[service.name + ':staging']"
+                      :text="t('stagingPullRequests', { count: service.pullRequests.length }, service.pullRequests.length)"
+                      class="px-1 ml-n1 text-none"
+                      color="primary"
+                      density="compact"
+                      size="small"
+                      variant="text"
+                      @click="toggle(service.name + ':staging')"
+                    />
+                    <span
+                      v-if="service.excludedPullRequests?.length"
+                      class="text-warning text-no-wrap"
+                    >
+                      <v-icon
+                        :icon="mdiAlert"
+                        size="small"
+                      />
+                      {{ t('stagingLeftOutCount', { count: service.excludedPullRequests.length }) }}
+                    </span>
+                  </div>
+                  <div v-if="service.releaseTag && service.mergedSinceRelease">
+                    <v-btn
+                      v-if="service.mergedSinceRelease.length"
+                      :append-icon="expanded[service.name + ':merged'] ? mdiChevronUp : mdiChevronDown"
+                      :aria-expanded="!!expanded[service.name + ':merged']"
+                      :text="t('mergedSinceRelease', { tag: service.releaseTag, count: service.mergedSinceRelease.length }, service.mergedSinceRelease.length)"
+                      class="px-1 ml-n1 text-none"
+                      color="primary"
+                      density="compact"
+                      size="small"
+                      variant="text"
+                      @click="toggle(service.name + ':merged')"
+                    />
+                    <span
+                      v-else
+                      class="text-medium-emphasis"
+                    >{{ t('nothingSinceRelease', { tag: service.releaseTag }) }}</span>
+                  </div>
+                </template>
+              </td>
+            </template>
+          </tr>
+          <!-- the unfolded lists of the staging cell, under the service: the cell itself stays short -->
+          <tr v-if="hasStaging && service.pullRequests && (expanded[service.name + ':staging'] || expanded[service.name + ':merged'])">
+            <td
+              colspan="5"
               class="py-2"
             >
-              <template v-if="service.loaded && service.pullRequests">
-                <div>
-                  {{ t('stagingBase') }}
-                  <a
-                    :href="`https://github.com/${service.name}/commit/${service.baseCommit}`"
-                    target="_blank"
-                  ><code>{{ service.baseCommit?.slice(0, 7) }}</code></a>
-                  <span
-                    v-if="!service.pullRequests.length && !service.excludedPullRequests?.length"
-                    class="text-medium-emphasis"
-                  > · {{ t('stagingDefaultOnly') }}</span>
+              <template v-if="expanded[service.name + ':staging']">
+                <div class="text-medium-emphasis mb-1">
+                  {{ t('stagingPullRequestsTitle') }}
                 </div>
-                <div
-                  v-for="pr of service.pullRequests"
-                  :key="pr.number"
-                >
+                <ul class="staging-list mb-2">
+                  <li
+                    v-for="pr of service.pullRequests"
+                    :key="pr.number"
+                  >
+                    <a
+                      :href="pr.url"
+                      target="_blank"
+                    >#{{ pr.number }}</a> {{ pr.title }}
+                  </li>
+                  <li
+                    v-for="pr of service.excludedPullRequests ?? []"
+                    :key="pr.number"
+                    :title="t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut')"
+                    class="text-warning"
+                  >
+                    <v-icon
+                      :icon="mdiAlert"
+                      size="small"
+                    />
+                    <a
+                      :href="pr.url"
+                      target="_blank"
+                    >#{{ pr.number }}</a> {{ pr.title }} ({{ t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflowShort' : 'stagingLeftOutShort') }})
+                  </li>
+                </ul>
+              </template>
+              <template v-if="expanded[service.name + ':merged'] && service.mergedSinceRelease?.length">
+                <div class="text-medium-emphasis mb-1">
+                  {{ t('mergedSinceReleaseTitle', { tag: service.releaseTag }) }}
+                  ·
                   <a
-                    :href="pr.url"
+                    :href="`https://github.com/${service.name}/compare/${service.releaseTag}...${service.baseCommit}`"
                     target="_blank"
-                  >#{{ pr.number }}</a> {{ pr.title }}
+                  >{{ t('compare') }}</a>
                 </div>
-                <div
-                  v-for="pr of service.excludedPullRequests ?? []"
-                  :key="pr.number"
-                  :title="t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflow' : 'stagingLeftOut')"
-                  class="text-warning"
-                >
-                  <v-icon
-                    :icon="mdiAlert"
-                    size="small"
-                  />
-                  <a
-                    :href="pr.url"
-                    target="_blank"
-                  >#{{ pr.number }}</a> {{ pr.title }} ({{ t(pr.reason === 'workflow-files' ? 'stagingLeftOutWorkflowShort' : 'stagingLeftOutShort') }})
-                </div>
+                <ul class="staging-list mb-2">
+                  <li
+                    v-for="commit of service.mergedSinceRelease"
+                    :key="commit.sha"
+                  >
+                    <a
+                      v-if="commit.url"
+                      :href="commit.url"
+                      target="_blank"
+                    >#{{ commit.number }}</a>
+                    <a
+                      v-else
+                      :href="`https://github.com/${service.name}/commit/${commit.sha}`"
+                      target="_blank"
+                    ><code>{{ commit.sha.slice(0, 7) }}</code></a>
+                    {{ commit.title }}
+                  </li>
+                </ul>
               </template>
             </td>
-          </template>
-        </tr>
+          </tr>
+        </template>
       </tbody>
     </v-table>
   </v-container>
@@ -184,6 +269,13 @@
     stagingLeftOutWorkflowShort: left out, changes workflows
     stagingLeftOut: "Left out of staging (conflict, needs a rebase):"
     stagingLeftOutWorkflow: "Left out of staging (changes GitHub workflows, to validate once merged):"
+    stagingPullRequests: "no pull request | 1 pull request in staging | {count} pull requests in staging"
+    stagingLeftOutCount: "{count} left out"
+    stagingPullRequestsTitle: Pull requests labeled staging, merged on top of the default branch
+    mergedSinceRelease: "1 merged since {tag} | {count} merged since {tag}"
+    nothingSinceRelease: "nothing merged since {tag}"
+    mergedSinceReleaseTitle: "Merged into the default branch since {tag}, not in a release yet"
+    compare: compare on GitHub
     summarizeReleasesBtn: Summarize updates
     summarizeReleasesPrompt: Summarize the latest service updates with a focus on versions that are available but not yet deployed.
     services:
@@ -219,6 +311,13 @@
     stagingLeftOutWorkflowShort: exclue, modifie les workflows
     stagingLeftOut: "Exclue de la recette (conflit, à rebaser) :"
     stagingLeftOutWorkflow: "Exclue de la recette (modifie les workflows GitHub, à valider une fois fusionnée) :"
+    stagingPullRequests: "aucune pull request | 1 pull request en recette | {count} pull requests en recette"
+    stagingLeftOutCount: "{count} exclue(s)"
+    stagingPullRequestsTitle: Pull requests étiquetées staging, fusionnées par-dessus la branche par défaut
+    mergedSinceRelease: "1 fusionnée depuis {tag} | {count} fusionnées depuis {tag}"
+    nothingSinceRelease: "rien de fusionné depuis {tag}"
+    mergedSinceReleaseTitle: "Fusionnées dans la branche par défaut depuis {tag}, pas encore dans une version"
+    compare: comparer sur GitHub
     summarizeReleasesBtn: Résumer les mises à jour
     summarizeReleasesPrompt: Fais un résumé des dernières mises à jour des services avec un focus sur les versions disponibles et non encore déployées.
     services:
@@ -240,7 +339,7 @@ import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 import { useAgentServicesInfoTool, useAgentGithubTool } from '~/composables/agent/releases-tools'
-import { mdiAlert } from '@mdi/js'
+import { mdiAlert, mdiChevronDown, mdiChevronUp } from '@mdi/js'
 import { isAbsentService, type ServiceInfo } from '~/composables/agent/releases-tools-logic'
 
 const { t, locale } = useI18n()
@@ -306,6 +405,9 @@ onMounted(async () => {
 })
 
 const hasStaging = computed(() => services.value.some(s => s.pullRequests))
+// the unfolded lists of the staging cells, by "<service>:staging" or "<service>:merged"
+const expanded = ref<Record<string, boolean>>({})
+const toggle = (key: string) => { expanded.value[key] = !expanded.value[key] }
 
 // the admin status of each service (its own dependencies), next to its admin info route
 type HealthCheckStatus = 'ok' | 'warning' | 'error'
@@ -343,4 +445,12 @@ const problems = (service: Service) => (statuses.value[service.name]?.status?.de
 </script>
 
 <style lang="css">
+.staging-list {
+  list-style: none;
+  columns: 3 28em;
+  column-gap: 2em;
+}
+.staging-list li {
+  break-inside: avoid;
+}
 </style>
