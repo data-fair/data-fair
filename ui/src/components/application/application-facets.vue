@@ -11,6 +11,16 @@
       multiple
     />
     <v-autocomplete
+      v-if="statusItems.length"
+      v-model="status"
+      :items="statusItems"
+      :label="t('status')"
+      density="compact"
+      variant="outlined"
+      clearable
+      multiple
+    />
+    <v-autocomplete
       v-if="baseApplicationItems.length"
       v-model="baseApplication"
       :items="baseApplicationItems"
@@ -66,6 +76,12 @@
 <i18n lang="yaml">
 en:
   owner: Owner
+  status: Status
+  statusValues:
+    created: Created
+    configured-draft: Draft
+    configured: Configured
+    error: In error
   noDepartment: No department
   baseApplication: Base application
   visibility: Visibility
@@ -78,6 +94,12 @@ en:
     protected: Protected
 fr:
   owner: Propriétaire
+  status: État
+  statusValues:
+    created: Créée
+    configured-draft: Brouillon
+    configured: Configurée
+    error: En erreur
   noDepartment: Aucun département
   baseApplication: Modèle d'application
   visibility: Visibilité
@@ -101,6 +123,7 @@ const props = defineProps<{
 }>()
 
 const owner = defineModel<string[]>('owner', { default: () => [] })
+const status = defineModel<string[]>('status', { default: () => [] })
 const baseApplication = defineModel<string[]>('baseApplication', { default: () => [] })
 const visibility = defineModel<string[]>('visibility', { default: () => [] })
 const topics = defineModel<string[]>('topics', { default: () => [] })
@@ -174,6 +197,7 @@ const baseApplicationItems = facetToItems(
   (f) => `${f.value?.title || ''} ${f.value?.version || ''}`.trim() || f.value,
   (f) => f.value?.url || f.value
 )
+const statusItems = facetToItems('status', (f) => t('statusValues.' + f.value))
 const visibilityItems = facetToItems('visibility', (f) => t('visibilityValues.' + f.value))
 const topicsItems = facetToItems('topics', (f) => f.value?.title || f.value, (f) => f.value?.id || f.value)
 // Fetch publication sites for current account to resolve names

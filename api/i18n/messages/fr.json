@@ -508,7 +508,7 @@
 		"applications": {
 			"error": {
 				"title": "Erreur de l'application {{{label}}}",
-				"body": "Il y a eu une erreur pendant le traitement de l'application {{{label}}} : {{{detail}}}."
+				"body": "Il y a eu une erreur pendant le traitement de l'application {{{label}}} : {{{detail}}}"
 			},
 			"application-created": {
 				"title": "Nouvelle application {{{label}}}",

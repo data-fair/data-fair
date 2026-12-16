@@ -770,7 +770,7 @@ const onSavePermissions = async (newPermissions: Permission[]) => {
 }
 const { availableVersions } = useApplicationVersions(store)
 
-useApplicationWatch(['draft-error'], store)
+useApplicationWatch(['draft-error', 'error'], store)
 
 const metadataEditFetch = useEditFetch<any>(`${$apiPath}/applications/${route.params.id}`, {
   patch: true,

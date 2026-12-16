@@ -38,6 +38,7 @@ const applicationKeyOwner = (owner: { type: string, id: string, department?: str
 }
 
 const filterFields = {
+  status: 'status',
   url: 'url',
   'base-application': 'url',
   dataset: 'configuration.datasets.id',
@@ -54,7 +55,6 @@ const nullFacetFields = ['publicationSites']
 const fieldsMap = {
   ids: 'id',
   id: 'id',
-  status: 'status',
   ...filterFields
 }
 
@@ -528,7 +528,8 @@ export const writeConfigDraft = async (ctx: ApplicationWriteContext, application
         configurationDraft: appConfig,
         updatedAt: moment().toISOString(),
         updatedBy: { id: ctx.sessionState.user.id },
-        status: 'configured-draft'
+        // the published version stays in error until a configuration is validated
+        status: application.errorMessage ? 'error' : 'configured-draft'
       }
     }
   )
@@ -548,7 +549,7 @@ export const deleteConfigDraft = async (ctx: ApplicationWriteContext, applicatio
       $set: {
         updatedAt: moment().toISOString(),
         updatedBy: { id: ctx.sessionState.user.id },
-        status: application.configuration ? 'configured' : 'created'
+        status: application.errorMessage ? 'error' : application.configuration ? 'configured' : 'created'
       }
     }
   )
@@ -577,7 +578,14 @@ export const declareApplicationError = async (application: Application, message:
     await mongo.db.collection('applications').updateOne({ id: application.id }, { $set: { errorMessageDraft: message } })
     await wsEmitter.emit(`applications/${application.id}/draft-error`, rawBody)
   } else if (application.configuration) {
-    await mongo.db.collection('applications').updateOne({ id: application.id }, { $set: { status: 'error', errorMessage: message } })
+    const previous = await mongo.db.collection('applications').findOneAndUpdate(
+      { id: application.id },
+      { $set: { status: 'error', errorMessage: message } },
+      { projection: { errorMessage: 1 } }
+    )
+    await wsEmitter.emit(`applications/${application.id}/error`, message)
+    // reported again at every view by an admin (maybe in another language), the notification is sent once
+    if (previous?.errorMessage) return
     await journals.log('applications', application, { type: 'error', data: rawBody.message } as Event)
   }
 }

@@ -647,7 +647,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
         parameters: [applicationIdParam],
         get: {
           summary: 'Prévisualiser une application',
-          description: "Afficher l'application comme le ferait l'utilisateur authentifié et retourner une capture d'écran avec un rapport du rendu (erreurs, appels en échec, délai dépassé). Les paramètres `app_*` ouvrent l'application dans un état précis, comme pour la capture.",
+          description: "Afficher l'application comme le ferait l'utilisateur authentifié et retourner une capture d'écran avec un rapport du rendu (erreurs, appels en échec, délai dépassé). Les paramètres `app_*` ouvrent l'application dans un état précis, comme pour la capture. Hors brouillon, une erreur que l'application déclare pendant le rendu la passe en erreur, comme quand un utilisateur qui peut modifier sa configuration l'ouvre.",
           operationId: 'previewApplication',
           'x-agent': xAgent.previewApplication,
           'x-permissionClass': 'read',
