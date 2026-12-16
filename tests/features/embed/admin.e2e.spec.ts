@@ -28,6 +28,42 @@ test.describe('admin pages', () => {
     await expect(row.getByText(/^(Opérationnel|Dégradé)$/)).toBeVisible()
   })
 
+  test('folds the pull requests of a staging build and what was merged since the release', async ({ page, goToAsAdmin }) => {
+    await page.route('https://img.shields.io/**', route => route.abort())
+    // a staging build's BUILD.json, as the staging rebuild writes it
+    const pr = (number: number, title: string) => ({ number, title, sha: String(number), url: `https://github.com/data-fair/data-fair/pull/${number}` })
+    await page.route('**/data-fair/api/v1/admin/info', route => route.fulfill({
+      json: {
+        version: 'staging',
+        commit: 'f'.repeat(40),
+        baseCommit: 'a'.repeat(40),
+        pullRequests: [pr(12, 'Staging change')],
+        excludedPullRequests: [{ ...pr(14, 'Conflicting change'), reason: 'conflict' }],
+        releaseTag: 'v6.24.2',
+        mergedSinceRelease: [pr(10, 'Merged change'), { sha: 'b'.repeat(40), title: 'Direct push' }]
+      }
+    }))
+    await goToAsAdmin('/data-fair/admin/info')
+    const row = page.getByRole('row', { name: /data-fair - Back Office/ })
+    await expect(row.getByText('1 exclue(s)')).toBeVisible({ timeout: 10000 })
+    // folded: the cell only counts them
+    await expect(page.getByText('Staging change')).toHaveCount(0)
+    await expect(page.getByText('Merged change')).toHaveCount(0)
+
+    await row.getByRole('button', { name: '1 pull request en recette' }).click()
+    await expect(page.getByText('Staging change')).toBeVisible()
+    await expect(page.getByText(/Conflicting change \(exclue, conflit à rebaser\)/)).toBeVisible()
+    await expect(page.getByText('Merged change')).toHaveCount(0)
+
+    await row.getByRole('button', { name: '2 fusionnées depuis v6.24.2' }).click()
+    await expect(page.getByRole('link', { name: '#10' })).toHaveAttribute('href', 'https://github.com/data-fair/data-fair/pull/10')
+    await expect(page.getByRole('link', { name: 'bbbbbbb' })).toHaveAttribute('href', `https://github.com/data-fair/data-fair/commit/${'b'.repeat(40)}`)
+    await expect(page.getByRole('link', { name: 'comparer sur GitHub' })).toHaveAttribute('href', `https://github.com/data-fair/data-fair/compare/v6.24.2...${'a'.repeat(40)}`)
+
+    await row.getByRole('button', { name: '1 pull request en recette' }).click()
+    await expect(page.getByText('Staging change')).toHaveCount(0)
+  })
+
   test('displays errors page listing datasets in error', async ({ page, goToAsAdmin }) => {
     // the errors listing is global (all owners), so asserting an EMPTY datasets state
     // would break whenever the shared dev env contains deliberately-errored datasets

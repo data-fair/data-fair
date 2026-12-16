@@ -272,7 +272,7 @@
     stagingPullRequests: "no pull request | 1 pull request in staging | {count} pull requests in staging"
     stagingLeftOutCount: "{count} left out"
     stagingPullRequestsTitle: Pull requests labeled staging, merged on top of the default branch
-    mergedSinceRelease: "nothing merged since {tag} | 1 merged since {tag} | {count} merged since {tag}"
+    mergedSinceRelease: "1 merged since {tag} | {count} merged since {tag}"
     nothingSinceRelease: "nothing merged since {tag}"
     mergedSinceReleaseTitle: "Merged into the default branch since {tag}, not in a release yet"
     compare: compare on GitHub
@@ -314,7 +314,7 @@
     stagingPullRequests: "aucune pull request | 1 pull request en recette | {count} pull requests en recette"
     stagingLeftOutCount: "{count} exclue(s)"
     stagingPullRequestsTitle: Pull requests étiquetées staging, fusionnées par-dessus la branche par défaut
-    mergedSinceRelease: "rien de fusionné depuis {tag} | 1 fusionnée depuis {tag} | {count} fusionnées depuis {tag}"
+    mergedSinceRelease: "1 fusionnée depuis {tag} | {count} fusionnées depuis {tag}"
     nothingSinceRelease: "rien de fusionné depuis {tag}"
     mergedSinceReleaseTitle: "Fusionnées dans la branche par défaut depuis {tag}, pas encore dans une version"
     compare: comparer sur GitHub
