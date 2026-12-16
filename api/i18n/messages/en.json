@@ -5,6 +5,7 @@
 		"missingApp": "Application configuration not found",
 		"brokenHTML": "HTML structure is broken, expect html, head and body elements",
 		"noAppAtUrl": "The page at URL {{{url}}} doesn't seem to host an application compatible with this service.",
+		"baseAppConfigSchemaUnavailable": "The configuration schema of the base application {{{url}}} could not be read: {{{reason}}}",
 		"missingDataset": "The dataset {{{id}}} is unknown or does not belong to you",
 		"extensionShortIdConflict": "The dataset contains 2 extensions that have a conflict on the prefix of the extended columns.",
 		"badContentType": "This API expects a compatible content-type header, most often application/json",
@@ -206,7 +207,8 @@
 			"conceptReused": "The concept \"{{{concept}}}\" is referenced by several fields ({{{field1}}}, {{{field2}}}).",
 			"cannotQuery": "The virtual dataset \"{{{id}}}\" cannot be queried: {{{details}}}.",
 			"activeAccountChild": "The virtual dataset \"{{{id}}}\" cannot be queried: it uses the virtual child dataset \"{{{child}}}\" which defines a filter on the active account, this is not supported.",
-			"noQueryableChild": "The virtual dataset cannot be queried, it does not use any queryable dataset."
+			"noQueryableChild": "The virtual dataset cannot be queried, it does not use any queryable dataset.",
+			"tooManyDescendants": "The virtual dataset \"{{{id}}}\" aggregates too many datasets ({{{count}}}) to be queried in a single Elasticsearch request. Reduce the number of datasets it uses, directly or through its virtual children."
 		},
 		"constraints": {
 			"unsupportedDataset": "Constraints are not supported on virtual datasets or datasets without data (isMetaOnly).",
@@ -297,7 +299,10 @@
 		"oneOfTypes": "one of the types {{{types}}}",
 		"orJoin": " or ",
 		"requires": "Requires ",
-		"requiresJoin": " and "
+		"requiresJoin": " and ",
+		"aDatasetWith": "a dataset with {{{requirements}}}",
+		"nDatasets": "{{{count}}} datasets: ",
+		"slotsJoin": "; "
 	},
 	"hasBreakingChanges": "The dataset \"{{{title}}}\" has breaking changes:",
 	"breakingChanges": {
@@ -501,7 +506,7 @@
 		"applications": {
 			"error": {
 				"title": "Error of application {{{label}}}",
-				"body": "There was an error during processing of the application {{{label}}}: {{{detail}}}."
+				"body": "There was an error during processing of the application {{{label}}}: {{{detail}}}"
 			},
 			"application-created": {
 				"title": "New application {{{label}}}",

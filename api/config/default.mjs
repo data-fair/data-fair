@@ -112,6 +112,10 @@ export default {
     singleLineOpRefresh: 'wait_for',
     searchTimeout: '45s', // bound search complexity, TODO: measure actual requests and lower this to a more reasonable value
     chunkBytes: 16 * 1024 * 1024, // target byte size of one Elasticsearch read chunk when a large /lines page is read in several chunks
+    // bytes of the index target of a virtual dataset (the indices of all its leaves joined by commas, in the search
+    // URL) above which it cannot be queried: keep it ~500 under the http.max_initial_line_length of the ES nodes
+    // data-fair talks to (4kb by default), the line also carries the method, the endpoint and the querystring
+    maxTargetBytes: 3500,
     diagnose: {
       segmentsPerShardWarn: 30,
       deletedRatioWarn: 0.2,

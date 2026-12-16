@@ -6,6 +6,14 @@ export interface StagingPullRequest {
   reason?: string
 }
 
+// a commit of the default branch since its latest release tag, with its pull request when squash-merged
+export interface StagingCommit {
+  sha: string
+  title: string
+  number?: number
+  url?: string
+}
+
 export interface ServiceInfo {
   name: string
   // a service the page lists without a deployment setting: hidden when its info route is missing
@@ -19,6 +27,9 @@ export interface ServiceInfo {
   baseCommit?: string
   pullRequests?: StagingPullRequest[]
   excludedPullRequests?: StagingPullRequest[]
+  // what the default branch merged since its latest release tag: staging's lead over a production on that release
+  releaseTag?: string
+  mergedSinceRelease?: StagingCommit[]
 }
 
 /**
@@ -71,6 +82,11 @@ export function serializeServicesInfo (services: ServiceInfo[]): string {
         : 'default branch only, no pull request')
       if (s.excludedPullRequests?.length) {
         parts.push('left out of staging: ' + s.excludedPullRequests.map(pr => `#${pr.number} ${pr.title} (${pr.reason})`).join('; '))
+      }
+      if (s.releaseTag && s.mergedSinceRelease) {
+        parts.push(s.mergedSinceRelease.length
+          ? `merged into the default branch since ${s.releaseTag}: ` + s.mergedSinceRelease.map(c => `${c.number ? '#' + c.number : c.sha.slice(0, 7)} ${c.title}`).join('; ')
+          : `nothing merged into the default branch since ${s.releaseTag}`)
       }
     }
     return `- **${s.name}** (GitHub repo: ${s.name}) — ${parts.join(', ')}`

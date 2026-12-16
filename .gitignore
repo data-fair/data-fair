@@ -15,6 +15,7 @@ playwright-report/
 # agent working files
 docs/superpowers/
 .superpowers/
+.playwright-mcp/
 
 # data-fair
 /ui/dist/
@@ -27,5 +28,4 @@ dev/profiles/
 /benchmark/capabilities-defaults/results.json
 .vscode
 /superpowers/**/*.md
-/docs/superpowers/
 

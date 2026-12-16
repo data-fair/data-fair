@@ -2,8 +2,8 @@
   <d-frame
     id="portals-manager-portals"
     :adapter.prop="stateChangeAdapter"
-    src="/portals-manager/portals/"
-    sync-path="/data-fair/portals/"
+    src="/portals-manager/"
+    sync-path="/data-fair/"
     class="fill-height"
     resize="no"
     sync-params

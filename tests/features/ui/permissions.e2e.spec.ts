@@ -611,7 +611,15 @@ test.describe('permissions editor', () => {
       await page.getByRole('button', { name: /Ajouter une permission/ }).click()
       await expect(page.locator('.v-dialog')).toBeVisible({ timeout: 5000 })
       await page.locator('.v-dialog .v-select').filter({ hasText: /Actions détaillées/i }).click()
-      await expect(page.getByRole('option', { name: /Modifier la configuration/ })).toBeVisible()
+      // the select's list is virtual: an option further down is only rendered once scrolled to
+      const writeConfigOption = page.getByRole('option', { name: /Modifier la configuration/ })
+      await expect(async () => {
+        if (!await writeConfigOption.isVisible()) {
+          await page.getByRole('listbox').hover()
+          await page.mouse.wheel(0, 150)
+        }
+        await expect(writeConfigOption).toBeVisible({ timeout: 500 })
+      }).toPass({ timeout: 10000 })
       await expect(page.getByRole('option', { name: /Créer une ligne|Lire les lignes/ })).toHaveCount(0)
       await page.keyboard.press('Escape')
 

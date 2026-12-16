@@ -71,6 +71,16 @@ export const root: AgentRoot = {
     description: 'How to explore datasets: find them, read their schema, then search rows, aggregate or compute metrics. Read it before querying data.',
     // the body is agent-skills/workflow.md, served next to this document
     href: 'agents/skills/workflow.md'
+  }, {
+    name: 'applications',
+    // offered while one of its tools is: an applications token at any tier. The form_* tools are left out: a
+    // token granted only another form of the platform would be offered this skill
+    description: 'How to build an application or a dashboard from the account\'s datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application, and when a person asks for a chart, a map or key figures to show or share: those are applications. The form mechanics are in the form skill.',
+    href: 'agents/skills/applications.md',
+    tools: [
+      'list_base_applications', 'create_application', 'describe_application', 'update_application', 'preview_application',
+      'get_application_permissions', 'set_application_permissions', 'publish_application'
+    ]
   }]
 }
 
@@ -93,13 +103,23 @@ export const datasetPatchFields = {
   manage: ['publications', 'publicationSites', 'readApiKey', 'masterData', 'partOf']
 }
 
-/** PATCH /applications/{id} body fields per tier, checked like datasetPatchFields. */
+/**
+ * PATCH /applications/{id} body fields per tier, checked like datasetPatchFields. form: offered by no view,
+ * the configuration is written through the form datafair_application_config, which validates it against the
+ * base application's schema and reads it back (a whole-value PATCH of a configuration the agent could not read
+ * would undo it).
+ */
 export const applicationPatchFields = {
-  write: ['slug', 'title', 'summary', 'description', 'image', 'configuration', 'url', 'urlDraft', 'requestedPublicationSites', 'topics', 'extras', 'preferLargeDisplay', 'attachments'],
-  manage: ['publications', 'publicationSites', 'partOf']
+  write: ['slug', 'title', 'summary', 'description', 'image', 'url', 'urlDraft', 'requestedPublicationSites', 'topics', 'extras', 'preferLargeDisplay', 'attachments'],
+  manage: ['publications', 'publicationSites', 'partOf'],
+  form: ['configuration']
 }
 
-const applicationId: AgentParamOverride = { name: 'applicationId', description: 'The "id" of a datafair_list_account_applications result.' }
+const applicationIdDescription = 'The "id" of a datafair_list_account_applications result.'
+const applicationId: AgentParamOverride = { name: 'applicationId', description: applicationIdDescription }
+/** the form's path parameter keeps the API's name (the editor bridge does not rename it), with this description */
+export const applicationFormId: AgentParamOverride = { description: `${applicationIdDescription} The application whose configuration the form edits.` }
+const configForm = 'the form "datafair_application_config" (form_* tools)'
 
 /**
  * Checked labels (openapi-mcp docs/x-agent.md, "Checked labels"): a write naming its target by id also
@@ -119,6 +139,14 @@ export const withDatasetLabels = (annotation: AgentOperationAnnotation | undefin
   if (!annotation || method === 'get' || method === 'head') return annotation
   const label = (view: AgentOperation): AgentOperation =>
     view.annotations?.readOnlyHint === true || view.editor !== undefined || view.params?.id?.name !== 'datasetId' ? view : { ...view, labels: { ...datasetLabels, ...view.labels } }
+  return Array.isArray(annotation) ? annotation.map(label) : label(annotation)
+}
+
+/** The same for a per-application operation mounted under /applications/{id}: its writes get the application's checked title. */
+export const withApplicationLabels = (annotation: AgentOperationAnnotation | undefined, method: string): AgentOperationAnnotation | undefined => {
+  if (!annotation || method === 'get' || method === 'head') return annotation
+  const label = (view: AgentOperation): AgentOperation =>
+    view.annotations?.readOnlyHint === true || view.editor !== undefined || view.params?.id?.name !== 'applicationId' ? view : { ...view, labels: { ...applicationLabels, ...view.labels } }
   return Array.isArray(annotation) ? annotation.map(label) : label(annotation)
 }
 
@@ -346,7 +374,9 @@ export const operations = {
     title: { fr: 'Modifier les permissions d\'un jeu de données', en: 'Set a dataset\'s permissions' },
     description: 'Replace the whole list of permission entries of a dataset. Read it with datafair_get_dataset_permissions first, then send the complete new list.',
     annotations: { destructiveHint: true, openWorldHint: false },
-    params: { id: datasetId }
+    params: { id: datasetId },
+    // the reviewer and the person judge the entries the call adds or removes, not the whole list it sends
+    before: { operation: 'getPermissions' }
   },
   listApplications: {
     name: 'list_account_applications',
@@ -356,6 +386,14 @@ export const operations = {
     params: {
       q: { description: 'Keywords for full-text search.' },
       dataset: { description: 'Restrict to the applications using these datasets (ids from datafair_list_account_datasets).' },
+      partOf: { description: 'The sub-applications, hidden from this list by default: ["application:<id>"] lists those of a dashboard, its blocks. Check them before creating a block again after a call whose outcome is unknown.' },
+      sort: { description: 'Fields separated by commas, prefixed by - for descending (-createdAt by default, relevance with q).' },
+      count: { exclude: true },
+      service: { exclude: true },
+      baseAppOutdated: { description: 'true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. datafair_describe_application on each says which (baseApp.deprecated with its description, baseApp.upgrade).' },
+      filterConcepts: { description: 'true: only the applications applying the filters a dashboard passes on by concept.' },
+      syncState: { description: 'true: only the applications keeping their state (filters, selection) in their URL.' },
+      overflow: { description: 'true: only the applications whose height follows their content.' },
       publicationSites: publicationSitesFilter('applications'),
       size: { default: 10, maximum: 50 },
       page: { default: 1 },
@@ -363,7 +401,6 @@ export const operations = {
       owner: { exclude: true },
       raw: { exclude: true },
       ids: { exclude: true },
-      service: { exclude: true },
       visibility: { exclude: true }
     },
     fixed: { mine: 'true', select: 'id,slug,title,summary,status,updatedAt,page' },
@@ -373,17 +410,17 @@ export const operations = {
     name: 'describe_application',
     annotations: { openWorldHint: false },
     title: { fr: 'Décrire une application', en: 'Describe an application' },
-    description: 'Get the metadata of an application: title, summary, base application, status, and its links (page, exposedUrl). Its configuration is not part of the result.',
+    description: `Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). baseApp says whether its model is deprecated (its description then names the replacement) and, in upgrade, the newer version it may move to. Its configuration is not part of the result: it is read and written with ${configForm}, offered with the applications write scope.`,
     params: { id: applicationId },
-    // baseApp keeps its id, url and meta (its title) here: its datasetsFilters are excluded in api-docs.ts
-    response: { concise: ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status'], detailed: true }
+    // baseApp keeps its id, url, meta, title, version, description, deprecated and upgrade here: its datasetsFilters are excluded in api-docs.ts
+    response: { concise: ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status', 'partOf'], detailed: true }
   },
   patchApplication: [
     {
       name: 'update_application',
       annotations: { openWorldHint: false },
       title: { fr: 'Modifier une application', en: 'Update an application' },
-      description: 'Update the metadata or configuration of an application: title, description, topics, configuration… Send only the fields to change. Array and object fields (topics, attachments, configuration…) replace the current value entirely: read it first with datafair_describe_application and send the complete new value. Publishing on portals, publications to remote catalogs and attaching to a parent (partOf) are done with datafair_publish_application. Do not change configuration.datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; send it back as you read it.',
+      description: `Update the metadata of an application: title, summary, description, topics… Send only the fields to change. Array and object fields (topics, attachments…) replace the current value entirely: read it first with datafair_describe_application and send the complete new value. The configuration (what the application shows) is not here: read and write it with ${configForm}. Publishing on portals, publications to remote catalogs and attaching to a parent (partOf) are done with datafair_publish_application.`,
       params: { id: applicationId },
       labels: applicationLabels,
       bodyFields: applicationPatchFields.write
@@ -400,10 +437,63 @@ export const operations = {
       bodyFields: applicationPatchFields.manage
     }
   ],
+  listBaseApplications: {
+    name: 'list_base_applications',
+    title: { fr: 'Lister les applications de base', en: 'List the base applications' },
+    description: 'List the base applications (application models: charts, maps, key figures, lists, dashboards…) an application can be created from, with optional text search. Deprecated base applications are never listed (an application using one says so in its baseApp). Returns id (what datafair_create_application takes), title, description, needs (the datasets its configuration asks for) and meta: df:filter-concepts "true" when it applies the filters a dashboard passes on by concept, df:sync-state "true" when its state (filters, selection) follows its URL, df:overflow "true" when its height grows with its content, "false" when it fills a fixed frame.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    params: {
+      q: { description: 'Whole words searched in the titles, descriptions and application names, not the kinds of chart or map a model offers: without q, the list is short enough to read.' },
+      privateAccess: { description: 'The active account as "<type>:<id>" (the account of sd_get_session), to include the base applications reserved to it.' },
+      applicationName: { description: 'The applicationName of a base application, to list its versions (deprecated ones are never listed).' },
+      dataset: { description: 'A dataset id, or "any" for the account\'s datasets: each base application says what its configuration would still need from them.' },
+      thumbnail: { exclude: true },
+      html: { exclude: true },
+      size: { default: 20, maximum: 100 },
+      page: { default: 1 }
+    },
+    response: { rows: '/results', concise: ['id', 'title', 'description', 'needs', 'meta'], detailed: true, hints: '/hints' }
+  },
+  postApplication: {
+    name: 'create_application',
+    title: { fr: 'Créer une application', en: 'Create an application' },
+    description: `Create an application of the active account from a base application (baseApp.id, the id of a datafair_list_base_applications result), with an empty configuration: fill it next with ${configForm}, then check the render with datafair_preview_application. Returns its id, slug and page (its back-office screen, the link to give the person). partOf creates it as a sub-application (fragment) of a dashboard you can write: same owner, the dashboard's permissions, hidden from the account's listings, never published on its own, deleted with the dashboard. Only at creation: attaching an existing application is datafair_publish_application's.`,
+    bodyFields: ['title', 'baseApp', 'summary', 'description', 'partOf'],
+    bodyRequired: ['title', 'baseApp'],
+    response: { concise: ['id', 'slug', 'title', 'page', 'partOf'], detailed: true }
+  },
+  writeConfig: {
+    name: 'application_config',
+    title: { fr: 'Configuration d\'une application', en: 'Configuration of an application' },
+    // goes to the form skill's list of forms: what is about this one form, not about the workflow
+    description: 'The configuration of an application, as its configuration screen edits it, with the form of its base application: the datasets it uses, then what it shows. Saving puts it live at once (no draft). Reading it also needs the datasets read scope when it uses datasets. Do not change datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; keep it as you read it.',
+    annotations: { openWorldHint: false },
+    params: { id: applicationFormId },
+    // readParams: the form's view of the configuration (data-fair enriches the dataset references on read: the form
+    // would strip those keys and every save's change preview show them removed); label: a change preview names the
+    // application the form edits
+    editor: { schemaOperation: 'readConfigSchema', readOperation: 'readConfig', readParams: { schemaOnly: true }, label: { operation: 'getApplication', field: '/title' } }
+  },
+  getApplicationPermissions: {
+    name: 'get_application_permissions',
+    annotations: { openWorldHint: false },
+    title: { fr: 'Lire les permissions d\'une application', en: 'Read an application\'s permissions' },
+    description: 'Read who can access an application: its permission entries for users, organizations, roles and departments, or for everyone. A sub-application (partOf) has its dashboard\'s.',
+    params: { id: applicationId }
+  },
+  setApplicationPermissions: {
+    name: 'set_application_permissions',
+    title: { fr: 'Modifier les permissions d\'une application', en: 'Set an application\'s permissions' },
+    description: 'Replace the whole list of permission entries of an application. Read it with datafair_get_application_permissions first, then send the complete new list. Its sub-applications (partOf) follow; they cannot be given permissions of their own. Visitors also need to read the datasets it shows: check each one with datafair_describe_dataset.',
+    annotations: { destructiveHint: true, openWorldHint: false },
+    params: { id: applicationId },
+    // the reviewer and the person judge the entries the call adds or removes, not the whole list it sends
+    before: { operation: 'getApplicationPermissions' }
+  },
   previewApplication: {
     name: 'preview_application',
     title: { fr: 'Prévisualiser une application', en: 'Preview an application' },
-    description: 'Render the application as a visitor would and return a screenshot with a report of what happened: errors, failed API calls, timeout. Call it after datafair_update_application to check the result. The text gives the page URL and title, the errors the application declared about its own configuration ("Declared errors", the most direct diagnosis), console errors, failed requests and the accessibility snapshot of the page in Playwright\'s YAML format. Read it first: an error there explains an empty or broken picture. Use this tool, not fetch_url, for this platform\'s applications: fetch_url runs no JavaScript and has no session. The render reads the datasets the application uses with your account\'s permissions, so their content in the result is expected. Do not use this tool to read data your scopes do not otherwise grant.',
+    description: 'Render the application as a visitor would and return a screenshot with a report of what happened: errors, failed API calls, timeout. Call it to check a configuration change: after changing an application\'s draft (its base application or its configuration), call it with draft: true before asking the user to validate, and describe what the picture shows, not only what the configuration says. The text gives the page URL and title, the errors the application declared about its own configuration ("Declared errors", the most direct diagnosis), console errors, failed requests and the accessibility snapshot of the page in Playwright\'s YAML format. Read it first: an error there explains an empty or broken picture. Outside the draft, a declared error also sets the application in error, with a notification to its owners, as when they open it. Use this tool, not fetch_url, for this platform\'s applications: fetch_url runs no JavaScript and has no session. The render reads the datasets the application uses with your account\'s permissions, so their content in the result is expected. Do not use this tool to read data your scopes do not otherwise grant.',
     annotations: { readOnlyHint: true, openWorldHint: true },
     params: { id: applicationId },
     response: { image: '/image', text: '/text' }

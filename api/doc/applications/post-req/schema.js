@@ -2,7 +2,8 @@ import jsonSchema from '@data-fair/lib-utils/json-schema.js'
 import applicationSchema from '#types/application/schema.js'
 
 const body = jsonSchema(applicationSchema)
-  .removeFromRequired(['id', 'slug', 'title', 'owner'])
+  // the base application is named by its url or by baseApp.id (one of them, checked by the route)
+  .removeFromRequired(['id', 'slug', 'title', 'owner', 'url'])
   // the bin marker is managed by the server (DELETE / restore), a write must not hide an application
   .removeProperties(['shelved'])
   .set({ 'x-exports': ['validate', 'types'] })

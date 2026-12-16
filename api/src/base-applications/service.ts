@@ -6,9 +6,12 @@ import * as parse5 from 'parse5'
 import slug from 'slugify'
 import log from '@data-fair/lib-node/log.js'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
-import { clean, prepareQuery, getFragmentFetchUrl } from './operations.ts'
+import { clean, prepareQuery, getFragmentFetchUrl, baseAppReference } from './operations.ts'
 import { resolveLocalRefs } from '../misc/utils/json-refs.ts'
-import type { BaseApp } from '#types'
+import { compare as compareVersions, validate as validateVersion } from 'compare-versions'
+import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
+import { completeConfigSchema, resolveConfigSchemaContext, applicationConfigContext } from '@data-fair/data-fair-shared/application-config-schema.ts'
+import type { Application, BaseApp } from '#types'
 
 // Meta field names that may appear multiple times with a lang attribute.
 // For these we pick the variant matching the requester's locale, with fallback.
@@ -79,7 +82,8 @@ async function removeDeprecated () {
 
 async function failSafeInitBaseApp (app) {
   try {
-    await initBaseApp(app)
+    // refreshed from its page at startup: the copies stored on its applications follow
+    await syncBaseApp(await initBaseApp(app))
   } catch (err) {
     log.error('failed to initialize a base application', { code: 'app-init', err })
   }
@@ -147,8 +151,80 @@ export async function initBaseApp (app, locale?: string) {
   return storedBaseApp as BaseApp
 }
 
+/**
+ * The configuration schema of an application, as its configuration form sees it: the base application's
+ * schema completed like the back-office form does, with the form's context resolved for the application
+ * (pickers filtered on its owner and family, fetch URLs absolute on publicUrl). Never cached: the schema
+ * of a base application changes with its deployments. 502 when the base application does not serve it.
+ */
+export async function readApplicationConfigSchema (application: Pick<Application, 'id' | 'url' | 'owner' | 'partOf' | 'attachments'>, publicUrl: string) {
+  const url = application.url.endsWith('/') ? application.url : application.url + '/'
+  let schema: any
+  try {
+    // an uncached read, anonymous on a public application: bound what one request may cost
+    schema = (await axios.get(url + 'config-schema.json', { timeout: 10000, maxContentLength: 2 * 1024 * 1024 })).data
+  } catch (err: any) {
+    throw i18nHttpError(502, 'errors.baseAppConfigSchemaUnavailable', { url, reason: err.status ? `HTTP ${err.status}` : (err.message ?? String(err)) })
+  }
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+    throw i18nHttpError(502, 'errors.baseAppConfigSchemaUnavailable', { url, reason: 'not a JSON object' })
+  }
+  return resolveConfigSchemaContext(completeConfigSchema(schema), { ...applicationConfigContext(application), publicUrl })
+}
+
+/**
+ * The newer version of a base application that an owner may move to, as the back-office offers it:
+ * same application name, not deprecated, public or reserved to the owner, the greatest semver strictly
+ * greater than the current one. Nothing for a version that is not semver (master, a branch).
+ */
+export async function findUpgrade (baseApp: { url: string, applicationName?: string, version?: string }, owner: { type: string, id: string }): Promise<{ url: string, version: string, title?: string } | undefined> {
+  const { applicationName, version } = baseApp
+  if (!applicationName || !version || !validateVersion(version)) return
+  const candidates = await mongo.baseApplications.find({
+    $and: [
+      { $or: [{ applicationName }, { 'meta.application-name': applicationName }] },
+      { deprecated: { $ne: true } },
+      { url: { $ne: baseApp.url } },
+      { $or: [{ public: true }, { privateAccess: { $elemMatch: { type: owner.type, id: owner.id } } }] }
+    ]
+  }, { projection: { id: 1, url: 1, meta: 1, title: 1, applicationName: 1, version: 1, datasetsFilters: 1 } }).toArray()
+  let best: { url: string, version: string, title?: string } | undefined
+  for (const candidate of candidates) {
+    const reference = baseAppReference(candidate) as { url: string, version?: string, title?: string }
+    if (!reference.version || !validateVersion(reference.version)) continue
+    if (!compareVersions(reference.version, best?.version ?? version, '>')) continue
+    best = { url: reference.url, version: reference.version, ...(reference.title ? { title: reference.title } : {}) }
+  }
+  return best
+}
+
+/**
+ * The urls of the base applications to move away from, for an account (undefined: anonymous): the
+ * deprecated ones, and those with a newer version the account may use (findUpgrade's rule).
+ */
+export async function outdatedBaseAppUrls (account?: { type: string, id: string }): Promise<string[]> {
+  const all = await mongo.baseApplications.find({}, { projection: { id: 1, url: 1, meta: 1, title: 1, applicationName: 1, version: 1, deprecated: 1, public: 1, privateAccess: 1 } }).toArray()
+  const usable = (b: any) => !b.deprecated && (b.public || (account && (b.privateAccess ?? []).some((p: any) => p.type === account.type && p.id === account.id)))
+  const latest = new Map<string, string>()
+  for (const b of all) {
+    const { applicationName, version } = baseAppReference(b) as { applicationName?: string, version?: string }
+    if (!applicationName || !version || !validateVersion(version) || !usable(b)) continue
+    const current = latest.get(applicationName)
+    if (!current || compareVersions(version, current, '>')) latest.set(applicationName, version)
+  }
+  const urls: string[] = []
+  for (const b of all) {
+    if (b.deprecated) { urls.push(b.url); continue }
+    const { applicationName, version } = baseAppReference(b) as { applicationName?: string, version?: string }
+    if (!applicationName || !version || !validateVersion(version)) continue
+    const newest = latest.get(applicationName)
+    if (newest && compareVersions(newest, version, '>')) urls.push(b.url)
+  }
+  return urls
+}
+
 export async function syncBaseApp (baseApp: BaseApp) {
-  const baseAppReference = { id: baseApp.id, url: baseApp.url, meta: baseApp.meta, datasetsFilters: baseApp.datasetsFilters }
-  await mongo.applications.updateMany({ url: baseApp.url }, { $set: { baseApp: baseAppReference } })
-  await mongo.applications.updateMany({ urlDraft: baseApp.url }, { $set: { baseAppDraft: baseAppReference } })
+  const reference = baseAppReference(baseApp)
+  await mongo.applications.updateMany({ url: baseApp.url }, { $set: { baseApp: reference } })
+  await mongo.applications.updateMany({ urlDraft: baseApp.url }, { $set: { baseAppDraft: reference } })
 }

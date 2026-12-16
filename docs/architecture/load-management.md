@@ -238,6 +238,20 @@ returning truncated hits; also `if (res.timed_out)` → `504` belt-and-suspender
 bounds the per-shard *collection* phase (not the coordinating-node reduce phase or query rewrite —
 the per-request `requestTimeout` from `es/abort.ts` is the wall-clock backstop for those).
 
+**Width of a virtual dataset.** A virtual dataset targets the indices of all its leaves joined by
+commas (`aliasName`), in the URL, and Elasticsearch refuses an initial line longer than its
+`http.max_initial_line_length` (4 KB by default, about 85 leaves) with a `too_long_http_line_exception`.
+`elasticsearch.maxTargetBytes` (`ES_MAX_TARGET_BYTES`, 3500) bounds that target: past it,
+`descendants()` (`datasets/utils/virtual.ts`) throws the 501 « cannot be queried » of the virtual
+datasets, and creating a virtual dataset or changing its `virtual` is refused with a 400
+(`assertQueryableTarget`). A parent can still go past it when one of its virtual children grows: it
+then fails at its finalization and on reads, with the same message. Keep the value about 500 bytes
+under the ES limit, which the production coordination nodes raise to 32 KB (`maxTargetBytes` 32000,
+about 700 leaves). A wider tree would also fan a search out to as many shards. Carrying the target in
+a `_msearch` body (no limit) and an ES alias per virtual dataset were set aside: the first changes
+every read path for a rare case, the second has to follow every change of the tree and of the
+readability of its members (a stale alias leaks or hides data).
+
 ### Wide-dataset `q` catch-all (the `_search` field)
 
 On a dataset with many text-searchable columns, a `q` query expands into a `simple_query_string`

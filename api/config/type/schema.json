@@ -230,7 +230,7 @@
     },
     "elasticsearch": {
       "type": "object",
-      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "chunkBytes", "diagnose"],
+      "required": ["host", "auth", "nodes", "options", "ca", "defaultAnalyzer", "maxBulkLines", "maxBulkChars", "maxShardSize", "nbReplicas", "maxPageSize", "approxCount", "singleLineOpRefresh", "searchTimeout", "chunkBytes", "maxTargetBytes", "diagnose"],
       "properties": {
         "host": { "type": "string" },
         "auth": { "type": ["object", "null"] },
@@ -255,6 +255,7 @@
         "singleLineOpRefresh": { "type": "string" },
         "searchTimeout": { "type": "string" },
         "chunkBytes": { "type": "number" },
+        "maxTargetBytes": { "type": "number" },
         "diagnose": {
           "type": "object",
           "required": ["segmentsPerShardWarn", "deletedRatioWarn", "mappingFieldsLimitWarn", "minShardSize", "longTaskMs", "unassignedExplainCap", "maxLongTasksPerCategory"],

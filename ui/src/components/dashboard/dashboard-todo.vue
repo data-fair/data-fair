@@ -81,6 +81,7 @@ en:
   checksFailed: Some checks could not complete.
   datasetsError: Dataset in error | Datasets in error
   datasetsDraftError: Draft dataset in error | Draft datasets in error
+  applicationsError: Application in error | Applications in error
   processingsError: Processing in error | Processings in error
   agentsFollowUps: Agent run to follow up | Agent runs to follow up
   storage: Storage space {n} % full
@@ -97,6 +98,7 @@ fr:
   checksFailed: Certaines vérifications n'ont pas abouti.
   datasetsError: Jeu de données en erreur | Jeux de données en erreur
   datasetsDraftError: Brouillon de jeu de données en erreur | Brouillons de jeux de données en erreur
+  applicationsError: Application en erreur | Applications en erreur
   processingsError: Traitement en erreur | Traitements en erreur
   agentsFollowUps: Exécution d'agent à traiter | Exécutions d'agents à traiter
   storage: Espace de stockage rempli à {n} %
@@ -110,7 +112,7 @@ fr:
 <script setup lang="ts">
 import {
   mdiClipboardCheckOutline, mdiChevronRight, mdiCheckCircle, mdiAlertCircle, mdiAlertCircleOutline, mdiFileDocumentEdit, mdiFileDocumentAlert, mdiShareVariant,
-  mdiImageMultiple, mdiCogTransferOutline, mdiFaceAgent, mdiRobotOutline, mdiHarddisk, mdiPageNext, mdiViewDashboardEdit
+  mdiImageMultiple, mdiImageBrokenVariant, mdiCogTransferOutline, mdiFaceAgent, mdiRobotOutline, mdiHarddisk, mdiPageNext, mdiViewDashboardEdit
 } from '@mdi/js'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Ref } from 'vue'
@@ -140,6 +142,8 @@ const sum = (counts?: Record<string, number>) => counts && Object.values(counts)
 const datasetsErrorFetch = useFetch<{ count: number }>(() => canContribDep.value ? `${$apiPath}/datasets?size=0&shared=false&status=error` : null)
 // the update of a published dataset fails in its draft: the published version stays "finalized"
 const datasetsDraftErrorFetch = useFetch<{ count: number }>(() => canContribDep.value ? `${$apiPath}/datasets?size=0&shared=false&draftStatus=error` : null)
+// an application that cannot render reports it (POST /error) when an admin or the agent preview opens it
+const applicationsErrorFetch = useFetch<{ count: number }>(() => canContribDep.value && !$uiConfig.disableApplications ? `${$apiPath}/applications?size=0&shared=false&status=error` : null)
 // the facet stays per status whatever the filters, "count" only follows them through a shallow copy in the processings router
 // reads of other services: docs/architecture/dashboard.md
 const processingsErrorFetch = useFetch<{ facets: { statuses: Record<string, number> } }>(() => canAdminDep.value && $uiConfig.processingsIntegration ? `${$sitePath}/processings/api/v1/processings?size=0` : null, { notifError: false })
@@ -179,6 +183,7 @@ const lines = computed(() => {
     () => ({ key: 'storage', count: storagePercent.value, icon: mdiHarddisk, color: (storagePercent.value ?? 0) >= 100 ? 'error' : 'warning', to: '/storage' }),
     () => ({ key: 'datasetsError', count: datasetsErrorFetch.data.value?.count, icon: mdiAlertCircle, color: 'error', to: { path: '/datasets', query: { status: 'error' } } }),
     () => ({ key: 'datasetsDraftError', count: datasetsDraftErrorFetch.data.value?.count, icon: mdiFileDocumentAlert, color: 'error', to: { path: '/datasets', query: { draftStatus: 'error' } } }),
+    () => ({ key: 'applicationsError', count: applicationsErrorFetch.data.value?.count, icon: mdiImageBrokenVariant, color: 'error', to: { path: '/applications', query: { status: 'error' } } }),
     () => ({ key: 'processingsError', count: processingsErrorFetch.data.value?.facets?.statuses?.error, icon: mdiCogTransferOutline, color: 'error', to: { path: '/processings', query: { status: 'error' } } }),
     () => {
       const res = agentsFollowUpsFetch.data.value
@@ -222,7 +227,7 @@ const lines = computed(() => {
 const items = computed(() => lines.value.items)
 
 // a failed fetch counts as loaded, so a missing service does not leave the card loading forever
-const fetches = [...sharedFetches, datasetsErrorFetch, datasetsDraftErrorFetch, processingsErrorFetch, agentsFollowUpsFetch, datasetsPublicationsFetch, applicationsPublicationsFetch, reusesPublicationsFetch, pagesPublicationsFetch, datasetsDraftFetch, ...extraItems.map(e => e.fetch)]
+const fetches = [...sharedFetches, datasetsErrorFetch, datasetsDraftErrorFetch, applicationsErrorFetch, processingsErrorFetch, agentsFollowUpsFetch, datasetsPublicationsFetch, applicationsPublicationsFetch, reusesPublicationsFetch, pagesPublicationsFetch, datasetsDraftFetch, ...extraItems.map(e => e.fetch)]
 const loaded = computed(() => fetches.every(f => !f.loading.value))
 const failed = computed(() => lines.value.broken || fetches.some(f => f.error.value))
 </script>

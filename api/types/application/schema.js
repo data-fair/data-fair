@@ -9,6 +9,21 @@ const baseAppReference = {
     url: { type: 'string' },
     meta: {
       type: 'object'
+    },
+    title: { type: 'string' },
+    applicationName: { type: 'string' },
+    version: { type: 'string' },
+    description: { type: 'string', description: 'The description of the base application. A deprecated one names its replacement here.' },
+    deprecated: { type: 'boolean' },
+    upgrade: {
+      type: 'object',
+      readOnly: true,
+      description: 'The newer version of the base application the owner may move to (read with the application, never stored).',
+      properties: {
+        url: { type: 'string' },
+        version: { type: 'string' },
+        title: { type: 'string' }
+      }
     }
   }
 }

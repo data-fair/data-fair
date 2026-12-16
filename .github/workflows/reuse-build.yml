@@ -22,13 +22,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout git repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         ref: ${{ inputs.ref }}
 
     - name: Prepare docker image tags
       id: docker_meta
-      uses: docker/metadata-action@v5
+      uses: docker/metadata-action@v6
       with:
         images: ghcr.io/${{ github.repository }}
         # the workflow context, not git: the git context fails on a commit checked out detached (a staging
@@ -42,10 +42,10 @@ jobs:
           type=semver,pattern={{major}},enable=${{ inputs.tag == '' }}
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@v4
 
     - name: Login to Github container registry
-      uses: docker/login-action@v3
+      uses: docker/login-action@v4
       with:
         registry: ghcr.io
         username: ${{ github.actor }}
@@ -65,7 +65,7 @@ jobs:
 
     - name: Build and push docker images
       id: docker_build
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@v7
       with:
         context: .
         # a pull request's own build is not pushed; a staging build is, though staging.yml runs on pull

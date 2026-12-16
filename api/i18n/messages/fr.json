@@ -5,6 +5,7 @@
 		"missingApp": "Application configuration not found",
 		"brokenHTML": "La structure HTML est corrompue, les éléments html, head et body sont requis",
 		"noAppAtUrl": "La page à l'adresse {{{url}}} ne semble pas héberger une application compatible avec ce service.",
+		"baseAppConfigSchemaUnavailable": "Le schéma de configuration du modèle d'application {{{url}}} n'a pas pu être lu : {{{reason}}}",
 		"missingDataset": "Le jeu de données {{{id}}} est inconnu ou ne vous appartient pas.",
 		"extensionShortIdConflict": "Le jeu de données contient 2 extensions qui sont en conflit sur le préfixe des colonnes étendus.",
 		"badContentType": "Cette API attend un header content-type compatible, le plus souvent application/json.",
@@ -206,7 +207,8 @@
 			"conceptReused": "Le concept \"{{{concept}}}\" est référencé par plusieurs champs ({{{field1}}}, {{{field2}}}).",
 			"cannotQuery": "Le jeu de données virtuel \"{{{id}}}\" ne peut pas être requêté : {{{details}}}.",
 			"activeAccountChild": "Le jeu de données virtuel \"{{{id}}}\" ne peut pas être requêté : il utilise le jeu de données virtuel enfant \"{{{child}}}\" qui définit un filtre sur le compte actif, ce qui n'est pas supporté.",
-			"noQueryableChild": "Le jeu de données virtuel ne peut pas être requêté, il n'utilise aucun jeu de données requêtable."
+			"noQueryableChild": "Le jeu de données virtuel ne peut pas être requêté, il n'utilise aucun jeu de données requêtable.",
+			"tooManyDescendants": "Le jeu de données virtuel \"{{{id}}}\" agrège trop de jeux de données ({{{count}}}) pour être requêté en une seule requête Elasticsearch. Réduisez le nombre de jeux de données qu'il utilise, directement ou via ses enfants virtuels."
 		},
 		"constraints": {
 			"unsupportedDataset": "Les contraintes ne sont pas prises en charge sur les jeux de données virtuels ou sans données (isMetaOnly).",
@@ -297,7 +299,10 @@
 		"oneOfTypes": "un des types {{{types}}}",
 		"orJoin": " ou ",
 		"requires": "Nécessite ",
-		"requiresJoin": " et "
+		"requiresJoin": " et ",
+		"aDatasetWith": "une source de données avec {{{requirements}}}",
+		"nDatasets": "{{{count}}} sources de données : ",
+		"slotsJoin": " ; "
 	},
 	"hasBreakingChanges": "Le jeu de données \"{{{title}}}\" a des ruptures de compatibilité :",
 	"breakingChanges": {
@@ -503,7 +508,7 @@
 		"applications": {
 			"error": {
 				"title": "Erreur de l'application {{{label}}}",
-				"body": "Il y a eu une erreur pendant le traitement de l'application {{{label}}} : {{{detail}}}."
+				"body": "Il y a eu une erreur pendant le traitement de l'application {{{label}}} : {{{detail}}}"
 			},
 			"application-created": {
 				"title": "Nouvelle application {{{label}}}",

@@ -12,7 +12,7 @@ The integration follows a **browser-side tool exposure** pattern: the main appli
 - **Tools execute in the browser**: all tool logic runs client-side in the main application frame, with the user's session and permissions. The agent service never directly accesses the Data Fair API.
 - **Bilingual**: all tool annotations support French and English. Skill bodies are localized; skill descriptions (the index the model reads on every turn) are English.
 - **Progressive activation**: the feature is gated behind an environment variable, an organization setting, and responsive UI rules.
-- **Read-heavy, write-light**: of 55 tools (`grep -rho "useAgentTool(" ui/src --include=*.ts --include=*.vue | wc -l`), 12 write (navigate, set_dataset_metadata, set_expression, set_property_config, add_columns, annotate_schema, reorder_columns, set_column_labels, open_add_line_dialog, open_edit_line_dialog, set_application_summary, set_application_description), and all but `navigate` and the two dialog openers write into the page's edit form client-side — the user still presses Enregistrer. The nine creation-wizard tools likewise manipulate form state only; no agent tool reaches the API.
+- **Read-heavy, write-light**: of 56 tools (`grep -rho "useAgentTool(" ui/src --include=*.ts --include=*.vue | wc -l`), 13 write (navigate, set_dataset_metadata, set_expression, set_property_config, add_columns, annotate_schema, reorder_columns, set_column_labels, open_add_line_dialog, open_edit_line_dialog, set_application_summary, set_application_description, set_application_base_app), and all but `navigate`, the two dialog openers and `set_application_base_app` (which writes the application's `urlDraft`, as the page's version select does) write into the page's edit form client-side — the user still presses Enregistrer. The nine creation-wizard tools likewise manipulate form state only; no agent tool reaches the API.
 
 ### Activation flow
 
@@ -248,6 +248,7 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 | `set_column_labels` | Column labels | **W** | `dataset/agent-column-labels-tools.ts` |
 | `get_application_config_schema` | Application config | R | `application/agent-tools.ts` |
 | `get_application_config_draft` | Application config | R | `application/agent-tools.ts` |
+| `set_application_base_app` | Application config: the draft's base application (`urlDraft`) | **W** | `application/agent-base-app-tools.ts` |
 | **Source** | `ui/src/composables/dataset/agent-changes-summary-tools.ts` |
 
 ### 4.8 Write Calculated Expression
@@ -302,7 +303,18 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 | **Action ID** | `configure-application` |
 | **Skill** | `app-config-form` — published by the VJSF form itself, beside its `appConfig_` tools |
 | **Pattern** | **VJSF webmcp**: the VJSF component registers its form tools (prefixed `appConfig_`) and publishes its skill automatically, named from the prefix; no prop is needed. Agent asks what the user wants, loads the skill, then fills the form with the `appConfig_` tools itself. |
+| **Base application** | `set_application_base_app` moves the draft to another base application: a newer version (`baseApp.upgrade`) or the replacement a deprecated model names in its description. The version select offers neither to an agent, and no model of another name to anyone. The configuration stays in the draft, the tool says to rewrite it for the new schema once with `appConfig_setData` and `merge: false` (the form keeps keys outside the schema, json-layout's `removeAdditional: 'error'`, and removing them by default is unsafe: the page re-saves on opening a section, and some applications write keys their schema does not declare), and the person's Validate applies both (`PATCH { url: urlDraft, urlDraft: '' }`, then the configuration). The live application stays on the previous model until then, so the tool and the page guidance ask to compare the draft's render with the live one (`datafair_preview_application` without `draft`) and say what looks different: a new model can change colours or labels with the same configuration. While the draft holds changes not validated, the page guidance (`configGuidance`) asks the agent to say so before it navigates elsewhere. Pinned by `tests/features/ui/base-app-tool.e2e.spec.ts`. |
 | **Source** | `ui/src/components/application/application-config.vue` |
+
+### 4.11b Maintain an Application
+
+| | |
+|---|---|
+| **Trigger** | Action buttons on the application page, shown to whoever may write the configuration: in an alert of a deprecated model (with the model's description, which names its replacement), in the « Version X disponible » alert below it (no robot button there when the model is deprecated: its migration is the action, not a version of it), in the alert of an application in error |
+| **Action ID** | `upgrade-application`, `migrate-application`, `fix-application-error` |
+| **Pattern** | **Navigate, then configure**: the work happens on the configuration page, where `set_application_base_app` and the `appConfig_` tools live, so the hidden context tells the agent to `navigate` to `/application/{id}/config` first (the destination's tools are callable from the next step, and the page publishes its `configure-guidance` on arrival). The upgrade names both versions and the new url; the migration quotes the deprecation and has the replacement found with `list_base_applications`; the error quotes the message as plain text (tags stripped, 1,000 characters at most) and asks for the cause before any write: the configuration against the application's datasets. All end on a preview of the draft and the person's Validate; the upgrade and the migration also compare it with the live render. |
+| **Error signal** | The application's own `status: 'error'` / `errorMessage`, as an application declares it (`POST /applications/{id}/error`): the button does not look for the cause (a dataset's breaking change, a removed column), the agent does. Applications report their errors unevenly today, so the button shows only for those that do. |
+| **Source** | `ui/src/pages/application/[id]/index.vue`, contexts in `ui/src/composables/application/agent-maintenance-actions-logic.ts` (`agent-maintenance-actions.unit.spec.ts`), visibility in `tests/features/ui/application-maintenance-actions.e2e.spec.ts` |
 
 ### 4.12 Enter Data (REST Dataset)
 
@@ -346,7 +358,7 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 |---|---|
 | **Trigger** | Action button on the `/admin/info` page |
 | **Action ID** | `summarize-releases` |
-| **Pattern** | **Tool-chaining**: agent calls `list_services_versions` for installed versions, then `explore_github` (`/repos/{name}/releases`, falling back to `/tags`) per service, compares semver, and summarizes available-but-not-deployed versions. On a staging build (version `staging`, built by `.github/workflows/staging.yml`), `list_services_versions` also reports the base commit and the pull requests merged on top of the default branch, or left out. The services are those of the page: each behind its `uiConfig` integration flag, plus mcp, which has no flag and is left out when its info route answers 404 (`isAbsentService`). |
+| **Pattern** | **Tool-chaining**: agent calls `list_services_versions` for installed versions, then `explore_github` (`/repos/{name}/releases`, falling back to `/tags`) per service, compares semver, and summarizes available-but-not-deployed versions. On a staging build (version `staging`, built by `.github/workflows/staging.yml`), `list_services_versions` also reports the base commit and the pull requests merged on top of the default branch, or left out, and what the default branch merged since its latest release tag (`releaseTag`, `mergedSinceRelease`: the lead of staging over production). The services are those of the page: each behind its `uiConfig` integration flag, plus mcp, which has no flag and is left out when its info route answers 404 (`isAbsentService`). |
 | **Tools** | `list_services_versions`, `explore_github` |
 | **Source** | `ui/src/composables/agent/releases-tools.ts`, `ui/src/pages/admin/info.vue` |
 
@@ -656,6 +668,25 @@ Which tools a client gets is decided by its token's scopes ([scopes.md](./scopes
 publication tools (`publish_dataset`, `publish_application`) are narrowed to the admin tier. They are consumed by the stack's MCP
 server (`data-fair/mcp`), by coding agents and by the agents service's autonomous runs; the
 browser assistant does not use them yet.
+
+Applications: `list_base_applications`, `create_application` (write tier, `partOf` included: creating
+a fragment under a parent the caller can write takes over no prior state; changing the `partOf` of an
+existing application stays `publish_application`'s, admin tier) and `get/set_application_permissions`
+(admin). `create_application` names the base application by `baseApp.id` (the id `list_base_applications`
+returns), never by `url`: an agent's call carrying an external address the person did not give is stopped by
+the agents service's call reviewer. `POST /applications` resolves the id to the url of a base application the
+owner may use (public or in its private access; unknown and inaccessible are the same 400) and keeps
+accepting `url`. A `q` that matches no base application answers a `hints` entry sending the agent to the
+unfiltered list. The configuration is written through one json-layout form of openapi-mcp's `form_*` tools,
+`datafair_application_config` (`x-agent.editor` on `PUT /applications/{id}/configuration`, its schema
+`readConfigSchema`, the base application's schema resolved for the application, its document
+`readConfig`), never through `update_application`, which no longer takes `configuration`
+(`applicationPatchFields.form`). These per-application operations are annotated in
+`application-api-docs.ts` and mounted on the root document under `/applications/{id}` (only those and
+the two operations the form reads; the permissions operations as `get/setApplicationPermissions`,
+the dataset ones keeping `get/setPermissions`). The API-doc skill `applications`
+(`agent-skills/applications.md`) carries the workflow across these tools and how a dashboard composes
+sub-applications.
 
 Every operation also declares a `title` in French and English: it is the MCP tool's display name,
 which a client shows to the person where the call appears (the agents chat's tool chips), while

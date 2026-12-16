@@ -7,6 +7,7 @@ import { resolvedSchema as applicationPatchReq } from '../doc/applications/patch
 import journalSchema from './journal.js'
 import { apiDoc as permissionsDoc } from '../src/misc/utils/permissions.ts'
 import pJson from './p-json.js'
+import { operations as xAgent } from './x-agent.ts'
 
 type ApplicationApiDocsInfo = NonNullable<Settings['info']>
 
@@ -134,6 +135,12 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           operationId: 'readConfig',
           'x-permissionClass': 'read',
           tags: ['Paramétrage'],
+          parameters: [{
+            in: 'query',
+            name: 'schemaOnly',
+            description: "Ne rafraîchir dans les références aux jeux de données que les propriétés déclarées par le schéma de configuration de l'application de base, la vue de son formulaire de configuration.",
+            schema: { type: 'boolean', default: false }
+          }],
           responses: {
             200: {
               description: "La configuration de l'application.",
@@ -151,6 +158,8 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           description: "Mettre à jour la configuration de l'application.",
           operationId: 'writeConfig',
           'x-permissionClass': 'write',
+          // a form of the json-layout editor tools: its schema is readConfigSchema's, its document readConfig's
+          'x-agent': xAgent.writeConfig,
           tags: ['Paramétrage'],
           requestBody: {
             description: "La configuration de l'application.",
@@ -171,6 +180,27 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
               }
             },
             ...errorResponses
+          }
+        }
+      },
+      '/config-schema': {
+        get: {
+          summary: 'Lire le schéma de configuration',
+          description: "Récupérer le schéma JSON de la configuration de l'application, tel que le formulaire de configuration l'utilise : le schéma de l'application de base complété, son contexte résolu pour cette application (listes de jeux de données et d'applications filtrées sur son propriétaire, URLs absolues). Jamais mis en cache.",
+          operationId: 'readConfigSchema',
+          'x-permissionClass': 'read',
+          tags: ['Paramétrage'],
+          responses: {
+            200: {
+              description: "Le schéma de configuration de l'application.",
+              content: {
+                'application/json': {
+                  schema: { type: 'object' }
+                }
+              }
+            },
+            502: textPlainResponse("Le schéma de configuration de l'application de base n'a pas pu être lu."),
+            ...readErrorResponses
           }
         }
       },
@@ -450,7 +480,11 @@ export default (application: Application, info: ApplicationApiDocsInfo, publicUr
           }
         }
       },
-      '/permissions': structuredClone(permissionsDoc)
+      // a clone annotated here: permissionsDoc is a module-level object the dataset documents share
+      '/permissions': {
+        get: { ...structuredClone(permissionsDoc.get), 'x-agent': xAgent.getApplicationPermissions },
+        put: { ...structuredClone(permissionsDoc.put), 'x-agent': xAgent.setApplicationPermissions }
+      }
     },
     tags: [] as { name: string }[],
     externalDocs: {

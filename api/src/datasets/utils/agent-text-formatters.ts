@@ -406,6 +406,18 @@ function buildStructuredContent (fetchedData: any, link?: string): Record<string
 }
 
 /**
+ * The visibility as an agent should read it. The API's `visibility` is about listing: an anonymous `read`
+ * entry without `list` is "protected", though anyone can read the dataset (`public: true`). Reading
+ * "protected", an agent told a person to open such a dataset to the public.
+ */
+const visibilityLabel = (dataset: any): string => {
+  if (dataset.visibility === 'public') return 'public'
+  if (dataset.public === true) return 'readable by anyone, anonymous visitors included, but not listed for them in the catalog'
+  if (dataset.visibility === 'protected') return 'protected (shared with some accounts, not by anonymous visitors)'
+  return dataset.visibility || '?'
+}
+
+/**
  * Serialize full dataset metadata + schema into markdown.
  */
 /**
@@ -422,7 +434,7 @@ export function formatDescribeDataset (fetchedData: any, options?: { datasetLink
     `- **Status:** ${fetchedData.status || 'unknown'}`,
     `- **Rows:** ${fetchedData.count ?? '?'}`
   ]
-  meta.push(`- **Visibility:** ${fetchedData.visibility || '?'}`)
+  meta.push(`- **Visibility:** ${visibilityLabel(fetchedData)}`)
   if (fetchedData.slug) meta.push(`- **Slug:** ${fetchedData.slug}`)
   if (fetchedData.description) meta.push(`- **Description:** ${fetchedData.description.length > 2000 ? fetchedData.description.slice(0, 2000) + '…' : fetchedData.description}`)
   if (fetchedData.summary) meta.push(`- **Summary:** ${fetchedData.summary}`)
