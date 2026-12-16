@@ -142,7 +142,7 @@ test.describe('datasets list page', () => {
     await page.waitForURL(/sort=title(%3A|:)1/, { timeout: 5000 })
 
     // Wait for results to re-render
-    await expect(page.locator('.v-container .v-card .v-card-title').first()).toHaveText('Alpha Dataset', { timeout: 5000 })
+    await expect(page.locator('.v-container .v-card .df-card-title').first()).toHaveText('Alpha Dataset', { timeout: 5000 })
   })
 
   test('results count updates after search', async ({ page, goToWithAuth }) => {
@@ -164,16 +164,22 @@ test.describe('datasets list page', () => {
     await expect(page.getByText(/Vous n'avez pas encore créé/)).toBeVisible({ timeout: 10000 })
   })
 
-  test('visibility icon is displayed in list view', async ({ page, goToWithAuth }) => {
-    await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
+  test('list view rows show the file, the line count, the date and the visibility', async ({ page, goToWithAuth }) => {
+    await goToWithAuth('/data-fair/datasets?sort=title:1', 'test_datafair_user1')
     await expect(page.locator('.v-container .v-card').first()).toBeVisible({ timeout: 10000 })
 
     // Switch to list view
     await page.locator('#df-navigation-right-target button[value="list"]').click()
-    await expect(page.locator('.v-container .v-list .v-list-item').first()).toBeVisible({ timeout: 5000 })
+    const rows = page.locator('.v-container .v-list .dataset-list-row')
+    await expect(rows).toHaveCount(3, { timeout: 5000 })
 
-    // Visibility icon should be present in list items
-    await expect(page.locator('.v-container .v-list .v-list-item .v-icon').first()).toBeVisible({ timeout: 5000 })
+    const alpha = rows.filter({ hasText: 'Alpha Dataset' })
+    await expect(alpha).toContainText('dataset1.csv')
+    await expect(alpha).toContainText(/\d+ lignes?/)
+    await expect(alpha).toContainText(/Modifié le/)
+    // the visibility column (private by default), detailed in a hover card
+    await alpha.locator('.v-list-item__append .cursor-help').hover()
+    await expect(page.locator('.v-overlay__content').filter({ hasText: 'Privé' })).toContainText('Visible seulement par les membres')
   })
 })
 
