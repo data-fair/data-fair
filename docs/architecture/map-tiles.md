@@ -114,7 +114,7 @@ polygon counts once, in the tile of its point; tile counts merged from shards ca
 - **Cost** (measured on 2M clustered points, 1 shard, idle ES 8.19): about 0.1 s per zoom, 0.4 s for
   the four, i.e. about 0.2 s of ES time per million documents; one dense tile as served today took
   0.15 s on the same index. Bounded by a 10 s timeout, partial results allowed.
-- **Backfill**: the upgrade script `api/upgrade/6.23.2/flag-geo-density.ts` flags the finalized
+- **Backfill**: the upgrade script `api/upgrade/6.24.2/flag-geo-density.ts` flags the finalized
   geolocated datasets without density (`_needsGeoDensity`). The drain task `computeGeoDensity`
   computes them, `maxConcurrency: 1` per worker process, and clears the flag even on failure (the
   contract of the search index drain).
