@@ -99,6 +99,12 @@ A cached result that carries an `errorKey` is replayed exactly like a fresh one:
 
 The `extend` worker (`api/src/workers/batch-processor/extend-rest.ts`) handles only REST datasets now: initial extension run for newly-created REST datasets with active extensions, incremental `_partialRestStatus: 'updated'` runs after `_bulk_lines`, and re-runs when an extension is flagged `needsUpdate`. It never writes to the diagnostic file.
 
+### Column type changes
+
+The lines are stored with the types of the columns at write time (the type is blocking, above), and a reindex reads them back from MongoDB as they are. A schema `PATCH` that changes the type or format of an existing column, directly or through a concept that imposes its type (`cleanSchema` forces the type of a `string` concept such as the year or SIRET), is accepted only when every non-null stored value of the column already has the BSON type of the new one (`preparePatch` in `api/src/datasets/utils/patch.ts`). Adding a `date` / `date-time` format is accepted only on a column without values, since those values are plain strings whether valid or not.
+
+The rule reads the values rather than the presence of lines, so a dataset already inconsistent (a concept could impose its type on a column holding values before this check) can still be patched, and repaired back to the type of its values, but never made worse. The column has no index: an accepted change reads the whole collection, so the query is capped at 10 s and a change it could not verify in time is refused (`errors.patch.restTypeChangeUnverified`). The concept picker (`dataset-column-editor.vue`) cannot tell which columns hold values: once the dataset has lines it offers no concept that would change the type of an existing column.
+
 ## Validation diagnostic CSV
 
 ### Format

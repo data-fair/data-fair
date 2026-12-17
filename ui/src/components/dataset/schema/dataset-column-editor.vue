@@ -370,8 +370,9 @@ const vocabularyItems = computed(() => {
 const filteredVocabularyItems = computed(() => {
   if (!props.column) return []
   const col = props.column
-  // a concept of type string imposes its type (and format) on the column, which the api refuses
-  // on a column of an editable dataset that already holds lines
+  // a concept of type string imposes its type (and format) on the column, which the api refuses on a
+  // column of an editable dataset holding values of another type; the ui cannot tell which columns hold
+  // values, so every existing column is locked once the dataset has lines
   const lockedCol = dataset.value?.isRest && dataset.value.count
     ? dataset.value.schema?.find((c: any) => c.key === col.key && !c['x-calculated'] && !c['x-extension'])
     : null
