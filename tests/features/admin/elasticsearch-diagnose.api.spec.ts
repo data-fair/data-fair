@@ -167,5 +167,8 @@ test.describe('admin/elasticsearch/diagnose', () => {
     assert.equal(a.geoVertices.avg, 120)
     assert.equal(typeof geoDensity.pending, 'number')
     assert.equal(geoDensity.heavyVertices, 100)
+    const reasons = Object.fromEntries(geoDensity.notPreparable.results.map((d: any) => [d.id, d.hasGeometry]))
+    assert.equal(reasons['esdiag-dense-z12'], true)
+    assert.equal(reasons['esdiag-dense-points'], false)
   })
 })

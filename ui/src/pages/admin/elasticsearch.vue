@@ -853,7 +853,7 @@
             >
               <thead>
                 <tr>
-                  <th style="min-width: 160px">
+                  <th style="min-width: 140px">
                     {{ t('geoDensity.dataset') }}
                   </th>
                   <th class="text-right">
@@ -871,12 +871,15 @@
                   </th>
                   <th
                     v-if="list === 'candidates'"
-                    class="text-right text-no-wrap"
+                    class="text-right"
                   >
                     {{ t('geoDensity.vertices') }}
                   </th>
                   <th v-if="list === 'candidates'">
                     {{ t('geoDensity.gain') }}
+                  </th>
+                  <th v-else>
+                    {{ t('geoDensity.reason') }}
                   </th>
                 </tr>
               </thead>
@@ -902,14 +905,16 @@
                     :key="z"
                     :class="{ 'font-weight-bold': zoomOf(d, z)?.saturatedTiles }"
                     :title="t('geoDensity.cellTitle', { saturated: zoomOf(d, z)?.saturatedTiles ?? 0, max: (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) })"
-                    class="text-right"
+                    class="text-right text-no-wrap"
                   >
-                    {{ zoomOf(d, z)?.saturatedTiles ?? 0 }}
-                    <span class="text-medium-emphasis">/ {{ (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) }}</span>
+                    <div>{{ t('geoDensity.tiles', zoomOf(d, z)?.saturatedTiles ?? 0) }}</div>
+                    <div class="text-body-small text-medium-emphasis font-weight-regular">
+                      {{ t('geoDensity.max', { max: (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) }) }}
+                    </div>
                   </td>
                   <td
                     v-if="list === 'candidates'"
-                    class="text-right"
+                    class="text-right text-no-wrap"
                   >
                     <template v-if="d.geoVertices">
                       {{ Math.round(d.geoVertices.avg).toLocaleString(locale) }}
@@ -931,6 +936,15 @@
                       class="mr-1"
                     >
                       {{ t(`geoDensity.gains.${gain}.label`) }}
+                    </v-chip>
+                  </td>
+                  <td v-else>
+                    <v-chip
+                      :title="t(`geoDensity.reasons.${d.hasGeometry ? 'z12' : 'points'}.title`)"
+                      :data-reason="d.hasGeometry ? 'z12' : 'points'"
+                      size="small"
+                    >
+                      {{ t(`geoDensity.reasons.${d.hasGeometry ? 'z12' : 'points'}.label`) }}
                     </v-chip>
                   </td>
                 </tr>
@@ -1065,7 +1079,17 @@ en:
     title: Density of vector tiles
     help: "A vector tile reads at most {maxPageSize} features. Once a tile holds more than {sampledFrom}, Data Fair also counts its 8 neighbours (9 Elasticsearch requests) and thins it out in proportion to the densest one. These are the most expensive tiles, behind the 429 errors on dense maps."
     prepared: "With the \"Prepared vector tiles\" capability of a geometry column, geometries are cut into tiles at indexing, up to zoom 10. A tile then reads these pieces, without counting its neighbours or carrying whole geometries, and fills up to {maxPageSize} features: not always complete, but fuller and cheaper."
-    reading: "Zoom columns: tiles over {maxPageSize} features / features in the densest tile."
+    reading: "Zoom columns: the number of tiles over {maxPageSize} features, then the features of the densest tile."
+    tiles: "no tile | {n} tile | {n} tiles"
+    max: "max {max}"
+    reason: Reason
+    reasons:
+      points:
+        label: Lat/lon points
+        title: "No geometry column: prepared tiles cannot be activated"
+      z12:
+        label: Dense at zoom 12
+        title: "Prepared tiles stop at zoom 10: the dense tiles are beyond"
     gain: Expected gain
     gains:
       fuller:
@@ -1204,7 +1228,17 @@ fr:
     title: Densité des tuiles vectorielles
     help: "Une tuile vectorielle lit au plus {maxPageSize} éléments. Dès qu'une tuile en compte plus de {sampledFrom}, Data Fair compte aussi ses 8 voisines (9 requêtes Elasticsearch) et l'allège en proportion de la plus dense. Ce sont les tuiles les plus coûteuses, à l'origine des erreurs 429 sur les cartes denses."
     prepared: "Avec la capacité « Tuiles vectorielles préparées » d'une colonne géométrie, les géométries sont découpées en tuiles à l'indexation, jusqu'au zoom 10. Une tuile lit alors ces morceaux, sans compter ses voisines ni transporter les géométries entières, et se remplit jusqu'à {maxPageSize} éléments : pas toujours complète, mais plus remplie et moins coûteuse."
-    reading: "Colonnes de zoom : tuiles de plus de {maxPageSize} éléments / éléments de la tuile la plus dense."
+    reading: "Colonnes de zoom : le nombre de tuiles de plus de {maxPageSize} éléments, puis les éléments de la tuile la plus dense."
+    tiles: "aucune tuile | {n} tuile | {n} tuiles"
+    max: "max {max}"
+    reason: Raison
+    reasons:
+      points:
+        label: Points lat/lon
+        title: "Pas de colonne géométrie : les tuiles préparées ne peuvent pas être activées"
+      z12:
+        label: Dense au zoom 12
+        title: "Les tuiles préparées s'arrêtent au zoom 10 : les tuiles denses sont au-delà"
     gain: Gain attendu
     gains:
       fuller:
@@ -1256,6 +1290,7 @@ type GeoDensityRow = {
   // absent on a heavy-geometry candidate whose density is not computed yet
   geoDensity?: { maxPageSize: number, zooms: { z: number, maxCount: number, saturatedTiles: number }[], rank: number }
   geoVertices?: { avg: number, max: number }
+  hasGeometry: boolean
 }
 type DiagnoseResponse = {
   cluster: any | null

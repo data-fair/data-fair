@@ -68,7 +68,17 @@ const geometryColumn = { $elemMatch: { 'x-refersTo': 'https://purl.org/geojson/v
 const preparedTiles = { $elemMatch: { key: '_geoshape', 'x-capabilities.vtPrepare': true } }
 export async function listGeoDensity (size = 100) {
   const datasets = mongo.db.collection('datasets')
-  const project = { _id: 0, id: 1, title: 1, owner: 1, count: 1, geoDensity: '$_geoDensity', geoVertices: '$_geoVertices' }
+  const project = {
+    _id: 0,
+    id: 1,
+    title: 1,
+    owner: 1,
+    count: 1,
+    geoDensity: '$_geoDensity',
+    geoVertices: '$_geoVertices',
+    // tells the two reasons of notPreparable apart: lat/lon points, or a geometry dense at zoom 12 only
+    hasGeometry: { $in: ['https://purl.org/geojson/vocab#geometry', { $ifNull: ['$schema.x-refersTo', []] }] }
+  }
   const candidatesQuery = {
     ...notShelved,
     $or: [{ '_geoDensity.rank': { $gte: 1 } }, { '_geoVertices.avg': { $gte: HEAVY_GEOMETRY_VERTICES } }],
