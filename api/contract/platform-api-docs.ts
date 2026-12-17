@@ -4,10 +4,9 @@
 // Design: docs/architecture/platform-api-docs.md
 import type { AgentSkill, Localized } from '@data-fair/openapi-mcp'
 
-export type PlatformServiceId = 'datafair' | 'sd' | 'metrics' | 'events' | 'registry' | 'portals' | 'processings' | 'catalogs'
-
 export interface PlatformService {
-  id: PlatformServiceId
+  /** namespace of its operations, tools and components: [a-z0-9]+ */
+  id: string
   title: string
   /** prefix of the service's paths on the site */
   mountPath: string
@@ -401,7 +400,7 @@ export function mergePlatformDoc (siteOrigin: string, states: FragmentState[], i
   const skills: AgentSkill[] = []
   const scopes: Record<string, string> = {}
   const services: Record<string, any>[] = []
-  const pathOwners: Record<string, PlatformServiceId> = {}
+  const pathOwners: Record<string, string> = {}
 
   for (const { service, fragment, status, error, fetchedAt } of states) {
     const warnings = [...(fragment?.warnings ?? [])]

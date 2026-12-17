@@ -496,6 +496,21 @@
       "type": "array",
       "items": { "type": "object" }
     },
+    "extraApiDocs": {
+      "type": "array",
+      "description": "OpenAPI documents of other services merged into the platform document, see docs/architecture/platform-api-docs.md",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "mountPath", "url"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+$", "description": "Namespace of the service, prefix of its tool names" },
+          "title": { "type": "string" },
+          "mountPath": { "type": "string", "pattern": "^/.*[^/]$", "description": "Public path of the API on the site, its document is at {mountPath}/api-docs.json" },
+          "url": { "type": "string", "pattern": "^https?://", "description": "Private url of its document" }
+        }
+      }
+    },
     "dateFormats": {
       "type": "array",
       "items": { "type": "string" }

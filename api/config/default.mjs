@@ -341,6 +341,9 @@ export default {
   extraTodoItems: [],
   extraAdminNavigationItems: [],
   extraDocLinks: [],
+  // OpenAPI documents of other services, merged into the platform document (tools of the MCP server), cf docs/architecture/platform-api-docs.md
+  // { id, title, mountPath (public path of the API on the site), url (private url of its document) }
+  extraApiDocs: [],
   // cf https://momentjs.com/docs/#/parsing/string-format/ en mode strict
   // french formats for now, TODO: prepare for internationalization
   dateFormats: [
