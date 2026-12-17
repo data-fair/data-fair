@@ -62,6 +62,31 @@ test.describe('embed dataset table page', () => {
     expect((await ax.get(`/api/v1/datasets/${dataset.id}/lines/brest`)).data).toMatchObject({ city: 'Brest', pop: 140000 })
   })
 
+  // the form drops the values its schema does not declare: it must not read the line before the schema is there
+  test('keeps the values of a line opened before the JSON schema has loaded', async ({ page, goToWithAuth }) => {
+    const ax = await axiosAuth('test_datafair_user1@test.com')
+    const dataset = (await ax.post('/api/v1/datasets', { isRest: true, title: 'Villes', schema: [{ key: 'city', type: 'string', title: 'Ville' }] })).data
+    await waitForFinalize(ax, dataset.id)
+    await ax.post(`/api/v1/datasets/${dataset.id}/_bulk_lines`, [{ _id: 'brest', city: 'Brest' }])
+    await waitForFinalize(ax, dataset.id)
+
+    let releaseSchema!: () => void
+    const schemaHeld = new Promise<void>(resolve => { releaseSchema = resolve })
+    await page.route(`**/api/v1/datasets/${dataset.id}/schema*`, async route => {
+      await schemaHeld
+      await route.continue()
+    })
+
+    await goToWithAuth(`/data-fair/dataset/${dataset.id}/edit-data`, 'test_datafair_user1')
+    const lineRead = page.waitForResponse(`**/api/v1/datasets/${dataset.id}/lines/brest*`)
+    await page.locator('tbody tr').filter({ hasText: 'Brest' }).getByTitle('Éditer une ligne').click({ timeout: 15000 })
+    await (await lineRead).finished()
+    await expect(page.locator('.v-dialog').getByText('Éditer une ligne')).toBeVisible()
+    releaseSchema()
+
+    await expect(page.locator('.v-dialog').getByLabel('Ville')).toHaveValue('Brest')
+  })
+
   test('hides the pagination buttons when every line fits on one page', async ({ page, goToWithAuth }) => {
     const ax = await axiosAuth('test_datafair_user1@test.com')
     const dataset = await sendDataset('datasets/dataset1.csv', ax)
