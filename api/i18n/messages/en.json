@@ -254,6 +254,8 @@
 			"attachmentNoExtension": "The file name of the attachment {{{name}}} has no extension.",
 			"attachmentNoTarget": "Cannot create the attachment {{{name}}} without a target URL",
 			"ownershipInPrimaryKey": "Cannot disable the line ownership while the ownership columns are part of the primary key",
+			"restTypeChange": "The type of a column cannot change while it holds values of another type: {{{details}}}",
+			"restTypeChangeUnverified": "The type of a column could not be checked against its values in time, the dataset has too many lines: {{{details}}}",
 			"ownershipInConstraint": "Cannot disable the line ownership while a unicity constraint applies to the ownership columns",
 			"primaryKeyModeChange": "Cannot change the primary key mode"
 		},
