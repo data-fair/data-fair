@@ -1565,6 +1565,30 @@ export const joinIndexAliases = (
     }))
 }
 
+/**
+ * The indices an alias references, from the rows of `cat.aliases` (h: alias,index). Read this way
+ * and not with `indices.getAlias`, which resolves every index of the cluster and can answer 404 when
+ * one of them is deleted during the request: a switch would then not remove the alias from its
+ * current index.
+ */
+export const aliasIndices = (catAliasRows: Array<Record<string, any>>, alias: string): string[] =>
+  catAliasRows.filter(row => row.alias === alias && row.index).map(row => row.index as string)
+
+/**
+ * The actions of an atomic `updateAliases` that leave `alias` on `target` alone (`alsoRemove`:
+ * other removals made in the same update). Empty when the alias already references `target` alone.
+ */
+export const aliasSwitchActions = (
+  alias: string,
+  currentIndices: string[],
+  target: string,
+  alsoRemove: Array<{ alias: string, index: string }> = []
+): Array<{ remove: { alias: string, index: string } } | { add: { alias: string, index: string } }> => [
+  ...alsoRemove.map(remove => ({ remove })),
+  ...currentIndices.filter(index => index !== target).map(index => ({ remove: { alias, index } })),
+  ...(currentIndices.includes(target) ? [] : [{ add: { alias, index: target } }])
+]
+
 // above this share of the dataset indices (and this count), deletions for deleted datasets are refused
 export const MAX_DELETED_DATASETS_RATIO = 0.1
 export const MAX_DELETED_DATASETS_FREE = 10
