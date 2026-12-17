@@ -239,3 +239,18 @@ export const unsafeKeys = (
   }
   return unsafe
 }
+
+// the message for the columns of a file whose names escape to the same key (e.g. "ID" and "id")
+export const keyCollisionsError = (columns: { key: string, 'x-originalName'?: string | null }[]): string | undefined => {
+  const namesByKey = new Map<string, string[]>()
+  for (const { key, 'x-originalName': name } of columns) {
+    const names = namesByKey.get(key)
+    if (names) names.push(name ?? key)
+    else namesByKey.set(key, [name ?? key])
+  }
+  const collisions = [...namesByKey]
+    .filter(([, names]) => names.length > 1)
+    .map(([key, names]) => `${names.map(name => `"${name}"`).join(', ')} (key "${key}")`)
+  if (!collisions.length) return
+  return `Failed to analyze the file, some columns map to the same key: ${collisions.join('; ')}. Rename or remove the duplicates before loading the file.`
+}

@@ -4,6 +4,7 @@ import { updateStorage } from '../../datasets/utils/storage.ts'
 import * as datasetsService from '../../datasets/service.ts'
 import * as fieldsSniffer from '../../datasets/utils/fields-sniffer.ts'
 import { findProjection } from '../../projections/registry.ts'
+import { keyCollisionsError } from '../../datasets/utils/operations.ts'
 import { sampleValues as getSampleValues } from '../../datasets/utils/data-streams.ts'
 import { createFeatureVertexCounter, MAX_FEATURE_VERTICES } from '../../datasets/utils/geojson-feature-size.ts'
 import { createJsonStreamScanner } from '../../datasets/utils/json-streams.ts'
@@ -43,9 +44,6 @@ export default async function (dataset: FileDataset) {
   })
   const crs: any = crsScanner.rootValues.crs
 
-  // keep track of the original name behind each key to detect collisions
-  // (e.g. properties "ID" and "id" both escape to "id")
-  const originalNamesByKey = new Map<string, string>([['geometry', 'geometry']])
   for (const property in sampleValues) {
     const key = fieldsSniffer.escapeKey(property, dataset?.analysis?.escapeKeyAlgorithm)
     const existingField = dataset.schema?.find(f => f.key === key)
@@ -55,13 +53,10 @@ export default async function (dataset: FileDataset) {
       ...fieldsSniffer.sniff([...sampleValues[property]], attachments, existingField)
     }
     if (field.type === 'empty') continue
-    const collidingName = originalNamesByKey.get(key)
-    if (collidingName !== undefined) {
-      throw httpError(400, `[noretry] Failed to analyze the file, the columns "${collidingName}" and "${property}" map to the same key "${key}".`)
-    }
-    originalNamesByKey.set(key, property)
     schema.push(field)
   }
+  const collisionsError = keyCollisionsError(schema)
+  if (collisionsError) throw httpError(400, `[noretry] ${collisionsError}`)
 
   dataset.status = 'analyzed'
   dataset.file.schema = schema

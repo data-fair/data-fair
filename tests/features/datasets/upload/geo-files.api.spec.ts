@@ -154,7 +154,7 @@ test.describe('geo files support', () => {
     assert.equal(errorDataset.status, 'error')
     const journal = (await ax.get(`/api/v1/datasets/${res.data.id}/journal`)).data
     const errorEvent = journal.find((e: any) => e.type === 'error')
-    assert.ok(errorEvent.data.includes('"id"'), `expected error to mention the colliding key, got: ${errorEvent.data}`)
+    assert.ok(errorEvent.data.includes('"ID", "id" (key "id"); "Shape_Area", "SHAPE_Area" (key "shape_area")'), `expected error to list every collision, got: ${errorEvent.data}`)
   })
 
   test('Upload geojson with geometry type GeometryCollection', async () => {

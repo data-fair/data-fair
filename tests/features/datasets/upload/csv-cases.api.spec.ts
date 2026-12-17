@@ -109,6 +109,19 @@ test.describe('CSV cases', () => {
     assert.ok(errorEvent.data.includes('format is probably invalid'))
   })
 
+  test('A CSV with colliding column names', async () => {
+    const ax = testUser1
+    const form = new FormData()
+    form.append('file', Buffer.from('Code,code,label,Total Area,total_area\n1,a,foo,1.5,2.5\n2,b,bar,3.5,4.5\n'), 'colliding-columns.csv')
+    const headers = { 'Content-Length': form.getLengthSync(), ...form.getHeaders() }
+    const res = await ax.post('/api/v1/datasets', form, { headers })
+    const errorDataset = await waitForDatasetError(ax, res.data.id)
+    assert.equal(errorDataset.status, 'error')
+    const journal = (await ax.get(`/api/v1/datasets/${res.data.id}/journal`)).data
+    const errorEvent = journal.find((e: any) => e.type === 'error')
+    assert.ok(errorEvent.data.includes('"Code", "code" (key "code"); "Total Area", "total_area" (key "total_area")'), `expected error to list every collision, got: ${errorEvent.data}`)
+  })
+
   test('A CSV with lots of empty values', async () => {
     const ax = testUser1
     const dataset = await sendDataset('csv-cases/jep-2019-HR.csv', ax)
