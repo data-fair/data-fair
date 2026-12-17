@@ -337,7 +337,7 @@ The capability → operation mapping is a single source of truth: `FILTER_CAPABI
 |---|---|
 | **Trigger** | Action button in the stepper, or simply arriving on the page: the wizard publishes its guidance as keyed `wizard-guidance` state (`ui/src/composables/application/agent-application-wizard-logic.ts`, one constant shared with the action button's hidden context), so an assistant that navigated here itself receives it. Until then it lived only in the button's context — a channel no judged run has used, since they all navigate. |
 | **Action ID** | `help-create-application` |
-| **Pattern** | **Stepper-driving**: agent asks user what visualization they want, uses `list_base_applications`/`list_applications` for discovery, then drives the wizard with creation tools. User retains final Save. |
+| **Pattern** | **Stepper-driving**: agent asks user what visualization they want, uses `list_base_applications`/`list_applications` for discovery, then drives the wizard with creation tools. User retains final Save. An application on a deprecated model cannot be copied (the API refuses the copy): `select_copy_application` refuses it with the replacement its model's description names, and the wizard's list shows it disabled. |
 | **Tools** | `select_creation_type`, `select_base_application`, `select_copy_application`, `set_application_title` |
 | **Source** | `ui/src/composables/application/agent-creation-tools.ts`, `ui/src/pages/new-application.vue` |
 

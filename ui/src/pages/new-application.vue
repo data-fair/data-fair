@@ -114,10 +114,11 @@
             >
               <template #item="{ props: itemProps, item }">
                 <application-list-item
-                  v-bind="{ ...itemProps, title: undefined }"
+                  v-bind="{ ...itemProps, title: undefined, disabled: !!(item as any).baseApp?.deprecated }"
                   :application="(item as any)"
                   :show-topics="true"
                   :no-link="true"
+                  :notice="(item as any).baseApp?.deprecated ? t('deprecatedNoCopy') : undefined"
                 />
               </template>
             </v-autocomplete>
@@ -284,6 +285,7 @@ en:
   choseType: Choose how you would like to initialize a new application.
   selectBaseApp: Application model selection
   selectApp: Application to copy
+  deprecatedNoCopy: Its model is deprecated, it cannot be copied.
   info: Information
   customApp: "Koumoul also creates {highlight} on demand. Do not hesitate {link}!"
   customAppHighlight: custom applications
@@ -322,6 +324,7 @@ fr:
   creationError: Erreur pendant la création de l'application
   copy: copie
   type_copy: Copie d'application
+  deprecatedNoCopy: Son modèle est déprécié, elle ne peut pas être copiée.
   type_desc_copy: Copiez une configuration complète depuis une application existante.
   type_baseApp: Nouvelle configuration
   type_desc_baseApp: Créez une configuration vierge à partir d'un modèle d'application.
@@ -447,7 +450,7 @@ const copyAppsUrl = computed(() => {
   if (creationType.value !== 'copy') return null
   const query: Record<string, any> = {
     size: 50,
-    select: 'id,title,url,status,updatedAt,topics,-userPermissions,-links',
+    select: 'id,title,url,status,updatedAt,topics,baseApp,-userPermissions,-links',
     owner: ownerFilter.value
   }
   if (copySearch.value) query.q = copySearch.value

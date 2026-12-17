@@ -2,6 +2,7 @@
 	"errors": {
 		"activeAccountRequired": "Cette liste est limitée au compte actif et nécessite une session authentifiée.",
 		"missingBaseApp": "Modèle d'application inconnu ou à accès restreint.",
+		"copyDeprecatedBaseApp": "Cette application utilise un modèle déprécié et ne peut pas être copiée. {{{replacement}}}",
 		"missingApp": "Application configuration not found",
 		"brokenHTML": "La structure HTML est corrompue, les éléments html, head et body sont requis",
 		"noAppAtUrl": "La page à l'adresse {{{url}}} ne semble pas héberger une application compatible avec ce service.",

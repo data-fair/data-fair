@@ -109,8 +109,11 @@ export function useAgentApplicationCreationTools (locale: Ref<string>, state: Ap
 
       try {
         const app = await $fetch<any>(`applications/${encodeURIComponent(params.id)}`, {
-          query: { select: 'id,title,url' }
+          query: { select: 'id,title,url,baseApp' }
         })
+        if (app.baseApp?.deprecated) {
+          return agentToolError('select_copy_application', `The model of "${app.title}" is deprecated: it cannot be copied. ${app.baseApp.description || ''} Create a new configuration from a current model instead (select_creation_type "baseApp").`.trim())
+        }
         state.copyApp.value = app
         state.appTitle.value = `${app.title} (copie)`
         state.step.value = 'info'

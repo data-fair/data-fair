@@ -51,6 +51,21 @@ test.describe('The base application of an application', () => {
     assert.equal(read.baseApp.description, 'Replaced by Other app')
   })
 
+  test('an application on a deprecated base app cannot be copied', async () => {
+    const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
+    await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId(v1)}`, { deprecated: true, description: 'Replaced by Other app' })
+    await assert.rejects(
+      testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a (copy)', initFrom: { application: app.id } }),
+      (err: any) => err.status === 400 && /deprecated/.test(err.data) && /Replaced by Other app/.test(err.data)
+    )
+    // the original keeps working, and still names its replacement
+    assert.equal((await testUser1.get(`/api/v1/applications/${app.id}`)).data.baseApp.deprecated, true)
+    // the copy of an application on a base app that is not deprecated still works
+    const other = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v2), title: 'b' })).data
+    const copy = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v2), title: 'b (copy)', initFrom: { application: other.id } })).data
+    assert.equal(copy.url, mockAppUrl(v2))
+  })
+
   test('a draft on another base app carries the same fields', async () => {
     const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
     await testUser1.patch(`/api/v1/applications/${app.id}`, { urlDraft: mockAppUrl(v2) })
