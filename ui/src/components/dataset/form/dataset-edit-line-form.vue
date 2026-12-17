@@ -1,5 +1,7 @@
 <template>
+  <!-- removeAdditional would empty the line against the placeholder schema -->
   <vjsf
+    v-if="jsonSchemaFetch.data.value"
     v-model="model"
     :schema="editSchema"
     :options="vjsfOptions"
