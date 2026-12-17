@@ -47,6 +47,12 @@
         <span>{{ part.text }}</span>
       </template>
     </v-list-item-subtitle>
+    <v-list-item-subtitle
+      v-if="notice"
+      class="text-error"
+    >
+      {{ notice }}
+    </v-list-item-subtitle>
     <template
       v-if="showAppend"
       #append
@@ -114,6 +120,8 @@ const props = withDefaults(defineProps<{
   showCapability?: boolean
   // the resource whose page lists this item as one of its users: flags a fragment used outside of its parent
   usedBy?: ReferencingResource
+  // why the item cannot be chosen, under its subtitle
+  notice?: string
 }>(), {
   showTopics: true,
   showOwner: false,

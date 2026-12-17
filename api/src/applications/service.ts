@@ -5,6 +5,7 @@ import moment from 'moment'
 import slug from 'slugify'
 import { nanoid } from 'nanoid'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
+import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
 import type { AccountKeys, SessionState, SessionStateAuthenticated } from '@data-fair/lib-express'
 import * as fragmentsService from '../fragments/service.ts'
 import { partOfListFilter } from '../fragments/operations.ts'
@@ -240,6 +241,10 @@ export const createApplication = async (ctx: ApplicationWriteContext, applicatio
       throw new Error(`[noretry] missing permission on the initialization application "${parentApplication.slug}" (${parentApplication.id})`)
     }
     if (parentApplication.url !== application.url) throw httpError(400, 'application.url and initFrom application do not match')
+    // a copy would be born to maintain, and would keep the deprecated base application from being removed
+    if (application.baseApp?.deprecated) {
+      throw i18nHttpError(400, 'errors.copyDeprecatedBaseApp', { replacement: application.baseApp.description ?? '' })
+    }
     application.configuration = parentApplication.configuration
     if (parentApplication.summary) application.summary = parentApplication.summary
     if (parentApplication.description) application.description = parentApplication.description
