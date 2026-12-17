@@ -26,22 +26,30 @@ const broken: MaintenanceApp = {
 
 const common = (text: string, app: MaintenanceApp) => {
   assert.ok(text.includes(app.title!), 'names the application')
-  assert.match(text, /navigate/)
-  assert.ok(text.includes(configPath(app)), 'names the configuration page')
   assert.match(text, /datafair_preview_application/)
   assert.match(text, /never validate/i)
 }
+
+// the upgrade and the migration start on the configuration page, the error on the application page
+const navigates = (text: string, app: MaintenanceApp) => {
+  assert.match(text, /navigate/)
+  assert.ok(text.includes(configPath(app)), 'names the configuration page')
+}
+const staysOnConfig = (text: string) => assert.doesNotMatch(text, /navigate/)
 
 test.describe('the hidden contexts of the application maintenance actions', () => {
   test('the configuration page is found by the application id', () => {
     assert.equal(configPath(sankey), '/application/app1/config')
   })
 
-  test('the upgrade names both versions and the base application tool', () => {
+  test('the upgrade names both versions and says the page already moved the draft', () => {
     const text = upgradeContext(sankey)
     common(text, sankey)
+    staysOnConfig(text)
     assert.match(text, /0\.6/)
     assert.match(text, /1\.6/)
+    assert.match(text, /already moved the draft/)
+    // the button moves the draft as it opens the conversation: the tool is only a fallback
     assert.match(text, /set_application_base_app/)
     assert.ok(text.includes('https://apps.example/sankey/1.6/'))
   })
@@ -49,6 +57,7 @@ test.describe('the hidden contexts of the application maintenance actions', () =
   test('the migration quotes the deprecation and looks for the replacement', () => {
     const text = deprecatedContext(deprecated)
     common(text, deprecated)
+    staysOnConfig(text)
     assert.ok(text.includes('remplacée par « Cartographie »'))
     assert.match(text, /list_base_applications/)
     assert.match(text, /set_application_base_app/)
@@ -63,6 +72,7 @@ test.describe('the hidden contexts of the application maintenance actions', () =
   test('the error is quoted as plain text, its cause found before writing', () => {
     const text = errorContext(broken)
     common(text, broken)
+    navigates(text, broken)
     assert.ok(text.includes('Impossible de calculer une métrique sur le champ pop_2017'))
     assert.doesNotMatch(text, /<b>/)
     assert.match(text, /datasets/)

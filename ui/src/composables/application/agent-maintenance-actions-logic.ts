@@ -1,6 +1,7 @@
-// Pure logic of the application page's maintenance actions (robot buttons), extracted for unit testing.
+// Pure logic of the application maintenance actions (robot buttons), extracted for unit testing.
 // The work happens on the configuration page, where the form tools and set_application_base_app live:
-// each context sends the assistant there first.
+// the upgrade and the migration start there, next to the version select; the error, shown on the application page,
+// sends the assistant there first.
 
 export type MaintenanceApp = {
   id: string
@@ -44,8 +45,8 @@ export const upgradeContext = (app: MaintenanceApp) => {
   const upgrade = app.baseApp?.upgrade
   return [
     `The user wants to move ${named(app)} from its model ${model(app)} to version ${upgrade?.version} of it, without losing what it shows today.`,
-    goToConfig(app, 'the form tools and set_application_base_app'),
-    `Then move the draft with set_application_base_app (url ${upgrade?.url}) and follow its result to rewrite the configuration for the new schema.`,
+    `You are on its configuration page. The button the user clicked already moved the draft to version ${upgrade?.version} (url ${upgrade?.url}): the version select shows it. Do not move it again; only if a write says the draft is still on the previous version, call set_application_base_app with that url.`,
+    'Read get_application_config_schema and get_application_config_draft, then rewrite the configuration for the new schema once with appConfig_setData and merge: false, keeping what the application showed.',
     finish,
     compareLive
   ].join(' ')
@@ -57,8 +58,7 @@ export const deprecatedContext = (app: MaintenanceApp) => {
   return [
     `The model ${model(app)} of ${named(app)} is deprecated. The user wants the application to keep working, at the same address, showing the same things.`,
     description ? `The model's description says: « ${description} »` : 'Its description names no replacement: no replacement is named.',
-    'Find the replacement with list_base_applications.',
-    goToConfig(app, 'the form tools and set_application_base_app'),
+    'You are on its configuration page. Find the replacement with list_base_applications.',
     'Then move the draft with set_application_base_app to the replacement and follow its result to rewrite the configuration for the new schema.',
     finish,
     compareLive
