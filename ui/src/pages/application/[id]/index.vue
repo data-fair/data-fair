@@ -13,13 +13,16 @@
       >
         {{ baseAppFetch.data.value.description }}
       </p>
-      <df-agent-chat-action
-        :visible-prompt="t('migratePrompt')"
-        :hidden-context="deprecatedContext(maintenanceApp)"
-        :title="t('migrateWithAssistant')"
-        action-id="migrate-application"
+      <!-- the migration happens on the configuration page, next to the version select -->
+      <v-btn
+        :to="`/application/${application.id}/config`"
+        color="warning"
+        variant="text"
+        size="small"
         class="mt-2"
-      />
+      >
+        {{ t('seeInConfig') }}
+      </v-btn>
     </v-alert>
 
     <v-alert
@@ -30,52 +33,17 @@
       closable
     >
       {{ t('upgradeAvailable', { version: upgradeAvailable.version }) }}
+      <!-- the upgrade happens on the configuration page, next to the version select -->
       <v-btn
+        :to="`/application/${application.id}/config`"
         color="accent"
         variant="text"
         size="small"
         class="ml-2"
-        @click="showUpgradeDialog = true"
       >
-        {{ t('upgradeAction') }}
+        {{ t('seeUpgrade') }}
       </v-btn>
-      <!-- a deprecated model: its migration is the assistant's action, not a version of it -->
-      <df-agent-chat-action
-        v-if="!baseAppFetch.data.value?.deprecated"
-        :visible-prompt="t('upgradePrompt', { version: upgradeAvailable.version })"
-        :hidden-context="upgradeContext(maintenanceApp)"
-        :title="t('upgradeWithAssistant')"
-        action-id="upgrade-application"
-        class="ml-2"
-      />
     </v-alert>
-
-    <v-dialog
-      v-model="showUpgradeDialog"
-      max-width="500"
-    >
-      <v-card :title="t('upgradeTitle')">
-        <v-card-text>
-          {{ t('upgradeConfirm', { version: upgradeAvailable?.version }) }}
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            @click="showUpgradeDialog = false"
-          >
-            {{ t('cancel') }}
-          </v-btn>
-          <v-btn
-            :loading="upgrading"
-            color="primary"
-            variant="flat"
-            @click="confirmUpgrade"
-          >
-            {{ t('upgrade') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
 
     <!-- Informations section -->
     <df-section-tabs
@@ -617,23 +585,17 @@ en:
   notifications: Notifications
   webhooks: Webhooks
   upgradeAvailable: "Version {version} available"
-  upgradeAction: Upgrade
-  upgradeWithAssistant: Upgrade with the assistant
-  upgradePrompt: "Upgrade this application to version {version} without losing what it shows."
+  seeUpgrade: See the upgrade
   deprecatedModel: This application model is deprecated.
-  migrateWithAssistant: Migrate with the assistant
-  migratePrompt: Move this application to the model that replaces its deprecated one, without losing what it shows.
+  seeInConfig: Open the configuration
   fixWithAssistant: Fix with the assistant
   fixErrorPrompt: This application reports an error. Help me fix it.
-  upgradeTitle: Version upgrade
-  upgradeConfirm: "Do you want to upgrade the application to version {version}? The application will be reconfigured with the new version."
   details: Details
   save: Save
   saved: Changes were saved
   permissionsUpdated: Permissions were updated
   confirmCancelText: Do you want to discard your changes?
   cancel: Cancel
-  upgrade: Upgrade
   dangerZone: Danger Zone
   changeOwner: Change owner
   changeOwnerDesc: Transfer this application to another owner.
@@ -681,23 +643,17 @@ fr:
   notifications: Notifications
   webhooks: Webhooks
   upgradeAvailable: "Version {version} disponible"
-  upgradeAction: Mettre à jour
-  upgradeWithAssistant: Mettre à jour avec l'assistant
-  upgradePrompt: "Mets à jour cette application vers la version {version} sans perdre ce qu'elle montre."
+  seeUpgrade: Voir la mise à jour
   deprecatedModel: Ce modèle d'application est déprécié.
-  migrateWithAssistant: Migrer avec l'assistant
-  migratePrompt: Passe cette application sur le modèle qui remplace son modèle déprécié, sans perdre ce qu'elle montre.
+  seeInConfig: Ouvrir la configuration
   fixWithAssistant: Résoudre avec l'assistant
   fixErrorPrompt: Cette application signale une erreur. Aide-moi à la résoudre.
-  upgradeTitle: Mise à jour de version
-  upgradeConfirm: "Voulez-vous mettre à jour l'application vers la version {version} ? L'application sera reconfigurée avec la nouvelle version."
   details: Détails
   save: Enregistrer
   saved: Les modifications ont été enregistrées
   permissionsUpdated: Les permissions ont été mises à jour
   confirmCancelText: Souhaitez-vous annuler vos modifications ?
   cancel: Annuler
-  upgrade: Mettre à jour
   dangerZone: Zone de danger
   changeOwner: Changer le propriétaire
   changeOwnerDesc: Transférer cette application à un autre propriétaire.
@@ -742,7 +698,7 @@ import { useAgentApplicationPageGuidance } from '~/composables/application/agent
 import { $uiConfig, $apiPath } from '~/context'
 import { usePermissions } from '~/composables/use-permissions'
 import { DfAgentChatAction } from '@data-fair/lib-vuetify-agents'
-import { upgradeContext, deprecatedContext, errorContext, type MaintenanceApp } from '~/composables/application/agent-maintenance-actions-logic'
+import { errorContext, type MaintenanceApp } from '~/composables/application/agent-maintenance-actions-logic'
 
 // the audience is reserved to the admins and contributors of the active account (metrics checks it too)
 const { canContribDep } = usePermissions()
@@ -758,7 +714,7 @@ const renderTab = ref('config')
 const activityTab = ref('traceability')
 
 const store = useApplicationStore()
-const { application, applicationLink, can, patch, remove, configFetch, datasetsFetch, childrenAppsFetch, baseAppFetch, permissions, permissionsFetch, savePermissions, fragments, nbFragments, hasMoreFragments, loadMoreFragments, detach } = store
+const { application, applicationLink, can, remove, configFetch, datasetsFetch, childrenAppsFetch, baseAppFetch, permissions, permissionsFetch, savePermissions, fragments, nbFragments, hasMoreFragments, loadMoreFragments, detach } = store
 const datasetsViewMode = ref<ViewMode>('grid')
 const childrenAppsViewMode = ref<ViewMode>('grid')
 
@@ -768,7 +724,7 @@ const onSavePermissions = async (newPermissions: Permission[]) => {
   await savePermissions(newPermissions)
   sendUiNotif({ type: 'success', msg: t('permissionsUpdated') })
 }
-const { availableVersions } = useApplicationVersions(store)
+const { upgradeAvailable } = useApplicationVersions(store)
 
 useApplicationWatch(['draft-error', 'error'], store)
 
@@ -804,7 +760,6 @@ useAgentApplicationMetadataTools(
   (d) => { if (metadataEditFetch.data.value) metadataEditFetch.data.value.description = d }
 )
 
-const showUpgradeDialog = ref(false)
 const showOwnerDialog = ref(false)
 const showDeleteDialog = ref(false)
 
@@ -812,7 +767,6 @@ const showDeleteDialog = ref(false)
 const session = useSession()
 const binSettings = useBinSettings()
 const binShelves = computed(() => binSettings.active.value && application.value?.owner.type === 'organization' && application.value.owner.id === session.account.value?.id)
-const upgrading = ref(false)
 
 // Fetch additional data once application is loaded
 watch(application, (app) => {
@@ -843,45 +797,15 @@ const hasPrivateParents = computed(() =>
   datasets.value.some(d => d.visibility === 'private' || d.visibility === 'protected')
 )
 
-const upgradeAvailable = computed(() => {
-  if (!availableVersions.value?.length) return null
-  const currentVersion = baseAppFetch.data.value?.version
-  if (!currentVersion) return null
-  const latest = availableVersions.value[0]
-  if (latest.version === currentVersion) return null
-  return latest
-})
-
-// what the maintenance actions tell the assistant: the base application as this page reads it
+// what the error action tells the assistant: the application as this page reads it
 const maintenanceApp = computed<MaintenanceApp>(() => {
-  const baseApp = baseAppFetch.data.value
   return {
     id: application.value?.id ?? '',
     title: application.value?.title,
     // stored as an app sent it: a string, or an object with a message
-    errorMessage: typeof application.value?.errorMessage === 'object' ? application.value.errorMessage.message : application.value?.errorMessage,
-    baseApp: {
-      title: baseApp?.title,
-      version: baseApp?.version,
-      url: baseApp?.url,
-      description: baseApp?.description,
-      deprecated: baseApp?.deprecated,
-      upgrade: upgradeAvailable.value ? { url: upgradeAvailable.value.url, version: upgradeAvailable.value.version, title: upgradeAvailable.value.title } : undefined
-    }
+    errorMessage: typeof application.value?.errorMessage === 'object' ? application.value.errorMessage.message : application.value?.errorMessage
   }
 })
-
-const confirmUpgrade = async () => {
-  if (!upgradeAvailable.value) return
-  upgrading.value = true
-  try {
-    await patch({ urlDraft: upgradeAvailable.value.url })
-    showUpgradeDialog.value = false
-    await router.push(`/application/${route.params.id}/config`)
-  } finally {
-    upgrading.value = false
-  }
-}
 
 const confirmRemove = useAsyncAction(async () => {
   await remove()

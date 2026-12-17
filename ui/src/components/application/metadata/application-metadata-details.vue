@@ -52,6 +52,12 @@
               — {{ t('version') }} {{ baseAppFetch.data.value.version }}
             </span>
           </div>
+          <div
+            v-if="modelChange"
+            class="text-body-small text-medium-emphasis"
+          >
+            {{ t('draftModel', { model: modelChange.to.version ? `${modelChange.to.title} ${modelChange.to.version}` : modelChange.to.title }) }}
+          </div>
         </v-list-item>
       </v-col>
 
@@ -114,6 +120,7 @@ en:
   owner: Owner
   baseApp: Application model
   version: version
+  draftModel: "Draft not validated: {model}"
   metadataUpdated: Metadata updated
   created: Created
   usedByLabel: Used by
@@ -122,6 +129,7 @@ fr:
   owner: Propriétaire
   baseApp: Modèle d'application
   version: version
+  draftModel: "Brouillon non validé : {model}"
   metadataUpdated: Métadonnées mises à jour
   created: Création
   usedByLabel: Utilisée par
@@ -132,10 +140,14 @@ fr:
 import { mdiImageMultiple, mdiPencil, mdiPlusCircleOutline, mdiSquareEditOutline } from '@mdi/js'
 import useLocaleDayjs from '@data-fair/lib-vue/locale-dayjs.js'
 import useApplicationStore from '~/composables/application/application-store'
+import { pendingModelChange } from '~/composables/application/model-change-logic'
 
 const { application, baseAppFetch, nbParentApps, parentApps } = useApplicationStore()
 
 const { t } = useI18n()
+
+// the live model is shown above: the draft's, until validated, under it
+const modelChange = computed(() => application.value && pendingModelChange(application.value))
 const { dayjs } = useLocaleDayjs()
 const { departmentLabel } = useDisplayOwner()
 

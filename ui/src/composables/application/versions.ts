@@ -23,7 +23,15 @@ export const useApplicationVersions = (storeOverride?: ApplicationStore) => {
     return versions
   })
 
-  return { availableVersions }
+  // the latest version of the live model, when it is not the live one
+  const upgradeAvailable = computed(() => {
+    const latest = availableVersions.value?.[0]
+    const currentVersion = baseAppFetch.data.value?.version
+    if (!latest || !currentVersion || latest.version === currentVersion) return null
+    return latest
+  })
+
+  return { availableVersions, upgradeAvailable }
 }
 
 export default useApplicationVersions

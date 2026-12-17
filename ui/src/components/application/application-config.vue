@@ -65,6 +65,65 @@
               @update:model-value="changeVersion"
             />
 
+            <v-alert
+              v-if="canWriteConfig && baseAppFetch.data.value?.deprecated"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              class="mb-2"
+            >
+              <p>{{ t('deprecatedModel') }}</p>
+              <p
+                v-if="baseAppFetch.data.value.description"
+                class="mb-0"
+              >
+                {{ baseAppFetch.data.value.description }}
+              </p>
+              <df-agent-chat-action
+                :visible-prompt="t('migratePrompt')"
+                :hidden-context="deprecatedContext(maintenanceApp)"
+                :title="t('migrateWithAssistant')"
+                action-id="migrate-application"
+                class="mt-2"
+              />
+            </v-alert>
+
+            <!-- kept while the draft moves to the new version: removing the robot button would end its session -->
+            <v-alert
+              v-if="canWriteConfig && upgradeAvailable"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-2"
+            >
+              <template v-if="editUrl === upgradeAvailable.url">
+                {{ t('draftOnUpgrade', { version: upgradeAvailable.version }) }}
+              </template>
+              <template v-else>
+                {{ t('upgradeAvailable', { version: upgradeAvailable.version }) }}
+                <v-btn
+                  color="accent"
+                  variant="text"
+                  size="small"
+                  class="ml-1"
+                  @click="changeVersion(upgradeAvailable.url)"
+                >
+                  {{ t('switchVersion', { version: upgradeAvailable.version }) }}
+                </v-btn>
+              </template>
+              <!-- a deprecated model: its migration is the assistant's action, not a version of it -->
+              <!-- the click also moves the draft, so the select shows the version before the assistant starts -->
+              <df-agent-chat-action
+                v-if="!baseAppFetch.data.value?.deprecated"
+                :visible-prompt="t('upgradePrompt', { version: upgradeAvailable.version })"
+                :hidden-context="upgradeContext(maintenanceApp)"
+                :title="t('upgradeWithAssistant')"
+                action-id="upgrade-application"
+                class="ml-1"
+                @click="editUrl !== upgradeAvailable.url && changeVersion(upgradeAvailable.url)"
+              />
+            </v-alert>
+
             <v-checkbox
               v-if="application.owner?.department"
               v-model="showFullOrg"
@@ -92,6 +151,12 @@
             />
           </v-sheet>
 
+          <p
+            v-if="modelChange"
+            class="text-body-small text-center mt-3 mb-0"
+          >
+            {{ t('validateAppliesModel', { to: modelLabel(modelChange.to), from: modelLabel(modelChange.from) }) }}
+          </p>
           <div class="d-flex justify-center mt-3 ga-2">
             <confirm-menu
               :label="t('cancel')"
@@ -126,6 +191,15 @@ en:
   removeDraftWarning: Warning ! The draft will be lost and the application will get back to its previously validated state.
   appConfig: Application configuration
   configurePrompt: Help me configure this application
+  upgradeAvailable: "Version {version} available."
+  switchVersion: "Switch to {version}"
+  draftOnUpgrade: "The draft is on version {version}: check the preview, then validate."
+  upgradeWithAssistant: Upgrade with the assistant
+  upgradePrompt: "Upgrade this application to version {version} without losing what it shows."
+  deprecatedModel: This application model is deprecated.
+  migrateWithAssistant: Migrate with the assistant
+  migratePrompt: Move this application to the model that replaces its deprecated one, without losing what it shows.
+  validateAppliesModel: "Validate applies {to} (live: {from})."
 fr:
   changeVersion: Changer de version
   validate: Valider
@@ -134,6 +208,15 @@ fr:
   removeDraftWarning: Attention ! Le brouillon sera perdu et l'application reviendra à son état validé précédent.
   appConfig: Configuration d'application
   configurePrompt: Aide-moi à configurer cette application
+  upgradeAvailable: "Version {version} disponible."
+  switchVersion: "Passer en {version}"
+  draftOnUpgrade: "Le brouillon est en version {version} : vérifiez l'aperçu, puis validez."
+  upgradeWithAssistant: Mettre à jour avec l'assistant
+  upgradePrompt: "Mets à jour cette application vers la version {version} sans perdre ce qu'elle montre."
+  deprecatedModel: Ce modèle d'application est déprécié.
+  migrateWithAssistant: Migrer avec l'assistant
+  migratePrompt: Passe cette application sur le modèle qui remplace son modèle déprécié, sans perdre ce qu'elle montre.
+  validateAppliesModel: "Valider appliquera {to} (en ligne : {from})."
 </i18n>
 
 <script setup lang="ts">
@@ -152,7 +235,8 @@ import equal from 'fast-deep-equal'
 import Debug from 'debug'
 import { completeConfigSchema, applicationConfigContext } from '@data-fair/data-fair-shared/application-config-schema.ts'
 import { useAgentApplicationBaseAppTool } from '~/composables/application/agent-base-app-tools'
-import { configGuidance } from '~/composables/application/agent-maintenance-actions-logic'
+import { configGuidance, upgradeContext, deprecatedContext, type MaintenanceApp } from '~/composables/application/agent-maintenance-actions-logic'
+import { pendingModelChange } from '~/composables/application/model-change-logic'
 
 const debug = Debug('application-config')
 
@@ -167,8 +251,8 @@ const { roDataset } = defineProps({
   roDataset: { type: Boolean, default: false }
 })
 
-const { application, applicationLink, patch, canWriteConfig, config, configFetch, configDraftFetch, configDraft, writeConfig, writeConfigDraft, isSavingConfigDraft, cancelConfigDraft, baseAppDraft, schemaFetch } = useApplicationStore()
-const { availableVersions } = useApplicationVersions()
+const { application, applicationLink, patch, canWriteConfig, config, configFetch, configDraftFetch, configDraft, writeConfig, writeConfigDraft, isSavingConfigDraft, cancelConfigDraft, baseAppDraft, schemaFetch, baseAppFetch } = useApplicationStore()
+const { availableVersions, upgradeAvailable } = useApplicationVersions()
 useApplicationWatch('draft-error')
 // it may be fixed since (a repaired dataset), the preview about to load reports it again otherwise
 whenever(application, (app) => { delete app.errorMessageDraft }, { immediate: true, once: true })
@@ -190,6 +274,28 @@ const configureContext = computed(() => {
 })
 
 const editUrl = computed(() => application.value?.urlDraft || application.value?.url)
+
+// what the maintenance actions tell the assistant: the live base application, as the page reads it
+const maintenanceApp = computed<MaintenanceApp>(() => {
+  const baseApp = baseAppFetch.data.value
+  const upgrade = upgradeAvailable.value
+  return {
+    id: application.value?.id ?? '',
+    title: application.value?.title,
+    baseApp: {
+      title: baseApp?.title,
+      version: baseApp?.version,
+      url: baseApp?.url,
+      description: baseApp?.description,
+      deprecated: baseApp?.deprecated,
+      upgrade: upgrade ? { url: upgrade.url, version: upgrade.version, title: upgrade.title } : undefined
+    }
+  }
+})
+
+// a validation also applies the draft's model: say which, the person cannot see it elsewhere
+const modelChange = computed(() => application.value && pendingModelChange(application.value))
+const modelLabel = (m: { title?: string, version?: string }) => m.version ? `${m.title} ${m.version}` : (m.title ?? '')
 const editConfig = ref<AppConfig | null>(null)
 // the last state sent by this form: its stored copy must not replace what was edited since
 let savedConfig: AppConfig | null = null
