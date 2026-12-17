@@ -160,6 +160,28 @@ export const computeDatasetSearchIndex = resourceTask(async function (dataset: D
   })
 }, init)
 
+// backfill of the geographic density of the datasets flagged by the upgrade script (the finalize computes
+// it for every other dataset): docs/architecture/map-tiles.md, "Density and prepared tiles"
+export const computeGeoDensity = resourceTask(async function (dataset: Dataset) {
+  await Promise.all([mongo.connect(true), es.connect()])
+  const { drainGeoDensity } = await import('../../datasets/utils/geo-density.ts')
+  const { geoDensity } = await import('../../datasets/es/geo-density.ts')
+  const virtualDatasetsUtils = await import('../../datasets/utils/virtual.ts')
+  await drainGeoDensity({
+    compute: async () => {
+      // the density describes the PUBLISHED dataset, not the draft the dispatcher may have merged
+      const published = await mongo.datasets.findOne({ id: dataset.id })
+      if (!published) return undefined
+      if (!published.bbox?.length) return null
+      const queryable: any = { ...published }
+      if (published.isVirtual) queryable.descendants = await virtualDatasetsUtils.descendants(published as any)
+      return await geoDensity(queryable, '10s')
+    },
+    update: async (update) => { await mongo.datasets.updateOne({ id: dataset.id }, update) },
+    logError: (err) => log.error('failed to compute the geographic density, the dataset has none until its next finalize', { code: 'geo-density-drain', err, resourceType: 'datasets', resourceId: dataset.id })
+  })
+}, init)
+
 export const computeApplicationSearchIndex = resourceTask(async function (application: { id: string }) {
   await mongo.connect(true)
   const { applicationsTextSearch } = await import('../../misc/utils/text-search/collections.ts')

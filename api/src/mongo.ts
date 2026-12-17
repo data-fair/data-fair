@@ -79,6 +79,10 @@ export class DfMongo {
         terms: { _terms: 1 },
         'owner-terms': { 'owner.type': 1, 'owner.id': 1, _terms: 1 },
         _needsSearchIndex_1: [{ _needsSearchIndex: 1 }, { sparse: true }],
+        // geographic density: the backfill drain, and the sort keys of the admin view
+        _needsGeoDensity_1: [{ _needsGeoDensity: 1 }, { sparse: true }],
+        '_geoDensity.rank_1': [{ '_geoDensity.rank': 1 }, { sparse: true }],
+        '_geoDensity.rankAll_1': [{ '_geoDensity.rankAll': 1 }, { sparse: true }],
         'partOf.id_1': [{ 'partOf.id': 1 }, { sparse: true }],
         'shelved.at_1': [{ 'shelved.at': 1 }, { sparse: true }]
       },

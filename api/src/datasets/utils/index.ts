@@ -220,6 +220,9 @@ export const clean = (req: Request, dataset: any, draft = false, sessionState?: 
   delete dataset._esLineBytes
   delete dataset._indexShape
   delete dataset._esIgnoredKeywordFields
+  delete dataset._geoDensity
+  delete dataset._geoVertices
+  delete dataset._needsGeoDensity
   delete dataset._needsHistorizing
   delete dataset._needsHistorizingLines
   for (const field of RESPONSE_EXCLUDED_FIELD_NAMES) delete dataset[field]

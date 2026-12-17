@@ -22,6 +22,9 @@ import { getFlattenNoCache } from '../../datasets/utils/flatten.ts'
 import type { DatasetInternal, Nullable, Event } from '#types'
 import { isVirtualDataset } from '#types/dataset/index.ts'
 import { isRestDataset } from '@data-fair/data-fair-shared/types-utils.ts'
+import log from '@data-fair/lib-node/log.js'
+import { geoDensity } from '../../datasets/es/geo-density.ts'
+import { densityIsFresh } from '../../datasets/utils/geo-density.ts'
 
 export const eventsPrefix = 'finalize'
 
@@ -140,10 +143,22 @@ export default async function (_dataset: DatasetInternal) {
     queryableDataset.bbox = []
     result.bbox = dataset.bbox = (await esUtils.bboxAgg(queryableDataset, {}, true, '10s') as any).bbox
     debug('bounding box ok', result.bbox)
+    // geographic density (docs/architecture/map-tiles.md, "Density and prepared tiles"): it moves
+    // slowly, so a partial REST finalize recomputes it only when stale (densityIsFresh). Best effort:
+    // a failure keeps the previous value and never fails the finalize.
+    if (!isPartialRestPass || !densityIsFresh((dataset as DatasetInternal)._geoDensity, queryableDataset.count ?? 0)) {
+      try {
+        result._geoDensity = await geoDensity(queryableDataset, '10s')
+      } catch (err) {
+        log.warn('failure to compute the geographic density', { code: 'geo-density-failed', err })
+      }
+    }
     await progress.inc()
   } else {
     result.bbox = null
+    result._geoDensity = null
   }
+  result._needsGeoDensity = null
 
   // calculate temporal coverage
   if (startDateField || endDateField) {

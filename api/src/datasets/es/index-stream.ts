@@ -9,6 +9,7 @@ import es, { attachmentPipelineId } from '#es'
 import log from '@data-fair/lib-node/log.js'
 import type { Dataset } from '#types'
 import { bulkWithRetry } from './bulk-retry.ts'
+import { countVertices } from '../utils/geo-density.ts'
 import { bulkIndexingError, lineBytes, lineBytesSpec, type LineBytesSpec, type IndexShape } from './operations.ts'
 
 const debug = debugLib('index-stream')
@@ -64,6 +65,8 @@ class IndexStream extends Transform {
   // are NOT in the index, unlike the ones that merely carry a calculation warning
   nbRejectedItems: number
   firstRejectionReason: string | null
+  // vertices of the _geoshape of the lines indexed, counted on a full indexing only (options.shape)
+  geoVertices = { n: 0, sum: 0, max: 0 }
 
   constructor (options: IndexStreamOptions) {
     super({ objectMode: true })
@@ -105,6 +108,13 @@ class IndexStream extends Transform {
       // after applyCalculations so extension/calculated fields are present; calculated
       // fields and _file_raw are excluded by the spec (not CSV-export columns)
       if (this.options.stampBytes) item._bytes = lineBytes(item, this.lineBytesSpec)
+      // a full indexing (fresh index) measures the geometries: docs/architecture/map-tiles.md
+      if (this.options.shape && item._geoshape) {
+        const vertices = countVertices(item._geoshape)
+        this.geoVertices.n += 1
+        this.geoVertices.sum += vertices
+        if (vertices > this.geoVertices.max) this.geoVertices.max = vertices
+      }
       const itemStr = JSON.stringify(item)
       this.body.push(JSON.stringify(params) + '\n' + itemStr)
       this.items.push(item)

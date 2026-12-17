@@ -100,6 +100,11 @@ export type DatasetInternal = Dataset & {
   // calculated, permission-guarded schema vocabulary (column labels and, when the owner opts in,
   // enum values) fed to the catalog's text index; internal, stripped from every API response
   _searchText?: string
+  // geographic density (set by finalize, backfilled by the computeGeoDensity drain) and vertices of the
+  // geometries (set by a full indexing): docs/architecture/map-tiles.md, "Density and prepared tiles"
+  _geoDensity?: { maxPageSize: number, zooms: { z: number, maxCount: number, saturatedTiles: number }[], rank: number, rankAll: number, computedAt: string, count: number }
+  _geoVertices?: { avg: number, max: number, indexedAt: string } | null
+  _needsGeoDensity?: boolean
 }
 
 export type DatasetLine = {

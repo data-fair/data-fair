@@ -66,10 +66,14 @@ const getWorkersStatus = () => {
     })
 }
 
+// the tasks of this name in progress (keys of pendingTasks are `${type}/${id}/${name}`)
+const pendingCount = (task: Task) => Object.keys(pendingTasks[task.worker] ?? {}).filter(key => key.endsWith('/' + task.name)).length
+
 const getFreeTasks = (type: ResourceType) => {
   const workersStatus = getWorkersStatus()
   return (tasks[type as keyof typeof tasks] ?? [])
     .filter(task => workersStatus.some(w => w.key === task.worker && w.currentConcurrency < w.maxConcurrency))
+    .filter(task => !task.maxConcurrency || pendingCount(task) < task.maxConcurrency)
     .map(task => ({ task, excludedOwners: workersStatus.find(w => w.key === task.worker)!.excludedOwners }))
 }
 
