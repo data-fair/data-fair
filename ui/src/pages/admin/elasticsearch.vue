@@ -39,861 +39,917 @@
       </ul>
     </v-alert>
 
-    <!-- Cluster header card -->
-    <v-card
-      v-if="data?.cluster"
-      variant="flat"
-      class="mb-4"
+    <df-section-tabs
+      id="cluster"
+      :subtitle="t('sections.subtitles.cluster')"
+      :title="t('sections.cluster')"
+      color="admin"
     >
-      <v-card-title class="text-body-large">
-        {{ t('cluster.title') }}
-        <v-chip
-          :color="statusColor(data.cluster.status)"
-          size="small"
-          class="ml-2"
-        >
-          {{ data.cluster.status }}
-        </v-chip>
-      </v-card-title>
-      <v-card-text>
-        <v-row density="compact">
-          <v-col
-            v-for="kpi in clusterKpis"
-            :key="kpi.label"
-            cols="6"
-            md="3"
+      <template #content>
+        <div class="pa-4">
+          <!-- Cluster header card -->
+          <v-card
+            v-if="data?.cluster"
+            variant="flat"
+            class="mb-4"
           >
-            <div class="text-body-small text-medium-emphasis">
-              {{ kpi.label }}
-            </div>
-            <div class="text-body-medium">
-              {{ kpi.value }}
-            </div>
-          </v-col>
-        </v-row>
-      </v-card-text>
-    </v-card>
-
-    <!-- Nodes table -->
-    <v-card
-      v-if="data?.nodes"
-      variant="flat"
-      class="mb-4"
-    >
-      <v-card-title class="text-body-large">
-        {{ t('nodes.title') }}
-      </v-card-title>
-      <v-data-table
-        :headers="nodeHeaders"
-        :items="data.nodes"
-        :items-per-page="-1"
-        item-value="id"
-        density="compact"
-        show-expand
-      >
-        <template #item.roles="{ item }">
-          <v-chip
-            v-for="r in item.roles"
-            :key="r"
-            size="x-small"
-            class="mr-1"
-          >
-            {{ r }}
-          </v-chip>
-        </template>
-        <template #item.heapUsedPct="{ item }">
-          {{ pctOrDash(item.heapUsedPct) }}
-        </template>
-        <template #item.parentBreaker="{ item }">
-          <span
-            v-if="item.parentBreaker"
-            :class="(parentBreakerPct(item) ?? 0) >= 85 ? 'text-warning font-weight-bold' : ''"
-            :title="`${formatBytes(item.parentBreaker.estimatedBytes, locale)} / ${formatBytes(item.parentBreaker.limitBytes, locale)}`"
-          >{{ pctOrDash(parentBreakerPct(item)) }}</span>
-          <span v-else>—</span>
-        </template>
-        <template #item.cpuPct="{ item }">
-          {{ pctOrDash(item.cpuPct) }}
-        </template>
-        <template #item.load1m="{ item }">
-          {{ numOrDash(item.load1m) }}
-        </template>
-        <template #item.shardCount="{ item }">
-          {{ shardCellLabel(item) }}
-          <v-chip
-            v-if="isShardCapNear(item)"
-            :title="t('nodes.shardCap')"
-            color="warning"
-            size="x-small"
-            class="ml-1"
-          >
-            !
-          </v-chip>
-        </template>
-        <template #item.disk="{ item }">
-          {{ pctOrDash(item.disk.usedPct) }}
-          <v-chip
-            v-if="item.disk.watermark && item.disk.watermark !== 'ok'"
-            :color="watermarkColor(item.disk.watermark)"
-            size="x-small"
-            class="ml-1"
-          >
-            {{ item.disk.watermark }}
-          </v-chip>
-        </template>
-        <template #expanded-row="{ columns, item }">
-          <tr>
-            <td :colspan="columns.length">
-              <div class="my-2">
-                <div
-                  v-if="trippedBreakers(item).length"
-                  class="mb-2"
-                >
-                  <strong>{{ t('nodes.breakers') }}:</strong>
-                  <span
-                    v-for="b in trippedBreakers(item)"
-                    :key="b.name"
-                    class="ml-2"
-                  ><code>{{ b.name }}</code>: {{ b.tripped }}</span>
-                </div>
-                <div v-if="item.threadPoolsOfInterest.length">
-                  <strong>{{ t('nodes.threadPools') }}:</strong>
-                  <table class="ml-2 text-body-small">
-                    <tr>
-                      <th>name</th>
-                      <th>active</th>
-                      <th>queue</th>
-                      <th>rejected</th>
-                    </tr>
-                    <tr
-                      v-for="tp in item.threadPoolsOfInterest"
-                      :key="tp.name"
-                    >
-                      <td><code>{{ tp.name }}</code></td>
-                      <td>{{ tp.active }}</td>
-                      <td>{{ tp.queue }}</td>
-                      <td>{{ tp.rejected }}</td>
-                    </tr>
-                  </table>
-                </div>
-                <div
-                  v-if="item.indexingPressure"
-                  class="mt-2"
-                >
-                  <strong>{{ t('nodes.indexingPressure') }}:</strong>
-                  combined={{ formatBytes(item.indexingPressure.currentCombinedBytes, locale) }},
-                  primary={{ formatBytes(item.indexingPressure.currentPrimaryBytes, locale) }},
-                  coord={{ formatBytes(item.indexingPressure.currentCoordinatingBytes, locale) }}
-                  <br>
-                  <strong>{{ t('nodes.indexingRejections') }}:</strong>
-                  coord={{ item.indexingPressure.coordinatingRejections }},
-                  primary={{ item.indexingPressure.primaryRejections }}
-                </div>
-                <div
-                  v-if="item.oldGc"
-                  class="mt-2"
-                >
-                  <strong>{{ t('nodes.oldGc') }}:</strong>
-                  {{ item.oldGc.count }} ({{ Math.round(item.oldGc.timeMs / 1000) }} s)
-                </div>
-              </div>
-            </td>
-          </tr>
-        </template>
-      </v-data-table>
-    </v-card>
-
-    <!-- Long-running search queries -->
-    <v-card
-      v-if="data"
-      variant="flat"
-      class="mb-4"
-    >
-      <v-card-title class="text-body-large">
-        {{ t('longTasks.searchTitle') }}
-      </v-card-title>
-      <v-alert
-        v-if="data.longTasks.search.truncated"
-        type="warning"
-        variant="tonal"
-        class="mx-4 mb-2"
-      >
-        {{ t('longTasks.truncated', { shown: data.longTasks.search.items.length, total: data.longTasks.search.totalCount }) }}
-      </v-alert>
-      <v-data-table
-        :headers="searchTaskHeaders"
-        :items="data.longTasks.search.items"
-        :items-per-page="25"
-        :no-data-text="t('longTasks.noneSearch')"
-        item-value="id"
-        density="compact"
-        show-expand
-      >
-        <template #item.runningTimeMs="{ item }">
-          {{ Math.round(item.runningTimeMs) }} ms
-        </template>
-        <template #item.primary="{ item }">
-          <template v-if="item.targets[0]?.datasetId">
-            <a
-              :href="`/data-fair/dataset/${item.targets[0].datasetId}`"
-              target="_top"
-              class="simple-link"
-            >{{ item.targets[0].datasetTitle || item.targets[0].datasetId }}</a>
-          </template>
-          <template v-else-if="item.targets[0]">
-            <code>{{ item.targets[0].indexName }}</code>
-          </template>
-          <span
-            v-else
-            class="text-medium-emphasis"
-          >—</span>
-        </template>
-        <template #expanded-row="{ columns, item }">
-          <tr>
-            <td :colspan="columns.length">
-              <div
-                v-if="item.sourceQuery"
-                class="my-2"
+            <v-card-title class="text-body-large">
+              {{ t('cluster.title') }}
+              <v-chip
+                :color="statusColor(data.cluster.status)"
+                size="small"
+                class="ml-2"
               >
-                <strong>{{ t('longTasks.sourceQuery') }}:</strong>
-                <pre class="text-body-small">{{ JSON.stringify(item.sourceQuery, null, 2) }}</pre>
-              </div>
-              <div
-                v-else-if="item.sourceQueryOversized"
-                class="my-2 text-medium-emphasis"
-              >
-                {{ t('longTasks.sourceQueryOversized') }}
-                <pre class="text-body-small mt-1">{{ item.description }}</pre>
-              </div>
-              <pre
-                v-else
-                class="text-body-small"
-              >{{ item.description }}</pre>
-              <div v-if="item.targets.length > 1">
-                <strong>{{ t('longTasks.otherTargets') }}:</strong>
-                <ul>
-                  <li
-                    v-for="(tgt, i) in item.targets.slice(1)"
-                    :key="i"
-                  >
-                    <a
-                      v-if="tgt.datasetId"
-                      :href="`/data-fair/dataset/${tgt.datasetId}`"
-                      target="_top"
-                      class="simple-link"
-                    >{{ tgt.datasetTitle || tgt.datasetId }}</a>
-                    <code v-else>{{ tgt.indexName }}</code>
-                  </li>
-                </ul>
-              </div>
-            </td>
-          </tr>
-        </template>
-      </v-data-table>
-    </v-card>
+                {{ data.cluster.status }}
+              </v-chip>
+            </v-card-title>
+            <v-card-text>
+              <v-row density="compact">
+                <v-col
+                  v-for="kpi in clusterKpis"
+                  :key="kpi.label"
+                  cols="6"
+                  md="3"
+                >
+                  <div class="text-body-small text-medium-emphasis">
+                    {{ kpi.label }}
+                  </div>
+                  <div class="text-body-medium">
+                    {{ kpi.value }}
+                  </div>
+                </v-col>
+              </v-row>
+            </v-card-text>
+          </v-card>
 
-    <!-- Other long-running tasks -->
-    <v-card
-      v-if="data"
-      variant="flat"
-      class="mb-4"
-    >
-      <v-card-title class="text-body-large">
-        {{ t('longTasks.otherTitle') }}
-      </v-card-title>
-      <v-alert
-        v-if="data.longTasks.other.truncated"
-        type="warning"
-        variant="tonal"
-        class="mx-4 mb-2"
-      >
-        {{ t('longTasks.truncated', { shown: data.longTasks.other.items.length, total: data.longTasks.other.totalCount }) }}
-      </v-alert>
-      <v-data-table
-        :headers="otherTaskHeaders"
-        :items="data.longTasks.other.items"
-        :items-per-page="25"
-        :no-data-text="t('longTasks.noneOther')"
-        item-value="id"
-        density="compact"
-        show-expand
-      >
-        <template #item.category="{ item }">
-          <v-chip
-            :color="categoryColor(item.category)"
-            size="x-small"
+          <!-- Nodes table -->
+          <v-card
+            v-if="data?.nodes"
+            variant="flat"
+            class="mb-4"
           >
-            {{ item.category }}
-          </v-chip>
-        </template>
-        <template #item.runningTimeMs="{ item }">
-          {{ Math.round(item.runningTimeMs) }} ms
-        </template>
-        <template #item.primary="{ item }">
-          <template v-if="item.targets[0]?.datasetId">
-            <a
-              :href="`/data-fair/dataset/${item.targets[0].datasetId}`"
-              target="_top"
-              class="simple-link"
-            >{{ item.targets[0].datasetTitle || item.targets[0].datasetId }}</a>
-          </template>
-          <template v-else-if="item.targets[0]">
-            <code>{{ item.targets[0].indexName }}</code>
-          </template>
-          <span
-            v-else
-            class="text-medium-emphasis"
-          >—</span>
-        </template>
-        <template #expanded-row="{ columns, item }">
-          <tr>
-            <td :colspan="columns.length">
-              <pre class="text-body-small">{{ item.description }}</pre>
-              <div v-if="item.targets.length > 1">
-                <strong>{{ t('longTasks.otherTargets') }}:</strong>
-                <ul>
-                  <li
-                    v-for="(tgt, i) in item.targets.slice(1)"
-                    :key="i"
-                  >
-                    <a
-                      v-if="tgt.datasetId"
-                      :href="`/data-fair/dataset/${tgt.datasetId}`"
-                      target="_top"
-                      class="simple-link"
-                    >{{ tgt.datasetTitle || tgt.datasetId }}</a>
-                    <code v-else>{{ tgt.indexName }}</code>
-                  </li>
-                </ul>
-              </div>
-            </td>
-          </tr>
-        </template>
-      </v-data-table>
-    </v-card>
-
-    <!-- Unassigned shards -->
-    <v-card
-      variant="flat"
-      class="mb-4"
-    >
-      <v-card-title class="text-body-large">
-        {{ t('unassignedShards.title') }}
-      </v-card-title>
-      <v-card-text
-        v-if="!data?.unassignedShards?.length"
-        class="text-medium-emphasis"
-      >
-        {{ t('unassignedShards.none') }}
-      </v-card-text>
-      <v-data-table
-        v-else
-        :headers="unassignedHeaders"
-        :items="unassignedShardRows"
-        :items-per-page="25"
-        item-value="rowKey"
-        density="compact"
-        show-expand
-      >
-        <template #item.index="{ item }">
-          <a
-            v-if="item.datasetId"
-            :href="`/data-fair/dataset/${item.datasetId}`"
-            target="_top"
-            class="simple-link"
-          >{{ item.datasetTitle || item.datasetId }}</a>
-          <code v-else>{{ item.index }}</code>
-        </template>
-        <template #item.primary="{ item }">
-          {{ item.primary ? 'primary' : 'replica' }}
-        </template>
-        <template #expanded-row="{ columns, item }">
-          <tr>
-            <td :colspan="columns.length">
-              <pre class="text-body-small">{{ item.details ?? '—' }}</pre>
-            </td>
-          </tr>
-        </template>
-      </v-data-table>
-    </v-card>
-
-    <!-- Indices summary -->
-    <v-card
-      v-if="data?.indicesSummary"
-      variant="flat"
-      class="mb-4"
-    >
-      <v-card-title class="text-body-large">
-        {{ t('indices.title') }}
-      </v-card-title>
-      <v-card-text>
-        <v-row density="compact">
-          <v-col
-            cols="6"
-            md="3"
-          >
-            <div class="text-body-small text-medium-emphasis">
-              {{ t('indices.nbDataFairIndices') }}
-            </div>
-            <div class="text-body-medium">
-              {{ data.indicesSummary.nbDataFairIndices }}
-            </div>
-          </v-col>
-          <v-col
-            cols="6"
-            md="3"
-          >
-            <div class="text-body-small text-medium-emphasis">
-              {{ t('indices.nbDatasetsWithIndex') }}
-            </div>
-            <div class="text-body-medium">
-              {{ data.indicesSummary.nbDatasetsWithIndex }} / {{ data.indicesSummary.nbDatasetsInMongo }}
-            </div>
-          </v-col>
-          <v-col
-            cols="6"
-            md="3"
-          >
-            <div class="text-body-small text-medium-emphasis">
-              {{ t('indices.totalDocs') }}
-            </div>
-            <div class="text-body-medium">
-              {{ data.indicesSummary.totalDocs }}
-            </div>
-          </v-col>
-          <v-col
-            cols="6"
-            md="3"
-          >
-            <div class="text-body-small text-medium-emphasis">
-              {{ t('indices.totalPrimary') }}
-            </div>
-            <div class="text-body-medium">
-              {{ formatBytes(data.indicesSummary.totalPrimaryBytes, locale) }}
-            </div>
-          </v-col>
-          <v-col
-            cols="6"
-            md="3"
-          >
-            <div class="text-body-small text-medium-emphasis">
-              {{ t('indices.deletedRatio') }}
-            </div>
-            <div class="text-body-medium">
-              {{ (data.indicesSummary.deletedRatio * 100).toFixed(1) }}%
-            </div>
-          </v-col>
-        </v-row>
-      </v-card-text>
-    </v-card>
-
-    <!-- Indices named after a dataset that the hourly sweep deletes (orphan) or will delete (pending),
-         with the shared definition of datasets/es/operations.ts classifyIndex -->
-    <v-card
-      v-if="data?.orphanIndices"
-      variant="flat"
-      class="mb-4"
-    >
-      <v-card-title class="text-body-large">
-        {{ t('orphans.title') }}
-      </v-card-title>
-      <v-card-text>
-        <p class="text-medium-emphasis mb-2">
-          {{ t('orphans.help') }}
-        </p>
-        <v-table
-          density="compact"
-          class="mb-2"
-          style="max-width: 600px"
-        >
-          <thead>
-            <tr>
-              <th />
-              <th>{{ t('orphans.headers.count') }}</th>
-              <th>{{ t('orphans.headers.size') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="row in orphanVolumeRows"
-              :key="row.key"
+            <v-card-title class="text-body-large">
+              {{ t('nodes.title') }}
+            </v-card-title>
+            <v-data-table
+              :headers="nodeHeaders"
+              :items="data.nodes"
+              :items-per-page="-1"
+              item-value="id"
+              density="compact"
+              show-expand
             >
-              <td>{{ row.label }}</td>
-              <td>{{ row.count }}</td>
-              <td>
-                {{ formatBytes(row.storeBytes, locale) }}
+              <template #item.roles="{ item }">
                 <v-chip
-                  v-if="row.state === 'orphan' && row.count > 0"
+                  v-for="r in item.roles"
+                  :key="r"
+                  size="x-small"
+                  class="mr-1"
+                >
+                  {{ r }}
+                </v-chip>
+              </template>
+              <template #item.heapUsedPct="{ item }">
+                {{ pctOrDash(item.heapUsedPct) }}
+              </template>
+              <template #item.parentBreaker="{ item }">
+                <span
+                  v-if="item.parentBreaker"
+                  :class="(parentBreakerPct(item) ?? 0) >= 85 ? 'text-warning font-weight-bold' : ''"
+                  :title="`${formatBytes(item.parentBreaker.estimatedBytes, locale)} / ${formatBytes(item.parentBreaker.limitBytes, locale)}`"
+                >{{ pctOrDash(parentBreakerPct(item)) }}</span>
+                <span v-else>—</span>
+              </template>
+              <template #item.cpuPct="{ item }">
+                {{ pctOrDash(item.cpuPct) }}
+              </template>
+              <template #item.load1m="{ item }">
+                {{ numOrDash(item.load1m) }}
+              </template>
+              <template #item.shardCount="{ item }">
+                {{ shardCellLabel(item) }}
+                <v-chip
+                  v-if="isShardCapNear(item)"
+                  :title="t('nodes.shardCap')"
                   color="warning"
                   size="x-small"
                   class="ml-1"
                 >
                   !
                 </v-chip>
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-        <p
-          v-if="data.orphanIndices.lastSweep"
-          class="text-body-small text-medium-emphasis"
-        >
-          {{ t('orphans.lastSweep', { date: dayjs(data.orphanIndices.lastSweep.at).format('lll'), nb: data.orphanIndices.lastSweep.nbDeleted }) }}
-        </p>
-        <p
-          v-else
-          class="text-body-small text-medium-emphasis"
-        >
-          {{ t('orphans.noSweep') }}
-        </p>
-        <v-alert
-          v-if="data.orphanIndices.lastSweep?.refused"
-          type="error"
-          variant="tonal"
-          density="compact"
-          class="my-2"
-        >
-          {{ t('orphans.refused', data.orphanIndices.lastSweep.refused) }}
-        </v-alert>
-        <v-alert
-          v-if="data.orphanIndices.lastSweep?.nbFailures"
-          type="warning"
-          variant="tonal"
-          density="compact"
-          class="my-2"
-        >
-          {{ t('orphans.failures', { nb: data.orphanIndices.lastSweep.nbFailures }) }}
-          <ul>
-            <li
-              v-for="f in data.orphanIndices.lastSweep.failures"
-              :key="f.index"
-            >
-              <code>{{ f.index }}</code> : {{ f.message }}
-            </li>
-          </ul>
-        </v-alert>
-      </v-card-text>
-      <template v-if="data.orphanIndices.largest.items.length">
-        <v-card-subtitle v-if="data.orphanIndices.largest.truncated">
-          {{ t('orphans.truncated', { shown: data.orphanIndices.largest.items.length, total: data.orphanIndices.largest.totalCount }) }}
-        </v-card-subtitle>
-        <v-data-table
-          :headers="orphanHeaders"
-          :items="data.orphanIndices.largest.items"
-          :items-per-page="25"
-          item-value="index"
-          density="compact"
-        >
-          <template #item.index="{ item }">
-            <code>{{ item.index }}</code>
-          </template>
-          <template #item.datasetId="{ item }">
-            <a
-              v-if="item.datasetTitle"
-              :href="`/data-fair/dataset/${item.datasetId}`"
-              target="_top"
-              class="simple-link"
-            >{{ item.datasetTitle }}</a>
-            <span v-else>{{ item.datasetId }}</span>
-          </template>
-          <template #item.reason="{ item }">
-            {{ t('orphans.reasons.' + reasonKey(item.reason)) }}
-          </template>
-          <template #item.deleteInMs="{ item }">
-            {{ deletionLabel(item) }}
-          </template>
-          <template #item.ageMs="{ item }">
-            {{ item.ageMs == null ? '—' : formatDelay(item.ageMs) }}
-          </template>
-          <template #item.storeBytes="{ item }">
-            {{ formatBytes(item.storeBytes, locale) }}
-          </template>
-        </v-data-table>
+              </template>
+              <template #item.disk="{ item }">
+                {{ pctOrDash(item.disk.usedPct) }}
+                <v-chip
+                  v-if="item.disk.watermark && item.disk.watermark !== 'ok'"
+                  :color="watermarkColor(item.disk.watermark)"
+                  size="x-small"
+                  class="ml-1"
+                >
+                  {{ item.disk.watermark }}
+                </v-chip>
+              </template>
+              <template #expanded-row="{ columns, item }">
+                <tr>
+                  <td :colspan="columns.length">
+                    <div class="my-2">
+                      <div
+                        v-if="trippedBreakers(item).length"
+                        class="mb-2"
+                      >
+                        <strong>{{ t('nodes.breakers') }}:</strong>
+                        <span
+                          v-for="b in trippedBreakers(item)"
+                          :key="b.name"
+                          class="ml-2"
+                        ><code>{{ b.name }}</code>: {{ b.tripped }}</span>
+                      </div>
+                      <div v-if="item.threadPoolsOfInterest.length">
+                        <strong>{{ t('nodes.threadPools') }}:</strong>
+                        <table class="ml-2 text-body-small">
+                          <tr>
+                            <th>name</th>
+                            <th>active</th>
+                            <th>queue</th>
+                            <th>rejected</th>
+                          </tr>
+                          <tr
+                            v-for="tp in item.threadPoolsOfInterest"
+                            :key="tp.name"
+                          >
+                            <td><code>{{ tp.name }}</code></td>
+                            <td>{{ tp.active }}</td>
+                            <td>{{ tp.queue }}</td>
+                            <td>{{ tp.rejected }}</td>
+                          </tr>
+                        </table>
+                      </div>
+                      <div
+                        v-if="item.indexingPressure"
+                        class="mt-2"
+                      >
+                        <strong>{{ t('nodes.indexingPressure') }}:</strong>
+                        combined={{ formatBytes(item.indexingPressure.currentCombinedBytes, locale) }},
+                        primary={{ formatBytes(item.indexingPressure.currentPrimaryBytes, locale) }},
+                        coord={{ formatBytes(item.indexingPressure.currentCoordinatingBytes, locale) }}
+                        <br>
+                        <strong>{{ t('nodes.indexingRejections') }}:</strong>
+                        coord={{ item.indexingPressure.coordinatingRejections }},
+                        primary={{ item.indexingPressure.primaryRejections }}
+                      </div>
+                      <div
+                        v-if="item.oldGc"
+                        class="mt-2"
+                      >
+                        <strong>{{ t('nodes.oldGc') }}:</strong>
+                        {{ item.oldGc.count }} ({{ Math.round(item.oldGc.timeMs / 1000) }} s)
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </v-data-table>
+          </v-card>
+        </div>
       </template>
-    </v-card>
+    </df-section-tabs>
 
-    <!-- Datasets with ES warnings (moved from errors.vue) -->
-    <template v-if="data?.datasetsWithEsWarnings">
-      <h3 class="text-title-large mt-6">
-        {{ t('warnings.title') }}
-      </h3>
-      <p
-        v-if="data.datasetsWithEsWarnings.count === 0"
-        class="text-medium-emphasis"
-      >
-        {{ t('warnings.none') }}
-      </p>
-      <v-sheet
-        v-else
-        class="my-4"
-        style="max-height:800px; overflow-y: scroll;"
-      >
-        <v-list lines="two">
-          <v-list-item
-            v-for="w in data.datasetsWithEsWarnings.results"
-            :key="w.id"
+    <df-section-tabs
+      v-if="data"
+      id="long-tasks"
+      :subtitle="t('sections.subtitles.longTasks')"
+      :title="t('longTasks.title')"
+      :tabs="longTaskTabs"
+      color="admin"
+    >
+      <template #windows>
+        <!-- Long-running search queries -->
+        <v-tabs-window-item value="search">
+          <v-card
+            v-if="data"
+            variant="flat"
+            class="mb-4"
           >
-            <v-list-item-title>
-              <a
-                :href="`/data-fair/dataset/${w.id}`"
-                target="_top"
-                class="simple-link"
-              >{{ w.title }} ({{ w.owner.name }})</a>
-            </v-list-item-title>
-            <v-list-item-subtitle>{{ w.esWarning }}</v-list-item-subtitle>
-            <template #append>
-              <!-- reindex rebuilds the index with the SAME mapping, so it cannot fix
-                   IgnoredKeywordValues (an ignore_above / capability-config issue) -->
-              <v-btn
-                v-if="w.esWarning !== 'IgnoredKeywordValues'"
-                :icon="mdiPlay"
-                :title="t('warnings.reindex')"
-                :loading="reindex.loading.value"
-                color="primary"
-                variant="text"
-                @click="reindex.execute(w.id)"
-              />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-sheet>
-    </template>
-
-    <!-- REST datasets whose index predates the _bytes mapping: single-line writes are refused
-         until a full reindex rebuilds it (docs/architecture/storage-accounting.md) -->
-    <template v-if="data?.restDatasetsWithoutLineBytes">
-      <h3 class="text-title-large mt-6">
-        {{ t('legacyIndex.title') }}
-      </h3>
-      <p
-        v-if="data.restDatasetsWithoutLineBytes.count === 0"
-        class="text-medium-emphasis"
-      >
-        {{ t('legacyIndex.none') }}
-      </p>
-      <template v-else>
-        <p class="text-medium-emphasis">
-          {{ t('legacyIndex.help', { count: data.restDatasetsWithoutLineBytes.count }) }}
-        </p>
-        <v-sheet
-          class="my-4"
-          style="max-height:800px; overflow-y: scroll;"
-        >
-          <v-list lines="two">
-            <v-list-item
-              v-for="d in data.restDatasetsWithoutLineBytes.results"
-              :key="d.id"
+            <v-alert
+              v-if="data.longTasks.search.truncated"
+              type="warning"
+              variant="tonal"
+              class="mx-4 mb-2"
             >
-              <v-list-item-title>
-                <a
-                  :href="`/data-fair/dataset/${d.id}`"
-                  target="_top"
-                  class="simple-link"
-                >{{ d.title }} ({{ d.owner.name }})</a>
-              </v-list-item-title>
-              <v-list-item-subtitle>
-                {{ t('legacyIndex.subtitle', { status: d.status, count: d.count ?? 0, date: d.dataUpdatedAt ? dayjs(d.dataUpdatedAt).format('lll') : '-' }) }}
-              </v-list-item-subtitle>
-              <template #append>
-                <v-btn
-                  :icon="mdiPlay"
-                  :title="t('legacyIndex.reindex')"
-                  :loading="reindex.loading.value"
-                  color="primary"
-                  variant="text"
-                  @click="reindex.execute(d.id)"
-                />
+              {{ t('longTasks.truncated', { shown: data.longTasks.search.items.length, total: data.longTasks.search.totalCount }) }}
+            </v-alert>
+            <v-data-table
+              :headers="searchTaskHeaders"
+              :items="data.longTasks.search.items"
+              :items-per-page="25"
+              :no-data-text="t('longTasks.noneSearch')"
+              item-value="id"
+              density="compact"
+              show-expand
+            >
+              <template #item.runningTimeMs="{ item }">
+                {{ Math.round(item.runningTimeMs) }} ms
               </template>
-            </v-list-item>
-          </v-list>
-        </v-sheet>
-      </template>
-    </template>
-
-    <!-- Datasets whose prepared tiles (vtPrepare) are in the layout of an older index: read with a
-         script, slower, until a full reindex rebuilds the index. Nothing is broken. -->
-    <template v-if="data?.datasetsWithLegacyPreparedTiles">
-      <h3 class="text-title-large mt-6">
-        {{ t('legacyTiles.title') }}
-      </h3>
-      <p
-        v-if="data.datasetsWithLegacyPreparedTiles.count === 0"
-        class="text-medium-emphasis"
-      >
-        {{ t('legacyTiles.none') }}
-      </p>
-      <template v-else>
-        <p class="text-medium-emphasis">
-          {{ t('legacyTiles.help', { count: data.datasetsWithLegacyPreparedTiles.count }) }}
-        </p>
-        <v-sheet
-          class="my-4"
-          style="max-height:800px; overflow-y: scroll;"
-        >
-          <v-list lines="two">
-            <v-list-item
-              v-for="d in data.datasetsWithLegacyPreparedTiles.results"
-              :key="d.id"
-            >
-              <v-list-item-title>
-                <a
-                  :href="`/data-fair/dataset/${d.id}`"
-                  target="_top"
-                  class="simple-link"
-                >{{ d.title }} ({{ d.owner.name }})</a>
-              </v-list-item-title>
-              <v-list-item-subtitle>
-                {{ t('legacyTiles.subtitle', { status: d.status, count: d.count ?? 0, date: d.dataUpdatedAt ? dayjs(d.dataUpdatedAt).format('lll') : '-' }) }}
-              </v-list-item-subtitle>
-              <template #append>
-                <v-btn
-                  :icon="mdiPlay"
-                  :title="t('legacyTiles.reindex')"
-                  :loading="reindex.loading.value"
-                  color="primary"
-                  variant="text"
-                  @click="reindex.execute(d.id)"
-                />
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-sheet>
-      </template>
-    </template>
-
-    <!-- Geographic density (docs/architecture/map-tiles.md, "Density and prepared tiles"): the
-         datasets whose vector tiles are served sampled, those prepared tiles would fill, and the others -->
-    <template v-if="data?.geoDensity">
-      <h3 class="text-title-large mt-6">
-        {{ t('geoDensity.title') }}
-      </h3>
-      <p class="text-medium-emphasis">
-        {{ t('geoDensity.help', { maxPageSize: geoMaxPageSize.toLocaleString(locale), sampledFrom: (geoMaxPageSize / 20).toLocaleString(locale) }) }}
-      </p>
-      <p class="text-medium-emphasis mt-2">
-        {{ t('geoDensity.prepared', { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
-      </p>
-      <p class="text-medium-emphasis mt-2">
-        {{ t('geoDensity.reading', { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
-      </p>
-      <p
-        v-if="data.geoDensity.pending"
-        class="text-medium-emphasis"
-      >
-        {{ t('geoDensity.pending', { count: data.geoDensity.pending }) }}
-      </p>
-      <template
-        v-for="list in (['candidates', 'notPreparable'] as const)"
-        :key="list"
-      >
-        <h4 class="text-title-medium mt-4">
-          {{ t(`geoDensity.${list}.title`, { count: data.geoDensity[list].count }) }}
-        </h4>
-        <p class="text-medium-emphasis">
-          {{ t(`geoDensity.${list}.help`, { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
-        </p>
-        <p
-          v-if="data.geoDensity[list].count === 0"
-          class="text-medium-emphasis"
-        >
-          {{ t('geoDensity.none') }}
-        </p>
-        <v-table
-          v-else
-          density="compact"
-          class="my-2"
-        >
-          <thead>
-            <tr>
-              <th>{{ t('geoDensity.dataset') }}</th>
-              <th class="text-right">
-                {{ t('geoDensity.lines') }}
-              </th>
-              <th
-                v-for="z in densityZooms(list)"
-                :key="z"
-                class="text-right text-no-wrap"
-              >
-                {{ t('geoDensity.zoom', { z }) }}
-                <div class="text-medium-emphasis font-weight-regular">
-                  {{ t(`geoDensity.scale.z${z}`) }}
-                </div>
-              </th>
-              <th
-                v-if="list === 'candidates'"
-                class="text-right text-no-wrap"
-              >
-                {{ t('geoDensity.vertices') }}
-              </th>
-              <th v-if="list === 'candidates'">
-                {{ t('geoDensity.gain') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="d in data.geoDensity[list].results"
-              :key="d.id"
-              :data-dataset="d.id"
-            >
-              <td>
-                <a
-                  :href="`/data-fair/dataset/${d.id}`"
-                  target="_top"
-                  class="simple-link"
-                >{{ d.title }}</a>
-                <span class="text-medium-emphasis"> ({{ d.owner.name }})</span>
-              </td>
-              <td class="text-right">
-                {{ (d.count ?? 0).toLocaleString(locale) }}
-              </td>
-              <td
-                v-for="z in densityZooms(list)"
-                :key="z"
-                :class="{ 'font-weight-bold': zoomOf(d, z)?.saturatedTiles }"
-                :title="t('geoDensity.cellTitle', { saturated: zoomOf(d, z)?.saturatedTiles ?? 0, max: (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) })"
-                class="text-right"
-              >
-                {{ zoomOf(d, z)?.saturatedTiles ?? 0 }}
-                <span class="text-medium-emphasis">/ {{ (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) }}</span>
-              </td>
-              <td
-                v-if="list === 'candidates'"
-                class="text-right"
-              >
-                <template v-if="d.geoVertices">
-                  {{ Math.round(d.geoVertices.avg).toLocaleString(locale) }}
-                  <span class="text-medium-emphasis">/ {{ d.geoVertices.max.toLocaleString(locale) }}</span>
+              <template #item.primary="{ item }">
+                <template v-if="item.targets[0]?.datasetId">
+                  <a
+                    :href="`/data-fair/dataset/${item.targets[0].datasetId}`"
+                    target="_top"
+                    class="simple-link"
+                  >{{ item.targets[0].datasetTitle || item.targets[0].datasetId }}</a>
+                </template>
+                <template v-else-if="item.targets[0]">
+                  <code>{{ item.targets[0].indexName }}</code>
                 </template>
                 <span
                   v-else
-                  :title="t('geoDensity.noVertices')"
                   class="text-medium-emphasis"
-                >-</span>
-              </td>
-              <td v-if="list === 'candidates'">
+                >—</span>
+              </template>
+              <template #expanded-row="{ columns, item }">
+                <tr>
+                  <td :colspan="columns.length">
+                    <div
+                      v-if="item.sourceQuery"
+                      class="my-2"
+                    >
+                      <strong>{{ t('longTasks.sourceQuery') }}:</strong>
+                      <pre class="text-body-small">{{ JSON.stringify(item.sourceQuery, null, 2) }}</pre>
+                    </div>
+                    <div
+                      v-else-if="item.sourceQueryOversized"
+                      class="my-2 text-medium-emphasis"
+                    >
+                      {{ t('longTasks.sourceQueryOversized') }}
+                      <pre class="text-body-small mt-1">{{ item.description }}</pre>
+                    </div>
+                    <pre
+                      v-else
+                      class="text-body-small"
+                    >{{ item.description }}</pre>
+                    <div v-if="item.targets.length > 1">
+                      <strong>{{ t('longTasks.otherTargets') }}:</strong>
+                      <ul>
+                        <li
+                          v-for="(tgt, i) in item.targets.slice(1)"
+                          :key="i"
+                        >
+                          <a
+                            v-if="tgt.datasetId"
+                            :href="`/data-fair/dataset/${tgt.datasetId}`"
+                            target="_top"
+                            class="simple-link"
+                          >{{ tgt.datasetTitle || tgt.datasetId }}</a>
+                          <code v-else>{{ tgt.indexName }}</code>
+                        </li>
+                      </ul>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </v-data-table>
+          </v-card>
+        </v-tabs-window-item>
+
+        <!-- Other long-running tasks -->
+        <v-tabs-window-item value="other">
+          <v-card
+            v-if="data"
+            variant="flat"
+            class="mb-4"
+          >
+            <v-alert
+              v-if="data.longTasks.other.truncated"
+              type="warning"
+              variant="tonal"
+              class="mx-4 mb-2"
+            >
+              {{ t('longTasks.truncated', { shown: data.longTasks.other.items.length, total: data.longTasks.other.totalCount }) }}
+            </v-alert>
+            <v-data-table
+              :headers="otherTaskHeaders"
+              :items="data.longTasks.other.items"
+              :items-per-page="25"
+              :no-data-text="t('longTasks.noneOther')"
+              item-value="id"
+              density="compact"
+              show-expand
+            >
+              <template #item.category="{ item }">
                 <v-chip
-                  v-for="gain in gainsOf(d)"
-                  :key="gain"
-                  :title="t(`geoDensity.gains.${gain}.title`, { maxPageSize: geoMaxPageSize.toLocaleString(locale), heavy: data.geoDensity.heavyVertices })"
-                  :data-gain="gain"
-                  size="small"
-                  class="mr-1"
+                  :color="categoryColor(item.category)"
+                  size="x-small"
                 >
-                  {{ t(`geoDensity.gains.${gain}.label`) }}
+                  {{ item.category }}
                 </v-chip>
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
+              </template>
+              <template #item.runningTimeMs="{ item }">
+                {{ Math.round(item.runningTimeMs) }} ms
+              </template>
+              <template #item.primary="{ item }">
+                <template v-if="item.targets[0]?.datasetId">
+                  <a
+                    :href="`/data-fair/dataset/${item.targets[0].datasetId}`"
+                    target="_top"
+                    class="simple-link"
+                  >{{ item.targets[0].datasetTitle || item.targets[0].datasetId }}</a>
+                </template>
+                <template v-else-if="item.targets[0]">
+                  <code>{{ item.targets[0].indexName }}</code>
+                </template>
+                <span
+                  v-else
+                  class="text-medium-emphasis"
+                >—</span>
+              </template>
+              <template #expanded-row="{ columns, item }">
+                <tr>
+                  <td :colspan="columns.length">
+                    <pre class="text-body-small">{{ item.description }}</pre>
+                    <div v-if="item.targets.length > 1">
+                      <strong>{{ t('longTasks.otherTargets') }}:</strong>
+                      <ul>
+                        <li
+                          v-for="(tgt, i) in item.targets.slice(1)"
+                          :key="i"
+                        >
+                          <a
+                            v-if="tgt.datasetId"
+                            :href="`/data-fair/dataset/${tgt.datasetId}`"
+                            target="_top"
+                            class="simple-link"
+                          >{{ tgt.datasetTitle || tgt.datasetId }}</a>
+                          <code v-else>{{ tgt.indexName }}</code>
+                        </li>
+                      </ul>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </v-data-table>
+          </v-card>
+        </v-tabs-window-item>
       </template>
-    </template>
+    </df-section-tabs>
+
+    <df-section-tabs
+      id="indices"
+      :subtitle="t('sections.subtitles.indices')"
+      :title="t('sections.indices')"
+      color="admin"
+    >
+      <template #content>
+        <div class="pa-4">
+          <!-- Unassigned shards -->
+          <v-card
+            variant="flat"
+            class="mb-4"
+          >
+            <v-card-title class="text-body-large">
+              {{ t('unassignedShards.title') }}
+            </v-card-title>
+            <v-card-text
+              v-if="!data?.unassignedShards?.length"
+              class="text-medium-emphasis"
+            >
+              {{ t('unassignedShards.none') }}
+            </v-card-text>
+            <v-data-table
+              v-else
+              :headers="unassignedHeaders"
+              :items="unassignedShardRows"
+              :items-per-page="25"
+              item-value="rowKey"
+              density="compact"
+              show-expand
+            >
+              <template #item.index="{ item }">
+                <a
+                  v-if="item.datasetId"
+                  :href="`/data-fair/dataset/${item.datasetId}`"
+                  target="_top"
+                  class="simple-link"
+                >{{ item.datasetTitle || item.datasetId }}</a>
+                <code v-else>{{ item.index }}</code>
+              </template>
+              <template #item.primary="{ item }">
+                {{ item.primary ? 'primary' : 'replica' }}
+              </template>
+              <template #expanded-row="{ columns, item }">
+                <tr>
+                  <td :colspan="columns.length">
+                    <pre class="text-body-small">{{ item.details ?? '—' }}</pre>
+                  </td>
+                </tr>
+              </template>
+            </v-data-table>
+          </v-card>
+
+          <!-- Indices summary -->
+          <v-card
+            v-if="data?.indicesSummary"
+            variant="flat"
+            class="mb-4"
+          >
+            <v-card-title class="text-body-large">
+              {{ t('indices.title') }}
+            </v-card-title>
+            <v-card-text>
+              <v-row density="compact">
+                <v-col
+                  cols="6"
+                  md="3"
+                >
+                  <div class="text-body-small text-medium-emphasis">
+                    {{ t('indices.nbDataFairIndices') }}
+                  </div>
+                  <div class="text-body-medium">
+                    {{ data.indicesSummary.nbDataFairIndices }}
+                  </div>
+                </v-col>
+                <v-col
+                  cols="6"
+                  md="3"
+                >
+                  <div class="text-body-small text-medium-emphasis">
+                    {{ t('indices.nbDatasetsWithIndex') }}
+                  </div>
+                  <div class="text-body-medium">
+                    {{ data.indicesSummary.nbDatasetsWithIndex }} / {{ data.indicesSummary.nbDatasetsInMongo }}
+                  </div>
+                </v-col>
+                <v-col
+                  cols="6"
+                  md="3"
+                >
+                  <div class="text-body-small text-medium-emphasis">
+                    {{ t('indices.totalDocs') }}
+                  </div>
+                  <div class="text-body-medium">
+                    {{ data.indicesSummary.totalDocs }}
+                  </div>
+                </v-col>
+                <v-col
+                  cols="6"
+                  md="3"
+                >
+                  <div class="text-body-small text-medium-emphasis">
+                    {{ t('indices.totalPrimary') }}
+                  </div>
+                  <div class="text-body-medium">
+                    {{ formatBytes(data.indicesSummary.totalPrimaryBytes, locale) }}
+                  </div>
+                </v-col>
+                <v-col
+                  cols="6"
+                  md="3"
+                >
+                  <div class="text-body-small text-medium-emphasis">
+                    {{ t('indices.deletedRatio') }}
+                  </div>
+                  <div class="text-body-medium">
+                    {{ (data.indicesSummary.deletedRatio * 100).toFixed(1) }}%
+                  </div>
+                </v-col>
+              </v-row>
+            </v-card-text>
+          </v-card>
+
+          <!-- Indices named after a dataset that the hourly sweep deletes (orphan) or will delete (pending),
+         with the shared definition of datasets/es/operations.ts classifyIndex -->
+          <v-card
+            v-if="data?.orphanIndices"
+            variant="flat"
+            class="mb-4"
+          >
+            <v-card-title class="text-body-large">
+              {{ t('orphans.title') }}
+            </v-card-title>
+            <v-card-text>
+              <p class="text-medium-emphasis mb-2">
+                {{ t('orphans.help') }}
+              </p>
+              <v-table
+                density="compact"
+                class="mb-2"
+                style="max-width: 600px"
+              >
+                <thead>
+                  <tr>
+                    <th />
+                    <th>{{ t('orphans.headers.count') }}</th>
+                    <th>{{ t('orphans.headers.size') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in orphanVolumeRows"
+                    :key="row.key"
+                  >
+                    <td>{{ row.label }}</td>
+                    <td>{{ row.count }}</td>
+                    <td>
+                      {{ formatBytes(row.storeBytes, locale) }}
+                      <v-chip
+                        v-if="row.state === 'orphan' && row.count > 0"
+                        color="warning"
+                        size="x-small"
+                        class="ml-1"
+                      >
+                        !
+                      </v-chip>
+                    </td>
+                  </tr>
+                </tbody>
+              </v-table>
+              <p
+                v-if="data.orphanIndices.lastSweep"
+                class="text-body-small text-medium-emphasis"
+              >
+                {{ t('orphans.lastSweep', { date: dayjs(data.orphanIndices.lastSweep.at).format('lll'), nb: data.orphanIndices.lastSweep.nbDeleted }) }}
+              </p>
+              <p
+                v-else
+                class="text-body-small text-medium-emphasis"
+              >
+                {{ t('orphans.noSweep') }}
+              </p>
+              <v-alert
+                v-if="data.orphanIndices.lastSweep?.refused"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="my-2"
+              >
+                {{ t('orphans.refused', data.orphanIndices.lastSweep.refused) }}
+              </v-alert>
+              <v-alert
+                v-if="data.orphanIndices.lastSweep?.nbFailures"
+                type="warning"
+                variant="tonal"
+                density="compact"
+                class="my-2"
+              >
+                {{ t('orphans.failures', { nb: data.orphanIndices.lastSweep.nbFailures }) }}
+                <ul>
+                  <li
+                    v-for="f in data.orphanIndices.lastSweep.failures"
+                    :key="f.index"
+                  >
+                    <code>{{ f.index }}</code> : {{ f.message }}
+                  </li>
+                </ul>
+              </v-alert>
+            </v-card-text>
+            <template v-if="data.orphanIndices.largest.items.length">
+              <v-card-subtitle v-if="data.orphanIndices.largest.truncated">
+                {{ t('orphans.truncated', { shown: data.orphanIndices.largest.items.length, total: data.orphanIndices.largest.totalCount }) }}
+              </v-card-subtitle>
+              <v-data-table
+                :headers="orphanHeaders"
+                :items="data.orphanIndices.largest.items"
+                :items-per-page="25"
+                item-value="index"
+                density="compact"
+              >
+                <template #item.index="{ item }">
+                  <code>{{ item.index }}</code>
+                </template>
+                <template #item.datasetId="{ item }">
+                  <a
+                    v-if="item.datasetTitle"
+                    :href="`/data-fair/dataset/${item.datasetId}`"
+                    target="_top"
+                    class="simple-link"
+                  >{{ item.datasetTitle }}</a>
+                  <span v-else>{{ item.datasetId }}</span>
+                </template>
+                <template #item.reason="{ item }">
+                  {{ t('orphans.reasons.' + reasonKey(item.reason)) }}
+                </template>
+                <template #item.deleteInMs="{ item }">
+                  {{ deletionLabel(item) }}
+                </template>
+                <template #item.ageMs="{ item }">
+                  {{ item.ageMs == null ? '—' : formatDelay(item.ageMs) }}
+                </template>
+                <template #item.storeBytes="{ item }">
+                  {{ formatBytes(item.storeBytes, locale) }}
+                </template>
+              </v-data-table>
+            </template>
+          </v-card>
+        </div>
+      </template>
+    </df-section-tabs>
+
+    <!-- Datasets that need an action (a reindex, a capability), one tab per list -->
+    <df-section-tabs
+      v-if="data"
+      id="datasets"
+      :subtitle="t('sections.subtitles.datasets')"
+      :title="t('sections.datasets')"
+      :tabs="datasetTabs"
+      color="admin"
+    >
+      <template #windows>
+        <!-- Datasets with ES warnings (moved from errors.vue) -->
+        <v-tabs-window-item
+          v-if="data.datasetsWithEsWarnings"
+          value="warnings"
+        >
+          <p
+            v-if="data.datasetsWithEsWarnings.count === 0"
+            class="text-medium-emphasis"
+          >
+            {{ t('warnings.none') }}
+          </p>
+          <v-sheet
+            v-else
+            class="my-4"
+            style="max-height:800px; overflow-y: scroll;"
+          >
+            <v-list lines="two">
+              <v-list-item
+                v-for="w in data.datasetsWithEsWarnings.results"
+                :key="w.id"
+              >
+                <v-list-item-title>
+                  <a
+                    :href="`/data-fair/dataset/${w.id}`"
+                    target="_top"
+                    class="simple-link"
+                  >{{ w.title }} ({{ w.owner.name }})</a>
+                </v-list-item-title>
+                <v-list-item-subtitle>{{ w.esWarning }}</v-list-item-subtitle>
+                <template #append>
+                  <!-- reindex rebuilds the index with the SAME mapping, so it cannot fix
+                   IgnoredKeywordValues (an ignore_above / capability-config issue) -->
+                  <v-btn
+                    v-if="w.esWarning !== 'IgnoredKeywordValues'"
+                    :icon="mdiPlay"
+                    :title="t('warnings.reindex')"
+                    :loading="reindex.loading.value"
+                    color="primary"
+                    variant="text"
+                    @click="reindex.execute(w.id)"
+                  />
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-sheet>
+        </v-tabs-window-item>
+
+        <!-- REST datasets whose index predates the _bytes mapping: single-line writes are refused
+         until a full reindex rebuilds it (docs/architecture/storage-accounting.md) -->
+        <v-tabs-window-item
+          v-if="data.restDatasetsWithoutLineBytes"
+          value="legacyIndex"
+        >
+          <p
+            v-if="data.restDatasetsWithoutLineBytes.count === 0"
+            class="text-medium-emphasis"
+          >
+            {{ t('legacyIndex.none') }}
+          </p>
+          <template v-else>
+            <p class="text-medium-emphasis">
+              {{ t('legacyIndex.help', { count: data.restDatasetsWithoutLineBytes.count }) }}
+            </p>
+            <v-sheet
+              class="my-4"
+              style="max-height:800px; overflow-y: scroll;"
+            >
+              <v-list lines="two">
+                <v-list-item
+                  v-for="d in data.restDatasetsWithoutLineBytes.results"
+                  :key="d.id"
+                >
+                  <v-list-item-title>
+                    <a
+                      :href="`/data-fair/dataset/${d.id}`"
+                      target="_top"
+                      class="simple-link"
+                    >{{ d.title }} ({{ d.owner.name }})</a>
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ t('legacyIndex.subtitle', { status: d.status, count: d.count ?? 0, date: d.dataUpdatedAt ? dayjs(d.dataUpdatedAt).format('lll') : '-' }) }}
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <v-btn
+                      :icon="mdiPlay"
+                      :title="t('legacyIndex.reindex')"
+                      :loading="reindex.loading.value"
+                      color="primary"
+                      variant="text"
+                      @click="reindex.execute(d.id)"
+                    />
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-sheet>
+          </template>
+        </v-tabs-window-item>
+
+        <!-- Datasets whose prepared tiles (vtPrepare) are in the layout of an older index: read with a
+         script, slower, until a full reindex rebuilds the index. Nothing is broken. -->
+        <v-tabs-window-item
+          v-if="data.datasetsWithLegacyPreparedTiles"
+          value="legacyTiles"
+        >
+          <p
+            v-if="data.datasetsWithLegacyPreparedTiles.count === 0"
+            class="text-medium-emphasis"
+          >
+            {{ t('legacyTiles.none') }}
+          </p>
+          <template v-else>
+            <p class="text-medium-emphasis">
+              {{ t('legacyTiles.help', { count: data.datasetsWithLegacyPreparedTiles.count }) }}
+            </p>
+            <v-sheet
+              class="my-4"
+              style="max-height:800px; overflow-y: scroll;"
+            >
+              <v-list lines="two">
+                <v-list-item
+                  v-for="d in data.datasetsWithLegacyPreparedTiles.results"
+                  :key="d.id"
+                >
+                  <v-list-item-title>
+                    <a
+                      :href="`/data-fair/dataset/${d.id}`"
+                      target="_top"
+                      class="simple-link"
+                    >{{ d.title }} ({{ d.owner.name }})</a>
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ t('legacyTiles.subtitle', { status: d.status, count: d.count ?? 0, date: d.dataUpdatedAt ? dayjs(d.dataUpdatedAt).format('lll') : '-' }) }}
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <v-btn
+                      :icon="mdiPlay"
+                      :title="t('legacyTiles.reindex')"
+                      :loading="reindex.loading.value"
+                      color="primary"
+                      variant="text"
+                      @click="reindex.execute(d.id)"
+                    />
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-sheet>
+          </template>
+        </v-tabs-window-item>
+      </template>
+    </df-section-tabs>
+
+    <!-- Geographic density (docs/architecture/map-tiles.md, "Density and prepared tiles"): the
+         datasets whose vector tiles are served sampled, those prepared tiles would fill, and the others -->
+    <df-section-tabs
+      v-if="data?.geoDensity"
+      id="geo-density"
+      :subtitle="t('sections.subtitles.geoDensity')"
+      :title="t('geoDensity.title')"
+      color="admin"
+    >
+      <template #content>
+        <div class="pa-4">
+          <p class="text-medium-emphasis">
+            {{ t('geoDensity.help', { maxPageSize: geoMaxPageSize.toLocaleString(locale), sampledFrom: (geoMaxPageSize / 20).toLocaleString(locale) }) }}
+          </p>
+          <p class="text-medium-emphasis mt-2">
+            {{ t('geoDensity.prepared', { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
+          </p>
+          <p class="text-medium-emphasis mt-2">
+            {{ t('geoDensity.reading', { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
+          </p>
+          <p
+            v-if="data.geoDensity.pending"
+            class="text-medium-emphasis"
+          >
+            {{ t('geoDensity.pending', { count: data.geoDensity.pending }) }}
+          </p>
+          <template
+            v-for="list in (['candidates', 'notPreparable'] as const)"
+            :key="list"
+          >
+            <h4 class="text-title-medium mt-4">
+              {{ t(`geoDensity.${list}.title`, { count: data.geoDensity[list].count }) }}
+            </h4>
+            <p class="text-medium-emphasis">
+              {{ t(`geoDensity.${list}.help`, { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
+            </p>
+            <p
+              v-if="data.geoDensity[list].count === 0"
+              class="text-medium-emphasis"
+            >
+              {{ t('geoDensity.none') }}
+            </p>
+            <v-table
+              v-else
+              density="compact"
+              class="my-2"
+            >
+              <thead>
+                <tr>
+                  <th style="min-width: 160px">
+                    {{ t('geoDensity.dataset') }}
+                  </th>
+                  <th class="text-right">
+                    {{ t('geoDensity.lines') }}
+                  </th>
+                  <th
+                    v-for="z in densityZooms(list)"
+                    :key="z"
+                    class="text-right text-no-wrap"
+                  >
+                    {{ t('geoDensity.zoom', { z }) }}
+                    <div class="text-medium-emphasis font-weight-regular">
+                      {{ t(`geoDensity.scale.z${z}`) }}
+                    </div>
+                  </th>
+                  <th
+                    v-if="list === 'candidates'"
+                    class="text-right text-no-wrap"
+                  >
+                    {{ t('geoDensity.vertices') }}
+                  </th>
+                  <th v-if="list === 'candidates'">
+                    {{ t('geoDensity.gain') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="d in data.geoDensity[list].results"
+                  :key="d.id"
+                  :data-dataset="d.id"
+                >
+                  <td>
+                    <a
+                      :href="`/data-fair/dataset/${d.id}`"
+                      target="_top"
+                      class="simple-link"
+                    >{{ d.title }}</a>
+                    <span class="text-medium-emphasis"> ({{ d.owner.name }})</span>
+                  </td>
+                  <td class="text-right">
+                    {{ (d.count ?? 0).toLocaleString(locale) }}
+                  </td>
+                  <td
+                    v-for="z in densityZooms(list)"
+                    :key="z"
+                    :class="{ 'font-weight-bold': zoomOf(d, z)?.saturatedTiles }"
+                    :title="t('geoDensity.cellTitle', { saturated: zoomOf(d, z)?.saturatedTiles ?? 0, max: (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) })"
+                    class="text-right"
+                  >
+                    {{ zoomOf(d, z)?.saturatedTiles ?? 0 }}
+                    <span class="text-medium-emphasis">/ {{ (zoomOf(d, z)?.maxCount ?? 0).toLocaleString(locale) }}</span>
+                  </td>
+                  <td
+                    v-if="list === 'candidates'"
+                    class="text-right"
+                  >
+                    <template v-if="d.geoVertices">
+                      {{ Math.round(d.geoVertices.avg).toLocaleString(locale) }}
+                      <span class="text-medium-emphasis">/ {{ d.geoVertices.max.toLocaleString(locale) }}</span>
+                    </template>
+                    <span
+                      v-else
+                      :title="t('geoDensity.noVertices')"
+                      class="text-medium-emphasis"
+                    >-</span>
+                  </td>
+                  <td v-if="list === 'candidates'">
+                    <v-chip
+                      v-for="gain in gainsOf(d)"
+                      :key="gain"
+                      :title="t(`geoDensity.gains.${gain}.title`, { maxPageSize: geoMaxPageSize.toLocaleString(locale), heavy: data.geoDensity.heavyVertices })"
+                      :data-gain="gain"
+                      size="small"
+                      class="mr-1"
+                    >
+                      {{ t(`geoDensity.gains.${gain}.label`) }}
+                    </v-chip>
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
+          </template>
+        </div>
+      </template>
+    </df-section-tabs>
 
     <v-progress-circular
       v-if="diagnoseFetch.loading.value && !data"
       color="admin"
       indeterminate
     />
+
+    <df-navigation-right>
+      <df-toc :sections="tocSections" />
+    </df-navigation-right>
   </v-container>
 </template>
 
@@ -903,6 +959,22 @@ en:
   refresh: Refresh
   lastFetched: 'Last fetched: {time}'
   partialErrors: Some sections failed to load
+  sections:
+    cluster: Cluster and nodes
+    indices: Shards and indices
+    datasets: Datasets to handle
+    subtitles:
+      cluster: Cluster health and the load of each node
+      longTasks: Elasticsearch tasks running beyond the threshold
+      indices: Unassigned shards, data-fair indices and orphan indices
+      datasets: Datasets whose index needs an action
+      geoDensity: The datasets that would gain from prepared vector tiles
+    tabs:
+      search: Search queries
+      other: Other tasks
+      warnings: Elasticsearch warnings
+      legacyIndex: Editable, to reindex
+      legacyTiles: Prepared tiles, to reindex
   cluster:
     title: Cluster
     dataNodes: Data nodes
@@ -1026,6 +1098,22 @@ fr:
   refresh: Rafraîchir
   lastFetched: 'Dernière mise à jour : {time}'
   partialErrors: Certaines sections n'ont pas pu être chargées
+  sections:
+    cluster: Cluster et nœuds
+    indices: Shards et index
+    datasets: Jeux de données à traiter
+    subtitles:
+      cluster: État du cluster et charge de chaque nœud
+      longTasks: Tâches Elasticsearch en cours au-delà du seuil
+      indices: Shards non assignés, index de data-fair et index orphelins
+      datasets: Jeux de données dont l'index demande une action
+      geoDensity: Les jeux de données qui gagneraient aux tuiles vectorielles préparées
+    tabs:
+      search: Requêtes de recherche
+      other: Autres tâches
+      warnings: Avertissements Elasticsearch
+      legacyIndex: Éditables, à réindexer
+      legacyTiles: Tuiles préparées, à réindexer
   cluster:
     title: Cluster
     dataNodes: Nœuds data
@@ -1206,6 +1294,27 @@ const refresh = () => diagnoseFetch.refresh()
 
 // candidates are about the zooms prepared tiles cover (<= 10), the others show zoom 12 too
 const densityZooms = (list: 'candidates' | 'notPreparable') => list === 'candidates' ? [6, 8, 10] : [6, 8, 10, 12]
+// sections of the page, in its order, for the table of contents (df-toc in the right navigation)
+const tocSections = computed(() => [
+  { id: 'cluster', title: t('sections.cluster') },
+  data.value && { id: 'long-tasks', title: t('longTasks.title') },
+  { id: 'indices', title: t('sections.indices') },
+  data.value && { id: 'datasets', title: t('sections.datasets') },
+  data.value?.geoDensity && { id: 'geo-density', title: t('geoDensity.title') }
+].filter(Boolean) as { id: string, title: string }[])
+// a tab gets the warning color when its list is not empty
+const countTab = (key: string, title: string, count: number | undefined) => count === undefined
+  ? null
+  : { key, title: `${title} (${count})`, color: count ? 'warning' : undefined }
+const longTaskTabs = computed(() => [
+  countTab('search', t('sections.tabs.search'), data.value?.longTasks.search.totalCount),
+  countTab('other', t('sections.tabs.other'), data.value?.longTasks.other.totalCount)
+])
+const datasetTabs = computed(() => [
+  countTab('warnings', t('sections.tabs.warnings'), data.value?.datasetsWithEsWarnings?.count),
+  countTab('legacyIndex', t('sections.tabs.legacyIndex'), data.value?.restDatasetsWithoutLineBytes?.count),
+  countTab('legacyTiles', t('sections.tabs.legacyTiles'), data.value?.datasetsWithLegacyPreparedTiles?.count)
+])
 const zoomOf = (d: GeoDensityRow, z: number) => d.geoDensity?.zooms.find(zoom => zoom.z === z)
 const geoMaxPageSize = computed(() => {
   const geo = data.value?.geoDensity
