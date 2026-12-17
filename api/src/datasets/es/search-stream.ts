@@ -10,11 +10,10 @@ import { streamToSource } from './hits-stream.ts'
 import type { LinesSource } from '../routes/lines-source.ts'
 import { createChunkedSource, collectChunks, type OpenChunk, type ChunkedOptions } from './chunked-source.ts'
 import { durationMs, estimateHitBytes, firstChunkRows } from './chunk-plan.ts'
-import { observeLinesChunks } from './metrics.ts'
+import { observeLinesChunks, countDocValuesRead } from './metrics.ts'
 import type { PageBudget } from './read-budget.ts'
 import { selectPreparedTile } from '../utils/prepared-tiles.ts'
 import { docValueFields, useDocValues } from './doc-values.ts'
-import { countDocValuesRead } from './metrics.ts'
 
 export { streamToSource }
 
