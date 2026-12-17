@@ -11,11 +11,26 @@ import { assertKnownProjection } from '../../projections/registry.ts'
 import * as datasetUtils from './index.ts'
 import * as extensions from './extensions.ts'
 import { checkConstraints } from './constraints.ts'
+import { collection as restCollection } from './rest.ts'
 import * as schemaUtils from './data-schema.ts'
 import * as virtualDatasetsUtils from './virtual.ts'
 import * as wsEmitter from '@data-fair/lib-node/ws-emitter.js'
 import catalogsPublicationQueue from '../../misc/utils/catalogs-publication-queue.ts'
 import type { SessionStateAuthenticated } from '@data-fair/lib-express'
+
+const REST_TYPE_CHECK_MAX_TIME_MS = 10_000
+const MAX_TIME_MS_EXPIRED = 50 // mongodb error code
+
+const schemaFormat = (f: any): string | null => (f.format && f.format !== 'uri-reference') ? f.format : null
+
+// the BSON types the values of a column of this type are stored with in the lines of an editable dataset,
+// null when the stored values cannot tell (dates are stored as plain strings, valid or not)
+const storedValueTypes = (f: any): string[] | null => {
+  if (f.type === 'integer' || f.type === 'number') return ['int', 'long', 'double', 'decimal']
+  if (f.type === 'boolean') return ['bool']
+  if (f.type === 'string' && !schemaFormat(f)) return ['string']
+  return null
+}
 
 export const preparePatch = async (app: any, patch: any, dataset: any, sessionState: SessionStateAuthenticated, locale: string, draftValidationMode?: string, files?: any[]): Promise<{ removedRestProps?: any[], attemptMappingUpdate?: boolean, isEmpty?: boolean }> => {
   const db = mongo.db
@@ -177,6 +192,37 @@ export const preparePatch = async (app: any, patch: any, dataset: any, sessionSt
   }
   if (patch.schema) {
     await schemaUtils.fixConcepts(dataset, patch.schema)
+  }
+
+  // the lines of an editable dataset are stored with the types of its columns: a type change must not
+  // leave values inconsistent with the schema (strings in a long field, numbers in a keyword field).
+  // Judged on the stored values, not on the presence of lines, so that a dataset already inconsistent
+  // (a concept used to impose its type on a column with values) can still be patched, and repaired
+  // back to the type of its values, but never made worse. Checked after the schema is cleaned, as a
+  // concept may impose its type.
+  if (dataset.isRest && patch.schema) {
+    const refused: string[] = []
+    for (const f of patch.schema) {
+      if (f['x-calculated'] || f['x-extension']) continue
+      const df = dataset.schema.find((df: any) => df.key === f.key)
+      if (!df || (df.type === f.type && schemaFormat(df) === schemaFormat(f))) continue
+      const storedTypes = storedValueTypes(f)
+      const filter = storedTypes
+        ? { [f.key]: { $exists: true, $ne: null, $not: { $type: storedTypes } } }
+        : { [f.key]: { $exists: true, $ne: null } }
+      const change = `${f.key} (${schemaFormat(df) ?? df.type} -> ${schemaFormat(f) ?? f.type}${f['x-concept'] ? `, concept ${f['x-concept'].title}` : ''})`
+      // no index on the column: an accepted change reads the whole collection, so the check is
+      // time-boxed and refuses what it could not verify in time
+      let mismatch
+      try {
+        mismatch = await restCollection(dataset).findOne(filter, { projection: { _id: 1 }, maxTimeMS: REST_TYPE_CHECK_MAX_TIME_MS })
+      } catch (err: any) {
+        if (err?.code === MAX_TIME_MS_EXPIRED) throw i18nHttpError(400, 'errors.patch.restTypeChangeUnverified', { details: change })
+        throw err
+      }
+      if (mismatch) refused.push(change)
+    }
+    if (refused.length) throw i18nHttpError(400, 'errors.patch.restTypeChange', { details: refused.join(', ') })
   }
 
   const removedRestProps = (dataset.isRest && patch.schema && dataset.schema.filter((df: any) => !df['x-calculated'] && !patch.schema.find((f: any) => f.key === df.key))) ?? []
