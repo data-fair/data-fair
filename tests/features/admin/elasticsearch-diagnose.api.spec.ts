@@ -122,7 +122,7 @@ test.describe('admin/elasticsearch/diagnose', () => {
 
   // the density itself is computed at finalize (tests/features/datasets/geo-density.api.spec.ts): a
   // small fixture never saturates a tile, so the stored values are patched here
-  test('ranks the geometry datasets without prepared tiles by density, and lists apart the dense ones preparation does not help', async () => {
+  test('ranks the geometry datasets without prepared tiles by density then vertices, and lists apart the dense ones preparation does not help', async () => {
     const geom = { key: 'geom', type: 'string', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' }
     const latlon = [{ key: 'lat', type: 'number', 'x-refersTo': 'http://schema.org/latitude' }, { key: 'lon', type: 'number', 'x-refersTo': 'http://schema.org/longitude' }]
     const shapeLine = { geom: JSON.stringify({ type: 'Point', coordinates: [2, 48] }) }
@@ -132,7 +132,8 @@ test.describe('admin/elasticsearch/diagnose', () => {
       ['esdiag-dense-prepared', [{ ...geom, 'x-capabilities': { vtPrepare: true } }], shapeLine],
       ['esdiag-dense-z12', [geom], shapeLine],
       ['esdiag-dense-points', latlon, { lat: 48, lon: 2 }],
-      ['esdiag-sparse', [geom], shapeLine]
+      ['esdiag-sparse', [geom], shapeLine],
+      ['esdiag-heavy', [geom], shapeLine]
     ]
     for (const [id, schema, line] of datasets) {
       await testUser1.put('/api/v1/datasets/' + id, { isRest: true, title: id, schema })
@@ -149,12 +150,15 @@ test.describe('admin/elasticsearch/diagnose', () => {
     await patchRawDataset('esdiag-dense-prepared', { _geoDensity: density(5, 5, 5, 5) })
     await patchRawDataset('esdiag-dense-z12', { _geoDensity: density(0, 0, 0, 4) })
     await patchRawDataset('esdiag-dense-points', { _geoDensity: density(1, 1, 1, 0) })
+    // under the tile limit everywhere: a candidate for its heavy geometries only, not for light ones
+    await patchRawDataset('esdiag-heavy', { _geoDensity: density(0, 0, 0, 0), _geoVertices: { avg: 300, max: 2000, indexedAt: new Date().toISOString() } })
+    await patchRawDataset('esdiag-sparse', { _geoDensity: density(0, 0, 0, 0), _geoVertices: { avg: 10, max: 40, indexedAt: new Date().toISOString() } })
     await clearDatasetCache()
 
     const ourIds = datasets.map(d => d[0])
     const { geoDensity } = (await adminUser.get('/api/v1/admin/elasticsearch/diagnose')).data
     const ours = (list: any[]) => list.map((d: any) => d.id).filter((id: string) => ourIds.includes(id))
-    assert.deepEqual(ours(geoDensity.candidates.results), ['esdiag-dense-b', 'esdiag-dense-a'])
+    assert.deepEqual(ours(geoDensity.candidates.results), ['esdiag-dense-b', 'esdiag-dense-a', 'esdiag-heavy'])
     assert.deepEqual(ours(geoDensity.notPreparable.results), ['esdiag-dense-z12', 'esdiag-dense-points'])
     const a = geoDensity.candidates.results.find((d: any) => d.id === 'esdiag-dense-a')
     assert.equal(a.title, 'esdiag-dense-a')
@@ -162,5 +166,6 @@ test.describe('admin/elasticsearch/diagnose', () => {
     assert.equal(a.geoDensity.zooms[0].saturatedTiles, 1)
     assert.equal(a.geoVertices.avg, 120)
     assert.equal(typeof geoDensity.pending, 'number')
+    assert.equal(geoDensity.heavyVertices, 100)
   })
 })

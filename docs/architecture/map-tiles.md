@@ -93,12 +93,15 @@ query params usable from portal iframes and AI-agent links — no JSON configs).
 
 ## Density and prepared tiles
 
-A vector tile reads at most `elasticsearch.maxPageSize` (10,000) features. Beyond that it is served
-sampled, and these dense tiles cost the most Elasticsearch time: with `neighbors` sampling, up to 9
-counts and a page of 10,000 hits sorted by `_rand`. They drain the anonymous compute budget
+A vector tile reads at most `elasticsearch.maxPageSize` (10,000) features. With `neighbors` sampling,
+the default, a tile over `maxPageSize / 20` features also counts its 8 neighbours (9 counts) and is
+thinned out in proportion to the densest of them, so it can be sampled under 10,000 features too. These
+dense tiles cost the most Elasticsearch time: they drain the anonymous compute budget
 (`load-management.md` §4) and lead to 429s on dense maps. Tiles prepared at index time (`vtPrepare`
-capability of a geometry column, zoom ≤ `tiles.vtPrepareMaxZoom`) are served full with `max` sampling
-and no counts. The density of each dataset says which datasets would gain from them.
+capability of a geometry column, zoom ≤ `tiles.vtPrepareMaxZoom`) use `max` sampling: no counts, up
+to 10,000 features a tile (fuller, not always complete), and a tile reads the small pieces cut at
+indexing instead of whole geometries, a gain on heavy geometries whatever the density. The density
+and the vertices of each dataset say which datasets would gain from them.
 
 **Density** (`_geoDensity`, internal, never in API responses). One Elasticsearch request, a
 `geotile_grid` on `_geopoint` per zoom of `[6, 8, 10, 12]` (`api/src/datasets/utils/geo-density.ts`).
@@ -126,8 +129,11 @@ gets them at its next reindex.
 **Admin view**: the "Density of vector tiles" section of `/admin/elasticsearch`
 (`listGeoDensity`, `api/src/admin/service.ts`):
 
-- *candidates*: a geometry column without `vtPrepare`, and saturated tiles at zoom ≤ 10, by `rank`.
-  Activate the capability on the geometry column, then reindex.
+- *candidates*: a geometry column without `vtPrepare`, and saturated tiles at zoom ≤ 10 (fuller tiles)
+  or an average of `HEAVY_GEOMETRY_VERTICES` (100) vertices or more (lighter geometries, whatever the
+  line count), by `rank` then average vertices. Activate the capability on the geometry column, then
+  reindex. Vertices are known after a full indexing only, so a REST dataset is a heavy-geometry
+  candidate after its next reindex.
 - *not helped*: saturated tiles that prepared tiles would not fill, by `rankAll`: lat/lon points (no
   geometry column to prepare), or saturation above zoom 10 only. This list sizes the need preparation
   leaves open.

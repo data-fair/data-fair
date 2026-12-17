@@ -768,7 +768,13 @@
         {{ t('geoDensity.title') }}
       </h3>
       <p class="text-medium-emphasis">
-        {{ t('geoDensity.help', { maxPageSize: (data.geoDensity.candidates.results[0] ?? data.geoDensity.notPreparable.results[0])?.geoDensity.maxPageSize ?? 10000 }) }}
+        {{ t('geoDensity.help', { maxPageSize: geoMaxPageSize.toLocaleString(locale), sampledFrom: (geoMaxPageSize / 20).toLocaleString(locale) }) }}
+      </p>
+      <p class="text-medium-emphasis mt-2">
+        {{ t('geoDensity.prepared', { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
+      </p>
+      <p class="text-medium-emphasis mt-2">
+        {{ t('geoDensity.reading', { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
       </p>
       <p
         v-if="data.geoDensity.pending"
@@ -784,7 +790,7 @@
           {{ t(`geoDensity.${list}.title`, { count: data.geoDensity[list].count }) }}
         </h4>
         <p class="text-medium-emphasis">
-          {{ t(`geoDensity.${list}.help`) }}
+          {{ t(`geoDensity.${list}.help`, { maxPageSize: geoMaxPageSize.toLocaleString(locale) }) }}
         </p>
         <p
           v-if="data.geoDensity[list].count === 0"
@@ -806,15 +812,21 @@
               <th
                 v-for="z in densityZooms(list)"
                 :key="z"
-                class="text-right"
+                class="text-right text-no-wrap"
               >
                 {{ t('geoDensity.zoom', { z }) }}
+                <div class="text-medium-emphasis font-weight-regular">
+                  {{ t(`geoDensity.scale.z${z}`) }}
+                </div>
               </th>
               <th
                 v-if="list === 'candidates'"
-                class="text-right"
+                class="text-right text-no-wrap"
               >
                 {{ t('geoDensity.vertices') }}
+              </th>
+              <th v-if="list === 'candidates'">
+                {{ t('geoDensity.gain') }}
               </th>
             </tr>
           </thead>
@@ -858,6 +870,18 @@
                   :title="t('geoDensity.noVertices')"
                   class="text-medium-emphasis"
                 >-</span>
+              </td>
+              <td v-if="list === 'candidates'">
+                <v-chip
+                  v-for="gain in gainsOf(d)"
+                  :key="gain"
+                  :title="t(`geoDensity.gains.${gain}.title`, { maxPageSize: geoMaxPageSize.toLocaleString(locale), heavy: data.geoDensity.heavyVertices })"
+                  :data-gain="gain"
+                  size="small"
+                  class="mr-1"
+                >
+                  {{ t(`geoDensity.gains.${gain}.label`) }}
+                </v-chip>
               </td>
             </tr>
           </tbody>
@@ -967,21 +991,36 @@ en:
     reindex: Reindex
   geoDensity:
     title: Density of vector tiles
-    help: "A vector tile holds at most {maxPageSize} features: beyond that it is served sampled, which also costs the most Elasticsearch time. Each zoom column gives the number of such tiles / the features of the densest tile."
+    help: "A vector tile reads at most {maxPageSize} features. Once a tile holds more than {sampledFrom}, Data Fair also counts its 8 neighbours (9 Elasticsearch requests) and thins it out in proportion to the densest one. These are the most expensive tiles, behind the 429 errors on dense maps."
+    prepared: "With the \"Prepared vector tiles\" capability of a geometry column, geometries are cut into tiles at indexing, up to zoom 10. A tile then reads these pieces, without counting its neighbours or carrying whole geometries, and fills up to {maxPageSize} features: not always complete, but fuller and cheaper."
+    reading: "Zoom columns: tiles over {maxPageSize} features / features in the densest tile."
+    gain: Expected gain
+    gains:
+      fuller:
+        label: Fuller tiles
+        title: "Tiles over {maxPageSize} features up to zoom 10: thinned out today, fuller once prepared, without the neighbour counts"
+      lighter:
+        label: Lighter geometries
+        title: "{heavy} vertices or more per geometry on average: every tile reads and cuts the whole geometries today, whatever the density"
+    scale:
+      z6: large region
+      z8: county
+      z10: metro area
+      z12: town
     pending: "{count} dataset(s) still waiting for their density (computed in the background)."
     none: None
     dataset: Dataset
     lines: Lines
-    zoom: "zoom {z}"
+    zoom: "Zoom {z}"
     vertices: "Vertices (avg / max)"
     noVertices: Counted at the next full indexing of the dataset
     cellTitle: "{saturated} tile(s) served sampled, {max} features in the densest tile"
     candidates:
       title: "Candidates for prepared tiles ({count})"
-      help: "A geometry column without the \"Prepared vector tiles\" capability, and tiles served sampled at zoom 10 or below, where prepared tiles are full instead of sampled. Activate the capability on the geometry column, then reindex."
+      help: "Geometry column without prepared tiles. To prepare them: the \"Prepared vector tiles\" capability on the geometry column, then a reindex."
     notPreparable:
-      title: "Dense, not helped by prepared tiles ({count})"
-      help: "Tiles served sampled that prepared tiles would not fill: latitude / longitude points (no geometry column to prepare), or saturated above zoom 10 only."
+      title: "Dense, out of reach of prepared tiles ({count})"
+      help: "Tiles over {maxPageSize} features that preparation does not reach: latitude / longitude points (no geometry column to cut), or a density over the limit at zoom 12 only."
 fr:
   title: Elasticsearch
   refresh: Rafraîchir
@@ -1075,21 +1114,36 @@ fr:
     reindex: Réindexer
   geoDensity:
     title: Densité des tuiles vectorielles
-    help: "Une tuile vectorielle contient au plus {maxPageSize} éléments : au-delà elle est servie échantillonnée, et c'est aussi elle qui coûte le plus de temps Elasticsearch. Chaque colonne de zoom donne le nombre de ces tuiles / les éléments de la tuile la plus dense."
+    help: "Une tuile vectorielle lit au plus {maxPageSize} éléments. Dès qu'une tuile en compte plus de {sampledFrom}, Data Fair compte aussi ses 8 voisines (9 requêtes Elasticsearch) et l'allège en proportion de la plus dense. Ce sont les tuiles les plus coûteuses, à l'origine des erreurs 429 sur les cartes denses."
+    prepared: "Avec la capacité « Tuiles vectorielles préparées » d'une colonne géométrie, les géométries sont découpées en tuiles à l'indexation, jusqu'au zoom 10. Une tuile lit alors ces morceaux, sans compter ses voisines ni transporter les géométries entières, et se remplit jusqu'à {maxPageSize} éléments : pas toujours complète, mais plus remplie et moins coûteuse."
+    reading: "Colonnes de zoom : tuiles de plus de {maxPageSize} éléments / éléments de la tuile la plus dense."
+    gain: Gain attendu
+    gains:
+      fuller:
+        label: Tuiles plus remplies
+        title: "Des tuiles de plus de {maxPageSize} éléments jusqu'au zoom 10 : allégées aujourd'hui, plus remplies une fois préparées, sans compter les voisines"
+      lighter:
+        label: Géométries allégées
+        title: "{heavy} sommets ou plus par géométrie en moyenne : chaque tuile lit et découpe aujourd'hui les géométries entières, quelle que soit la densité"
+    scale:
+      z6: grande région
+      z8: département
+      z10: agglomération
+      z12: commune
     pending: "{count} jeu(x) de données en attente de leur densité (calculée en arrière-plan)."
     none: Aucun
     dataset: Jeu de données
     lines: Lignes
-    zoom: "zoom {z}"
+    zoom: "Zoom {z}"
     vertices: "Sommets (moy. / max)"
     noVertices: Comptés à la prochaine indexation complète du jeu de données
     cellTitle: "{saturated} tuile(s) servie(s) échantillonnée(s), {max} éléments dans la tuile la plus dense"
     candidates:
       title: "Candidats aux tuiles préparées ({count})"
-      help: "Une colonne géométrie sans la capacité « Tuiles vectorielles préparées », et des tuiles servies échantillonnées au zoom 10 ou moins, où les tuiles préparées sont complètes au lieu d'échantillonnées. Activer la capacité sur la colonne géométrie, puis réindexer."
+      help: "Colonne géométrie sans tuiles préparées. Pour les préparer : la capacité « Tuiles vectorielles préparées » sur la colonne géométrie, puis une réindexation."
     notPreparable:
-      title: "Denses, sans gain des tuiles préparées ({count})"
-      help: "Des tuiles servies échantillonnées que les tuiles préparées ne rempliraient pas : des points latitude / longitude (pas de colonne géométrie à préparer), ou une saturation au-delà du zoom 10 seulement."
+      title: "Denses, hors de portée des tuiles préparées ({count})"
+      help: "Des tuiles de plus de {maxPageSize} éléments que la préparation n'atteint pas : des points latitude / longitude (pas de colonne géométrie à découper), ou une densité qui ne dépasse la limite qu'au zoom 12."
 </i18n>
 
 <script setup lang="ts">
@@ -1111,7 +1165,8 @@ type GeoDensityRow = {
   title: string
   owner: { name: string }
   count?: number
-  geoDensity: { maxPageSize: number, zooms: { z: number, maxCount: number, saturatedTiles: number }[] }
+  // absent on a heavy-geometry candidate whose density is not computed yet
+  geoDensity?: { maxPageSize: number, zooms: { z: number, maxCount: number, saturatedTiles: number }[], rank: number }
   geoVertices?: { avg: number, max: number }
 }
 type DiagnoseResponse = {
@@ -1131,6 +1186,7 @@ type DiagnoseResponse = {
   geoDensity: {
     candidates: { count: number, results: GeoDensityRow[] }
     notPreparable: { count: number, results: GeoDensityRow[] }
+    heavyVertices: number
     pending: number
   }
   errors: Array<{ section: string, message: string }>
@@ -1150,7 +1206,18 @@ const refresh = () => diagnoseFetch.refresh()
 
 // candidates are about the zooms prepared tiles cover (<= 10), the others show zoom 12 too
 const densityZooms = (list: 'candidates' | 'notPreparable') => list === 'candidates' ? [6, 8, 10] : [6, 8, 10, 12]
-const zoomOf = (d: GeoDensityRow, z: number) => d.geoDensity.zooms.find(zoom => zoom.z === z)
+const zoomOf = (d: GeoDensityRow, z: number) => d.geoDensity?.zooms.find(zoom => zoom.z === z)
+const geoMaxPageSize = computed(() => {
+  const geo = data.value?.geoDensity
+  return (geo?.candidates.results[0] ?? geo?.notPreparable.results[0])?.geoDensity?.maxPageSize ?? 10000
+})
+// why a candidate gains from prepared tiles (the two criteria of listGeoDensity, api/src/admin/service.ts)
+const gainsOf = (d: GeoDensityRow) => {
+  const gains: ('fuller' | 'lighter')[] = []
+  if ((d.geoDensity?.rank ?? 0) >= 1) gains.push('fuller')
+  if ((d.geoVertices?.avg ?? 0) >= (data.value?.geoDensity.heavyVertices ?? Infinity)) gains.push('lighter')
+  return gains
+}
 
 const reindex = useAsyncAction(async (datasetId: string) => {
   await $fetch(`datasets/${datasetId}/_reindex`, { method: 'POST' })

@@ -9,6 +9,9 @@
 export const DENSITY_ZOOMS = [6, 8, 10, 12] as const
 // zooms covered by the tiles prepared at index time (config tiles.vtPrepareMaxZoom)
 const PREPARED_MAX_ZOOM = 10
+// average vertices per geometry from which prepared tiles pay off whatever the density: without them each
+// tile reads and cuts the whole geometries it crosses, with them the small pieces cut at indexing
+export const HEAVY_GEOMETRY_VERTICES = 100
 // the densest-tile tie-break stays a fraction of a saturated tile
 const TIE_BREAK_SCALE = 1e9
 

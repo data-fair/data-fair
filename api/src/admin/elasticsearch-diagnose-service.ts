@@ -16,6 +16,7 @@ import {
   type DatasetRef
 } from './elasticsearch-diagnose.ts'
 import { listDatasetsWithEsWarnings, listRestDatasetsWithoutLineBytes, listDatasetsWithLegacyPreparedTiles, listGeoDensity } from './service.ts'
+import { HEAVY_GEOMETRY_VERTICES } from '../datasets/utils/geo-density.ts'
 import { classifyDatasetIndices, joinIndexAliases, ORPHAN_INDEX_GRACE_MS } from '../datasets/es/operations.ts'
 import { fetchDatasetsStates, getLastSweep } from '../datasets/es/orphan-indices-worker.ts'
 
@@ -135,7 +136,7 @@ export const getElasticsearchDiagnose = async () => {
     safeSection('datasetsWithEsWarnings', () => listDatasetsWithEsWarnings(1000), errors, { count: 0, results: [] }),
     safeSection('restDatasetsWithoutLineBytes', () => listRestDatasetsWithoutLineBytes(1000), errors, { count: 0, results: [] }),
     safeSection('datasetsWithLegacyPreparedTiles', () => listDatasetsWithLegacyPreparedTiles(1000), errors, { count: 0, results: [] }),
-    safeSection('geoDensity', () => listGeoDensity(100), errors, { candidates: { count: 0, results: [] }, notPreparable: { count: 0, results: [] }, pending: 0 }),
+    safeSection('geoDensity', () => listGeoDensity(100), errors, { candidates: { count: 0, results: [] }, notPreparable: { count: 0, results: [] }, pending: 0, heavyVertices: HEAVY_GEOMETRY_VERTICES }),
     safeSection('mongo.countDatasets', () => mongo.db.collection('datasets').countDocuments({
       isVirtual: { $ne: true },
       isMetaOnly: { $ne: true }
