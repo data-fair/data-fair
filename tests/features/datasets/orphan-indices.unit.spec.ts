@@ -1,7 +1,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { selectOrphanIndices, deletedDatasetsGuard, classifyDatasetIndices, joinIndexAliases, aliasIndices, aliasSwitchActions, type OrphanIndex } from '../../../api/src/datasets/es/operations.ts'
+import { selectOrphanIndices, deletedDatasetsGuard, classifyDatasetIndices, joinIndexAliases, type OrphanIndex } from '../../../api/src/datasets/es/operations.ts'
 
 const prefix = 'dataset-test'
 const indexName = (datasetId: string, ts: number) =>
@@ -163,35 +163,5 @@ test.describe('joinIndexAliases', () => {
       { index: a, createdAt: old, aliases: [`${prefix}-ds1`], storeBytes: 1000 },
       { index: b, createdAt: old + 1, aliases: [], storeBytes: 0 }
     ])
-  })
-})
-
-test.describe('aliasSwitchActions', () => {
-  const alias = `${prefix}-ds1`
-  const a = indexName('ds1', old)
-  const b = indexName('ds1', old + 1)
-  const c = indexName('ds1', old + 2)
-
-  test('reads the indices of an alias from the rows of cat.aliases', () => {
-    assert.deepEqual(aliasIndices([
-      { alias, index: a },
-      { alias: `${prefix}_draft-ds1`, index: b },
-      { alias, index: c }
-    ], alias), [a, c])
-  })
-
-  test('moves the alias from every index it references to the target', () => {
-    assert.deepEqual(aliasSwitchActions(alias, [a, b], c, [{ alias: `${prefix}_draft-ds1`, index: c }]), [
-      { remove: { alias: `${prefix}_draft-ds1`, index: c } },
-      { remove: { alias, index: a } },
-      { remove: { alias, index: b } },
-      { add: { alias, index: c } }
-    ])
-  })
-
-  test('after a switch, only the indices left next to the target remain to remove', () => {
-    // the state of the failed draft validation: the production alias on the old and the new index
-    assert.deepEqual(aliasSwitchActions(alias, [a, c], c), [{ remove: { alias, index: a } }])
-    assert.deepEqual(aliasSwitchActions(alias, [c], c), [])
   })
 })

@@ -3,7 +3,7 @@ import config from '#config'
 import es from '#es'
 import * as datasetUtils from '../utils/index.ts'
 import { aliasName } from './commons.ts'
-import { aliasIndices, aliasSwitchActions, buildIndexMappings, currentIndexShape, NEW_INDEX_SHAPE, textAnalyzers, type IndexShape } from './operations.ts'
+import { buildIndexMappings, currentIndexShape, NEW_INDEX_SHAPE, textAnalyzers, type IndexShape } from './operations.ts'
 import { computeFinalizeWarnings, pickPrimaryCode, computeIgnoredKeywordFields, recommendedNbShards, type WarningCode } from './diagnose-warnings.ts'
 import log from '@data-fair/lib-node/log.js'
 import debugModule from 'debug'
@@ -106,14 +106,18 @@ export const updateDatasetMapping = async (dataset: any, oldDataset?: any) => {
   if (!res.acknowledged) throw new Error('failed to get cluster acknowledgement after updating index mapping ' + index)
 }
 
-// the indices an alias references, [] when it does not exist (see aliasIndices)
-const readAliasIndices = async (alias: string) => {
-  return aliasIndices(await es.client.cat.aliases({ name: alias, format: 'json', h: 'alias,index' }) as any[], alias)
+// the indices referenced by an alias, keyed by index name, undefined when it does not exist. Read with
+// cat.aliases, not indices.getAlias: that one resolves every index of the cluster and can answer 404
+// when one of them is deleted during the request
+const getAlias = async (name: string): Promise<Record<string, unknown> | undefined> => {
+  const rows = await es.client.cat.aliases({ name, format: 'json', h: 'alias,index' })
+  const indices = rows.filter(row => row.alias === name && row.index)
+  return indices.length ? Object.fromEntries(indices.map(row => [row.index, {}])) : undefined
 }
 
 const getAliases = async (dataset: any) => ({
-  prodIndices: await readAliasIndices(aliasName({ ...dataset, draftReason: null })),
-  draftIndices: await readAliasIndices(aliasName({ ...dataset, draftReason: true }))
+  prodAlias: await getAlias(aliasName({ ...dataset, draftReason: null })),
+  draftAlias: await getAlias(aliasName({ ...dataset, draftReason: true }))
 })
 
 // back to the settings of a searched index after a bulk load (see initDatasetIndex): the replicas
@@ -143,13 +147,13 @@ export const safeDeleteIndex = async (index: any) => {
 
 // delete indices and aliases of a dataset
 export const deleteIndex = async (dataset: any) => {
-  const { prodIndices } = await getAliases(dataset)
+  const { prodAlias } = await getAliases(dataset)
 
   if (dataset.draftReason) {
     // in case of a draft dataset, delete all indices not used by the production alias
     const previousIndices = await es.client.indices.get({ index: `${indexPrefix(dataset)}-*`, ignore_unavailable: true })
     for (const index in previousIndices) {
-      if (prodIndices.includes(index)) continue
+      if (prodAlias && prodAlias[index]) continue
       await safeDeleteIndex(index)
     }
   } else {
@@ -161,25 +165,15 @@ export const deleteIndex = async (dataset: any) => {
 // (`alsoRemove`: alias removals made in the same atomic update)
 export const switchAlias = async (dataset: any, tempId: any, alsoRemove: { alias: string, index: string }[] = []) => {
   const name = aliasName(dataset)
+
+  const actions: any[] = alsoRemove.map(remove => ({ remove }))
+  // removed from every index of the dataset, not only those of a read: an alias left on two indices
+  // returns the lines of both, and the orphan sweep never sees it (the pattern stays within the
+  // dataset: removing with index=* seems to create strange behaviors when other indices have some operations)
+  if (await getAlias(name)) actions.push({ remove: { alias: name, index: `${indexPrefix(dataset)}-*` } })
+  actions.push({ add: { alias: name, index: tempId } })
+
   debug(`switch dataset index alias ${name} -> ${tempId}`)
-  // removing with index=* seems to create strange behaviors when other indices have some operations
-  await updateAliases(name, tempId, aliasSwitchActions(name, await readAliasIndices(name), tempId, alsoRemove))
-
-  // the alias must reference tempId alone: an index the read above missed (or that got the alias in
-  // between) is still referenced next to it, its lines then returned twice by every search. The
-  // orphan sweep never sees it (it has an alias): removed now by a second update, a remove that finds
-  // no alias is ignored.
-  const leftover = aliasSwitchActions(name, await readAliasIndices(name), tempId)
-  if (leftover.length) {
-    log.warn('elasticsearch alias still referenced other indices after its switch, removing them', { code: 'es-alias-leftover', name, tempId, actions: leftover })
-    await updateAliases(name, tempId, leftover)
-  }
-
-  await clearAliases(dataset)
-}
-
-const updateAliases = async (name: string, tempId: string, actions: ReturnType<typeof aliasSwitchActions>) => {
-  if (!actions.length) return
   let res
   try {
     res = await es.client.indices.updateAliases({
@@ -191,49 +185,47 @@ const updateAliases = async (name: string, tempId: string, actions: ReturnType<t
     throw new Error('[noretry] failed to replace index alias')
   }
   if (!res.acknowledged) throw new Error('[noretry] failed to get cluster acknowledgement after updating aliases ' + name)
+
+  // best effort, never fails the task: what it leaves is deleted by the orphan sweep once 24h old.
+  // It used to fail the task after a draft validation had already moved the draft alias, and every
+  // retry then failed on the missing draft index.
+  await clearAliases(dataset).catch(err => {
+    log.warn('failed to delete the old elasticsearch indices of a dataset, left to the orphan sweep', { code: 'es-clear-aliases', err })
+  })
 }
 
-// Best effort, never fails the task: delete the indices of this dataset referenced by neither the
-// draft nor the production alias, to free their space now. What it leaves (a failed delete, an
-// unexpected alias state) is deleted by the hourly sweep of orphan indices once 24h old.
 const clearAliases = async (dataset: any) => {
-  try {
-    const { prodIndices, draftIndices } = await getAliases(dataset)
-    debug('full aliases after update', prodIndices, draftIndices)
-    // the alias just switched is missing from the read: deleting from it could hit the index in use
-    if (!(dataset.draftReason ? draftIndices : prodIndices).length) {
-      log.warn('elasticsearch alias missing right after its switch, its old indices are left to the orphan sweep', { code: 'es-clear-aliases', datasetId: dataset.id })
-      return
-    }
-    const indices = await es.client.indices.get({ index: `${indexPrefix(dataset)}-*`, ignore_unavailable: true })
-    for (const index in indices) {
-      if (prodIndices.includes(index)) continue
-      if (draftIndices.includes(index)) continue
-      debug('remove index not referenced by an alias', index)
-      await safeDeleteIndex(index)
-    }
-  } catch (err) {
-    log.warn('failed to clear the old elasticsearch indices of a dataset, left to the orphan sweep', { code: 'es-clear-aliases', datasetId: dataset.id, err })
+  // Delete indices of this dataset that are not referenced by either the draft or prod aliases
+  const { prodAlias, draftAlias } = await getAliases(dataset)
+  // the alias just switched is missing from the read: delete nothing, an index in use could be one
+  if (!(dataset.draftReason ? draftAlias : prodAlias)) throw new Error('missing elasticsearch alias right after its switch')
+  debug('full aliases after update', prodAlias, draftAlias)
+  const indices = await es.client.indices.get({ index: `${indexPrefix(dataset)}-*`, ignore_unavailable: true })
+  for (const index in indices) {
+    if (prodAlias && prodAlias[index]) continue
+    if (draftAlias && draftAlias[index]) continue
+    debug('remove index not referenced by an alias', index)
+    await safeDeleteIndex(index)
   }
 }
 
 // move an index from the draft alias to the production alias
 export const validateDraftAlias = async (dataset: any) => {
   debug('validate draft alias of dataset', dataset.id)
-  let { draftIndices } = await getAliases(dataset)
-  if (draftIndices.length !== 1) {
+  let aliases = await getAliases(dataset)
+  if (!aliases.draftAlias || Object.keys(aliases.draftAlias).length !== 1) {
     await new Promise(resolve => setTimeout(resolve, 2000))
     // I don't really understand why but it seems like wa have some consistency issues where draftAlias is not always immediately available
-    draftIndices = (await getAliases(dataset)).draftIndices
-    if (draftIndices.length !== 1) {
+    aliases = await getAliases(dataset)
+    if (!aliases.draftAlias || Object.keys(aliases.draftAlias).length !== 1) {
       throw new Error('[noretry] no draft alias to validate')
     }
   }
-  debug('existing draft alias', draftIndices)
+  debug('existing draft alias', aliases.draftAlias)
 
   // the draft alias is removed in the same update that adds the production one: removed alone first,
   // a crash in between would leave the validated index referenced by no alias, swept as an orphan
-  const draftIndex = draftIndices[0]
+  const draftIndex = Object.keys(aliases.draftAlias)[0]
   await switchAlias({ ...dataset, draftReason: null }, draftIndex, [{ alias: aliasName({ ...dataset, draftReason: true }), index: draftIndex }])
 }
 
