@@ -6,6 +6,7 @@ import * as datasetUtils from '../../datasets/utils/index.ts'
 import { updateStorage } from '../../datasets/utils/storage.ts'
 import * as datasetsService from '../../datasets/service.ts'
 import * as fieldsSniffer from '../../datasets/utils/fields-sniffer.ts'
+import { keyCollisionsError } from '../../datasets/utils/operations.ts'
 import { sampleValues as getSampleValues } from '../../datasets/utils/data-streams.ts'
 import outOfCharacter from 'out-of-character'
 import debugLib from 'debug'
@@ -44,11 +45,8 @@ export default async function (dataset: FileDataset) {
     // do not keep columns with empty string as header
     .filter(field => !!field.key)
 
-  const keys = new Set<string>([])
-  for (const field of dataset.file.schema) {
-    if (keys.has(field.key)) throw httpError(400, `[noretry] Failed to analyze the tabular file, it contains the column "${field.key}" several times.`)
-    keys.add(field.key)
-  }
+  const collisionsError = keyCollisionsError(dataset.file.schema)
+  if (collisionsError) throw httpError(400, `[noretry] ${collisionsError}`)
 
   dataset.file.props = {
     linesDelimiter: sniffResult.linesDelimiter,
