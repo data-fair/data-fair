@@ -208,6 +208,45 @@ host's memory (`process.constrainedMemory()` reports 0 or a huge value when unco
 are counted by `df_read_bytes_refused_total{reason="budget"|"page"}`, not by `df_es_errors_total`. The right
 values for a deployment come from its capacity model, not from this document.
 
+## Doc values for narrow reads
+
+For a narrow select, the ES fetch phase dominates a page: each hit's stored fields (`_id`, `_source`) are
+loaded from a compressed block, about 9 µs per hit whatever the select (a 10,000-row page of two columns:
+~95 ms of ES time, the same with `_source: false` as long as `_id` is loaded). The doc values, column
+oriented, answer the same values about ten times faster. A streamed compact-json or csv page whose columns
+allow it is read with `stored_fields: "_none_"` + `docvalue_fields` (`es/doc-values.ts`, decided in
+`chunkedSearchSource`), and `prepareResultItem` builds its row from `hit.fields`, each value unwrapped from
+its array.
+
+Measured on ES 7.17, 10,000-row page, median ES time: 97 → 9 ms (2 columns, sorted on a keyword), 104 →
+14 ms (6 columns), 137 → 74 ms (30 columns: the gain shrinks as the `"k":[v]` response grows, the total
+time is then about even). Through the API, a 2-column page went from 2.25 s to 0.85 s on a dev stack.
+
+The rows must not change, and doc values give the same value as `_source` only for some columns (checked
+on every row of two indices, 53 columns):
+
+- **same**: long, double, boolean, a keyword under `ignore_above`, a `format: date` column (stored as
+  `YYYY-MM-DD`) read with the format `yyyy-MM-dd`;
+- **different, so the read keeps `_source`**: a date-time (doc values are UTC epochs: the offset kept in
+  `_source` is lost), a keyword with values over `ignore_above` (no doc value: an empty cell), a
+  multi-valued column (sorted and deduplicated), text-only, geo and wildcard columns (`_attachment_url`),
+  `_id`, a column without doc values (`values: false`).
+
+A keyword column qualifies only from the `_esIgnoredKeywordFields` of the last finalize, on a `finalized`
+dataset that is not editable: a line write can add a long value at any time, and the flag waits for the next
+finalize (plus the 30 s of the memoized dataset in each process). A file dataset keeps a smaller window: its
+new index is live at finalize, and a process may read it with the previous flag for up to 30 s. That only
+matters if the new file brings values over 200 characters to a column that had none.
+Derived fields that need more than the doc values (`thumbnail`, `highlight`, `html`, `wkt`, a geo
+distance) and virtual datasets (their children's mappings may differ) keep `_source`.
+
+**Only compact-json and csv**: the keys of `hit.fields` follow the request, those of `_source` the stored
+line, and json writes each row object as is (`JSON.stringify(item)`), so its key order, and with it its bytes,
+would change. compact-json (`rowValues(columns, item)`) and csv (the compiled serializer) place values
+by column. The 120-seed parity fuzz has a doc values arm (`lines-stream-parity.unit.spec.ts`: same bytes
+from `fields` hits in request order as from `_source` hits), and `stream-read-lines.api.spec.ts` compares
+compact-json and csv with json on a live index. `df_lines_docvalues_reads_total` counts the pages read this way.
+
 ## Per-format routing
 
 - **json / compact-json / csv / geojson → streamed source** (always on). Each hit maps independently to output; geojson's

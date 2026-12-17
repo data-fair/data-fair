@@ -95,6 +95,8 @@ const fakeRes = () => {
   res.get = function (k: string) { return this._headers[k.toLowerCase()] }
   res.send = function (body: any) { this.end(body); return this }
   res.endParts = function (parts: Buffer[]) { for (const part of parts) this.write(part); this.end() }
+  // compact-json streams its parts (the throttled writer is covered by the rate-limiting specs)
+  res.streamParts = function () { return { push: (part: Buffer) => this.write(part), end: () => this.end(), abort: () => this.destroy() } }
   const chunks: Buffer[] = []
   res.on('data', (c: Buffer) => chunks.push(Buffer.from(c)))
   res._done = new Promise<Buffer>(resolve => res.on('end', () => resolve(Buffer.concat(chunks))))
@@ -236,5 +238,95 @@ test.describe('lines-stream parity: buffered source vs streamed source through t
 
       assert.equal(streamedBytes.toString('hex'), bufferedBytes.toString('hex'), `seed ${seed} (chunk ${chunk}, query ${JSON.stringify(query)})`)
     }
+  })
+
+  // A narrow read of scalar columns comes from ES doc values (es/doc-values.ts): hits carry `fields`, each
+  // value in an array, keys in the order of the request, no _id nor _source. compact-json and csv place
+  // values by column, so their bytes must not change.
+  test('doc values hits give the same compact-json and csv bytes as _source hits, 120 randomized shapes', async () => {
+    const { streamCompactJson, streamCsv, streamToSource, setReqDataset, setReqPublicBaseUrl } = await load() as any
+    const { docValueFields } = await import('../../../api/src/datasets/es/doc-values.ts')
+    const dvDataset = { ...dataset, status: 'finalized', _esIgnoredKeywordFields: [] }
+    const selects = ['label,count,active', 'active,label,count', 'count', 'count,label']
+
+    for (let seed = 2001; seed <= 2120; seed++) {
+      const r = mulberry32(seed)
+      const select = selects[Math.floor(r() * selects.length)]
+      const keys = select.split(',')
+      const query: Record<string, any> = { format: r() < 0.5 ? 'compact-json' : 'csv', select }
+      if (r() < 0.4) query.truncate = String(4 + Math.floor(r() * 20))
+      let aggs: any
+      const n = Math.floor(r() * 30)
+      const sourceHits = Array.from({ length: n }, (_, i) => {
+        const hit = genHit(r, i)
+        const src: any = {}
+        for (const key of ['label', 'count', 'active']) if (keys.includes(key) && r() < 0.9) src[key] = hit._source[key]
+        return { _id: hit._id, _score: null, sort: hit.sort, _source: src }
+      })
+      if (r() < 0.3) { query.collapse = 'label'; aggs = { totalCollapse: { value: Math.max(1, n) } } }
+      assert.ok(docValueFields(dvDataset, query, keys), `seed ${seed}: eligible`)
+      const dvHits = sourceHits.map(h => {
+        const fields: any = {}
+        for (const key of keys) if (key in h._source) fields[key] = [h._source[key]]
+        return { _score: null, sort: h.sort, ...(Object.keys(fields).length ? { fields } : {}) }
+      })
+      const chunk = 1 + Math.floor(r() * 80)
+
+      const run = async (hits: any[]) => {
+        const req = { path: '/parity-ds/lines', query, __: (k: string) => k } as any
+        setReqDataset(req, dvDataset)
+        setReqPublicBaseUrl(req, publicBaseUrl)
+        const res = fakeRes()
+        const source = await streamToSource(chunked(Buffer.from(JSON.stringify(envelope(hits, aggs))), chunk))
+        if (query.format === 'csv') await streamCsv(req, res, source)
+        else await streamCompactJson(req, res, source, { publicBaseUrl, datasetId: dvDataset.id, size: 30, query, esSearchDurationMs: 0 })
+        return (await res._done).toString()
+      }
+      assert.equal(await run(dvHits), await run(sourceHits), `seed ${seed} (chunk ${chunk}, query ${JSON.stringify(query)})`)
+    }
+  })
+
+  test('doc values: only the reads whose rows they give unchanged', async () => {
+    const { docValueFields } = await import('../../../api/src/datasets/es/doc-values.ts')
+    const ds: any = {
+      id: 'dv',
+      status: 'finalized',
+      _esIgnoredKeywordFields: ['long_text'],
+      schema: [
+        { key: '_id', type: 'string' },
+        { key: 'code', type: 'string' },
+        { key: 'long_text', type: 'string' },
+        { key: 'n', type: 'integer' },
+        { key: 'x', type: 'number' },
+        { key: 'ok', type: 'boolean' },
+        { key: 'day', type: 'string', format: 'date' },
+        { key: 'at', type: 'string', format: 'date-time' },
+        { key: 'tags', type: 'string', separator: ',' },
+        { key: 'geom', type: 'string', 'x-refersTo': 'https://purl.org/geojson/vocab#geometry' },
+        { key: 'noval', type: 'integer', 'x-capabilities': { values: false } },
+        { key: '_geopoint', type: 'string' },
+        { key: '_attachment_url', type: 'string' },
+        { key: '_i', type: 'integer' }
+      ]
+    }
+    const q = (extra: Record<string, any> = {}) => ({ format: 'compact-json', ...extra })
+    assert.deepEqual(docValueFields(ds, q(), ['code', 'n', 'x', 'ok', 'day', '_i']), ['code', 'n', 'x', 'ok', { field: 'day', format: 'yyyy-MM-dd' }, '_i'])
+    assert.deepEqual(docValueFields(ds, q({ format: 'csv' }), ['n']), ['n'])
+    // formats writing row objects as is (key order), and the formats of other paths
+    for (const format of [undefined, 'json', 'geojson', 'xlsx']) assert.equal(docValueFields(ds, { format }, ['n']), null, `format ${format}`)
+    // columns whose doc values differ from _source, or that have none
+    for (const key of ['_id', 'long_text', 'at', 'tags', 'geom', 'noval', '_geopoint', '_attachment_url']) {
+      assert.equal(docValueFields(ds, q(), ['n', key]), null, `column ${key}`)
+    }
+    // derived fields that need more than the doc values
+    for (const extra of [{ thumbnail: '300x200' }, { highlight: 'code' }, { html: 'true' }, { wkt: 'true' }, { geo_distance: '2,47,1000' }]) {
+      assert.equal(docValueFields(ds, q(extra), ['n']), null, JSON.stringify(extra))
+    }
+    // keywords only when the last finalize says none of their values went over ignore_above
+    assert.equal(docValueFields({ ...ds, _esIgnoredKeywordFields: undefined }, q(), ['code']), null, 'flag unknown')
+    assert.equal(docValueFields({ ...ds, status: 'indexed' }, q(), ['code']), null, 'not finalized')
+    assert.equal(docValueFields({ ...ds, isRest: true }, q(), ['code']), null, 'editable dataset')
+    assert.deepEqual(docValueFields({ ...ds, isRest: true }, q(), ['n']), ['n'], 'editable dataset, numbers')
+    assert.equal(docValueFields({ ...ds, isVirtual: true }, q(), ['n']), null, 'virtual dataset')
   })
 })
