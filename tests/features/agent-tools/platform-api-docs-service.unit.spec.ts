@@ -216,4 +216,18 @@ test.describe('platform document fragment cache', () => {
       url: 'http://catalogs:8080/api/api-docs.json'
     })
   })
+
+  test('platformServices adds the extra API docs after the services of the platform', () => {
+    const cfg = { publicUrl: 'https://main.test/data-fair', directoryUrl: 'https://main.test/simple-directory', privateEventsUrl: 'http://events:8080' }
+    const extra = { id: 'helpdesk', title: 'Helpdesk', mountPath: '/helpdesk/api', url: 'http://helpdesk:8080/helpdesk/api/api-docs.json' }
+    const services = platformServices({ ...cfg, extraApiDocs: [extra] })
+    assert.deepEqual(services.map(s => s.service.id), ['datafair', 'sd', 'events', 'helpdesk'])
+    assert.deepEqual(services[3], {
+      service: { id: 'helpdesk', title: 'Helpdesk', mountPath: '/helpdesk/api', docPath: '/helpdesk/api/api-docs.json' },
+      url: 'http://helpdesk:8080/helpdesk/api/api-docs.json'
+    })
+
+    assert.throws(() => platformServices({ ...cfg, extraApiDocs: [{ ...extra, id: 'events' }] }), /extraApiDocs.*"events"/)
+    assert.throws(() => platformServices({ ...cfg, extraApiDocs: [extra, extra] }), /extraApiDocs.*"helpdesk"/)
+  })
 })
