@@ -438,6 +438,25 @@ const getPrimaryKeyProjection = (dataset: RestDataset) => {
   return primaryKeyProjection
 }
 
+/**
+ * The fields of a line the server computes, never taken from a request body: line bookkeeping, the
+ * updater, calculated and extension columns, extension results. _id and the ownership columns keep
+ * their meaning in a body, and a super-admin may still set _updatedAt (rewriting history).
+ */
+const computedLineKeys = (dataset: RestDataset, adminMode: boolean): Set<string> => {
+  const kept = new Set(['_id', '_owner', '_ownerName', '_updatedAt'])
+  const keys = new Set(['_i', '_rand', '_updatedBy', '_updatedByName'])
+  if (!adminMode) keys.add('_updatedAt')
+  for (const prop of dataset.schema ?? []) {
+    if ((prop['x-calculated'] || prop['x-extension']) && !kept.has(prop.key)) keys.add(prop.key)
+  }
+  for (const key of extensionOwnedKeys(dataset.extensions)) keys.add(key)
+  for (const extension of dataset.extensions ?? []) {
+    if (extension.type === 'remoteService') keys.add(extensionsUtils.getExtensionKey(extension))
+  }
+  return keys
+}
+
 export const applyTransactions = async (dataset: RestDataset, sessionState: SessionStateAuthenticated | undefined, transacs: DatasetLineAction[], validate?: ValidateFunction, linesOwner?: Account, tmpDataset?: RestDataset, historizeContext?: HistorizeContextHint, who?: WhoHint) => {
   const datasetCreatedAt = new Date(dataset.createdAt).getTime()
   const updatedAt = new Date()
@@ -478,8 +497,12 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   const ownerPreviousFilters = []
   const restoreOwnership = !!dataset.rest?.lineOwnership && !linesOwner
   const chunkRand = Math.random().toString().slice(2, 7)
+  // a request write (the only kind validated) ignores the fields the server computes: a line read and
+  // sent back, as a form loaded with it does, carries them
+  const ignoredKeys = validate ? computedLineKeys(dataset, !!sessionState?.user?.adminMode) : undefined
   for (const transac of transacs) {
     const { _action, ...body } = transac
+    if (ignoredKeys) for (const key of ignoredKeys) delete body[key]
     if (_action && !actions.includes(_action)) throw httpError(400, `action "${_action}" is unknown, use one of ${JSON.stringify(actions)}`)
     if (linesOwner) Object.assign(body, linesOwnerCols(linesOwner))
     if (!body._id) throw httpError(400, '"_id" attribute is required')
