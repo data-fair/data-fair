@@ -52,6 +52,13 @@ export const useMap = (
         },
         // preserveDrawingBuffer: noInteraction, // for capture ? TODO: only apply this if in a capture context ?
         attributionControl: false,
+        // the map's region label and its controls speak the page's language (RGAA 8.7)
+        locale: {
+          'Map.Title': t('mapTitle'),
+          'NavigationControl.ZoomIn': t('zoomIn'),
+          'NavigationControl.ZoomOut': t('zoomOut'),
+          'Popup.Close': t('closePopup')
+        }
       }).addControl(new maplibregl.AttributionControl({
         compact: false
       }))
