@@ -118,6 +118,34 @@ function formatSchemaTable (schema: any[]): string[] {
 }
 
 /**
+ * The line ending the schema of an editable dataset: which tool writes its lines. The forms earn their
+ * cost on a column whose accepted values come from a request (x-fromUrl, master-data columns), which
+ * form_getFieldSuggestions resolves; otherwise a JSON write with the table's rules is the default.
+ */
+export function writingLinesAdvice (schema: any[]): string {
+  const fromUrl = (schema ?? [])
+    .filter(col => !col['x-extension'] && !col['x-calculated'] && !String(col.key).startsWith('_') && col['x-fromUrl'])
+    .map(col => col.key)
+  if (fromUrl.length) {
+    return `Writing lines: use the forms datafair_create_line and datafair_edit_line; they suggest the accepted values of ${fromUrl.join(', ')} (form_getFieldSuggestions). datafair_bulk_lines also works for many lines, with the exact keys of those columns.`
+  }
+  return 'Writing lines: use datafair_bulk_lines, for one line or many; the table above gives every rule a line must meet.'
+}
+
+const CONSTRAINT_LABELS: Record<string, (c: any) => string> = {
+  unique: c => `unique on ${(c.properties ?? []).join(', ')}`,
+  dateCoherence: () => 'dateCoherence: end date after start date'
+}
+
+/** The primary key and the constraints a line write is checked against. */
+function writeRuleLines (dataset: any): string[] {
+  const lines: string[] = []
+  if (dataset.primaryKey?.length) lines.push(`Primary key: ${dataset.primaryKey.join(', ')}`)
+  for (const c of dataset.constraints ?? []) lines.push(`Constraint: ${(CONSTRAINT_LABELS[c.type] ?? (() => String(c.type)))(c)}`)
+  return lines
+}
+
+/**
  * Format schema columns into markdown table rows.
  * Filters out internal columns (_i, _id, _rand).
  */
@@ -136,9 +164,23 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
       }
       if (col['x-labels']) {
         const entries = Object.entries(col['x-labels'])
-        const shown = entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', ')
-        notes.push(entries.length > 10 ? `labels: ${shown}… (${entries.length} total)` : `labels: ${shown}`)
+        if (col['x-labelsRestricted']) {
+          // every key: a JSON write must use one of them
+          notes.push(`labels (restricted): ${entries.map(([k, v]) => `${k}=${v}`).join(', ')}`)
+        } else {
+          const shown = entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', ')
+          notes.push(entries.length > 10 ? `labels: ${shown}… (${entries.length} total)` : `labels: ${shown}`)
+        }
       }
+      // the rules a line write checks, so they are not learnt through a 400
+      if (col['x-required']) notes.push('required')
+      if (col.pattern) notes.push(`pattern: ${col.pattern}${col.patternErrorMessage ? ` (${col.patternErrorMessage})` : ''}`)
+      if (col.separator) notes.push(`multi-valued: array or values joined by "${col.separator}"`)
+      if (col['x-master']) {
+        const key = col['x-concept']?.title
+        notes.push(`refers to dataset ${col['x-master'].id ?? col['x-master'].title}${key ? `, key: ${key}` : ''}`)
+      }
+      if (col['x-extension'] || col['x-calculated']) notes.push('read-only')
       // The label the UI shows: a column declared by hand keeps its name in x-originalName
       // with an empty title, and printing only `title` had the assistant tell a person their
       // freshly declared columns had no readable labels.
@@ -474,6 +516,9 @@ export function formatDescribeDataset (fetchedData: any, options?: { datasetLink
   const sections = [...meta]
   if (fetchedData.schema?.length) {
     sections.push('', '## Schema', ...formatSchemaTable(fetchedData.schema))
+    const rules = writeRuleLines(fetchedData)
+    if (rules.length) sections.push('', ...rules)
+    if (fetchedData.isRest) sections.push('', writingLinesAdvice(fetchedData.schema))
   }
 
   return { text: sections.join('\n'), structuredContent }
