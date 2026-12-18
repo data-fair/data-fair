@@ -40,7 +40,7 @@ import { reqBypassPermissions } from '../../misc/utils/req-context.ts'
 import { preparePatch } from '../utils/patch.ts'
 import * as datasetUtils from '../utils/index.ts'
 import * as agentText from '../utils/agent-text.ts'
-import { tableSchema, jsonSchema, getSchemaBreakingChanges, schemasFullyCompatible, filterSchema } from '../utils/data-schema.ts'
+import { tableSchema, jsonSchemaAnswer, getSchemaBreakingChanges, schemasFullyCompatible, filterSchema } from '../utils/data-schema.ts'
 import { filterByContextualCardinality, filterByUniqueValues, createEsRequestOptions, hasDataFilters } from '../es/index.ts'
 import { manageESError } from './_es-error.ts'
 import { updateTotalStorage } from '../utils/storage.ts'
@@ -93,7 +93,7 @@ const sendSchema = async (req: Request, res: Response, schema: any, contextualCa
     schema = tableSchema(schema)
   } else if (req.query.mimeType === 'application/schema+json') {
     res.setHeader('content-disposition', contentDisposition(reqDataset(req).slug + '-schema.json'))
-    schema = jsonSchema(schema, reqPublicBaseUrl(req), req.query.arrays !== 'true')
+    schema = jsonSchemaAnswer(reqDataset(req), schema, reqQuery, reqPublicBaseUrl(req))
   } else {
     for (const field of schema) {
       field.label = field.title || field['x-originalName'] || field.key

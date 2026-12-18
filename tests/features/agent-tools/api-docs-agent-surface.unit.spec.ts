@@ -57,13 +57,14 @@ const datasetFileWrites = prefixed('create_dataset_from_file', 'replace_dataset_
 /** A file store, as the MCP server is configured once the agents service has one: the upload tools exist only then. */
 const FILES = { urlPrefixes: ['https://files.example.test/agent-files/'] }
 
-const datasetsRead = [...datasetReads, ...datasetFileReads, ...prefixed('list_datasets', 'list_account_datasets', 'list_publication_sites')]
-const datasetsWrite = [...datasetsRead, ...datasetFileWrites, ...prefixed('update_dataset')]
-// preview_change: what a permissions write would add or remove, for an approval review
-const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions'), 'preview_change']
-const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application', 'list_base_applications')
-/** the json-layout form tools of the platform document (openapi-mcp editor group), offered with the form datafair_application_config */
+/** the json-layout form tools of the platform document (openapi-mcp editor group), offered with the forms datafair_application_config, datafair_create_line and datafair_edit_line */
 const formTools = ['describeState', 'getData', 'setFieldValue', 'setData', 'getFieldSuggestions', 'editArray', 'saveForm', 'reloadForm'].map(verb => `form_${verb}`)
+
+const datasetsRead = [...datasetReads, ...datasetFileReads, ...prefixed('list_datasets', 'list_account_datasets', 'list_publication_sites', 'read_line')]
+// the line forms, with preview_change: what a form call would change, for an approval review
+const datasetsWrite = [...datasetsRead, ...datasetFileWrites, ...prefixed('update_dataset', 'delete_line', 'bulk_lines'), ...formTools, 'preview_change']
+const datasetsAdmin = [...datasetsWrite, ...prefixed('publish_dataset', 'delete_dataset', 'get_dataset_permissions', 'set_dataset_permissions')]
+const applicationsRead = prefixed('list_account_applications', 'describe_application', 'preview_application', 'list_base_applications')
 // preview_change: what a form call would change, for an approval review (offered with the form)
 const applicationsWrite = [...applicationsRead, ...prefixed('update_application', 'create_application'), ...formTools, 'preview_change']
 const applicationsAdmin = [...applicationsWrite, ...prefixed('publish_application', 'delete_application', 'get_application_permissions', 'set_application_permissions')]
@@ -300,7 +301,7 @@ test.describe('agent surface of the root document', () => {
     for (const name of ['datafair_describe_application', 'datafair_update_application', 'datafair_create_application']) {
       assert.match(tool(name).description, /form "datafair_application_config"/, name)
     }
-    assert.deepEqual(tool('form_saveForm').inputSchema.properties.form.enum, ['datafair_application_config'])
+    assert.ok(tool('form_saveForm').inputSchema.properties.form.enum.includes('datafair_application_config'))
     // a change preview, on an approval card, names the application the form edits
     const doc: any = await platformDoc()
     const writeConfig: any = Object.values<any>(doc.paths).flatMap(item => Object.values<any>(item)).find(op => op?.operationId?.endsWith('writeConfig'))
@@ -380,6 +381,8 @@ test.describe('agent surface of the root document', () => {
       datafair_publish_dataset: 'datasetTitle ← datasetId /title',
       datafair_delete_dataset: 'datasetTitle ← datasetId /title',
       datafair_set_dataset_permissions: 'datasetTitle ← datasetId /title',
+      datafair_delete_line: 'datasetTitle ← datasetId /title',
+      datafair_bulk_lines: 'datasetTitle ← datasetId /title',
       datafair_update_application: 'applicationTitle ← applicationId /title',
       datafair_publish_application: 'applicationTitle ← applicationId /title',
       datafair_delete_application: 'applicationTitle ← applicationId /title',
@@ -426,5 +429,134 @@ test.describe('agent surface of the root document', () => {
     const search = toolSet.tools.find(t => t.name === 'search_data')
     assert.ok(search, 'search_data is generated from the per-dataset document')
     assert.deepEqual(search.inputSchema.properties.select.items.enum, ['code', 'nom', 'population'])
+  })
+})
+
+/** the operations of a document by operationId, the platform's namespace prefix removed */
+const operationsById = (doc: any): Record<string, any> => Object.fromEntries(Object.values<any>(doc.paths)
+  .flatMap(item => Object.values<any>(item))
+  .filter(op => op?.operationId)
+  .map(op => [op.operationId.replace(/^datafair_/, ''), op]))
+
+const formSchemaParams = { mimeType: 'application/schema+json', arrays: true, extension: true }
+
+/** the five annotations of the line edition surface, with the given namespace prefix on names and operation references */
+const assertLineSurface = (ops: Record<string, any>, prefix: string) => {
+  assert.equal(ops.readLine['x-agent'].name, `${prefix}read_line`)
+  assert.equal(ops.deleteLine['x-agent'].name, `${prefix}delete_line`)
+  assert.equal(ops.bulkLines['x-agent'].name, `${prefix}bulk_lines`)
+  assert.equal(ops.postLine['x-agent'].name, `${prefix}create_line`)
+  assert.deepEqual(ops.postLine['x-agent'].editor, { schemaOperation: `${prefix}readSchema`, schemaParams: formSchemaParams })
+  assert.equal(ops.updateLine['x-agent'].name, `${prefix}edit_line`)
+  assert.equal(ops.updateLine['x-agent'].editor.readOperation, `${prefix}readLine`)
+  assert.deepEqual(ops.updateLine['x-agent'].editor.label, { operation: `${prefix}readLine`, field: '/_id' })
+  assert.equal(ops.patchLine['x-agent'], undefined, 'the form covers one line, _action patch in bulk covers many')
+  assert.equal(ops.deleteAllLines['x-agent'], undefined)
+  for (const param of ['drop', 'async', 'sep', 'lock']) assert.deepEqual(ops.bulkLines['x-agent'].params[param], { exclude: true }, param)
+}
+
+test.describe('line edition surface', () => {
+  test('the line operations carry the line edition surface', async () => {
+    const doc = await platformDoc()
+    const ops = operationsById(doc)
+    assertLineSurface(ops, 'datafair_')
+    // a change preview names the line by its _id: a string in the line read
+    assert.equal(ops.readLine.responses[200].content['application/json'].schema.properties._id.type, 'string')
+
+    const toolSet = await load(doc, { fetch: skillFetch, files: FILES, lint: 'error' })
+    const tool = (name: string) => toolSet.tools.find(t => t.name === name)!
+    const bulk = tool('datafair_bulk_lines')
+    assert.match(bulk.description, /default way to write lines, one or many/)
+    assert.match(bulk.description, /1 000 lines/)
+    assert.match(bulk.description, /datafair_replace_dataset_file/)
+    // the column guide says what describe_dataset prints, and nothing of a view it does not have
+    for (const note of ['required', 'pattern:', 'multi-valued', 'labels (restricted)', 'refers to dataset', 'read-only', 'Primary key:', 'Constraint:']) {
+      assert.ok(bulk.description.includes(note), note)
+    }
+    assert.doesNotMatch(bulk.description, /response_format|detailed/)
+    // the merged document's line schema is a sample dataset's: its columns must not reach the tool
+    const bulkSchema = JSON.stringify(bulk.inputSchema)
+    for (const sampleColumn of ['siret', 'category']) assert.ok(!bulkSchema.includes(`"${sampleColumn}"`), sampleColumn)
+    assert.deepEqual(Object.keys(bulk.inputSchema.properties).sort(), ['body', 'datasetId', 'datasetTitle'])
+    assert.ok(!/drop|async|lock/.test(Object.keys(bulk.inputSchema.properties).join(',')))
+    // the forms: in the platform's form group, said when to use
+    assert.deepEqual([...tool('form_saveForm').inputSchema.properties.form.enum].sort(), ['datafair_application_config', 'datafair_create_line', 'datafair_edit_line'])
+    for (const operationId of ['postLine', 'updateLine']) {
+      assert.match(ops[operationId]['x-agent'].description, /when datafair_describe_dataset recommends the forms/, operationId)
+    }
+    const formSkill = toolSet.skills.find(s => s.name === 'form')!
+    for (const form of ['datafair_create_line', 'datafair_edit_line']) assert.ok(formSkill.body!.includes(form), form)
+    // no plain tool writing one line, no patch tool
+    for (const name of ['datafair_write_line', 'datafair_patch_line']) assert.ok(!tool(name), name)
+  })
+
+  test('the own/ line operations stay without annotation', async () => {
+    const ops = operationsById(await platformDoc())
+    const own = Object.entries(ops).filter(([id]) => /Own/.test(id))
+    assert.ok(own.length >= 5, own.map(([id]) => id).join(', '))
+    for (const [id, op] of own) assert.equal(op['x-agent'], undefined, id)
+  })
+
+  test('a dataset\'s own document carries the same line annotations', async () => {
+    const privateDocs = (await import('../../../api/contract/dataset-private-api-docs.ts')).default
+    const dataset: any = {
+      id: 'lieux',
+      slug: 'lieux',
+      title: 'Lieux',
+      isRest: true,
+      rest: { lineOwnership: true },
+      finalizedAt: '2026-01-01T00:00:00.000Z',
+      schema: [
+        { key: 'nom', type: 'string', 'x-required': true },
+        { key: 'commune', type: 'string' },
+        { key: '_updatedAt', type: 'string', format: 'date-time', 'x-calculated': true },
+        { key: '_id', type: 'string', format: 'uri-reference', 'x-calculated': true }
+      ]
+    }
+    const doc = privateDocs(dataset, PUBLIC_URL, adminSession)
+    const ops = operationsById(doc)
+    assertLineSurface(ops, '')
+    for (const [id, op] of Object.entries(ops).filter(([id]) => /Own/.test(id))) assert.equal(op['x-agent'], undefined, id)
+    const toolSet = await load(doc, { fetch: skillFetch, lint: 'error' })
+    const names = toolSet.tools.map(t => t.name)
+    for (const name of ['read_line', 'delete_line', 'bulk_lines']) assert.ok(names.includes(name), name)
+    // the dataset's own columns: a real body on its own document
+    assert.match(JSON.stringify(toolSet.tools.find(t => t.name === 'bulk_lines')!.inputSchema), /"commune"/)
+  })
+
+  test('the line form schema declares the platform fields read-only', async () => {
+    const { jsonSchemaAnswer, filterSchema } = await import('../../../api/src/datasets/utils/data-schema.ts')
+    const { operations } = await import('../../../api/contract/x-agent.ts')
+    const dataset: any = {
+      id: 'lieux',
+      isRest: true,
+      extensions: [
+        { active: true, type: 'remoteService', remoteService: 'geocoder-koumoul', action: 'postCoords', propertyPrefix: '_coords' },
+        { active: false, type: 'remoteService', remoteService: 'sirene', action: 'findEtab', propertyPrefix: '_sirene' }
+      ],
+      schema: [
+        { key: 'nom', type: 'string', 'x-required': true },
+        { key: 'adresse', type: 'string' },
+        { key: '_coords.lat', type: 'number', 'x-extension': 'geocoder-koumoul/postCoords' },
+        { key: '_coords.error', type: 'string', 'x-extension': 'geocoder-koumoul/postCoords' },
+        { key: '_updatedAt', type: 'string', format: 'date-time', 'x-calculated': true },
+        { key: '_id', type: 'string', format: 'uri-reference', 'x-calculated': true },
+        { key: '_i', type: 'integer', 'x-calculated': true },
+        { key: '_rand', type: 'integer', 'x-calculated': true }
+      ]
+    }
+    // the query the forms send, from their annotation
+    const query = Object.fromEntries(Object.entries(operations.createLine.editor.schemaParams).map(([k, v]) => [k, String(v)]))
+    const answer = jsonSchemaAnswer(dataset, filterSchema(structuredClone(dataset.schema), query), query, PUBLIC_URL)
+    for (const key of ['_id', '_updatedAt', '_i', '_coords']) {
+      assert.equal(answer.properties[key]?.readOnly, true, key)
+    }
+    assert.equal(answer.properties._coords.type, 'object')
+    assert.equal(answer.properties._sirene, undefined, 'an inactive extension stores nothing')
+    assert.equal(answer.properties.nom.readOnly, undefined)
+    assert.deepEqual(answer.required, ['nom'])
+    // only the forms' query: without extension=true the answer is the columns to fill
+    const plain = { mimeType: 'application/schema+json' }
+    assert.deepEqual(Object.keys(jsonSchemaAnswer(dataset, filterSchema(structuredClone(dataset.schema), plain), plain, PUBLIC_URL).properties), ['nom', 'adresse'])
   })
 })
