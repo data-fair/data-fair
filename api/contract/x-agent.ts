@@ -390,6 +390,7 @@ export const operations = {
       sort: { description: 'Fields separated by commas, prefixed by - for descending (-createdAt by default, relevance with q).' },
       count: { exclude: true },
       service: { exclude: true },
+      originSite: { exclude: true },
       baseAppOutdated: { description: 'true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. datafair_describe_application on each says which (baseApp.deprecated with its description, baseApp.upgrade).' },
       filterConcepts: { description: 'true: only the applications applying the filters a dashboard passes on by concept.' },
       syncState: { description: 'true: only the applications keeping their state (filters, selection) in their URL.' },
@@ -449,6 +450,7 @@ export const operations = {
       dataset: { description: 'A dataset id, or "any" for the account\'s datasets: each base application says what its configuration would still need from them.' },
       thumbnail: { exclude: true },
       html: { exclude: true },
+      userVisualisations: { exclude: true },
       size: { default: 20, maximum: 100 },
       page: { default: 1 }
     },

@@ -17,6 +17,7 @@ import * as rateLimiting from '../misc/utils/rate-limiting.ts'
 import { pseudoSessionCookie, assertPreviewConfigured } from '../misc/utils/pseudo-session.ts'
 import { clean, refreshConfigDatasetsRefs, updateStorage, attachmentPath, attachmentsDir } from './utils.ts'
 import * as service from './service.ts'
+import * as userVisualisations from './user-visualisations.ts'
 import * as fragmentsService from '../fragments/service.ts'
 import { fragmentWriteGuard } from '../fragments/middlewares.ts'
 import { clearApplicationKeysCaches } from '../misc/utils/application-key.ts'
@@ -33,7 +34,9 @@ import * as clamav from '../misc/utils/clamav.ts'
 import { getThumbnail } from '../misc/utils/thumbnails.ts'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
 import { i18nHttpError } from '../misc/utils/i18n-errors.ts'
-import { type AccountKeys, reqSession, reqSessionAuthenticated, reqUserAuthenticated } from '@data-fair/lib-express'
+import { type AccountKeys, reqSession, reqSessionAuthenticated, reqUserAuthenticated, secretKeyMatches, assertReqInternal, markScopeChecked } from '@data-fair/lib-express'
+import { secretSessionState } from '../settings/operations.ts'
+import { notShelved } from '../bin/operations.ts'
 import { getAsVisitorContext } from '../misc/utils/as-visitor.ts'
 import { downloadFileFromStorage } from '../files-storage/utils.ts'
 import resolvePath from 'resolve-path'
@@ -88,12 +91,43 @@ router.post('', async (req, res) => {
   if (!permissions.canDoForOwner(owner, 'applications', 'post', sessionState)) return res.status(403).type('text/plain').send()
   await service.resolveBodyUrl(body, owner)
   const application = await service.initNewApplication(body, owner, user)
+  await userVisualisations.initOriginSite(application, owner, reqPublicationSite(req), reqSessionAuthenticated(req))
   await assertCreateBodyPermissions(application.owner, body, reqSessionAuthenticated(req))
   if ((await limits.remainingApplications(application.owner)) === 0) throw httpError(429, req.__('errors.exceedLimitNbApplications'))
 
   const ctx = { sessionState: reqSessionAuthenticated(req) }
   const created = await service.createApplication(ctx, application)
   res.status(201).json(clean(created, reqPublicBaseUrl(req), reqPublicationSite(req)))
+})
+
+// a portal receiving a visualisation of one of its users as a reuse proposal keeps its own copy of it
+const portalsSecret: RequestHandler = (req, res, next) => {
+  if (!secretKeyMatches(req.get('x-secret-key'), config.secretKeys.portals)) throw httpError(401, 'missing secret key')
+  assertReqInternal(req)
+  markScopeChecked(req)
+  next()
+}
+
+router.post('/:applicationId/site-copy', portalsSecret, async (req, res) => {
+  const { site, owner, submitter } = req.body ?? {}
+  if (typeof site !== 'string' || typeof owner?.type !== 'string' || typeof owner?.id !== 'string' || typeof submitter?.id !== 'string') {
+    throw httpError(400, 'site, owner and submitter are required')
+  }
+  const source = await mongo.applications.findOne({ id: req.params.applicationId, ...notShelved })
+  if (!source) throw httpError(404, 'application not found')
+  const copyBody = await userVisualisations.copyToSiteOwner(source, { site, owner, submitter })
+  const copyOwner = { type: owner.type, id: owner.id, name: owner.name, ...(owner.department ? { department: owner.department } : {}) }
+  const application = await service.initNewApplication(copyBody, copyOwner, { id: submitter.id })
+  const created = await service.createApplication({ sessionState: secretSessionState(copyOwner) }, application)
+  // reachable by its link, as the reuse that embeds it is published or not on the portal
+  await mongo.applications.updateOne({ id: created.id }, { $set: { permissions: [{ classes: ['read'] }] } })
+  res.status(201).json({ id: created.id, title: created.title })
+})
+
+router.delete('/:applicationId/site-copy', portalsSecret, async (req, res) => {
+  const copy = await mongo.applications.findOne({ id: req.params.applicationId, proposedFrom: { $exists: true } })
+  if (copy) await service.deleteApplication({ sessionState: secretSessionState(copy.owner as AccountKeys) }, copy as any)
+  res.sendStatus(204)
 })
 
 router.use('/:applicationId/permissions', readApplication, permissions.router('applications', 'application', async (req, patchedApplication) => {
@@ -138,6 +172,7 @@ const writePublicationsGuard = (changesPublications: (req: express.Request) => b
 router.put('/:applicationId', attemptInsert, readApplication, permissionMiddleware('writeDescription', 'write'),
   writePublicationsGuard(req => !equal(req.body.publications ?? [], reqApplication(req).publications ?? [])),
   fragmentWriteGuard(false), async (req, res) => {
+    userVisualisations.assertNoPublication(reqApplication(req), req.body)
     const ctx = { sessionState: reqSessionAuthenticated(req) }
     const newApplication = await service.replaceApplication(ctx, reqApplication(req), req.body, !!reqIsNewApplication(req))
     res.status(200).json(clean(newApplication, reqPublicBaseUrl(req), reqPublicationSite(req)))
@@ -153,6 +188,7 @@ router.patch('/:applicationId',
   async (req, res) => {
     const application = reqApplication(req)
     const { body: patch } = (await import('#doc/applications/patch-req/index.js')).returnValid(req)
+    userVisualisations.assertNoPublication(application, patch)
 
     // partOf changes are a dedicated write (spec §5); the publication-keys refusal is applied by
     // the fragmentWriteGuard mounted above
@@ -350,6 +386,7 @@ router.get('/:applicationId/keys', readApplication, permissionMiddleware('getKey
   res.send(await service.getApplicationKeys(reqApplication(req).id))
 })
 router.post('/:applicationId/keys', readApplication, permissionMiddleware('setKeys', 'admin'), async (req, res) => {
+  if (reqApplication(req).originSite) throw httpError(400, 'a user visualisation has no application keys')
   validateKeys(req.body)
   const ctx = { sessionState: reqSessionAuthenticated(req) }
   await service.writeApplicationKeys(ctx, reqApplication(req), req.body)

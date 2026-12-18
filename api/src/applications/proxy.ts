@@ -13,6 +13,7 @@ import * as serviceWorkers from '../misc/utils/service-workers.ts'
 import { refreshConfigDatasetsRefs } from './utils.ts'
 import { buildManifest, buildLoginHtml, matchSiteResource, siteResourceHref } from './operations.ts'
 import { setProxyResource, reqApplication, reqMatchingApplicationKey } from './middlewares.ts'
+import { unavailableDatasets, markDatasetUnavailable, clearDatasetUnavailable, unavailablePage } from './user-visualisations.ts'
 import { getManifestBaseApp, getProxyBaseAppAndLimits, fetchHTML, getHtmlCache, getSiteHashes } from './proxy-service.ts'
 import Debug from 'debug'
 import { httpError } from '@data-fair/lib-utils/http-errors.js'
@@ -125,6 +126,15 @@ router.all(['/:applicationId/*extraPath', '/:applicationId'], setProxyResource, 
     { privateAccess: { $elemMatch: { type: application.owner.type, id: application.owner.id } } }
   ]
 
+  if (application.originSite) {
+    const unavailable = await unavailableDatasets(application, application.configuration)
+    if (unavailable.length) {
+      await markDatasetUnavailable(application, unavailable)
+      res.setHeader('X-Robots-Tag', 'noindex')
+      return res.status(200).type('html').send(unavailablePage(unavailable))
+    }
+    await clearDatasetUnavailable(application)
+  }
   await refreshConfigDatasetsRefs(req as Request, application, draft)
 
   const [limits, baseApp] = await getProxyBaseAppAndLimits(application, applicationUrl, accessFilter)
@@ -151,6 +161,8 @@ router.all(['/:applicationId/*extraPath', '/:applicationId'], setProxyResource, 
   }
   res.setHeader('x-resource', JSON.stringify({ type: permissions.reqResourceType(req), id: permissions.reqResource(req).id, title: encodeURIComponent(permissions.reqResource(req).title) }))
   res.setHeader('x-operation', JSON.stringify({ class: 'read', id: 'openApplication', track: 'openApplication' }))
+  // a user visualisation is not validated by the portal owner
+  if (reqApplication(req).originSite) res.setHeader('X-Robots-Tag', 'noindex')
   const ownerHeader: { type: string, id: string, department?: string } = { type: permissions.reqResource(req).owner.type, id: permissions.reqResource(req).owner.id }
   if (permissions.reqResource(req).owner.department) ownerHeader.department = permissions.reqResource(req).owner.department
   res.setHeader('x-owner', JSON.stringify(ownerHeader))

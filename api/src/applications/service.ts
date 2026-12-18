@@ -22,6 +22,7 @@ import * as publicationSites from '../misc/utils/publication-sites.ts'
 import { clearApplicationKeysCaches } from '../misc/utils/application-key.ts'
 import * as notifications from '../misc/utils/notifications.ts'
 import { clean, dir, attachmentPath } from './utils.ts'
+import { assertDatasetsAllowed } from './user-visualisations.ts'
 import { setUniqueRefs, trimApplication } from './operations.ts'
 import filesStorage from '#files-storage'
 import { syncApplications } from '../datasets/service.ts'
@@ -74,8 +75,14 @@ export const findApplications = async (locale: string, publicationSite: any, pub
   if (asVisitorFilters) extraFilters.push(...asVisitorFilters)
 
   // the api exposed on a secondary domain should not be able to access resources outside of the owner account
+  // except the visualisations of its own users, listed on demand only (catalog listings stay the site owner's)
   if (publicationSite) {
-    extraFilters.push({ 'owner.type': publicationSite.owner.type, 'owner.id': publicationSite.owner.id })
+    const originSite = `${publicationSite.type}:${publicationSite.id}`
+    extraFilters.push(reqQuery.originSite === originSite
+      ? { originSite }
+      : { 'owner.type': publicationSite.owner.type, 'owner.id': publicationSite.owner.id })
+  } else if (reqQuery.originSite) {
+    extraFilters.push({ originSite: reqQuery.originSite })
   }
 
   if (reqQuery.filterConcepts === 'true') {
@@ -205,6 +212,8 @@ export const initNewApplication = async (body: any, owner: AccountKeys, user: { 
   const application = { ...body }
   // the bin marker is set by DELETE only (the body schema already refuses it, defense in depth)
   delete application.shelved
+  // the portal of a user visualisation comes from the request host only (user-visualisations.ts)
+  delete application.originSite
   // a PUT create chooses the id: it is also the slug, as for datasets. Without a slug no _uniqueRefs is
   // set, and every such application of an owner collided on the (non-sparse) unique-refs index
   if (id) {
@@ -496,6 +505,7 @@ export const deleteApplication = async (ctx: { sessionState?: SessionStateAuthen
 }
 
 export const writeApplicationConfig = async (ctx: ApplicationWriteContext, application: Application, appConfig: any) => {
+  await assertDatasetsAllowed(application, appConfig)
   const db = mongo.db
   await db.collection('applications').updateOne(
     { id: application.id },
@@ -523,6 +533,7 @@ export const writeApplicationConfig = async (ctx: ApplicationWriteContext, appli
 }
 
 export const writeConfigDraft = async (ctx: ApplicationWriteContext, application: Application, appConfig: any) => {
+  await assertDatasetsAllowed(application, appConfig)
   await mongo.db.collection('applications').updateOne(
     { id: application.id },
     {

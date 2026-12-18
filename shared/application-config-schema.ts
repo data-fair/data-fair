@@ -18,16 +18,20 @@ export const pickerPartOf = (type: PartOf['type'], resource: { id: string, partO
 
 /**
  * The context of the configuration form of an application: its pickers list the resources of the
- * application's owner (its department unless fullOrg) and of the application's family.
+ * application's owner (its department unless fullOrg) and of the application's family, or the public datasets
+ * of its portal for a visualisation of a portal user.
  */
-export const applicationConfigContext = (application: { id: string, owner: Owner, partOf?: PartOf, attachments?: any[] }, opts: { fullOrg?: boolean } = {}) => {
+export const applicationConfigContext = (application: { id: string, owner: Owner, partOf?: PartOf, attachments?: any[], originSite?: string }, opts: { fullOrg?: boolean } = {}) => {
   const owner = application.owner
   let ownerFilter = `${owner.type}:${owner.id}`
   if (owner.department && !opts.fullOrg) ownerFilter += ':' + owner.department
   return {
     owner,
     ownerFilter,
-    datasetFilter: `owner=${ownerFilter}&partOf=${pickerPartOf('application', application)}`,
+    // a visualisation of a portal user is built on the public datasets of its portal, not on its owner's
+    datasetFilter: application.originSite
+      ? `publicationSites=${application.originSite}&visibility=public`
+      : `owner=${ownerFilter}&partOf=${pickerPartOf('application', application)}`,
     remoteServiceFilter: `privateAccess=${ownerFilter}`,
     // the attachments pickers (getItems.expr: context.attachments) list name and title
     attachments: application.attachments ?? []

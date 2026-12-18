@@ -572,6 +572,10 @@ export const getByUniqueRef = async (publicationSite: any, mainPublicationSite: 
   let filter: any = { id: paramId }
   if (publicationSite) {
     filter = { _uniqueRefs: paramId, 'owner.type': publicationSite.owner.type, 'owner.id': publicationSite.owner.id }
+    // the visualisations created by the users of this portal (by id only, their slugs are not unique on the site)
+    if (resourceType === 'application') {
+      filter = { $or: [filter, { id: paramId, originSite: `${publicationSite.type}:${publicationSite.id}` }] }
+    }
   } else if (mainPublicationSite) {
     filter = {
       $or: [

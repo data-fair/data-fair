@@ -176,6 +176,22 @@ export default {
         id: { type: 'string' }
       }
     },
+    originSite: {
+      type: 'string',
+      readOnly: true,
+      description: 'Set on a visualisation created by a user on a portal: the publication site ("<type>:<id>") it belongs to. Set by the server from the request host, never from a body.'
+    },
+    proposedFrom: {
+      type: 'object',
+      readOnly: true,
+      description: 'Set on the copy of a user visualisation that a portal received as a reuse proposal: the visualisation it was copied from.',
+      required: ['site', 'application'],
+      properties: {
+        site: { type: 'string' },
+        application: { type: 'string' },
+        submitter: { type: 'object', properties: { type: { type: 'string' }, id: { type: 'string' } } }
+      }
+    },
     extras: {
       type: 'object',
       description: 'An object for extra content from client services of data-fair'

@@ -12,6 +12,8 @@ import type { BaseAppWithContext, Request } from '#types'
 import { initBaseApp, syncBaseApp } from './service.ts'
 import { reqPublicBaseUrl } from '../misc/utils/public-base-url.ts'
 import { notShelved } from '../bin/operations.ts'
+import { reqPublicationSite } from '../misc/utils/publication-sites.ts'
+import { siteSettings } from '../applications/user-visualisations.ts'
 export { init } from './service.ts'
 
 export const router = express.Router()
@@ -76,6 +78,13 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
   const { query, privateAccess } = getQuery(req)
   if (req.query.applicationName) query.$and.push({ $or: [{ applicationName: req.query.applicationName }, { 'meta.application-name': req.query.applicationName }] })
   if (req.query.q) query.$and.push({ $text: { $search: req.query.q } })
+  // the base applications a portal offers to its users for their own visualisations
+  if (req.query.userVisualisations === 'true') {
+    const settings = siteSettings(reqPublicationSite(req))
+    if (!settings?.enabled) throw httpError(403, 'user visualisations are not enabled on this portal')
+    query.$and.push({ public: true })
+    if (settings.baseApplications?.length) query.$and.push({ url: { $in: settings.baseApplications } })
+  }
 
   const [skip, size] = findUtils.pagination(req.query)
   const baseApplications = mongo.baseApplications

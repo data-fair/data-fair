@@ -5,7 +5,7 @@ const body = jsonSchema(applicationSchema)
   // the base application is named by its url or by baseApp.id (one of them, checked by the route)
   .removeFromRequired(['id', 'slug', 'title', 'owner', 'url'])
   // the bin marker is managed by the server (DELETE / restore), a write must not hide an application
-  .removeProperties(['shelved'])
+  .removeProperties(['shelved', 'originSite', 'proposedFrom'])
   .set({ 'x-exports': ['validate', 'types'] })
   .removeId()
   .schema

@@ -203,6 +203,9 @@ export const run = async () => {
       '/embed/dataset/:id/edit-own-lines',
       '/embed/dataset/:id/form',
       '/embed/application/:id/config',
+      // the list too: it navigates to the configuration form inside the same document
+      '/embed/user-visualisations',
+      '/embed/user-visualisations/:id',
       '/embed/workflow/update-dataset',
       '/embed/settings/:type/:id/licenses',
       '/embed/settings/:type/:id/topics',

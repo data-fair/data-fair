@@ -110,6 +110,15 @@ export default (admin = false) => ({
             default: [],
             readOnly: !admin
           },
+          userVisualisations: {
+            type: 'object',
+            description: 'Visualisations created by the users of the portal, synced from the portal configuration',
+            properties: {
+              enabled: { type: 'boolean', default: false },
+              baseApplications: { type: 'array', items: { type: 'string' }, description: 'Urls of the base applications offered, all public ones when empty' },
+              maxPerUser: { type: 'integer', default: 20 }
+            }
+          },
           datasetsRequiredMetadata: {
             title: 'Required metadata for datasets',
             'x-i18n-title': { fr: 'Métadonnées requises pour les jeux de données' },
