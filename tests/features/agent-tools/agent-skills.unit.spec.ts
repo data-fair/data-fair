@@ -27,15 +27,20 @@ test.describe('agent skills served as markdown files', () => {
     assert.ok(readAgentSkill('workflow')!.includes(filtersDescription), 'update agent-skills/workflow.md when filtersDescription changes')
   })
 
-  // Both mcp servers serve the workflow skill, the datasets server under its own tool names (data-fair/mcp
-  // DATASETS_TOOLS, which it renames in the body too): the body names only the tools both have.
-  test('the workflow file names only the tools of both mcp servers', async () => {
+  // Both mcp servers serve the workflow skill, the datasets server under its own tool names (mcp
+  // DATASETS_TOOLS renames only its six mapped tools, in the body too, and leaves any other name as is):
+  // before the "Writing lines" section the body names only the tools both servers have; the section
+  // (and what follows it) names the platform server's write tools, which the datasets server does not rename.
+  test('the workflow file names only the tools of both mcp servers, the write tools in their section', async () => {
     const { readAgentSkill } = await import('../../../api/contract/agent-skills.ts')
-    // the "Writing lines" section is for the tools of the platform server only
-    const reading = readAgentSkill('workflow')!.replace(/## Writing lines[\s\S]*?(?=\nAlways cite)/, '')
-    const named = new Set(reading.match(/\bdatafair_[a-z0-9_]+\b/g))
+    const body = readAgentSkill('workflow')!
+    const start = body.indexOf('## Writing lines')
+    assert.ok(start > 0, 'the Writing lines section exists')
+    const named = (text: string) => [...new Set(text.match(/\b(?:datafair|form)_[A-Za-z0-9_]+\b/g))]
     const shared = ['datafair_describe_dataset', 'datafair_search_data', 'datafair_get_field_values', 'datafair_aggregate_data', 'datafair_calculate_metric']
-    assert.deepEqual([...named].filter(name => !shared.includes(name)), [])
+    assert.deepEqual(named(body.slice(0, start)).filter(name => !shared.includes(name)), [])
+    const allowed = ['datafair_create_line', 'datafair_edit_line', 'datafair_bulk_lines', 'datafair_replace_dataset_file', 'datafair_search_data', 'datafair_describe_dataset', 'form_getFieldSuggestions']
+    assert.deepEqual(named(body.slice(start)).filter(name => !allowed.includes(name)), [])
   })
 
   // the query tools print the table and map links (the API's agent text): a link built from the
