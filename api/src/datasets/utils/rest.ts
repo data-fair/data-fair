@@ -499,10 +499,23 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   const chunkRand = Math.random().toString().slice(2, 7)
   // a request write (the only kind validated) ignores the fields the server computes: a line read and
   // sent back, as a form loaded with it does, carries them
-  const ignoredKeys = validate ? computedLineKeys(dataset, !!sessionState?.user?.adminMode) : undefined
+  const adminMode = !!sessionState?.user?.adminMode
+  const ignoredKeys = validate ? computedLineKeys(dataset, adminMode) : undefined
+  // a superadmin may set _updatedAt, but the stored date sent back (a line read and written by a
+  // form) is not a rewrite of history: the line is stamped with the time of the write
+  const storedUpdatedAts = new Map<string, number>()
+  if (validate && adminMode) {
+    const ids = transacs.filter(t => t._updatedAt && t._id).map(t => t._id as string)
+    if (ids.length) {
+      for await (const line of c.find({ _id: { $in: ids } }).project({ _updatedAt: 1 })) {
+        if (line._updatedAt) storedUpdatedAts.set(line._id as string, new Date(line._updatedAt).getTime())
+      }
+    }
+  }
   for (const transac of transacs) {
     const { _action, ...body } = transac
     if (ignoredKeys) for (const key of ignoredKeys) delete body[key]
+    if (body._updatedAt && storedUpdatedAts.get(body._id as string) === new Date(body._updatedAt).getTime()) delete body._updatedAt
     if (_action && !actions.includes(_action)) throw httpError(400, `action "${_action}" is unknown, use one of ${JSON.stringify(actions)}`)
     if (linesOwner) Object.assign(body, linesOwnerCols(linesOwner))
     if (!body._id) throw httpError(400, '"_id" attribute is required')

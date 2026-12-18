@@ -8,6 +8,7 @@ import { axiosAuth, clean, checkPendingTasks } from '../../../support/axios.ts'
 import { setupMockRoute, clearMockRoutes, waitForFinalize } from '../../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
+const testSuperadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
 
 const createDataset = async () => {
   await setupMockRoute({ path: '/geocoder/coords', ndjsonEcho: { fields: { lat: 10, lon: 20, matchLevel: 'match' } } })
@@ -107,5 +108,24 @@ test.describe('REST datasets - fields the server computes', () => {
     assert.equal(after.nom, 'Dojo 2')
     assert.equal(after._owner, 'user:test_datafair_user2')
     assert.equal(after._ownerName, 'User 2')
+  })
+
+  test('a superadmin sending back the stored date does not re-stamp the line with it', async () => {
+    const ax = testSuperadmin
+    const ds = (await ax.post('/api/v1/datasets', { isRest: true, title: 'rest computed fields admin', schema: [{ key: 'nom', type: 'string' }] })).data
+    await ax.post(`/api/v1/datasets/${ds.id}/lines`, { _id: 'l1', nom: 'Dojo' })
+    await waitForFinalize(ax, ds.id)
+    const read = (await ax.get(`/api/v1/datasets/${ds.id}/lines/l1`)).data
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await ax.put(`/api/v1/datasets/${ds.id}/lines/l1`, { ...read, nom: 'Dojo 2' })
+    await waitForFinalize(ax, ds.id)
+    const after = (await ax.get(`/api/v1/datasets/${ds.id}/lines/l1`)).data
+    assert.equal(after.nom, 'Dojo 2')
+    assert.ok(new Date(after._updatedAt) > new Date(read._updatedAt), `${after._updatedAt} after ${read._updatedAt}`)
+    // another date is still a superadmin's way to rewrite history
+    const older = '2020-01-01T00:00:00.000Z'
+    await ax.put(`/api/v1/datasets/${ds.id}/lines/l1`, { ...after, nom: 'Dojo 3', _updatedAt: older })
+    await waitForFinalize(ax, ds.id)
+    assert.equal(new Date((await ax.get(`/api/v1/datasets/${ds.id}/lines/l1`)).data._updatedAt).getTime(), new Date(older).getTime())
   })
 })
