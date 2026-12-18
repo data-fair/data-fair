@@ -21,7 +21,7 @@
         />
         <d-frame
           ref="frame"
-          :height="`${windowHeight - 48 - (draftErrorAlertHeight ? draftErrorAlertHeight + 32 : 0)}px`"
+          :height="`${windowHeight - 48 - topOffset - (draftErrorAlertHeight ? draftErrorAlertHeight + 32 : 0)}px`"
           :src="`${applicationLink}?d-frame=true&draft=true&primary=${encodeURIComponent(theme.current.value.colors.primary as string)}`"
           :reload="draftPreviewInc"
           resize="no"
@@ -47,7 +47,7 @@
           </template>
           <v-sheet
             v-else-if="editConfig"
-            :max-height="windowHeight - 110"
+            :max-height="windowHeight - 110 - topOffset"
             class="pa-4"
             color="rgb(0,0,0,0)"
             style="overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;"
@@ -247,8 +247,10 @@ const { height: windowHeight } = useWindowSize()
 const draftErrorAlert = useTemplateRef('draftErrorAlert')
 const { height: draftErrorAlertHeight } = useElementSize(() => draftErrorAlert.value?.$el, undefined, { box: 'border-box' })
 
-const { roDataset } = defineProps({
-  roDataset: { type: Boolean, default: false }
+const { roDataset, topOffset } = defineProps({
+  roDataset: { type: Boolean, default: false },
+  // the height of what a page shows above the form, the form fills the rest of the window
+  topOffset: { type: Number, default: 0 }
 })
 
 const { application, applicationLink, patch, canWriteConfig, config, configFetch, configDraftFetch, configDraft, writeConfig, writeConfigDraft, isSavingConfigDraft, cancelConfigDraft, baseAppDraft, schemaFetch, baseAppFetch } = useApplicationStore()

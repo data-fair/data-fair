@@ -1,6 +1,6 @@
 <template>
   <v-card
-    :to="`/application/${application.id}`"
+    :to="to ?? `/application/${application.id}`"
     class="h-100 d-flex flex-column"
   >
     <v-card-item class="text-primary">
@@ -110,6 +110,8 @@ const props = defineProps<{
   showCapability?: boolean
   // the resource whose page lists this card as one of its users: flags a fragment used outside of its parent
   usedBy?: ReferencingResource
+  // the page the card opens, the back-office page of the application by default
+  to?: string
 }>()
 
 const cardUserPermissions = computed(() => (props.application as Application & { userPermissions?: string[] }).userPermissions)

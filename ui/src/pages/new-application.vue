@@ -46,7 +46,7 @@
         />
 
         <df-agent-chat-action
-          v-if="showAgentChat"
+          v-if="showAgentChat && !site"
           :visible-prompt="t('helpCreatePrompt')"
           :hidden-context="createApplicationContext"
           :btn-props="{ text: t('helpCreatePrompt'), class: 'mr-4' }"
@@ -127,6 +127,7 @@
           <!-- Base app mode -->
           <template v-if="creationType === 'baseApp'">
             <i18n-t
+              v-if="!site"
               keypath="customApp"
               tag="p"
               class="mb-4"
@@ -232,7 +233,7 @@
             :part-of="partOf"
           />
           <df-owner-pick
-            v-else
+            v-else-if="!site"
             v-model="owner"
           />
           <v-text-field
@@ -351,10 +352,14 @@ import { useShowAgentChat } from '~/composables/agent/use-show-chat'
 const { t, locale } = useI18n()
 const router = useRouter()
 const route = useRoute<'/new-application'>()
-const { account } = useSessionAuthenticated()
+const { account, user } = useSessionAuthenticated()
 const breadcrumbs = useBreadcrumbs()
 
-breadcrumbs.receive({
+// a visualisation of a portal user (embedded in the personal space of the portal): the models the portal offers,
+// the user's own visualisations of this portal to copy, always owned by the user's personal account
+const site = computed(() => route.query.site as string | undefined)
+
+if (!site.value) breadcrumbs.receive({
   breadcrumbs: [{ text: t('apps'), to: '/applications' }, { text: t('breadcrumb') }]
 })
 
@@ -451,7 +456,7 @@ const copyAppsUrl = computed(() => {
   const query: Record<string, any> = {
     size: 50,
     select: 'id,title,url,status,updatedAt,topics,baseApp,-userPermissions,-links',
-    owner: ownerFilter.value
+    ...(site.value ? { originSite: site.value, mine: true } : { owner: ownerFilter.value })
   }
   if (copySearch.value) query.q = copySearch.value
   return withQuery(`${$apiPath}/applications`, query)
@@ -482,11 +487,13 @@ function onCopyAppSelected (app: any) {
 // ---- Base app mode ----
 const selectedBaseApp = ref<BaseAppWithContext | null>(null)
 
-const baseAppsQuery = computed(() => ({
-  size: 1000,
-  privateAccess: ownerFilter.value,
-  dataset: datasetId.value || 'any'
-}))
+const baseAppsQuery = computed(() => site.value
+  ? { size: 1000, userVisualisations: true }
+  : {
+      size: 1000,
+      privateAccess: ownerFilter.value,
+      dataset: datasetId.value || 'any'
+    })
 
 const baseAppsFetch = useFetch<{ results: BaseAppWithContext[], count: number }>(
   () => creationType.value === 'baseApp' ? `${$apiPath}/base-applications` : null,
@@ -561,6 +568,7 @@ const createAction = useAsyncAction(async () => {
     title: appTitle.value
   }
   if (owner.value) body.owner = owner.value
+  if (site.value) body.owner = { type: 'user', id: user.value.id, name: user.value.name }
   if (partOf.value) body.partOf = partOf.value
 
   if (creationType.value === 'copy' && copyApp.value) {
@@ -582,6 +590,6 @@ const createAction = useAsyncAction(async () => {
   const application = await $fetch<{ id: string }>(`${$apiPath}/applications`, { method: 'POST', body })
   emitAgentEvent('application-created', { id: application.id, title: appTitle.value })
   // awaited so the button stays loading until we leave, no double submit
-  await router.push(`/application/${application.id}`)
+  await router.push(site.value ? `/embed/user-visualisations/${application.id}` : `/application/${application.id}`)
 }, { catch: 'all', error: t('creationError') })
 </script>
