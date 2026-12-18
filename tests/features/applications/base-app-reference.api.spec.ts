@@ -55,8 +55,9 @@ test.describe('The base application of an application', () => {
     const app = (await testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a' })).data
     await testSuperadmin.patch(`/api/v1/base-applications/${mockAppId(v1)}`, { deprecated: true, description: 'Replaced by Other app' })
     await assert.rejects(
-      testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a (copy)', initFrom: { application: app.id } }),
-      (err: any) => err.status === 400 && /deprecated/.test(err.data) && /Replaced by Other app/.test(err.data)
+      // without accept-language the API answers in its default locale (fr)
+      testUser1.post('/api/v1/applications', { url: mockAppUrl(v1), title: 'a (copy)', initFrom: { application: app.id } }, { headers: { 'accept-language': 'en' } }),
+      (err: any) => err.status === 400 && /uses a deprecated model/.test(err.data) && /Replaced by Other app/.test(err.data)
     )
     // the original keeps working, and still names its replacement
     assert.equal((await testUser1.get(`/api/v1/applications/${app.id}`)).data.baseApp.deprecated, true)
