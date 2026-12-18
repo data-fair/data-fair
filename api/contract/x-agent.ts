@@ -224,8 +224,8 @@ const lineOperations = {
     name: 'bulk_lines',
     title: { fr: 'Écrire des lignes', en: 'Write lines' },
     description: `The default way to write lines, one or many, in an editable dataset: each line of the body is an operation chosen by its _action (default createOrUpdate). ${lineIdGuide} ${lineColumnsGuide} The answer is per line: nbOk, nbCreated, nbModified, nbDeleted, nbErrors and errors[] (the first 50), one entry per refused line with its position in the list (line, from 0), its status and the error. A refused line is not written, the others are; the call answers 400 when no line was written. Send at most about 1 000 lines and 200 KB per call, and split a larger batch into several calls. To replace all the data with a whole file, use datafair_replace_dataset_file.`,
-    // it can delete lines and replace whole ones: approval policies gate it
-    annotations: { destructiveHint: true },
+    // not destructive, though `_action: delete` deletes lines: marked so, every write (a creation too) would wait for
+    // a person's approval where owners route destructive tools to one; datafair_delete_line is the destructive one
     params: {
       id: datasetId,
       drop: { exclude: true },

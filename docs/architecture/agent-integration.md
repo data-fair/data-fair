@@ -752,8 +752,9 @@ datafair_describe_dataset recommends the forms", `bulk_lines` "the default way t
   notes (`required`, `pattern`, `multi-valued`, `labels (restricted)`, `refers to dataset`, `read-only`,
   `Primary key:`, `Constraint:`), the per-line answer, a cap of about 1 000 lines and 200 KB per call
   (`elasticsearch.maxBulkChars`), and `datafair_replace_dataset_file` for a whole file. `drop`, `async`,
-  `sep` and `lock` are excluded. It is `destructiveHint: true`: it can delete lines and replace whole
-  ones, so approval policies gate it. On the platform document its JSON body is generic (`bulkLinesBody`:
+  `sep` and `lock` are excluded. It is not `destructiveHint`, so a write runs without the approval an
+  owner's policy may ask for destructive tools; marked so, every creation would wait for a person. Known gap:
+  `_action: delete` lines in a bulk call delete without that approval (`delete_line` is destructive). On the platform document its JSON body is generic (`bulkLinesBody`:
   lines with `_action` and `_id`), the merged document's line schema being a sample dataset's; on a
   dataset's own document it is the dataset's columns.
 - Scopes: the operations' `x-permissionClass` maps them to the datasets tiers (`read_line` read, the

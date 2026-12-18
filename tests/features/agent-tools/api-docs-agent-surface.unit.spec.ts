@@ -466,8 +466,9 @@ test.describe('line edition surface', () => {
     const toolSet = await load(doc, { fetch: skillFetch, files: FILES, lint: 'error' })
     const tool = (name: string) => toolSet.tools.find(t => t.name === name)!
     const bulk = tool('datafair_bulk_lines')
-    // a bulk write can delete lines and replace whole ones: approval policies route on destructiveHint
-    assert.equal(bulk.annotations.destructiveHint, true)
+    // not destructive: approval policies route on destructiveHint, and every creation would wait for a person
+    assert.equal(bulk.annotations.destructiveHint, false)
+    assert.equal(tool('datafair_delete_line').annotations.destructiveHint, true)
     assert.match(bulk.description, /default way to write lines, one or many/)
     assert.match(bulk.description, /1 000 lines/)
     assert.match(bulk.description, /datafair_replace_dataset_file/)
