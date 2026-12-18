@@ -22,7 +22,12 @@ const tool = (name: string) => {
   assert.ok(found, `${name} is generated`)
   return found
 }
-const call = (name: string, args: Record<string, unknown>) => tool(name).execute(args, ctx)
+/** the tools called by the current test, in order */
+let called: string[] = []
+const call = (name: string, args: Record<string, unknown>) => {
+  called.push(name)
+  return tool(name).execute(args, ctx)
+}
 const preview = async (name: string, args: Record<string, unknown>) => {
   const result = await call('preview_change', { tool: name, arguments: args })
   assert.ok(!result.isError, result.text)
@@ -96,7 +101,10 @@ test.describe('line edition through the MCP tools', () => {
       console.warn = warn
     }
   })
-  test.beforeEach(async () => { await clean() })
+  test.beforeEach(async () => {
+    await clean()
+    called = []
+  })
   test.afterEach(async ({}, testInfo) => {
     if (testInfo.status === 'passed') await checkPendingTasks()
   })
@@ -140,21 +148,56 @@ test.describe('line edition through the MCP tools', () => {
     assert.doesNotMatch(saint.text, /44109/)
 
     // a key the suggestions listed, set by value
-    let saved = await call('form_setData', { ...form, data: { nom: 'Halle de la Brosse', commune: '44162', date_ouverture: '2021-01-04' }, save: true })
+    let saved = await call('form_setData', { ...form, data: { nom: 'Halle de la Brosse', commune: '44162', telephone: '02 40 11 22 33', date_ouverture: '2021-01-04' }, save: true })
     assert.ok(!saved.isError, saved.text)
     assert.equal((await storedLine(register.id, { nom: 'Halle de la Brosse' })).commune, '44162')
 
-    // the suggestions offered before the first save still count after it, in the emptied form
-    saved = await call('form_setData', { ...form, data: { nom: 'Stade Marcel Saupin', commune: '44109', date_ouverture: '2015-08-24' }, save: true })
+    // the suggestions offered before the first save still count after it, in the emptied form,
+    // whose preview is a creation holding nothing of the first record
+    const second = { ...form, data: { nom: 'Stade Marcel Saupin', commune: '44109', date_ouverture: '2015-08-24' }, save: true }
+    const previewed = await preview('form_setData', second)
+    assert.equal(previewed.target.creates, true)
+    assert.deepEqual(previewed.changes.map((c: any) => c.path).sort(), ['/commune', '/date_ouverture', '/nom'], JSON.stringify(previewed.changes))
+    for (const change of previewed.changes) assert.equal(change.before, undefined, JSON.stringify(change))
+    saved = await call('form_setData', second)
     assert.ok(!saved.isError, saved.text)
     assert.equal((await storedLine(register.id, { nom: 'Stade Marcel Saupin' })).commune, '44109')
 
     // a value outside the suggestions: the save is an error, nothing is stored
     const refused = await call('form_setData', { ...form, data: { nom: 'Ailleurs', commune: '99999', date_ouverture: '2015-08-24' }, save: true })
     assert.equal(refused.isError, true, refused.text)
-    assert.match(refused.text, /not saved/)
+    assert.match(refused.text, /not saved: \/commune value "99999" was not picked from the field's suggestions/)
     assert.equal(await storedLine(register.id, { nom: 'Ailleurs' }), null)
     assert.equal(await restCollectionCount(register.id), 4)
+  })
+
+  test('create_line: a listed master value set through form_setFieldValue saves', async () => {
+    // the line form has no array of master values (multi-valued columns take labels), so form_editArray has no such case
+    const register = await setupRegister()
+    const form = { form: 'datafair_create_line', id: register.id }
+    const listed = await call('form_getFieldSuggestions', { ...form, path: '/commune', query: 'Rezé' })
+    assert.match(listed.text, /44143/)
+    const set = await call('form_setFieldValue', { ...form, path: '/commune', value: '44143' })
+    assert.ok(!set.isError, set.text)
+    const rest = await call('form_setData', { ...form, data: { nom: 'Dojo de Rezé', date_ouverture: '2012-09-01' } })
+    assert.ok(!rest.isError, rest.text)
+    const saved = await call('form_saveForm', form)
+    assert.ok(!saved.isError, saved.text)
+    assert.equal((await storedLine(register.id, { nom: 'Dojo de Rezé' })).commune, '44143')
+  })
+
+  test('create_line: a referential key never listed by the suggestions is held, its save is an error', async () => {
+    const register = await setupRegister()
+    const form = { form: 'datafair_create_line', id: register.id }
+    // 44143 is a line of the referential, but this session listed only "Saint" communes
+    const listed = await call('form_getFieldSuggestions', { ...form, path: '/commune', query: 'Saint' })
+    assert.doesNotMatch(listed.text, /44143/)
+    const refused = await call('form_setData', { ...form, data: { nom: 'Dojo de Rezé', commune: '44143', date_ouverture: '2012-09-01' }, save: true })
+    assert.equal(refused.isError, true, refused.text)
+    assert.match(refused.text, /not saved: \/commune value "44143" was not picked from the field's suggestions/)
+    assert.match(refused.text, /\/commune: "44143" was not among the suggestions listed for this field/)
+    assert.equal(await storedLine(register.id, { nom: 'Dojo de Rezé' }), null)
+    assert.equal(await restCollectionCount(register.id), 2)
   })
 
   test('edit_line: an untouched line previews as no change, and its save succeeds without a change', async () => {
@@ -168,6 +211,8 @@ test.describe('line edition through the MCP tools', () => {
     const saved = await call('form_saveForm', form)
     assert.ok(!saved.isError, saved.text)
     assert.deepEqual(await restCollectionFindOne(register.id, { _id: 'lieu-1' }), before, 'nothing was written')
+    // the master column's loaded value (44162) holds no save: no suggestions were listed
+    assert.ok(!called.includes('form_getFieldSuggestions'), called.join(', '))
   })
 
   test('edit_line: one field changed, only that field changes', async () => {
@@ -203,7 +248,7 @@ test.describe('line edition through the MCP tools', () => {
     assert.equal(answer.nbOk, 2)
     assert.equal(answer.nbErrors, 1)
     assert.equal(answer.errors[0].line, 1)
-    assert.match(answer.errors[0].error, /telephone/)
+    assert.match(answer.errors[0].error, /^\/telephone doit correspondre au format "\^0\[1-9\]\( \\d\{2\}\)\{4\}\$"/)
     assert.equal(await storedLine(register.id, { nom: 'Salle des Sports' }), null)
     assert.equal(await restCollectionCount(register.id), 4)
   })
