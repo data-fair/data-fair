@@ -1,5 +1,5 @@
 // virtual datasets built on the master data of another account: the "Virtual datasets creation"
-// box opens a dataset to them, their indexed volume is billed unless the consumer is in the free share
+// box opens a dataset to them, their indexed volume is billed unless the owner grants the consumer free use
 
 import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
@@ -24,6 +24,9 @@ const initMaster = async (masterData: any, id = 'master', ax = org1) => {
   return await waitForFinalize(ax, id)
 }
 
+// free use of the data of test_datafair_org1, set in its settings by a superadmin
+const setGrants = (grants: any[]) => testSuperadmin.patch('/api/v1/settings/organization/test_datafair_org1', { freeVirtualDatasets: grants })
+
 const createVirtual = async (ax: any, children: string[], filters?: any[]) => {
   const res = await ax.post('/api/v1/datasets', { isVirtual: true, title: 'virtual', virtual: { children, filters }, schema: [{ key: 'str1' }] })
   return await waitForFinalize(ax, res.data.id)
@@ -34,25 +37,25 @@ test.describe('master data - virtual datasets on the master data of another acco
     // chains of dataset finalizations on a single worker slot: 90 s per test, hooks included
     test.slow()
     await clean()
+    await setGrants([])
   })
 
   test.afterEach(async ({}, testInfo) => {
     if (testInfo.status === 'passed') await checkPendingTasks()
   })
 
-  test('the indexed volume is billed to other accounts unless they are in the free share', async () => {
+  test('the indexed volume is billed to other accounts unless the owner grants them free use', async () => {
     const master = await initMaster({ virtualDatasets: { active: true } })
     const size = master.storage.indexed.size
     assert.ok(size > 0)
 
-    // the superadmin sets the free share (the UI is superadmin only)
-    await testSuperadmin.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] } } })
+    await setGrants([{ id: 'test_datafair_org2', name: 'Test Org 2', all: true }])
 
     // same account: free
     assert.equal((await createVirtual(org1, ['master'])).storage.indexed.size, 0)
-    // partner in the free share: free
-    const partnerVirtual = await createVirtual(org2, ['master'])
-    assert.equal(partnerVirtual.storage.indexed.size, 0)
+    // granted all the data of the owner: free
+    const grantedVirtual = await createVirtual(org2, ['master'])
+    assert.equal(grantedVirtual.storage.indexed.size, 0)
     // another account: 100 % of the exposed part
     const full = await createVirtual(user2, ['master'])
     assert.equal(full.storage.size, 0)
@@ -65,10 +68,13 @@ test.describe('master data - virtual datasets on the master data of another acco
     assert.equal(limits.indexed_bytes.consumption, size + Math.round(size / 2))
     assert.equal(limits.nb_datasets.consumption, 2)
 
-    // removing the organization from the free share bills its virtual dataset
-    const billedPartnerVirtual = await doAndWaitForFinalize(org2, partnerVirtual.id, () =>
-      testSuperadmin.patch('/api/v1/datasets/master', { masterData: { virtualDatasets: { active: true, freeOrgs: [] } } }))
-    assert.equal(billedPartnerVirtual.storage.indexed.size, size)
+    // a grant on other datasets bills it, a grant naming it makes it free again
+    const billed = await doAndWaitForFinalize(org2, grantedVirtual.id, () =>
+      setGrants([{ id: 'test_datafair_org2', name: 'Test Org 2', datasets: [{ id: 'other', title: 'other' }] }]))
+    assert.equal(billed.storage.indexed.size, size)
+    const free = await doAndWaitForFinalize(org2, grantedVirtual.id, () =>
+      setGrants([{ id: 'test_datafair_org2', name: 'Test Org 2', datasets: [{ id: 'master', title: 'master' }] }]))
+    assert.equal(free.storage.indexed.size, 0)
   })
 
   test('a dataset of another account without the box is refused as a new child', async () => {
@@ -95,20 +101,25 @@ test.describe('master data - virtual datasets on the master data of another acco
       (err: any) => err.status === 400)
   })
 
-  test('the free share and the visibility to all are set by a superadmin only, with any organization', async () => {
-    const freeOrgs = [{ id: 'test_datafair_org4', name: 'Test Org 4' }]
+  test('free use and the visibility to all are set by a superadmin only', async () => {
+    const grants = [{ id: 'test_datafair_org4', name: 'Test Org 4', all: true }]
+    const settingsUrl = '/api/v1/settings/organization/test_datafair_org1'
+    await assert.rejects(org1.patch(settingsUrl, { freeVirtualDatasets: grants }), (err: any) => err.status === 403)
+    await setGrants(grants)
+    // the settings page of the organization admin leaves them out: they keep their value
+    const { freeVirtualDatasets, ...settings } = (await org1.get(settingsUrl)).data
+    await org1.put(settingsUrl, settings)
+    assert.deepEqual((await org1.get(settingsUrl)).data.freeVirtualDatasets, grants)
+    // and sending them unchanged is accepted
+    await org1.patch(settingsUrl, { freeVirtualDatasets })
+
     await testUser1.put('/api/v1/datasets/user-master', { isRest: true, title: 'user master', schema: [{ key: 'str1', type: 'string' }] })
     const masterData = async () => (await testUser1.get('/api/v1/datasets/user-master')).data.masterData
-    await assert.rejects(testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs } } }), (err: any) => err.status === 403)
     await assert.rejects(testUser1.patch('/api/v1/datasets/user-master', { masterData: { visibleToAll: true } }), (err: any) => err.status === 403)
     await assert.rejects(testUser1.post('/api/v1/datasets', { isRest: true, title: 'other', masterData: { visibleToAll: true } }), (err: any) => err.status === 403)
-
-    await testSuperadmin.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true, freeOrgs }, visibleToAll: true } })
-    // the owner's form leaves them out: they keep their value
+    await testSuperadmin.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true }, visibleToAll: true } })
     await testUser1.patch('/api/v1/datasets/user-master', { masterData: { virtualDatasets: { active: true }, standardSchema: { active: true } } })
-    assert.deepEqual(await masterData(), { virtualDatasets: { active: true, freeOrgs }, standardSchema: { active: true }, visibleToAll: true })
-    // and sending them unchanged is accepted
-    await testUser1.patch('/api/v1/datasets/user-master', { masterData: await masterData() })
+    assert.deepEqual(await masterData(), { virtualDatasets: { active: true }, standardSchema: { active: true }, visibleToAll: true })
   })
 
   test('the selectors list the master data of the account, of the organizations it is shared with, or visible to all', async () => {
@@ -127,7 +138,7 @@ test.describe('master data - virtual datasets on the master data of another acco
     assert.equal((await createVirtual(user2, ['shared-master'])).storage.indexed.size, (await org1.get('/api/v1/datasets/shared-master')).data.storage.indexed.size)
   })
 
-  test('the box and the free share are read on the first dataset of another account on the path', async () => {
+  test('a grant may list a virtual dataset of the path, and covers the data of its giver only', async () => {
     // a physical dataset without the box, exposed through a virtual dataset of the same owner that has it
     await initMaster({}, 'physical')
     const entry = (await org1.post('/api/v1/datasets', {
@@ -138,14 +149,14 @@ test.describe('master data - virtual datasets on the master data of another acco
       masterData: { virtualDatasets: { active: true } }
     })).data
     await waitForFinalize(org1, entry.id)
-    await testSuperadmin.patch(`/api/v1/datasets/${entry.id}`, { masterData: { virtualDatasets: { active: true, freeOrgs: [{ id: 'test_datafair_org2', name: 'Test Org 2' }] } } })
     await org1.put(`/api/v1/datasets/${entry.id}/permissions`, [{ classes: ['read', 'list'] }])
+    await setGrants([{ id: 'test_datafair_org2', name: 'Test Org 2', datasets: [{ id: entry.id, title: 'entry' }] }])
     const physicalSize = (await org1.get('/api/v1/datasets/physical')).data.storage.indexed.size
 
     assert.equal((await createVirtual(org2, [entry.id])).storage.indexed.size, 0)
     assert.equal((await createVirtual(user2, [entry.id])).storage.indexed.size, Math.round(physicalSize / 2))
 
-    // test_datafair_org2 opens its own free virtual dataset to others: they are billed, its free share is not theirs
+    // test_datafair_org2 opens its own virtual dataset to others: the grant it received is not theirs
     const org2Virtual = (await org2.post('/api/v1/datasets', {
       isVirtual: true, title: 'org2 virtual', virtual: { children: [entry.id] }, schema: [{ key: 'str1' }], masterData: { virtualDatasets: { active: true } }
     })).data

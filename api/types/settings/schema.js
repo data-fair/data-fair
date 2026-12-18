@@ -862,6 +862,33 @@ export default {
         active: { type: 'boolean', default: false, description: 'Les suppressions sont d\'abord placées dans la corbeille.' },
         retentionDays: { type: 'integer', minimum: 1, default: 30, description: 'Nombre de jours avant suppression définitive.' }
       }
+    },
+    freeVirtualDatasets: {
+      type: 'array',
+      title: 'Free virtual datasets',
+      description: 'Organizations whose virtual datasets built on the data of this account do not count in their indexed data volume. Written by a superadmin only.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', minLength: 1, description: 'Receiving organization identifier' },
+          name: { type: 'string' },
+          all: { type: 'boolean', description: 'Every dataset of this account, otherwise the listed datasets only' },
+          datasets: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['id'],
+              properties: {
+                id: { type: 'string' },
+                title: { type: 'string' }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

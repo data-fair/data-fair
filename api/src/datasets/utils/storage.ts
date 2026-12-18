@@ -14,6 +14,8 @@ import type { Dataset, VirtualDataset } from '#types'
 import { isVirtualDataset, isRestDataset, type DatasetInternal } from '#types/dataset/index.ts'
 import filesStorage from '#files-storage'
 import { i18nHttpError } from '../../misc/utils/i18n-errors.ts'
+import { rootSettingsFilter } from '../../settings/operations.ts'
+import type { Settings } from '#types/settings/index.js'
 
 const debugLimits = debug('limits')
 
@@ -74,18 +76,30 @@ export const storage = async (dataset: Dataset & Pick<DatasetInternal, '_esLineB
   for (const df of storage.dataFiles) delete df.url
 
   if (isVirtualDataset(dataset)) {
-    const descendants = await virtualDatasetsUtils.descendants(dataset, ['storage', 'owner', 'masterData', 'count'], false)
+    const descendants = await virtualDatasetsUtils.descendants(dataset, ['storage', 'owner', 'count'], false)
+    // the grant of each other account to the owner of this virtual dataset, read once per account
+    const grants = new Map<string, NonNullable<Settings['freeVirtualDatasets']>[number] | undefined>()
+    const grantOf = async (owner: AccountKeys) => {
+      const key = owner.type + ':' + owner.id
+      if (!grants.has(key)) {
+        const settings = dataset.owner.type === 'organization'
+          ? await mongo.settings.findOne(rootSettingsFilter(owner), { projection: { freeVirtualDatasets: 1 } }) as Settings | null
+          : null
+        grants.set(key, settings?.freeVirtualDatasets?.find(g => g.id === dataset.owner.id))
+      }
+      return grants.get(key)
+    }
     // the traversal is arrival-based: the same descendant appears once per path reaching it, with
-    // the filters of that path. Group the billed arrivals by id so a foreign child is billed once,
-    // and count against ALL of them at once — that way the union of the paths is measured
-    // (an unfiltered arrival makes every row of the child visible again).
-    // An arrival is billed when its path enters another account's data (see `entry` in
-    // virtual.ts) and that entry does not list the owner in its free share; the descendant's own
-    // data is never billed. See docs/architecture/storage-accounting.md
+    // the filters of that path. Group the billed arrivals by id so a child of another account is
+    // billed once, and count against ALL of them at once — that way the union of the paths is
+    // measured (an unfiltered arrival makes every row of the child visible again).
+    // An arrival is free when the child's owner grants this owner all its data, or lists the child or
+    // a virtual dataset of the path. See docs/architecture/storage-accounting.md
     const arrivalsById = new Map<string, typeof descendants>()
     for (const descendant of descendants) {
-      if (!descendant.entry || virtualDatasetsUtils.sameAccount(descendant.owner, dataset.owner)) continue
-      if (dataset.owner.type === 'organization' && descendant.entry.freeOrgs?.some((o: { id: string }) => o.id === dataset.owner.id)) continue
+      if (virtualDatasetsUtils.sameAccount(descendant.owner, dataset.owner)) continue
+      const grant = await grantOf(descendant.owner)
+      if (grant?.all || grant?.datasets?.some(d => d.id === descendant.id || descendant.path?.includes(d.id))) continue
       const arrivals = arrivalsById.get(descendant.id)
       if (arrivals) arrivals.push(descendant)
       else arrivalsById.set(descendant.id, [descendant])

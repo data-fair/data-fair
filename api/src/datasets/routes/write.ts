@@ -213,7 +213,6 @@ const updateDatasetRoute = async (req: DfRequest, res: Response) => {
     if (!['never', 'always', 'compatible', 'compatibleOrCancel'].includes(draftValidationMode)) throw httpError(400, `unknown value for draft validation mode ${draftValidationMode}`)
     if (!canBreak && draftValidationMode === 'always') throw httpError(403, 'draft mode "always" is not permitted')
 
-    const previousVirtualDatasets = dataset.masterData?.virtualDatasets
     virtualDatasetsUtils.keepSuperadminMasterData(!!sessionState.user?.adminMode, patch.masterData, dataset.masterData)
     const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale, draftValidationMode, files)
       .catch(err => {
@@ -246,9 +245,6 @@ const updateDatasetRoute = async (req: DfRequest, res: Response) => {
         await notifications.sendResourceEvent('datasets', dataset, sessionState, 'data-updated', { i18nKey })
       }
       await syncRemoteService(dataset)
-      if (patch.masterData && virtualDatasetsUtils.virtualDatasetsSettingsChanged(previousVirtualDatasets, patch.masterData.virtualDatasets)) {
-        await virtualDatasetsUtils.refreshVirtualParents([dataset.id])
-      }
     }
   } catch (err) {
     if (files) {

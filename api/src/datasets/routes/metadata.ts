@@ -254,7 +254,6 @@ export const registerMetadataRoutes = (router: Router) => {
       // applyPatch does Object.assign(dataset, patch), so the pre-patch schema has to be kept aside
       // to diff it below
       const previousSchema = dataset.schema
-      const previousVirtualDatasets = dataset.masterData?.virtualDatasets
       virtualDatasetsUtils.keepSuperadminMasterData(!!sessionState.user?.adminMode, patch.masterData, dataset.masterData)
       const { removedRestProps, attemptMappingUpdate, isEmpty } = await preparePatch(req.app, patch, dataset, sessionState, locale)
 
@@ -307,9 +306,6 @@ export const registerMetadataRoutes = (router: Router) => {
         }, sessionState)
 
         await syncRemoteService(dataset)
-        if (patch.masterData && virtualDatasetsUtils.virtualDatasetsSettingsChanged(previousVirtualDatasets, patch.masterData.virtualDatasets)) {
-          await virtualDatasetsUtils.refreshVirtualParents([dataset.id])
-        }
       }
 
       res.status(200).json(clean(req as DfRequest, dataset))

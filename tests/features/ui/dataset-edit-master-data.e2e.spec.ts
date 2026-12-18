@@ -72,7 +72,7 @@ test.describe('dataset edit-metadata master data tab', () => {
     await expect(page.getByLabel(/Création de jeux virtuels/)).toBeChecked()
   })
 
-  test('the free share and the visibility to all are set by a superadmin', async ({ page, goToWithAuth }) => {
+  test('the visibility to all is set by a superadmin', async ({ page, goToWithAuth }) => {
     const orgAdmin = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
     await orgAdmin.put('/api/v1/datasets/org-master', { isRest: true, title: 'org master', schema: [{ key: 'code', type: 'string' }], masterData: { virtualDatasets: { active: true } } })
     await waitForFinalize(orgAdmin, 'org-master')
@@ -85,23 +85,36 @@ test.describe('dataset edit-metadata master data tab', () => {
     // hidden from the organization admin
     await goToWithAuth('/data-fair/dataset/org-master', 'test_datafair_user1', { org: 'test_datafair_org1' })
     await openMasterDataTab()
-    await expect(page.getByRole('combobox', { name: 'Partage gratuit' })).toHaveCount(0)
     await expect(page.getByLabel('Visible par tous les comptes')).toHaveCount(0)
 
     await goToWithAuth('/data-fair/dataset/org-master', 'test_datafair_superadmin', { adminMode: true })
     await openMasterDataTab()
-    // test_datafair_org4 is not a partner of the owner
-    await page.locator('.v-field').filter({ has: page.getByRole('combobox', { name: 'Partage gratuit' }) }).click()
-    await page.getByRole('combobox', { name: 'Partage gratuit' }).pressSequentially('Org 4', { delay: 50 })
-    await page.getByRole('option', { name: 'Test Org 4' }).click()
-    await page.keyboard.press('Escape')
     await page.getByLabel('Visible par tous les comptes').check()
     const saveBtn = page.getByRole('button', { name: /Enregistrer|Save/ })
     await saveBtn.click()
     await expect(saveBtn).not.toBeVisible({ timeout: 10000 })
-    const dataset = (await orgAdmin.get('/api/v1/datasets/org-master')).data
-    expect(dataset.masterData.virtualDatasets.freeOrgs).toEqual([{ id: 'test_datafair_org4', name: 'Test Org 4' }])
-    expect(dataset.masterData.visibleToAll).toBe(true)
+    expect((await orgAdmin.get('/api/v1/datasets/org-master')).data.masterData.visibleToAll).toBe(true)
+  })
+
+  test('free virtual datasets are granted by a superadmin in the settings', async ({ page, goToWithAuth }) => {
+    const superadmin = await axiosAuth('test_datafair_superadmin@test.com', 'test_datafair_org6', true)
+    await superadmin.patch('/api/v1/settings/organization/test_datafair_org6', { freeVirtualDatasets: [] })
+
+    // hidden from the organization admin
+    await goToWithAuth('/data-fair/settings', 'test_datafair_user1', { org: 'test_datafair_org1' })
+    await expect(page.locator('#info')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Jeux virtuels gratuits')).toHaveCount(0)
+
+    await goToWithAuth('/data-fair/settings', 'test_datafair_superadmin', { org: 'test_datafair_org6', adminMode: true })
+    await expect(page.getByText('Jeux virtuels gratuits')).toBeVisible({ timeout: 10000 })
+    await page.getByRole('button', { name: 'Ajouter une organisation' }).click()
+    await page.getByRole('combobox', { name: 'Organisation' }).click()
+    await page.getByRole('combobox', { name: 'Organisation' }).pressSequentially('Org 4', { delay: 50 })
+    await page.getByRole('option', { name: 'Test Org 4' }).click()
+    await page.locator('#features').getByRole('button', { name: /Enregistrer|Save/ }).click()
+    await expect(page.locator('#features').getByRole('button', { name: /Enregistrer|Save/ })).toHaveCount(0, { timeout: 10000 })
+    const settings = (await superadmin.get('/api/v1/settings/organization/test_datafair_org6')).data
+    expect(settings.freeVirtualDatasets).toEqual([{ id: 'test_datafair_org4', name: 'Test Org 4', all: true }])
   })
 
   test('add a singleSearch entry via dialog', async ({ page, goToWithAuth }) => {

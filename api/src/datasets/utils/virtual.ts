@@ -56,35 +56,15 @@ export const assertAddedChildrenOpen = async (owner: AccountKeys, children: stri
   if (closed) throw i18nHttpError(400, 'errors.virtual.childNotOpen', { id: closed.id, title: closed.title ?? closed.id })
 }
 
-type FreeOrg = { id: string, name?: string }
-type VirtualDatasetsSettings = { active?: boolean, freeOrgs?: FreeOrg[] } | undefined
-
-const freeOrgIds = (settings: VirtualDatasetsSettings) => (settings?.freeOrgs ?? []).map(o => o.id).sort().join(',')
-
-// the free share and visibleToAll decide what other accounts are billed and see: superadmin only.
-// Left out of the body of another user (the form hides them), they keep their stored value
+// visibleToAll decides what other accounts see in their selectors: superadmin only.
+// Left out of the body of another user (the form hides it), it keeps its stored value
 export const keepSuperadminMasterData = (adminMode: boolean, masterData: any, previous: any) => {
   if (adminMode || !masterData) return
-  if (masterData.virtualDatasets?.freeOrgs === undefined) {
-    if (previous?.virtualDatasets?.freeOrgs) masterData.virtualDatasets = { ...masterData.virtualDatasets, freeOrgs: previous.virtualDatasets.freeOrgs }
-  } else if (freeOrgIds(masterData.virtualDatasets) !== freeOrgIds(previous?.virtualDatasets)) {
-    throw i18nHttpError(403, 'errors.masterData.superadminOnly', { property: 'virtualDatasets.freeOrgs' })
-  }
   if (masterData.visibleToAll === undefined) {
     if (previous?.visibleToAll) masterData.visibleToAll = previous.visibleToAll
   } else if (!!masterData.visibleToAll !== !!previous?.visibleToAll) {
     throw i18nHttpError(403, 'errors.masterData.superadminOnly', { property: 'visibleToAll' })
   }
-}
-
-export const virtualDatasetsSettingsChanged = (before: VirtualDatasetsSettings, after: VirtualDatasetsSettings) =>
-  !!before?.active !== !!after?.active || freeOrgIds(before) !== freeOrgIds(after)
-
-// the box and the free share of a dataset decide what its virtual parents are billed: re-finalize
-// them, finalization recomputes their storage and cascades to their own parents
-export const refreshVirtualParents = async (datasetIds: string[]) => {
-  if (!datasetIds.length) return
-  await mongo.datasets.updateMany({ 'virtual.children': { $in: datasetIds }, ...notShelved }, { $set: { status: 'indexed' } })
 }
 
 // blacklisted fields are fields that are present in a grandchild but not re-exposed
@@ -268,11 +248,7 @@ export const prepareVirtualDatasetPatch = async (dataset: VirtualDataset): Promi
 // noRetry tells the worker loop not to retry (structured equivalent of the [noretry] message prefix)
 const cannotQueryError = (key: string, params: I18nParams = {}) => Object.assign(i18nHttpError(501, key, params), { expose: true, noRetry: true })
 
-// the entry of a path is its first dataset owned by another account than the root virtual dataset:
-// the one whose "Virtual datasets creation" box and free share apply to the whole path below it
-type PathEntry = { id: string, freeOrgs?: { id: string }[] }
-
-const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDataset, 'id' | 'owner' | 'virtual'>, mongoOptions: any, inheritedFilters: VirtualFilter[] = [], rootOwner: AccountKeys = dataset.owner, entry?: PathEntry) => {
+const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDataset, 'id' | 'owner' | 'virtual'>, mongoOptions: any, inheritedFilters: VirtualFilter[] = [], path: string[] = []) => {
   const pseudoSessionState = getPseudoSessionState(dataset.owner, 'virtual-dataset', '_virtual-dataset', 'admin')
   const permissionsFilter = filterCan(pseudoSessionState, 'datasets', 'read')
   // dedupe in case the same child is referenced twice, otherwise the count
@@ -298,12 +274,12 @@ const recurseDescendants = async (descendants: any[], dataset: Pick<VirtualDatas
     if (child.isVirtual && child.virtual?.filterActiveAccount) {
       throw cannotQueryError('errors.virtual.activeAccountChild', { id: dataset.id, child: child.id })
     }
-    const childEntry = entry ?? (sameAccount(child.owner, rootOwner) ? undefined : { id: child.id, freeOrgs: child.masterData?.virtualDatasets?.freeOrgs })
     if (child.isVirtual) {
       const childFilters = (child.virtual?.filters ?? []).filter((f: any) => f.values?.length)
-      await recurseDescendants(descendants, child as VirtualDataset, mongoOptions, inheritedFilters.concat(childFilters), rootOwner, childEntry)
+      await recurseDescendants(descendants, child as VirtualDataset, mongoOptions, inheritedFilters.concat(childFilters), path.concat(child.id))
     } else {
-      if (childEntry) (child as any)._entry = childEntry
+      // the intermediate virtual datasets of this path: a free-use grant may list one of them
+      if (path.length) (child as any)._path = path
       // scoped filters inherited from the virtual ancestors on this path (AND semantics);
       // the same dataset may be pushed several times with different stacks (union of paths)
       // this exact array reference is shared across every sibling stamped in this loop (and later
@@ -360,9 +336,8 @@ export const descendants = async (dataset: VirtualDataset, extraProperties: stri
     const descendant: Descendant = { ...doc, index: `${config.indicesPrefix}-${doc.id}` }
     if (doc._inheritedFilters?.length) descendant.filters = doc._inheritedFilters
     delete descendant._inheritedFilters
-    // the free share of an entry is only known when masterData is requested (storage computation)
-    if (doc._entry) descendant.entry = doc._entry
-    delete descendant._entry
+    if (doc._path) descendant.path = doc._path
+    delete descendant._path
     // isVirtual/virtual are only fetched to drive the recursion, and owner/permissions to check
     // readability — none of them is part of the result unless explicitly requested
     delete descendant.isVirtual

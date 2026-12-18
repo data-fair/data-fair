@@ -63,9 +63,15 @@ export const fillSettings = (owner: AccountKeys, user: User, settings: any): Set
     if (user.email) settings.email = user.email
   } else {
     const org = user.organizations.find(o => o.id === owner.id)
-    if (!org) throw new Error('base org ref in user')
-    settings.name = org.name
-    if (owner.department) settings.name += ' - ' + owner.department
+    // a superadmin may write the settings of an organization it is not a member of: the stored name is
+    // kept (the identities router keeps it in sync)
+    if (!org && !user.adminMode) throw new Error('base org ref in user')
+    if (org) {
+      settings.name = org.name
+      if (owner.department) settings.name += ' - ' + owner.department
+    } else {
+      settings.name = settings.name || owner.id
+    }
   }
   settings.apiKeys = settings.apiKeys || []
   for (const apiKey of settings.apiKeys) {

@@ -23,6 +23,7 @@ import * as notifications from '../misc/utils/notifications.ts'
 import { getProjection } from '../projections/registry.ts'
 import { validateSettings, cleanSettings, fillSettings, cleanDatasetsMetadata, trimSettings, isMainSettings, isDepartmentSettings, rootSettingsFilter, matchAgentChatAudience, type SettingsParams } from './operations.ts'
 import { stampHistorizeMany } from '../integrity/outbox.ts'
+import { notShelved } from '../bin/operations.ts'
 
 const debugPublicationSites = debugLib('publication-sites')
 
@@ -47,9 +48,33 @@ export const getSettings = async (params: SettingsParams) => {
   return result ? cleanSettings(result) : {}
 }
 
+type FreeVirtualDatasets = NonNullable<Settings['freeVirtualDatasets']>
+
+// the comparable part of a grant: the names are synced from the directory
+const grantKey = (grant: FreeVirtualDatasets[number]) => JSON.stringify([!!grant.all, (grant.datasets ?? []).map(d => d.id).sort()])
+const grantsByOrg = (grants: FreeVirtualDatasets | undefined) => new Map((grants ?? []).map(g => [g.id, grantKey(g)]))
+
+// the organizations whose grant was added, removed or changed
+const changedGrantees = (before: FreeVirtualDatasets | undefined, after: FreeVirtualDatasets | undefined) => {
+  const beforeMap = grantsByOrg(before)
+  const afterMap = grantsByOrg(after)
+  return [...new Set([...beforeMap.keys(), ...afterMap.keys()])].filter(id => beforeMap.get(id) !== afterMap.get(id))
+}
+
 const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settings | DepartmentSettings | null, settings: any) => {
   const { owner, ownerFilter } = ctx
   const user = ctx.sessionState.user
+
+  // free use of the data by other organizations is a commercial term: superadmin only.
+  // Left out of the body of another user (the settings page sends it in superadmin mode only), it keeps its stored value
+  const previousGrants = existingSettings && isMainSettings(existingSettings) ? existingSettings.freeVirtualDatasets : undefined
+  if (!user.adminMode && !ctx.department) {
+    if (settings.freeVirtualDatasets === undefined) {
+      if (previousGrants) settings.freeVirtualDatasets = previousGrants
+    } else if (changedGrantees(previousGrants, settings.freeVirtualDatasets).length) {
+      throw i18nHttpError(403, 'errors.masterData.superadminOnly', { property: 'freeVirtualDatasets' })
+    }
+  }
   fillSettings(owner, user, settings)
   trimSettings(settings)
   validateSettings(settings)
@@ -236,6 +261,18 @@ const writeSettings = async (ctx: SettingsWriteContext, existingSettings: Settin
     // the worker rescores the owner's datasets, as it reindexes them after a topic rename; fragments have no score
     if (!equal(scoreInputs(oldDatasetsMetadata), scoreInputs(settings.datasetsMetadata))) {
       await markStale(mongo.datasets, { 'owner.type': owner.type, 'owner.id': owner.id, partOf: { $exists: false } })
+    }
+  }
+
+  if (isMainSettings(settings)) {
+    // a grant decides what the receiver's virtual datasets are billed: re-finalize them, finalization
+    // recomputes their storage and cascades to their parents
+    const grantees = changedGrantees(previousGrants, settings.freeVirtualDatasets)
+    if (grantees.length) {
+      await mongo.datasets.updateMany(
+        { isVirtual: true, 'owner.type': 'organization', 'owner.id': { $in: grantees }, ...notShelved },
+        { $set: { status: 'indexed' } }
+      )
     }
   }
 

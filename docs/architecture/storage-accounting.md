@@ -230,29 +230,30 @@ A virtual dataset stores nothing: `store_bytes` is 0 and it counts 1 in `nb_data
 dataset. Its `indexed_bytes` bills the data of other accounts it exposes, computed by `storage()`
 from the physical descendants resolved by `descendants()` (`api/src/datasets/utils/virtual.ts`):
 
-| Source of the virtual dataset | Indexed volume counted |
+| Physical descendant of the virtual dataset | Indexed volume counted |
 |---|---|
-| A dataset of the same account (`owner.type` + `owner.id`, departments ignored) | 0 |
-| Another account's dataset, the virtual dataset's owner in its free share | 0 |
-| Another account's dataset, no free share | the exposed part of its indexed size |
+| Owned by the same account (`owner.type` + `owner.id`, departments ignored) | 0 |
+| Owned by another account whose grant to the virtual dataset's owner says `all` | 0 |
+| Owned by another account whose grant lists it, or a virtual dataset on the path to it | 0 |
+| Otherwise | the exposed part of its indexed size |
 
+- Grants live in the root settings of the giving account, `freeVirtualDatasets: [{ id, name, all, datasets }]`,
+  one item per receiving organization, written by a superadmin only. The grant read is the one of the
+  owner of the physical descendant: a grant of an intermediate account does not cover the data of a
+  third account it exposes.
 - The exposed part is `indexed.size * exposed lines / lines of the descendant`, the exposed lines
   being counted in ES with the filters of the virtual dataset and of the intermediate virtual
-  datasets on the paths reaching the descendant (union of the billed paths). A descendant without
-  `count` (never indexed, or empty) bills 0.
-- The "Virtual datasets creation" box (`masterData.virtualDatasets.active`) and the free share
-  (`masterData.virtualDatasets.freeOrgs`, any organization, written by a superadmin only) are read on the
-  **entry** of each path: its first dataset owned by another account than the virtual dataset. An
-  account can thus open a filtered virtual dataset of its own data, with the box, on top of a
-  dataset without it: consumers are billed the exposed part of the physical dataset below, or
-  nothing when they are in the entry's free share.
-- The box is only enforced when a child is added (`assertAddedChildrenOpen`): unchecking it later
-  keeps the existing virtual datasets working and billed.
+  datasets on the billed paths (union of the paths). A descendant without `count` (never indexed,
+  or empty) bills 0.
+- The "Virtual datasets creation" box (`masterData.virtualDatasets.active`) is only enforced when a
+  child of another account is added (`assertAddedChildrenOpen`): unchecking it later keeps the
+  existing virtual datasets working and billed. It does not change the billing.
 - The sources selectors (`GET /datasets?masterData=virtualDatasets|standardSchema`) list the
   datasets with the box of the owner account, of the organizations in `masterData.shareOrgs`, and
   those a superadmin made `masterData.visibleToAll`. The list does not restrict what the API
-  accepts: a readable dataset with the box outside of it can still be used, and is billed.
-- A change of the box or of the free share sets the direct virtual parents back to `indexed`:
+  accepts: a readable dataset with the box outside of it can still be used, and is billed. A grant
+  does not make datasets visible.
+- A change of a grant sets every virtual dataset of the receiving organization back to `indexed`:
   their finalization recomputes the storage and cascades to their own parents.
 - `api/scripts/virtual-datasets-storage.ts` recomputes every virtual dataset (dry run by default)
   and lists the direct children of another account without the box.

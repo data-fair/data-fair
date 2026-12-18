@@ -343,6 +343,18 @@
                 color="admin"
               />
             </div>
+            <div v-if="showFreeVirtualDatasets">
+              <h3 class="text-title-medium text-admin">
+                {{ t('freeVirtualDatasetsTitle') }}
+              </h3>
+              <p class="text-body-medium">
+                {{ t('freeVirtualDatasetsSubtitle') }}
+              </p>
+              <settings-free-virtual-datasets
+                v-model="settings.freeVirtualDatasets"
+                :owner="settingsAccount"
+              />
+            </div>
           </v-container>
         </template>
       </df-section-tabs>
@@ -403,6 +415,8 @@ en:
   agentChatTitle: AI Assistant
   agentChatToggle: Enable AI assistant
   compatTitle: Compatibility management
+  freeVirtualDatasetsTitle: Free virtual datasets
+  freeVirtualDatasetsSubtitle: The virtual datasets of these organizations built on the data of this account do not count in their indexed data volume.
   compatSubtitle: API compatibility with other services. Can be useful during transition periods.
   compatODS: Enable ODS compatibility
   binTitle: Bin
@@ -453,6 +467,8 @@ fr:
   agentChatTitle: Assistant IA
   agentChatToggle: Activer l'assistant IA
   compatTitle: Gestion des compatibilités
+  freeVirtualDatasetsTitle: Jeux virtuels gratuits
+  freeVirtualDatasetsSubtitle: Les jeux virtuels de ces organisations construits sur les données de ce compte ne comptent pas dans leur volume de données indexées.
   compatSubtitle: Compatibilité des APIs avec d'autres services. Peut être utile en période de transition.
   compatODS: Activer la compatibilité ODS
   binTitle: Corbeille
@@ -560,7 +576,7 @@ const catalogEdit = settingsEditFetch.createSubEdit(
   { success: t('saved') }
 )
 const portalsEdit = settingsEditFetch.createSubEdit(['publicationSites'], { success: t('saved') })
-const featuresEdit = settingsEditFetch.createSubEdit(['agentChat', 'agentChatAudience', 'compatODS', 'bin'], { success: t('saved') })
+const featuresEdit = settingsEditFetch.createSubEdit(['agentChat', 'agentChatAudience', 'compatODS', 'bin', 'freeVirtualDatasets'], { success: t('saved') })
 
 const webhooksEdit = settingsEditFetch.createSubEdit(['webhooks'], { success: t('saved') })
 
@@ -612,6 +628,7 @@ watch(() => settingsEditFetch.serverData.value?.bin, (bin, oldBin) => {
   if (!settingsAccount.value.department && !equal(bin, oldBin)) binSettings.refresh()
 })
 const showCompat = computed(() => !settingsAccount.value.department && !!$uiConfig.compatODS && !!session.user.value.adminMode)
+const showFreeVirtualDatasets = computed(() => !settingsAccount.value.department && !!session.user.value.adminMode)
 
 const sections = computed(() => {
   const result: Record<string, { title: string, tabs?: { key: string, title: string, icon: string, color?: string }[] }> = {}
@@ -638,7 +655,7 @@ const sections = computed(() => {
   if (!$uiConfig.disablePublicationSites) {
     result.publicationSites = { title: t('sections.publicationSites.title') }
   }
-  if (showAgentChat.value || showCompat.value || showBin.value) {
+  if (showAgentChat.value || showCompat.value || showBin.value || showFreeVirtualDatasets.value) {
     result.features = { title: t('sections.features.title') }
   }
   return result
