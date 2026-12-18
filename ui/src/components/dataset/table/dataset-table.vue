@@ -163,6 +163,7 @@
                 v-else-if="header.key === '_actions'"
                 class="header-wrapper"
               >
+                <span class="d-sr-only">{{ t('emptyHeaders._actions') }}</span>
                 <async-dataset-table-header-actions
                   v-if="!selectable"
                   :dense="displayMode === 'table-dense'"
@@ -189,7 +190,15 @@
                 v-else
                 class="pr-2 header-wrapper"
               >
-                <span class="two-lines">{{ header.title }}</span>
+                <span
+                  v-if="header.title"
+                  class="two-lines"
+                >{{ header.title }}</span>
+                <!-- a header cell is never empty for a screen reader (RGAA 5.6) -->
+                <span
+                  v-else
+                  class="d-sr-only"
+                >{{ t('emptyHeaders.' + header.key) }}</span>
               </div>
             </th>
             <dataset-table-header-menu
@@ -512,6 +521,10 @@
     colTitles:
       _updatedBy: Updated by
       _owner: Line owner
+    emptyHeaders:
+      _actions: Actions
+      _map_preview: Map
+      _thumbnail: Image
   fr:
     cancel: Annuler
     delete: Supprimer
@@ -529,6 +542,10 @@
     colTitles:
       _updatedBy: Mis à jour par
       _owner: Propriétaire de ligne
+    emptyHeaders:
+      _actions: Actions
+      _map_preview: Carte
+      _thumbnail: Image
 </i18n>
 
 <script setup lang="ts">

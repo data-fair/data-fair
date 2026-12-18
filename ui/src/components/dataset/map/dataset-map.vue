@@ -60,6 +60,10 @@ en:
   noData: No data to display
   mapError: "Error while rendering the map:"
   categoryInvalid: Column "{field}" cannot be used to categorize the map
+  mapTitle: Map of the data
+  zoomIn: Zoom in
+  zoomOut: Zoom out
+  closePopup: Close popup
 fr:
   search: Rechercher
   searchSubmit: Lancer la recherche
@@ -67,6 +71,10 @@ fr:
   noData: Aucune donnée à afficher
   mapError: "Erreur pendant le rendu de la carte :"
   categoryInvalid: La colonne "{field}" ne permet pas de catégoriser la carte
+  mapTitle: Carte des données
+  zoomIn: Zoomer
+  zoomOut: Dézoomer
+  closePopup: Fermer la fenêtre
 </i18n>
 
 <script setup lang="ts">
