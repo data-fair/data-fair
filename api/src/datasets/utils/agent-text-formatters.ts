@@ -21,11 +21,14 @@ function pick<T extends Record<string, any>> (obj: T, keys: (keyof T)[]): Partia
   return result
 }
 
-// the columns are the first row's: the API gives every row of a page the same keys. Booleans as words (the
-// library's default writes 1 and an empty field), no record delimiter after the last row.
-function toCsv (rows: Record<string, any>[]): string {
+// the columns are the given ones (the select order), then any other key found in any row in first-seen order:
+// Elasticsearch omits the empty fields of a row, so the first row's keys do not cover the page. Booleans as words
+// (the library's default writes 1 and an empty field), no record delimiter after the last row.
+function toCsv (rows: Record<string, any>[], columns?: string[]): string {
   if (!rows.length) return ''
-  return csvStringify(rows, { header: true, columns: Object.keys(rows[0]), cast: { boolean: value => String(value) } }).replace(/\n$/, '')
+  const keys = new Set<string>(columns ?? [])
+  for (const row of rows) for (const key of Object.keys(row)) keys.add(key)
+  return csvStringify(rows, { header: true, columns: [...keys], cast: { boolean: value => String(value) } }).replace(/\n$/, '')
 }
 
 /** Models copy the quotes of a quoted example ('"-count"'), which the API rejects as an unknown field. */
@@ -173,7 +176,7 @@ export function formatSearchData (data: any, params: SearchDataParams, options?:
     // a page reached through a cursor (next / after) carries no total, and its number is unknown
     data.total == null ? `Showing ${rows.length} more rows (a following page)` : `${totalLabel} (showing ${rows.length}, page ${params.page || 1})`
   ]
-  if (rows.length) lines.push('', toCsv(rows))
+  if (rows.length) lines.push('', toCsv(rows, params.select?.split(',').map(s => s.trim()).filter(Boolean)))
   // defensive: this tool hardcodes q_mode=complete (exempt from adapt) so ignoredWords should
   // not appear today — but render it faithfully rather than silently dropping it if that changes
   if (data.meta?.ignoredWords?.length) {

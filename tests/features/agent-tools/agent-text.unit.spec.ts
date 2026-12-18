@@ -37,6 +37,19 @@ test.describe('agent text of the data queries (unit)', () => {
     ].join('\n')), JSON.stringify(text))
   })
 
+  test('search_data keeps a column the first row lacks', async () => {
+    const { formatSearchData } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const { text } = formatSearchData({ total: 2, results: [{ _id: 'a', nom: 'X' }, { _id: 'b', nom: 'Y', telephone: '02 40 99 88 77' }] }, { datasetId: 'd' })
+    assert.ok(text.includes('_id,nom,telephone\n'), text)
+    assert.ok(text.includes('b,Y,02 40 99 88 77'), text)
+  })
+
+  test('search_data keeps a selected column absent from every row', async () => {
+    const { formatSearchData } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
+    const { text } = formatSearchData({ total: 1, results: [{ nom: 'X' }] }, { datasetId: 'd', select: 'nom,telephone' })
+    assert.ok(text.includes('\n\nnom,telephone\nX,\n'), text)
+  })
+
   test('describe_dataset gives an editable dataset\'s editPage as a link for the person, without navigation nor page tools', async () => {
     // the API's agent text is read by MCP clients: they cannot navigate and never get the page's tools
     const { formatDescribeDataset } = await import('../../../api/src/datasets/utils/agent-text-formatters.ts')
