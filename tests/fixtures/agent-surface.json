@@ -3783,7 +3783,7 @@
     {
       "name": "datafair-workflow",
       "description": "How to explore datasets: find them, read their schema, then search rows, aggregate or compute metrics. Read it before querying data.",
-      "digest": "sha256:881d71780a1e16040c4a10bfe994eabdd4ca8727cf7801824cfe29a4d26ecafe"
+      "digest": "sha256:e60c1712670f73073dad91db8a2c89dc6de5094d7456c61bd764a56b76f3e800"
     },
     {
       "name": "datafair-applications",
