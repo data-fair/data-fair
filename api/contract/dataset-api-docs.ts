@@ -725,7 +725,8 @@ Pour protéger l'infrastructure de publication de données, les appels sont limi
     ],
     responses: {
       200: {
-        description: 'La liste des colonnes. Avec `mimeType=application/tableschema+json` ou `mimeType=application/schema+json`, un objet au format demandé.',
+        description: 'La liste des colonnes. Avec `mimeType=application/tableschema+json` ou `mimeType=application/schema+json`, un objet au format demandé. ' +
+          'Avec `mimeType=application/schema+json` et `extension=true` sur un jeu de données éditable, sans filtre de colonnes, le schéma déclare aussi en lecture seule les champs de plateforme d\'une ligne lue (`_id`, `_i`, `_updatedAt`…) et l\'objet de chaque extension.',
         content: {
           'application/json': {
             schema: {

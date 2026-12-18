@@ -136,6 +136,10 @@ export function writingLinesAdvice (schema: any[]): string {
   return 'Writing lines: use datafair_bulk_lines, for one line or many; the table above gives every rule a line must meet.'
 }
 
+/** A caller who may write the lines: the operations the API grants (editPage is given on the same ones). */
+const canWriteLines = (dataset: any): boolean =>
+  !!dataset.editPage || ['createLine', 'postLine', 'bulkLines'].some(operation => dataset.userPermissions?.includes(operation))
+
 const CONSTRAINT_LABELS: Record<string, (c: any) => string> = {
   unique: c => `unique on ${(c.properties ?? []).join(', ')}`,
   dateCoherence: () => 'dateCoherence: end date after start date'
@@ -161,9 +165,9 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
       if (col.description) notes.push(tableCell(col.description, COLUMN_DESCRIPTION_MAX))
       // _geopoint/_geocorners are stored lat,lon — warn that geo_distance/bbox filters use the reverse order
       if (col.key === '_geopoint' || col.key === '_geocorners') notes.push('⚠️ geo_distance/bbox filters use the REVERSE order (lon,lat)')
-      if (col['x-concept']?.title) notes.push(`concept: ${col['x-concept'].title}`)
+      if (col['x-concept']?.title) notes.push(escapePipes(`concept: ${col['x-concept'].title}`))
       if (col.enum) {
-        const shown = col.enum.slice(0, 20).join(', ')
+        const shown = escapePipes(col.enum.slice(0, 20).join(', '))
         notes.push(col.enum.length > 20 ? `enum: ${shown}… (${col.enum.length} total)` : `enum: ${shown}`)
       }
       if (col['x-labels']) {
@@ -172,7 +176,7 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
           // every key: a JSON write must use one of them
           notes.push(`labels (restricted): ${entries.map(([k, v]) => escapePipes(`${k}=${v}`)).join(', ')}`)
         } else {
-          const shown = entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', ')
+          const shown = escapePipes(entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', '))
           notes.push(entries.length > 10 ? `labels: ${shown}… (${entries.length} total)` : `labels: ${shown}`)
         }
       }
@@ -192,7 +196,7 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
       // The label the UI shows: a column declared by hand keeps its name in x-originalName
       // with an empty title, and printing only `title` had the assistant tell a person their
       // freshly declared columns had no readable labels.
-      return `| \`${col.key}\` | ${col.type} | ${col.title || col['x-originalName'] || ''} | ${notes.join(' — ')} |`
+      return `| \`${col.key}\` | ${col.type} | ${escapePipes(col.title || col['x-originalName'] || '')} | ${notes.join(' — ')} |`
     })
 }
 
@@ -526,7 +530,8 @@ export function formatDescribeDataset (fetchedData: any, options?: { datasetLink
     sections.push('', '## Schema', ...formatSchemaTable(fetchedData.schema))
     const rules = writeRuleLines(fetchedData)
     if (rules.length) sections.push('', ...rules)
-    if (fetchedData.isRest) sections.push('', writingLinesAdvice(fetchedData.schema))
+    // for a caller who may write the lines, as the API gives editPage
+    if (fetchedData.isRest && canWriteLines(fetchedData)) sections.push('', writingLinesAdvice(fetchedData.schema))
   }
 
   return { text: sections.join('\n'), structuredContent }

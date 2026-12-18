@@ -9,10 +9,10 @@
  * The agent-facing surface these produce is pinned by tests/fixtures/agent-surface.json.
  *
  * `openWorldHint: false` marks the tools whose results only hold what the account's members wrote
- * (application configurations, permissions, deletion acknowledgements): the agents service does not
- * scan them as outside content nor count them as exposure for its approval reviewer. Dataset
- * metadata, data and files stay open: they can come from uploaded files, remote sources or
- * harvested catalogs.
+ * (permissions, deletion acknowledgements): the agents service does not scan them as outside content
+ * nor count them as exposure for its approval reviewer. Dataset metadata, data and files stay open:
+ * they can come from uploaded files, remote sources or harvested catalogs. So do the form_* tools:
+ * the application configuration form shares its group with the line forms, whose lines are data.
  */
 import type { AgentRoot, AgentOperation, AgentOperationAnnotation, AgentProperty, AgentParamOverride, JsonSchema } from '@data-fair/openapi-mcp'
 import { agentSecurity } from './scopes-security.ts'
@@ -224,6 +224,8 @@ const lineOperations = {
     name: 'bulk_lines',
     title: { fr: 'Écrire des lignes', en: 'Write lines' },
     description: `The default way to write lines, one or many, in an editable dataset: each line of the body is an operation chosen by its _action (default createOrUpdate). ${lineIdGuide} ${lineColumnsGuide} The answer is per line: nbOk, nbCreated, nbModified, nbDeleted, nbErrors and errors[] (the first 50), one entry per refused line with its position in the list (line, from 0), its status and the error. A refused line is not written, the others are; the call answers 400 when no line was written. Send at most about 1 000 lines and 200 KB per call, and split a larger batch into several calls. To replace all the data with a whole file, use datafair_replace_dataset_file.`,
+    // it can delete lines and replace whole ones: approval policies gate it
+    annotations: { destructiveHint: true },
     params: {
       id: datasetId,
       drop: { exclude: true },
@@ -552,6 +554,7 @@ export const operations = {
     title: { fr: 'Configuration d\'une application', en: 'Configuration of an application' },
     // goes to the form skill's list of forms: what is about this one form, not about the workflow
     description: 'The configuration of an application, as its configuration screen edits it, with the form of its base application: the datasets it uses, then what it shows. Saving puts it live at once (no draft). Reading it also needs the datasets read scope when it uses datasets. Do not change datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; keep it as you read it.',
+    // the group's form_* tools are open-world all the same: they also serve the line forms, whose lines are data
     annotations: { openWorldHint: false },
     params: { id: applicationFormId },
     // readParams: the form's view of the configuration (data-fair enriches the dataset references on read: the form

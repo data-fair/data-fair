@@ -24,7 +24,8 @@ const schema = [
   { key: 'date_ouverture', type: 'string', format: 'date', title: 'Ouverture', 'x-required': true },
   { key: 'departement', type: 'string', title: 'Département', 'x-extension': 'ext1', 'x-calculated': true }
 ]
-const rest = (s: any[]) => ({ id: 'lieux', title: 'Lieux', isRest: true, status: 'finalized', count: 2, schema: s })
+// a caller who may write the lines (the API lists the operations the caller may run)
+const rest = (s: any[]) => ({ id: 'lieux', title: 'Lieux', isRest: true, status: 'finalized', count: 2, schema: s, userPermissions: ['readLines', 'createLine', 'bulkLines'] })
 
 test.describe('describe_dataset gives the rules a line write checks', () => {
   test('the schema notes give every rule a line write checks', () => {
@@ -74,6 +75,21 @@ test.describe('describe_dataset gives the rules a line write checks', () => {
 
   test('a read-only column with x-fromUrl is not named', () => {
     assert.ok(writingLinesAdvice([{ ...commune, 'x-extension': 'e', 'x-calculated': true }]).startsWith('Writing lines: use datafair_bulk_lines'))
+  })
+
+  test('says nothing of writing to a caller who may only read the lines', () => {
+    const { text } = formatDescribeDataset({ ...rest(schema), userPermissions: ['readDescription', 'readLines'] })
+    assert.ok(!text.includes('Writing lines:'), text)
+    assert.ok(formatDescribeDataset({ ...rest(schema), userPermissions: ['readLines', 'bulkLines'] }).text.includes('Writing lines:'))
+  })
+
+  test('pipes of a title, a concept, labels or enum values do not add table columns', () => {
+    const { text } = formatDescribeDataset(rest([
+      { key: 'statut', type: 'string', title: 'Ouvert|Fermé', 'x-concept': { title: 'Statut|État' }, enum: ['a|b', 'c'], 'x-labels': { 'x|y': 'X|Y' } }
+    ]))
+    const row = text.split('\n').find(l => l.startsWith('| `statut`'))!
+    assert.equal(row.split(/(?<!\\)\|/).length, 6, row)
+    for (const part of ['Ouvert\\|Fermé', 'Statut\\|État', 'a\\|b', 'x\\|y=X\\|Y']) assert.ok(row.includes(part), part)
   })
 
   test('says nothing of writing for a file dataset', () => {

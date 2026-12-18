@@ -739,6 +739,7 @@ otherwise, for one line or many. The tool descriptions point to that line: each 
 datafair_describe_dataset recommends the forms", `bulk_lines` "the default way to write lines, one or many".
 
 - **The forms** join the platform document's `form` group beside the application configuration form.
+  The group's tools are open-world (lines are data), the application configuration form's included.
   Their schema is the dataset's `readSchema` with `{ mimeType: 'application/schema+json', arrays: true,
   extension: true }`, the query of the UI's line form. With `extension=true`, the answer of an editable
   dataset also declares read-only (and `x-calculated`) what a read line holds beside its columns: the
@@ -751,7 +752,8 @@ datafair_describe_dataset recommends the forms", `bulk_lines` "the default way t
   notes (`required`, `pattern`, `multi-valued`, `labels (restricted)`, `refers to dataset`, `read-only`,
   `Primary key:`, `Constraint:`), the per-line answer, a cap of about 1 000 lines and 200 KB per call
   (`elasticsearch.maxBulkChars`), and `datafair_replace_dataset_file` for a whole file. `drop`, `async`,
-  `sep` and `lock` are excluded. On the platform document its JSON body is generic (`bulkLinesBody`:
+  `sep` and `lock` are excluded. It is `destructiveHint: true`: it can delete lines and replace whole
+  ones, so approval policies gate it. On the platform document its JSON body is generic (`bulkLinesBody`:
   lines with `_action` and `_id`), the merged document's line schema being a sample dataset's; on a
   dataset's own document it is the dataset's columns.
 - Scopes: the operations' `x-permissionClass` maps them to the datasets tiers (`read_line` read, the

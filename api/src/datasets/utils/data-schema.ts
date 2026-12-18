@@ -299,6 +299,9 @@ export const jsonSchema = (schema: SchemaProperty[], publicBaseUrl?: string, fla
   }
 }
 
+/** the query parameters that keep only some columns (filterSchema, sendSchema) */
+const columnFilterParams = ['type', 'format', 'enum', 'concept', 'separator', 'capability', 'maxCardinality', 'uniqueValues']
+
 /** the platform fields a stored line of an editable dataset carries beside its columns, when its schema has them */
 const linePlatformKeys = ['_id', '_i', '_updatedAt', '_updatedBy', '_updatedByName', '_owner', '_ownerName']
 
@@ -312,6 +315,8 @@ const linePlatformKeys = ['_id', '_i', '_updatedAt', '_updatedBy', '_updatedByNa
 export const jsonSchemaAnswer = (dataset: { isRest?: boolean, schema?: SchemaProperty[], extensions?: any[] }, schema: SchemaProperty[], reqQuery: Record<string, string>, publicBaseUrl?: string) => {
   const answer = jsonSchema(schema, publicBaseUrl, reqQuery.arrays !== 'true')
   if (!dataset.isRest || reqQuery.extension !== 'true' || reqQuery.calculated === 'true') return answer
+  // a column filter asks for some columns, not for a whole line
+  if (columnFilterParams.some(param => reqQuery[param])) return answer
   for (const key of linePlatformKeys) {
     const prop = dataset.schema?.find(p => p.key === key && p['x-calculated'])
     if (prop && !answer.properties[key]) answer.properties[key] = { type: prop.type, ...(prop.title ? { title: prop.title } : {}), readOnly: true, 'x-calculated': true }
