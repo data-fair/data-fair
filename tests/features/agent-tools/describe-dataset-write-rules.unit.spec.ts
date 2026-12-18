@@ -13,7 +13,7 @@ const commune = {
   title: 'Commune',
   'x-required': true,
   'x-concept': { title: 'Code commune' },
-  'x-master': { id: 'communes', title: 'Recherche de commune' },
+  'x-master': { id: 'dataset:communes-agglo--masterData_singleSearch_xyz', title: 'Recherche de commune', remoteService: 'dataset:communes-agglo', action: 'masterData_singleSearch_xyz' },
   'x-fromUrl': 'https://example.org/search?q={q}'
 }
 const schema = [
@@ -37,11 +37,21 @@ test.describe('describe_dataset gives the rules a line write checks', () => {
     assert.ok(text.includes('pattern: ^0[1-9]( \\d{2}){4}$ (Un numéro à 10 chiffres.)'), text)
     assert.ok(text.includes('multi-valued: array or values joined by ", "'), text)
     assert.ok(text.includes('labels (restricted): football=FOOTBALL, judo=JUDO'), text)
-    assert.ok(text.includes('refers to dataset communes, key: Code commune'), text)
+    assert.ok(text.includes('refers to dataset communes-agglo, key: Code commune'), text)
     assert.match(text, /\| `departement` .*read-only/)
     assert.ok(text.includes('Primary key: nom, commune'), text)
     assert.ok(text.includes('Constraint: unique on nom, commune'), text)
     assert.ok(text.includes('Constraint: dateCoherence: end date after start date'), text)
+  })
+
+  test('pipes of a pattern or a label do not add table columns', () => {
+    const { text } = formatDescribeDataset(rest([
+      { key: 'pays', type: 'string', pattern: '^(FR|BE)\\d+$', patternErrorMessage: 'FR|BE puis chiffres', 'x-labels': { 'a|b': 'A|B' }, 'x-labelsRestricted': true }
+    ]))
+    const row = text.split('\n').find(l => l.startsWith('| `pays`'))!
+    assert.ok(row.includes('pattern: ^(FR\\|BE)\\d+$ (FR\\|BE puis chiffres)'), row)
+    assert.ok(row.includes('a\\|b=A\\|B'), row)
+    assert.equal(row.split(/(?<!\\)\|/).length, 6, row)
   })
 
   test('a restricted label list is shown whole', () => {

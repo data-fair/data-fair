@@ -100,6 +100,10 @@ function tableCell (text: string, max: number): string {
   return cut.replace(/\|/g, '\\|')
 }
 
+function escapePipes (text: string): string {
+  return text.replace(/\|/g, '\\|')
+}
+
 const SCHEMA_TABLE_HEADER = ['| Key | Type | Title | Notes |', '|-----|------|-------|-------|']
 
 /**
@@ -166,7 +170,7 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
         const entries = Object.entries(col['x-labels'])
         if (col['x-labelsRestricted']) {
           // every key: a JSON write must use one of them
-          notes.push(`labels (restricted): ${entries.map(([k, v]) => `${k}=${v}`).join(', ')}`)
+          notes.push(`labels (restricted): ${entries.map(([k, v]) => escapePipes(`${k}=${v}`)).join(', ')}`)
         } else {
           const shown = entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', ')
           notes.push(entries.length > 10 ? `labels: ${shown}… (${entries.length} total)` : `labels: ${shown}`)
@@ -174,11 +178,15 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
       }
       // the rules a line write checks, so they are not learnt through a 400
       if (col['x-required']) notes.push('required')
-      if (col.pattern) notes.push(`pattern: ${col.pattern}${col.patternErrorMessage ? ` (${col.patternErrorMessage})` : ''}`)
+      // whole (a pattern must stay exact), pipes escaped so an alternation does not add table columns
+      if (col.pattern) notes.push(escapePipes(`pattern: ${col.pattern}${col.patternErrorMessage ? ` (${col.patternErrorMessage})` : ''}`))
       if (col.separator) notes.push(`multi-valued: array or values joined by "${col.separator}"`)
       if (col['x-master']) {
         const key = col['x-concept']?.title
-        notes.push(`refers to dataset ${col['x-master'].id ?? col['x-master'].title}${key ? `, key: ${key}` : ''}`)
+        // x-master.id is the action's id; the dataset is the remote service `dataset:<id>`
+        const master = col['x-master']
+        const datasetId = typeof master.remoteService === 'string' ? master.remoteService.replace(/^dataset:/, '') : master.title
+        notes.push(`refers to dataset ${escapePipes(String(datasetId))}${key ? `, key: ${escapePipes(key)}` : ''}`)
       }
       if (col['x-extension'] || col['x-calculated']) notes.push('read-only')
       // The label the UI shows: a column declared by hand keeps its name in x-originalName
