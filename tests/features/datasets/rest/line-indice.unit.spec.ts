@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { timestamp3Indice, timestamp4Indice, indiceTickSize, reserveIndices, skipCollidedIndices } from '../../../../api/src/datasets/utils/line-indice.ts'
+import { timestamp3Indice, timestamp4Indice, indiceTickSize, reserveIndices, indiceRetryDelay, setLastIssued } from '../../../../api/src/datasets/utils/line-indice.ts'
 
 const year = 365.25 * 24 * 60 * 60 * 1000
 const bulk = (elapsed: number, rand: number) => Array.from({ length: 1000 }, (_, i) => timestamp3Indice(elapsed, i + rand, 6))
@@ -73,22 +73,18 @@ test.describe('timestamp4 line indices', () => {
     assert.equal(reserveIndices(b, 10_000, 1), timestamp4Indice(10_000, 0))
   })
 
-  test('should continue in the tick after a collision, at an offset in its first half', () => {
-    for (const random of [0, 0.5, 0.999]) {
-      const id = datasetId()
-      reserveIndices(id, 10_000, 10)
-      const collided = timestamp4Indice(10_000, 3)
-      skipCollidedIndices(id, collided, () => random)
-      const next = reserveIndices(id, 10_000, 1)
-      assert.ok(next >= timestamp4Indice(10_010, 0), `${next} in the tick after ${collided}`)
-      assert.ok(next < timestamp4Indice(10_010, 500))
+  test('should wait 10 to 100ms before a retry, so that two processes retry in different ticks', () => {
+    assert.equal(indiceRetryDelay(() => 0), 10)
+    assert.equal(indiceRetryDelay(() => 0.999), 100)
+    for (let k = 0; k < 100; k++) {
+      const delay = indiceRetryDelay()
+      assert.ok(Number.isInteger(delay) && delay >= 10 && delay <= 100, String(delay))
     }
   })
 
-  test('should not go back when the collision is behind the last issued index', () => {
+  test('should reserve after the last index forced by a test', () => {
     const id = datasetId()
-    const start = reserveIndices(id, 10_000, 3000)
-    skipCollidedIndices(id, start, () => 0)
-    assert.equal(reserveIndices(id, 10_000, 1), start + 3000)
+    setLastIssued(id, timestamp4Indice(10_000, 41))
+    assert.equal(reserveIndices(id, 10_000, 1), timestamp4Indice(10_000, 42))
   })
 })

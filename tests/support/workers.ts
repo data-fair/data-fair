@@ -399,3 +399,10 @@ export const collectNotifications = async () => {
     close: async () => {}
   }
 }
+
+/**
+ * Make the next timestamp4 reservation of a dataset start right after the index i.
+ */
+export const setLastLineIndice = async (datasetId: string, i: number): Promise<void> => {
+  await anonymousAx.post(`${apiUrl}/api/v1/test-env/line-indice-last/${datasetId}`, { i })
+}

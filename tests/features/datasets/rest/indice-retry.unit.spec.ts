@@ -30,3 +30,16 @@ test('nothing is written for an empty list', async () => {
   await writeWithIndiceRetry([], async () => { writes++; return [] }, () => {})
   assert.equal(writes, 0)
 })
+
+test('an asynchronous renumbering is awaited before the next write', async () => {
+  const sent: string[][] = []
+  const ops: Op[] = [{ id: 'a', i: 0 }]
+  await writeWithIndiceRetry(ops, async (batch) => {
+    sent.push(batch.map(o => `${o.id}${o.i}`))
+    return sent.length === 1 ? batch : []
+  }, async (refused) => {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    for (const o of refused) o.i++
+  })
+  assert.deepEqual(sent, [['a0'], ['a1']])
+})

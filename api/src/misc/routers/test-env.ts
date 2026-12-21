@@ -16,6 +16,7 @@ import testEvents from '../utils/test-events.ts'
 import filesStorage from '../../files-storage/index.ts'
 import { dataDir, tmpDir } from '../../datasets/utils/files.ts'
 import { capturedNotifications } from '../utils/test-notif-buffer.ts'
+import { setLastIssued } from '../../datasets/utils/line-indice.ts'
 
 const router = express.Router()
 
@@ -352,6 +353,12 @@ router.post('/rest-collection-insert-many/:datasetId', async (req, res, next) =>
   } catch (err) {
     next(err)
   }
+})
+
+// Make the next timestamp4 reservation of a dataset start right after a known index (line indices tests)
+router.post('/line-indice-last/:datasetId', (req, res) => {
+  setLastIssued(req.params.datasetId, req.body.i)
+  res.json({ ok: true })
 })
 
 // Delete one document in a REST dataset MongoDB collection (out-of-band tamper for integrity tests)

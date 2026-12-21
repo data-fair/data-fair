@@ -1,7 +1,7 @@
 import { test } from '../../../fixtures/diagnostics.ts'
 import assert from 'node:assert/strict'
 import { axiosAuth, clean, checkPendingTasks } from '../../../support/axios.ts'
-import { waitForFinalize, getRawDataset, restCollectionCount, restCollectionFindOne, restCollectionInsertMany } from '../../../support/workers.ts'
+import { waitForFinalize, getRawDataset, restCollectionCount, restCollectionFindOne, restCollectionInsertMany, setLastLineIndice } from '../../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
 // only super-admins can set _updatedAt
@@ -66,20 +66,22 @@ test.describe('REST datasets - line indices', () => {
 
   test('Write again the lines that collide with the indices of another process', async () => {
     await createRestDataset('t4collision')
-    // another process took the first index of every tick of the next 10 seconds
+    // this process ran 10 seconds ahead, and another process already wrote the 10 indices that follow
     const createdAt = new Date((await getRawDataset('t4collision')).createdAt).getTime()
-    const firstTick = Math.floor((Date.now() - createdAt) / 10)
-    await restCollectionInsertMany('t4collision', Array.from({ length: 1000 }, (_, t) => ({
-      _id: `other-${t}`, _i: (firstTick + t) * 1000, code: 'other', _hash: 'other', _deleted: false
+    const ahead = (Math.floor((Date.now() - createdAt) / 10) + 1000) * 1000
+    await setLastLineIndice('t4collision', ahead)
+    await restCollectionInsertMany('t4collision', Array.from({ length: 10 }, (_, k) => ({
+      _id: `other-${k}`, _i: ahead + 1 + k, code: 'other', _hash: 'other', _deleted: false
     })))
 
     const res = await testUser1.post('/api/v1/datasets/t4collision/_bulk_lines', Array.from({ length: 10 }, (_, i) => ({ _id: `l${i}`, code: String(i) })))
     assert.equal(res.data.nbErrors, 0)
     assert.equal(res.data.nbCreated, 10)
-    assert.equal(await restCollectionCount('t4collision'), 1010)
-    // the first line collided and got a new index, after the indices of the other process
-    const first = await restCollectionFindOne('t4collision', { _id: 'l0' })
-    assert.notEqual(first._i % 1000, 0)
+    assert.equal(await restCollectionCount('t4collision'), 20)
+    // every line collided, then got the next reservation of this process, after its refused range
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await restCollectionFindOne('t4collision', { _id: `l${i}` }))._i, ahead + 11 + i)
+    }
     await waitForFinalize(testUser1, 't4collision')
   })
 

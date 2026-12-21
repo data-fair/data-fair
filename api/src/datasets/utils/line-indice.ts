@@ -7,8 +7,8 @@ export const timestamp3Indice = (elapsed: number, rank: number, padSize: number)
   Number(Math.floor(elapsed / 10) + String(rank * step).padStart(padSize, '0'))
 
 // timestamp4: hundredths of a second since the creation of the dataset times indiceTickSize, plus the rank
-// of the line, without random part: the process guard below keeps the writes of a process apart, and the
-// lines refused on the unique _i index because of another process are written again with new values
+// of the line, without random part: the reservations below keep the writes of a process apart, and the
+// lines refused on the unique _i index because of another process are written again after a random wait
 // the tick size belongs to the mode, never to the config: a smaller one would break the order of stored lines
 export const indiceTickSize = 1000
 
@@ -39,10 +39,9 @@ export const reserveIndices = (datasetId: string, elapsed: number, n: number) =>
   return start
 }
 
-// another process issued the collided index: continue in the following tick, at a random offset in its
-// first half, so that the next reservation does not overlap the rest of that process's range again
-export const skipCollidedIndices = (datasetId: string, collided: number, random = Math.random) => {
-  const next = (Math.floor(collided / indiceTickSize) + 1) * indiceTickSize + Math.floor(random() * indiceTickSize / 2)
-  const last = lastIssued.get(datasetId)?.i
-  if (last === undefined || last < next - 1) remember(datasetId, next - 1)
-}
+// another process issued the same indices: the refused lines wait a random 10 to 100ms before a new
+// reservation, so that the two processes retry in different ticks instead of colliding again
+export const indiceRetryDelay = (random = Math.random) => 10 + Math.floor(random() * 91)
+
+// tests only: make the next reservation of a dataset start right after a known index
+export const setLastIssued = (datasetId: string, i: number) => remember(datasetId, i)

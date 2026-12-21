@@ -29,7 +29,7 @@ import { transformFileStreams, formatLine } from './data-streams.ts'
 import { writeWithIndiceRetry } from './indice-retry.ts'
 import { attachmentPath, dataDir, isSafeLineAttachmentId, lsAttachments, tmpDir } from './files.ts'
 import { stripTransientLineFlags } from './line-flags.ts'
-import { timestamp3Indice, timestamp4Indice, indiceTickSize, reserveIndices, skipCollidedIndices } from './line-indice.ts'
+import { timestamp3Indice, timestamp4Indice, indiceTickSize, reserveIndices, indiceRetryDelay } from './line-indice.ts'
 import { blockingValidationErrors } from '../operations.ts'
 import { jsonSchema } from './data-schema.ts'
 import { aliasName } from '../es/commons.ts'
@@ -905,15 +905,15 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
     }
     return indiceConflicts
   }
-  const renumber = (refused: Operation[]) => {
+  const renumber = async (refused: Operation[]) => {
     if (timestamp4) {
-      // another process issued the same indices: the lines at server time continue after the collided ones
+      // another process issued the same indices: after a random wait, the lines at server time get a new
+      // reservation at the current time (not at updatedAt, still in the tick of the other process)
+      await new Promise(resolve => setTimeout(resolve, indiceRetryDelay()))
       const atServerTime = refused.filter(operation => !operation.body._updatedAt)
-      if (atServerTime.length) {
-        skipCollidedIndices(dataset.id, atServerTime.reduce((max, operation) => Math.max(max, operation.fullBody._i), 0))
-        const start = reserveIndices(dataset.id, updatedAt.getTime() - datasetCreatedAt, atServerTime.length)
-        atServerTime.forEach((operation, j) => { operation.fullBody._i = start + j })
-      }
+      const start = reserveIndices(dataset.id, Date.now() - datasetCreatedAt, atServerTime.length)
+      atServerTime.forEach((operation, j) => { operation.fullBody._i = start + j })
+      // the tick of a line given its own date does not move with the wait: only its rank can change
       for (const operation of refused) {
         if (operation.body._updatedAt) operation.fullBody._i = timestamp4SuppliedIndice(operation, Math.floor(Math.random() * indiceTickSize))
       }
