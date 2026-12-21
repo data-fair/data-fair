@@ -3,9 +3,9 @@ import stableStringify from 'fast-json-stable-stringify'
 import { escapeKey } from '../datasets/utils/operations.ts'
 import { WHO_SUFFIX } from './operations.ts'
 
-// _i values (timestamp3 mode: hundredths of a second since dataset creation, plus a chunk
-// discriminator) far exceed the joint anchor's 9-digit width — 16 digits keeps lexical
-// order == numeric order for any realistic value
+// _i values far exceed the joint anchor's 9-digit width. 16 digits keep lexical order == numeric order:
+// timestamp4 values (hundredths of a second since dataset creation × 1000 + rank) fit them for millennia,
+// timestamp3 values (the same hundredths followed by 6 digits) pass them after about 3.17 years
 export const LINE_INDEX_WIDTH = 16
 export const DELETED_MARKER = 'deleted'
 

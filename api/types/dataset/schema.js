@@ -1067,7 +1067,7 @@ const datasetProperties = {
       },
       indiceMode: {
         type: 'string',
-        enum: ['timestamp1', 'timestamp2', 'timestamp3']
+        enum: ['timestamp1', 'timestamp2', 'timestamp3', 'timestamp4']
       }
     }
   },

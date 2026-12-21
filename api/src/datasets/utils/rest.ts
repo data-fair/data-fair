@@ -29,7 +29,7 @@ import { transformFileStreams, formatLine } from './data-streams.ts'
 import { writeWithIndiceRetry } from './indice-retry.ts'
 import { attachmentPath, dataDir, isSafeLineAttachmentId, lsAttachments, tmpDir } from './files.ts'
 import { stripTransientLineFlags } from './line-flags.ts'
-import { timestamp3Indice } from './line-indice.ts'
+import { timestamp3Indice, timestamp4Indice, indiceTickSize, reserveIndices, skipCollidedIndices } from './line-indice.ts'
 import { blockingValidationErrors } from '../operations.ts'
 import { jsonSchema } from './data-schema.ts'
 import { aliasName } from '../es/commons.ts'
@@ -344,6 +344,8 @@ const getLineHash = (line: DatasetLine) => {
 
 const getLineIndice = (dataset: RestDataset, updatedAt: Date, i: number, datasetCreatedAt: number, chunkRand: string) => {
   if (!updatedAt) throw new Error('getLineIndice requires _updatedAt')
+  // timestamp4 indices come from the reservations of line-indice.ts
+  if (dataset.rest.indiceMode === 'timestamp4') throw new Error('getLineIndice does not number timestamp4 datasets')
   // timestamp2 produced too large number and there was some precision loss
   if (dataset.rest.indiceMode === 'timestamp3') {
     return timestamp3Indice(updatedAt.getTime() - datasetCreatedAt, i + Number(chunkRand), Math.max(padISize, chunkRand.length) + 1)
@@ -399,7 +401,9 @@ const checkMissingIdsRevisions = async (tmpDataset: RestDataset, dataset: RestDa
         _action: 'delete',
         _updatedAt: updatedAt,
         ...missingDoc,
-        _i: getLineIndice(dataset, updatedAt, i, datasetCreatedAt, chunkRand),
+        _i: dataset.rest.indiceMode === 'timestamp4'
+          ? reserveIndices(dataset.id, updatedAt.getTime() - datasetCreatedAt, 1)
+          : getLineIndice(dataset, updatedAt, i, datasetCreatedAt, chunkRand),
         _deleted: true,
         _hash: null,
         _lineId: missingDoc._id
@@ -477,6 +481,12 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   const ownerPreviousFilters = []
   const restoreOwnership = !!dataset.rest?.lineOwnership && !linesOwner
   const chunkRand = Math.random().toString().slice(2, 7)
+  // timestamp4: one range of indices per call, reserved from the guard of this process
+  const timestamp4 = dataset.rest.indiceMode === 'timestamp4'
+  const timestamp4Start = timestamp4 ? reserveIndices(dataset.id, updatedAt.getTime() - datasetCreatedAt, transacs.length) : 0
+  // a line given its own _updatedAt (super-admins rewriting history) is numbered at that date, outside the guard
+  const timestamp4SuppliedIndice = (operation: Operation, rank: number) =>
+    timestamp4Indice(operation.fullBody._updatedAt.getTime() - datasetCreatedAt, rank)
   for (const transac of transacs) {
     const { _action, ...body } = transac
     if (_action && !actions.includes(_action)) throw httpError(400, `action "${_action}" is unknown, use one of ${JSON.stringify(actions)}`)
@@ -501,7 +511,11 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
       operation.fullBody._needsIndexing = true
     }
     operation.fullBody._updatedAt = body._updatedAt ? new Date(body._updatedAt) : updatedAt
-    operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, i, datasetCreatedAt, chunkRand)
+    if (timestamp4) {
+      operation.fullBody._i = body._updatedAt ? timestamp4SuppliedIndice(operation, i % indiceTickSize) : timestamp4Start + i
+    } else {
+      operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, i, datasetCreatedAt, chunkRand)
+    }
     if (historizeLines) {
       const context = historizeContext ?? {
         operation: _action === 'delete' ? 'delete' : _action === 'create' ? 'create' : 'update',
@@ -855,8 +869,21 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
     }
     return indiceConflicts
   }
-  // two batches written in the same 10ms bucket with close random components get overlapping _i ranges
   const renumber = (refused: Operation[]) => {
+    if (timestamp4) {
+      // another process issued the same indices: the lines at server time continue after the collided ones
+      const atServerTime = refused.filter(operation => !operation.body._updatedAt)
+      if (atServerTime.length) {
+        skipCollidedIndices(dataset.id, atServerTime.reduce((max, operation) => Math.max(max, operation.fullBody._i), 0))
+        const start = reserveIndices(dataset.id, updatedAt.getTime() - datasetCreatedAt, atServerTime.length)
+        atServerTime.forEach((operation, j) => { operation.fullBody._i = start + j })
+      }
+      for (const operation of refused) {
+        if (operation.body._updatedAt) operation.fullBody._i = timestamp4SuppliedIndice(operation, Math.floor(Math.random() * indiceTickSize))
+      }
+      return
+    }
+    // two batches written in the same 10ms bucket with close random components get overlapping _i ranges
     const retryRand = Math.random().toString().slice(2, 7)
     refused.forEach((operation, j) => {
       operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, j, datasetCreatedAt, retryRand)

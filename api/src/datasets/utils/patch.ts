@@ -265,6 +265,11 @@ export const preparePatch = async (app: any, patch: any, dataset: any, sessionSt
     if (patch.rest.primaryKeyMode !== dataset.rest.primaryKeyMode) {
       throw i18nHttpError(400, 'errors.patch.primaryKeyModeChange')
     }
+    // the indices of the next lines must keep following the stored ones: the mode never changes
+    if (!patch.rest.indiceMode && dataset.rest.indiceMode) patch.rest.indiceMode = dataset.rest.indiceMode
+    if (patch.rest.indiceMode !== dataset.rest.indiceMode) {
+      throw i18nHttpError(400, 'errors.patch.indiceModeChange')
+    }
   }
 
   if (patch.readApiKey && (patch.readApiKey.active !== dataset.readApiKey?.active || patch.readApiKey?.interval !== dataset.readApiKey?.interval)) {

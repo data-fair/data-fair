@@ -21,9 +21,9 @@ test.describe('REST datasets - Bulk', () => {
     if (testInfo.status === 'passed') await checkPendingTasks()
   })
 
-  test('Accept every line of a bulk in a dataset created years ago', async () => {
+  test('Accept every line of a bulk in a timestamp3 dataset created years ago', async () => {
     const ax = testUser1
-    await ax.put('/api/v1/datasets/restold', { isRest: true, title: 'restold', primaryKey: ['code'], schema: [{ key: 'code', type: 'string' }] })
+    await ax.put('/api/v1/datasets/restold', { isRest: true, title: 'restold', rest: { indiceMode: 'timestamp3' }, primaryKey: ['code'], schema: [{ key: 'code', type: 'string' }] })
     await waitForFinalize(ax, 'restold')
     // the _i of the lines, built from the age of the dataset, are above 2^53
     await patchRawDataset('restold', { createdAt: moment().subtract(1500, 'days').toISOString() })

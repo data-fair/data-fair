@@ -727,7 +727,8 @@ arguments).
   — a subtree of the dataset's existing prefix, kept invisible to the dataset-level joint-anchor
   listing by switching that listing to `delimiter: '/'`. `‹encodedLineId›` is the Mongo `_id`,
   URI-encoded; `‹paddedI›` is the line's own monotonic `_i` (zero-padded to 16 digits — wide
-  enough for `timestamp3` values), which doubles as the revision index so **the relay never lists
+  enough for `timestamp4` values for millennia; `timestamp3` values pass it after about 3.17 years
+  and the relay then refuses to anchor them), which doubles as the revision index so **the relay never lists
   before writing**; the full hex SHA-256 (or the literal marker `deleted` for a tombstone) is
   embedded in the key itself, so the checker recovers every line's latest anchor hash from **LIST
   alone** (paged, no per-object GETs). A line revision may carry the same optional `‹key›.who`

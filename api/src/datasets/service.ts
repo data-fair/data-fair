@@ -330,7 +330,7 @@ const fileLoadFields = (datasetFile: any, attachmentsFile: any | undefined, by: 
   }
 })
 
-const restWithDefaults = (rest: any = {}) => ({ ...rest, primaryKeyMode: rest.primaryKeyMode || 'sha256', indiceMode: rest.indiceMode || 'timestamp3' })
+const restWithDefaults = (rest: any = {}) => ({ ...rest, primaryKeyMode: rest.primaryKeyMode || 'sha256', indiceMode: rest.indiceMode || 'timestamp4' })
 
 export const createDataset = async (db: Db, es: Client, locale: string, sessionState: SessionStateAuthenticated, owner: any, body: any, files: any[] | undefined, draft: boolean, onClose: (callback: () => void) => void): Promise<any> => {
   const datasetFile = files?.find(f => f.fieldname === 'file' || f.fieldname === 'dataset')

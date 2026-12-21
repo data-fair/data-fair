@@ -351,6 +351,16 @@ router.post('/rest-collection-update-one/:datasetId', async (req, res, next) => 
   }
 })
 
+// Insert documents in a REST dataset MongoDB collection (lines written by another process, in line indices tests)
+router.post('/rest-collection-insert-many/:datasetId', async (req, res, next) => {
+  try {
+    await mongo.db.collection('dataset-data-' + req.params.datasetId).insertMany(req.body.docs)
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // Delete one document in a REST dataset MongoDB collection (out-of-band tamper for integrity tests)
 router.post('/rest-collection-delete-one/:datasetId', async (req, res, next) => {
   try {
