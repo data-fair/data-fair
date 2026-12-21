@@ -23,7 +23,7 @@
     "@data-fair/lib-vuetify": "^2.6.2",
     "@data-fair/lib-vuetify-agents": "^0.7.0-beta.1",
     "@intlify/unplugin-vue-i18n": "^11.0.7",
-    "@json-layout/core": "~2.15.1",
+    "@json-layout/core": "~2.15.2",
     "@koumoul/vjsf": "^4.8.1",
     "@koumoul/vjsf-markdown": "^0.6.0",
     "@mdi/js": "^7.4.47",

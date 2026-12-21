@@ -3793,7 +3793,7 @@
     {
       "name": "form",
       "description": "How to use the form_* tools. Forms: \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application.",
-      "digest": "sha256:2baa90a1fc1d9a043a568a8ac24b19f02f81bb8f5945fe4eadb3865f626f05fa"
+      "digest": "sha256:fc4c1c3953af1265e598248c6a46290087ae5326b64968a0505d6077ab0e168a"
     }
   ],
   "guides": []
