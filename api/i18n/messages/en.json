@@ -257,7 +257,8 @@
 			"restTypeChange": "The type of a column cannot change while it holds values of another type: {{{details}}}",
 			"restTypeChangeUnverified": "The type of a column could not be checked against its values in time, the dataset has too many lines: {{{details}}}",
 			"ownershipInConstraint": "Cannot disable the line ownership while a unicity constraint applies to the ownership columns",
-			"primaryKeyModeChange": "Cannot change the primary key mode"
+			"primaryKeyModeChange": "Cannot change the primary key mode",
+			"indiceModeChange": "Cannot change the line numbering mode"
 		},
 		"schema": {
 			"extensionKeyConflict": "An extension tries to create the column \"{{{key}}}\" but this key is already used.",

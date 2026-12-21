@@ -289,6 +289,13 @@ export const restCollectionUpdateOne = async (datasetId: string, filter: Record<
 }
 
 /**
+ * Insert documents in a REST dataset's MongoDB collection, bypassing the API.
+ */
+export const restCollectionInsertMany = async (datasetId: string, docs: Record<string, any>[]): Promise<void> => {
+  await anonymousAx.post(`${apiUrl}/api/v1/test-env/rest-collection-insert-many/${datasetId}`, { docs })
+}
+
+/**
  * Count ES indices matching a dataset prefix.
  */
 export const datasetEsIndicesCount = async (datasetId: string): Promise<number> => {
@@ -391,4 +398,11 @@ export const collectNotifications = async () => {
     /** No cleanup needed with offset-based approach */
     close: async () => {}
   }
+}
+
+/**
+ * Make the next timestamp4 reservation of a dataset start right after the index i.
+ */
+export const setLastLineIndice = async (datasetId: string, i: number): Promise<void> => {
+  await anonymousAx.post(`${apiUrl}/api/v1/test-env/line-indice-last/${datasetId}`, { i })
 }

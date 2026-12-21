@@ -6,7 +6,7 @@ import moment from 'moment'
 import zlib from 'zlib'
 import iconv from 'iconv-lite'
 import { axiosAuth, clean, checkPendingTasks, waitForWorkerIdle, anonymousAx, apiUrl } from '../../../support/axios.ts'
-import { waitForFinalize, setConfig } from '../../../support/workers.ts'
+import { waitForFinalize, setConfig, patchRawDataset, clearDatasetCache } from '../../../support/workers.ts'
 
 const testUser1 = await axiosAuth('test_datafair_user1@test.com')
 const testUser5 = await axiosAuth('test_datafair_user5@test.com')
@@ -19,6 +19,30 @@ test.describe('REST datasets - Bulk', () => {
 
   test.afterEach(async ({}, testInfo) => {
     if (testInfo.status === 'passed') await checkPendingTasks()
+  })
+
+  test('Accept every line of a bulk in a timestamp3 dataset created years ago', async () => {
+    const ax = testUser1
+    await ax.put('/api/v1/datasets/restold', { isRest: true, title: 'restold', rest: { indiceMode: 'timestamp3' }, primaryKey: ['code'], schema: [{ key: 'code', type: 'string' }] })
+    await waitForFinalize(ax, 'restold')
+    // the _i of the lines, built from the age of the dataset, are above 2^53
+    await patchRawDataset('restold', { createdAt: moment().subtract(1500, 'days').toISOString() })
+    await clearDatasetCache()
+
+    const codes = Array.from({ length: 1000 }, (_, i) => String(i).padStart(4, '0'))
+    const res = await ax.post('/api/v1/datasets/restold/_bulk_lines', codes.map(code => ({ code })))
+    assert.equal(res.data.nbErrors, 0)
+    assert.equal(res.data.nbCreated, 1000)
+    await waitForFinalize(ax, 'restold')
+
+    const read: string[] = []
+    let url = '/api/v1/datasets/restold/lines?size=300'
+    while (url) {
+      const page = (await ax.get(url)).data
+      read.push(...page.results.map((l: { code: string }) => l.code))
+      url = page.results.length ? page.next : ''
+    }
+    assert.deepEqual(read, codes.toReversed())
   })
 
   test('Send bulk requests in ndjson file', async () => {

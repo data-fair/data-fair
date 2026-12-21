@@ -257,7 +257,8 @@
 			"restTypeChange": "Le type d'une colonne ne peut pas changer tant qu'elle contient des valeurs d'un autre type : {{{details}}}",
 			"restTypeChangeUnverified": "Le type d'une colonne n'a pas pu être vérifié sur ses valeurs dans le temps imparti, le jeu de données contient trop de lignes : {{{details}}}",
 			"ownershipInConstraint": "Impossible de désactiver la propriété des lignes tant qu'une contrainte d'unicité porte sur les colonnes de propriété",
-			"primaryKeyModeChange": "Impossible de changer le mode de clé primaire"
+			"primaryKeyModeChange": "Impossible de changer le mode de clé primaire",
+			"indiceModeChange": "Impossible de changer le mode de numérotation des lignes"
 		},
 		"schema": {
 			"extensionKeyConflict": "Une extension essaie de créer la colonne \"{{{key}}}\" mais cette clé est déjà utilisée.",

@@ -26,8 +26,10 @@ import { extensionOwnedKeys } from '../../integrity/lines-operations.ts'
 import * as findUtils from '../../misc/utils/find.ts'
 import * as fieldsSniffer from './fields-sniffer.ts'
 import { transformFileStreams, formatLine } from './data-streams.ts'
+import { writeWithIndiceRetry } from './indice-retry.ts'
 import { attachmentPath, dataDir, isSafeLineAttachmentId, lsAttachments, tmpDir } from './files.ts'
 import { stripTransientLineFlags } from './line-flags.ts'
+import { timestamp3Indice, timestamp4Indice, indiceTickSize, reserveIndices, indiceRetryDelay } from './line-indice.ts'
 import { blockingValidationErrors } from '../operations.ts'
 import { jsonSchema } from './data-schema.ts'
 import { aliasName } from '../es/commons.ts'
@@ -342,12 +344,11 @@ const getLineHash = (line: DatasetLine) => {
 
 const getLineIndice = (dataset: RestDataset, updatedAt: Date, i: number, datasetCreatedAt: number, chunkRand: string) => {
   if (!updatedAt) throw new Error('getLineIndice requires _updatedAt')
+  // timestamp4 indices come from the reservations of line-indice.ts
+  if (dataset.rest.indiceMode === 'timestamp4') throw new Error('getLineIndice does not number timestamp4 datasets')
   // timestamp2 produced too large number and there was some precision loss
   if (dataset.rest.indiceMode === 'timestamp3') {
-    // in hundredth of a second
-    const timeDiff = Math.floor((updatedAt.getTime() - datasetCreatedAt) / 10)
-    const padSize = Math.max(padISize, chunkRand.length) + 1
-    return Number(timeDiff + padI(i + Number(chunkRand), padSize))
+    return timestamp3Indice(updatedAt.getTime() - datasetCreatedAt, i + Number(chunkRand), Math.max(padISize, chunkRand.length) + 1)
   } else if (dataset.rest.indiceMode === 'timestamp2') {
     // we added a random component in case of parallel operations
     let nbStr = (updatedAt.getTime() - datasetCreatedAt) + chunkRand + padI(i)
@@ -400,7 +401,9 @@ const checkMissingIdsRevisions = async (tmpDataset: RestDataset, dataset: RestDa
         _action: 'delete',
         _updatedAt: updatedAt,
         ...missingDoc,
-        _i: getLineIndice(dataset, updatedAt, i, datasetCreatedAt, chunkRand),
+        _i: dataset.rest.indiceMode === 'timestamp4'
+          ? reserveIndices(dataset.id, updatedAt.getTime() - datasetCreatedAt, 1)
+          : getLineIndice(dataset, updatedAt, i, datasetCreatedAt, chunkRand),
         _deleted: true,
         _hash: null,
         _lineId: missingDoc._id
@@ -497,6 +500,12 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   const ownerPreviousFilters = []
   const restoreOwnership = !!dataset.rest?.lineOwnership && !linesOwner
   const chunkRand = Math.random().toString().slice(2, 7)
+  // timestamp4: one range of indices per call, reserved from the guard of this process
+  const timestamp4 = dataset.rest.indiceMode === 'timestamp4'
+  const timestamp4Start = timestamp4 ? reserveIndices(dataset.id, updatedAt.getTime() - datasetCreatedAt, transacs.length) : 0
+  // a line given its own _updatedAt (super-admins rewriting history) is numbered at that date, outside the guard
+  const timestamp4SuppliedIndice = (operation: Operation, rank: number) =>
+    timestamp4Indice(operation.fullBody._updatedAt.getTime() - datasetCreatedAt, rank)
   // a request write (the only kind validated) ignores the fields the server computes: a line read and
   // sent back, as a form loaded with it does, carries them
   const adminMode = !!sessionState?.user?.adminMode
@@ -538,7 +547,11 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
       operation.fullBody._needsIndexing = true
     }
     operation.fullBody._updatedAt = body._updatedAt ? new Date(body._updatedAt) : updatedAt
-    operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, i, datasetCreatedAt, chunkRand)
+    if (timestamp4) {
+      operation.fullBody._i = body._updatedAt ? timestamp4SuppliedIndice(operation, i % indiceTickSize) : timestamp4Start + i
+    } else {
+      operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, i, datasetCreatedAt, chunkRand)
+    }
     if (historizeLines) {
       const context = historizeContext ?? {
         operation: _action === 'delete' ? 'delete' : _action === 'create' ? 'create' : 'update',
@@ -833,29 +846,29 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   }
 
   // actually perform the operations and flag errors
-  const bulkOp = c.initializeUnorderedBulkOp()
-  const bulkOpMatchingOperations = []
-  for (const operation of operations) {
-    if (operation._status && operation._status >= 300) continue
-    bulkOpMatchingOperations.push(operation)
-    if (operation._action === 'delete' || operation._action === 'update' || operation._action === 'patch') {
-      bulkOp.find(operation.filter).replaceOne(operation.fullBody)
-    } else if (operation._action === 'create') {
-      bulkOp.insert(operation.fullBody)
-    } else { // 'createOrUpdate'
-      const conflictFilter = { ...operation.filter, _hash: { $ne: operation.fullBody._hash } }
-      bulkOp.find(conflictFilter).upsert().replaceOne(operation.fullBody)
-    }
-  }
-  let bulkOpResult
+  let bulkOpResult: { insertedCount: number, upsertedCount: number, modifiedCount: number } | undefined
   const conflictedUpserts: Operation[] = []
-  if (bulkOpMatchingOperations.length) {
+  const writeOperations = async (attemptOperations: Operation[]) => {
+    const bulkOp = c.initializeUnorderedBulkOp()
+    for (const operation of attemptOperations) {
+      if (operation._action === 'delete' || operation._action === 'update' || operation._action === 'patch') {
+        bulkOp.find(operation.filter).replaceOne(operation.fullBody)
+      } else if (operation._action === 'create') {
+        bulkOp.insert(operation.fullBody)
+      } else { // 'createOrUpdate'
+        const conflictFilter = { ...operation.filter, _hash: { $ne: operation.fullBody._hash } }
+        bulkOp.find(conflictFilter).upsert().replaceOne(operation.fullBody)
+      }
+    }
+    const indiceConflicts: Operation[] = []
+    let result
     try {
-      bulkOpResult = await bulkOp.execute()
+      result = await bulkOp.execute()
     } catch (err: any) {
       if (!err.writeErrors) throw err
+      result = err.result
       for (const writeError of err.writeErrors) {
-        const operation = bulkOpMatchingOperations[writeError.err.index]
+        const operation = attemptOperations[writeError.err.index]
         if (writeError.err.code === 11000) {
           if (writeError.err.errmsg?.includes(CONSTRAINT_INDEX_PREFIX)) {
             operation._status = 409
@@ -866,10 +879,7 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
               ? unicityViolationMessage(failedConstraint.properties, dataset.schema)
               : "valeur en double sur une contrainte d'unicité"
           } else if (writeError.err.errmsg?.includes('_i_')) {
-            // not err: writeError, its toString (the serializer's message fallback) embeds the line document
-            log.error('unexpected mongo write error on a rest dataset', { code: 'rest-write-error', err: { message: writeError.errmsg, code: writeError.code }, index: writeError.index })
-            operation._status = 500
-            operation._error = 'erreur dans la gestion des conflits de données insérées'
+            indiceConflicts.push(operation)
           } else {
             if (operation._action === 'create') {
               operation._status = 409
@@ -886,6 +896,42 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
           operation._error = writeError.err.errmsg
         }
       }
+    }
+    if (result) {
+      bulkOpResult ??= { insertedCount: 0, upsertedCount: 0, modifiedCount: 0 }
+      bulkOpResult.insertedCount += result.insertedCount
+      bulkOpResult.upsertedCount += result.upsertedCount
+      bulkOpResult.modifiedCount += result.modifiedCount
+    }
+    return indiceConflicts
+  }
+  const renumber = async (refused: Operation[]) => {
+    if (timestamp4) {
+      // another process issued the same indices: after a random wait, the lines at server time get a new
+      // reservation at the current time (not at updatedAt, still in the tick of the other process)
+      await new Promise(resolve => setTimeout(resolve, indiceRetryDelay()))
+      const atServerTime = refused.filter(operation => !operation.body._updatedAt)
+      const start = reserveIndices(dataset.id, Date.now() - datasetCreatedAt, atServerTime.length)
+      atServerTime.forEach((operation, j) => { operation.fullBody._i = start + j })
+      // the tick of a line given its own date does not move with the wait: only its rank can change
+      for (const operation of refused) {
+        if (operation.body._updatedAt) operation.fullBody._i = timestamp4SuppliedIndice(operation, Math.floor(Math.random() * indiceTickSize))
+      }
+      return
+    }
+    // two batches written in the same 10ms bucket with close random components get overlapping _i ranges
+    const retryRand = Math.random().toString().slice(2, 7)
+    refused.forEach((operation, j) => {
+      operation.fullBody._i = getLineIndice(dataset, operation.fullBody._updatedAt, j, datasetCreatedAt, retryRand)
+    })
+  }
+  const bulkOpMatchingOperations = operations.filter(operation => !(operation._status && operation._status >= 300))
+  const indiceFailures = await writeWithIndiceRetry(bulkOpMatchingOperations, writeOperations, renumber)
+  if (indiceFailures.length) {
+    log.error('unexpected mongo write error on a rest dataset', { code: 'rest-write-error', nbLines: indiceFailures.length })
+    for (const operation of indiceFailures) {
+      operation._status = 500
+      operation._error = 'erreur dans la gestion des conflits de données insérées'
     }
   }
 
