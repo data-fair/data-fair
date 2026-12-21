@@ -53,7 +53,6 @@ import Vjsf, { type Options as VjsfOptions } from '@koumoul/vjsf'
 import VjsfMarkdown from '@koumoul/vjsf-markdown'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
 import equal from 'fast-deep-equal'
-import { withoutPlatformFields } from '~/composables/dataset/agent-edit-line-logic'
 
 const { lines, selectedCols } = defineProps({
   lines: { type: Object as () => Record<string, any>[], required: true },
@@ -77,7 +76,7 @@ const vjsfOptions = computed<VjsfOptions>(() => ({
 }))
 
 const homogeneity = computed(() => {
-  const jsonSchema = jsonSchemaFetch.data.value && withoutPlatformFields(jsonSchemaFetch.data.value)
+  const jsonSchema = jsonSchemaFetch.data.value
   if (!jsonSchema) return
   const homogenousProperties = []
   const heterogenousProperties = []
@@ -97,7 +96,7 @@ const homogeneity = computed(() => {
 const editSchema = computed(() => {
   const jsonSchema = jsonSchemaFetch.data.value
   if (!jsonSchema) return
-  const schema = v2compat(withoutPlatformFields(jsonSchema))
+  const schema = v2compat(jsonSchema)
   // multi-line edition uses a patch action, required properties are meaningless in this case
   delete schema.required
   Object.keys(schema.properties).forEach(key => {

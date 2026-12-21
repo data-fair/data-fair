@@ -9,16 +9,6 @@ export function fillableColumns (schema: Array<Record<string, any>> | undefined)
 }
 
 /**
- * The line schema the UI's forms render: the API declares read-only, as x-calculated, the platform fields
- * a read line holds beside its columns (_id, _updatedAt, extension objects), so that the agents' line forms
- * keep them unchanged. The UI's forms neither show them nor keep them in the line they submit.
- */
-export function withoutPlatformFields<T extends { properties?: Record<string, any> }> (jsonSchema: T): T {
-  if (!jsonSchema.properties) return jsonSchema
-  return { ...jsonSchema, properties: Object.fromEntries(Object.entries(jsonSchema.properties).filter(([, prop]) => !prop?.['x-calculated'])) }
-}
-
-/**
  * Why the add-line dialog should stay closed, or undefined when it may open.
  *
  * The dialog cannot create columns. Opening it on a dataset that has none and

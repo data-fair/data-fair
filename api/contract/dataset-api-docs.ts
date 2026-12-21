@@ -721,12 +721,22 @@ Pour protéger l'infrastructure de publication de données, les appels sont limi
           type: 'string',
           enum: ['true', 'false']
         }
+      },
+      {
+        in: 'query',
+        name: 'platformFields',
+        description: 'Avec `mimeType=application/schema+json` sur un jeu de données éditable, déclarer aussi en lecture seule ce qu\'une ligne lue porte à côté de ses colonnes : les champs de plateforme (`_id`, `_i`, `_updatedAt`…) et l\'objet de chaque extension active. Un formulaire chargé avec une ligne lue les conserve alors inchangés.',
+        required: false,
+        schema: {
+          title: 'Inclure les champs de plateforme',
+          type: 'string',
+          enum: ['false', 'true']
+        }
       }
     ],
     responses: {
       200: {
-        description: 'La liste des colonnes. Avec `mimeType=application/tableschema+json` ou `mimeType=application/schema+json`, un objet au format demandé. ' +
-          'Avec `mimeType=application/schema+json` et `extension=true` sur un jeu de données éditable, sans filtre de colonnes, le schéma déclare aussi en lecture seule les champs de plateforme d\'une ligne lue (`_id`, `_i`, `_updatedAt`…) et l\'objet de chaque extension.',
+        description: 'La liste des colonnes. Avec `mimeType=application/tableschema+json` ou `mimeType=application/schema+json`, un objet au format demandé.',
         content: {
           'application/json': {
             schema: {

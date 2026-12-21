@@ -160,7 +160,7 @@ const lineId: AgentParamOverride = { description: lineIdDescription }
 /** the forms' path parameter keeps the API's name (the editor bridge does not rename it), with this description */
 const lineFormDatasetId: AgentParamOverride = { description: `${datasetId.description} The dataset whose line the form writes.` }
 /** the form schema: the line's JSON Schema as the UI's line form asks for it, multi-valued columns as arrays, extension columns read-only */
-const lineFormSchemaParams = { mimeType: 'application/schema+json', arrays: true, extension: true }
+const lineFormSchemaParams = { mimeType: 'application/schema+json', arrays: true, extension: true, platformFields: true }
 const useFormsWhen = 'Use it when datafair_describe_dataset recommends the forms for the dataset (its "Writing lines" line); otherwise write lines with datafair_bulk_lines.'
 
 /**

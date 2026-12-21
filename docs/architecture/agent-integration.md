@@ -742,12 +742,12 @@ datafair_describe_dataset recommends the forms", `bulk_lines` "the default way t
 - **The forms** join the platform document's `form` group beside the application configuration form.
   The group's tools are open-world (lines are data), the application configuration form's included.
   Their schema is the dataset's `readSchema` with `{ mimeType: 'application/schema+json', arrays: true,
-  extension: true }`, the query of the UI's line form. With `extension=true`, the answer of an editable
-  dataset also declares read-only (and `x-calculated`) what a read line holds beside its columns: the
+  extension: true, platformFields: true }`: the query of the UI's line form, plus `platformFields=true`, with
+  which the answer of an editable dataset also declares read-only (and `x-calculated`) what a read line holds beside its columns: the
   platform fields (`_id`, `_i`, `_updatedAt`, `_updatedBy…`, `_owner…`) and the object of each active
   remote service extension (`jsonSchemaAnswer` in `api/src/datasets/utils/data-schema.ts`), so that a form
-  loaded with a line previews an untouched line as no change. The UI's line forms leave these
-  declarations out (`withoutPlatformFields`), so what they show and submit is unchanged. The edit form's
+  loaded with a line previews an untouched line as no change. The UI's line forms do not send
+  `platformFields`, so their schema is unchanged. The edit form's
   `editor.label` is the line's `_id` (a change preview names the line).
 - **`datafair_bulk_lines`** carries the column guide, in the words of `datafair_describe_dataset`'s
   notes (`required`, `pattern`, `multi-valued`, `labels (restricted)`, `refers to dataset`, `read-only`,

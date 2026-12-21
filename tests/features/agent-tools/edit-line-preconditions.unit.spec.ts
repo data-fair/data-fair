@@ -10,7 +10,7 @@
 import { test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { untilStable } from '../../../ui/src/composables/agent/utils-logic.ts'
-import { fillableColumns, addLineDialogPrecondition, hasLineFormTools, lineDialogOpenedResult, describeLine, withoutPlatformFields } from '../../../ui/src/composables/dataset/agent-edit-line-logic.ts'
+import { fillableColumns, addLineDialogPrecondition, hasLineFormTools, lineDialogOpenedResult, describeLine } from '../../../ui/src/composables/dataset/agent-edit-line-logic.ts'
 
 const updatedAt = { 'x-calculated': true, key: '_updatedAt', type: 'string', title: 'Date de mise à jour' }
 const nom = { key: 'nom', type: 'string', title: 'Nom' }
@@ -97,28 +97,6 @@ test.describe('the edit opener names the line it opened', () => {
     const text = lineDialogOpenedResult('edit', true, 'nom: Club de judo du centre')
     assert.match(text, /on the line nom: Club de judo du centre/)
     assert.match(text, /modify it now with the editLine_ form tools/)
-  })
-})
-
-test.describe('the line forms of the UI', () => {
-  // The schema the line forms fetch declares, read-only and x-calculated, the platform fields a read line
-  // holds (_id, _updatedAt, extension objects) for the agents' forms. The UI's forms neither show them
-  // nor keep them in the line they submit, as before they were declared.
-  test('leave out the platform fields the schema declares', () => {
-    const jsonSchema = {
-      type: 'object',
-      required: ['nom'],
-      properties: {
-        nom: { type: 'string' },
-        '_coords.lat': { type: 'number', readOnly: true, 'x-extension': 'geocoder/coords' },
-        _id: { type: 'string', readOnly: true, 'x-calculated': true },
-        _coords: { type: 'object', readOnly: true, 'x-calculated': true }
-      }
-    }
-    const kept = withoutPlatformFields(jsonSchema)
-    assert.deepEqual(Object.keys(kept.properties), ['nom', '_coords.lat'])
-    assert.deepEqual(kept.required, ['nom'])
-    assert.equal(Object.keys(jsonSchema.properties).length, 4, 'the fetched schema is left as is')
   })
 })
 

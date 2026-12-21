@@ -299,24 +299,19 @@ export const jsonSchema = (schema: SchemaProperty[], publicBaseUrl?: string, fla
   }
 }
 
-/** the query parameters that keep only some columns (filterSchema, sendSchema) */
-const columnFilterParams = ['type', 'format', 'enum', 'concept', 'separator', 'capability', 'maxCardinality', 'uniqueValues']
-
 /** the platform fields a stored line of an editable dataset carries beside its columns, when its schema has them */
 const linePlatformKeys = ['_id', '_i', '_updatedAt', '_updatedBy', '_updatedByName', '_owner', '_ownerName']
 
 /**
  * The answer of GET /schema?mimeType=application/schema+json: the JSON Schema of a line. With
- * extension=true, as the line forms ask for it (the UI's and the agents'), an editable dataset's schema
- * also declares read-only what a read line holds beside the columns: the platform fields and the
- * object of each active remote service extension. A form loaded with a read line then keeps them
- * unchanged instead of showing them removed. Marked x-calculated: the UI's line forms leave them out.
+ * platformFields=true (the agents' line forms ask for it), an editable dataset's schema also declares
+ * read-only what a read line holds beside the columns: the platform fields and the object of each
+ * active remote service extension. A form loaded with a read line then keeps them unchanged instead
+ * of showing them removed.
  */
 export const jsonSchemaAnswer = (dataset: { isRest?: boolean, schema?: SchemaProperty[], extensions?: any[] }, schema: SchemaProperty[], reqQuery: Record<string, string>, publicBaseUrl?: string) => {
   const answer = jsonSchema(schema, publicBaseUrl, reqQuery.arrays !== 'true')
-  if (!dataset.isRest || reqQuery.extension !== 'true' || reqQuery.calculated === 'true') return answer
-  // a column filter asks for some columns, not for a whole line
-  if (columnFilterParams.some(param => reqQuery[param])) return answer
+  if (!dataset.isRest || reqQuery.platformFields !== 'true') return answer
   for (const key of linePlatformKeys) {
     const prop = dataset.schema?.find(p => p.key === key && p['x-calculated'])
     if (prop && !answer.properties[key]) answer.properties[key] = { type: prop.type, ...(prop.title ? { title: prop.title } : {}), readOnly: true, 'x-calculated': true }

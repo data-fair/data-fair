@@ -74,7 +74,6 @@ import type { Options as VjsfOptions } from '@koumoul/vjsf'
 import VjsfMarkdown from '@koumoul/vjsf-markdown'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
 import { accountAvatarUrl, isAccountRef } from '~/utils/account-avatar'
-import { withoutPlatformFields } from '~/composables/dataset/agent-edit-line-logic'
 
 const { readonlyCols, selectedCols, extension, loading, roPrimaryKey, prefixName, dataTitle, owner } = defineProps({
   readonlyCols: { type: Array as PropType<string[] | null>, default: null },
@@ -122,7 +121,7 @@ const editSchema = computed(() => {
   const jsonSchema = jsonSchemaFetch.data.value
   // the dialog can open before the schema is fetched
   if (!jsonSchema) return { type: 'object', properties: {} }
-  const schema = v2compat(withoutPlatformFields(jsonSchema))
+  const schema = v2compat(jsonSchema)
   Object.keys(schema.properties).forEach(key => {
     if (typeof schema.properties[key].layout === 'string') schema.properties[key].layout = { comp: schema.properties[key].layout }
     if (readonlyCols && readonlyCols.includes(key)) {

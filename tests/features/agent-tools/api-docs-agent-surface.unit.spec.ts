@@ -438,7 +438,7 @@ const operationsById = (doc: any): Record<string, any> => Object.fromEntries(Obj
   .filter(op => op?.operationId)
   .map(op => [op.operationId.replace(/^datafair_/, ''), op]))
 
-const formSchemaParams = { mimeType: 'application/schema+json', arrays: true, extension: true }
+const formSchemaParams = { mimeType: 'application/schema+json', arrays: true, extension: true, platformFields: true }
 
 /** the five annotations of the line edition surface, with the given namespace prefix on names and operation references */
 const assertLineSurface = (ops: Record<string, any>, prefix: string) => {
@@ -558,11 +558,12 @@ test.describe('line edition surface', () => {
     assert.equal(answer.properties._sirene, undefined, 'an inactive extension stores nothing')
     assert.equal(answer.properties.nom.readOnly, undefined)
     assert.deepEqual(answer.required, ['nom'])
-    // a column filter asks for some columns: no platform field beside them
-    const numbers = { ...query, type: 'number' }
-    assert.deepEqual(Object.keys(jsonSchemaAnswer(dataset, filterSchema(structuredClone(dataset.schema), numbers), numbers, PUBLIC_URL).properties), ['_coords.lat'])
-    // only the forms' query: without extension=true the answer is the columns to fill
-    const plain = { mimeType: 'application/schema+json' }
-    assert.deepEqual(Object.keys(jsonSchemaAnswer(dataset, filterSchema(structuredClone(dataset.schema), plain), plain, PUBLIC_URL).properties), ['nom', 'adresse'])
+    // the UI's line forms send the same query without platformFields: their schema is unchanged
+    const { platformFields, ...uiQuery } = query
+    assert.equal(platformFields, 'true')
+    assert.deepEqual(Object.keys(jsonSchemaAnswer(dataset, filterSchema(structuredClone(dataset.schema), uiQuery), uiQuery, PUBLIC_URL).properties), ['nom', 'adresse', '_coords.lat', '_coords.error'])
+    // only an editable dataset stores these fields
+    const file = { ...dataset, isRest: false }
+    assert.equal(jsonSchemaAnswer(file, filterSchema(structuredClone(dataset.schema), query), query, PUBLIC_URL).properties._id, undefined)
   })
 })
