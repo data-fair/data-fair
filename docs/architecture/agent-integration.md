@@ -8,7 +8,7 @@ The integration follows a **browser-side tool exposure** pattern: the main appli
 
 ### Key characteristics
 
-- **Assistants on WebMCP, autonomous agents on MCP**: the built-in personal assistants (back-office and portal) use the tools of their page and nothing else; the autonomous agents use the MCP server built from the [platform document](platform-api-docs.md). The separation is deliberate: the agents service can give an assistant MCP servers (`PERSONAL_ASSISTANTS`), and that capability stays, but no deployment configures it, since the assistant would then hold every catalog tool twice (its page's and the MCP server's). The WebMCP tools are not deprecated; moving the assistants to MCP is later work.
+- **Assistants on WebMCP plus the platform server's reads, autonomous agents on MCP**: the built-in personal assistants (back-office and portal) act through the tools of their page. Beside them, the agents service gives the back-office assistant the MCP server built from the [platform document](platform-api-docs.md), read as the person through their own session, and the portal assistant the datasets server on a portal. An assistant keeps only that server's read tools (`readOnlyHint`, no `form_*` tool): it never writes on its own, the person saves through the page. A server skill kept for some of its tools names the ones the assistant lacks and sends those steps to the page: the `datafair-applications` skill's creation goes through the new-application wizard (§4.13). The autonomous agents use the whole MCP server, within their identity's scopes.
 - **Tools execute in the browser**: all tool logic runs client-side in the main application frame, with the user's session and permissions. The agent service never directly accesses the Data Fair API.
 - **Bilingual**: all tool annotations support French and English. Skill bodies are localized; skill descriptions (the index the model reads on every turn) are English.
 - **Progressive activation**: the feature is gated behind an environment variable, an organization setting, and responsive UI rules.
@@ -667,7 +667,8 @@ with the other services' into the platform document ([platform-api-docs.md](./pl
 Which tools a client gets is decided by its token's scopes ([scopes.md](./scopes.md)); the two
 publication tools (`publish_dataset`, `publish_application`) are narrowed to the admin tier. They are consumed by the stack's MCP
 server (`data-fair/mcp`), by coding agents and by the agents service's autonomous runs; the
-browser assistant does not use them yet.
+back-office assistant gets their read tools only (§1), so the applications skill sends it to the
+new-application wizard (§4.13) for the creation.
 
 Applications: `list_base_applications`, `create_application` (write tier, `partOf` included: creating
 a fragment under a parent the caller can write takes over no prior state; changing the `partOf` of an

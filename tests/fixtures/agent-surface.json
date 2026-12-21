@@ -3326,7 +3326,7 @@
     {
       "name": "datafair-applications",
       "description": "How to build an application or a dashboard from the account's datasets: choose a base application, create the application, fill its configuration form, check the render, then permissions and publication; how a dashboard composes sub-applications with a territory filter. Read it before creating or configuring an application, and when a person asks for a chart, a map or key figures to show or share: those are applications. The form mechanics are in the form skill.",
-      "digest": "sha256:06c7d2d781b86798b4e3355ad51a1c7de27a5eac93cb662f15256d40b0f16545"
+      "digest": "sha256:08f76911ae377e8a4a02029852089694d7ba98786606bd3735b584e1b9aa1839"
     },
     {
       "name": "form",
