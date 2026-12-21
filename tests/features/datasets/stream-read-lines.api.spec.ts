@@ -93,6 +93,18 @@ test.describe('streamed /lines read path', () => {
     assert.ok(body.includes('"has,comma ""0"""'), 'csv escaping of commas/quotes is intact')
   })
 
+  test('doc values: compact-json and csv of numeric columns give the values json reads from _source', async () => {
+    // a select of numeric columns reads the doc values in compact-json and csv (es/doc-values.ts), json
+    // always reads _source; 2500 rows go over several chunks
+    const json = (await testUser1.get(`${base}?format=json&size=2500&sort=_id&select=n,lat,lon`)).data
+    assert.equal(json.results.length, N)
+    const compact = (await testUser1.get(`${base}?format=compact-json&size=2500&sort=_id&select=n,lat,lon`)).data
+    assert.deepEqual(compact.columns, ['n', 'lat', 'lon'])
+    assert.deepEqual(compact.rows, json.results.map((r: any) => [r.n, r.lat, r.lon]))
+    const csv = Buffer.from((await testUser1.get(`${base}?format=csv&size=2500&sort=_id&select=n,lat,lon`, { responseType: 'arraybuffer' })).data).toString()
+    assert.deepEqual(csv.split('\n').filter(l => l.length), ['\ufeff"n","lat","lon"', ...json.results.map((r: any) => `${r.n},${r.lat},${r.lon}`)])
+  })
+
   test('hints: a hint=true large request carries meta.hints entries', async () => {
     const res = await testUser1.get(`${base}?format=json&size=2500&sort=_id&hint=true`)
     assert.ok(Array.isArray(res.data.meta?.hints) && res.data.meta.hints.length > 0, 'a hint=true large request should carry meta.hints')

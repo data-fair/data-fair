@@ -14,7 +14,7 @@ const initialWait = 5_000
 const fetchTimeout = 10_000
 
 /** the services of the platform document, url undefined for data-fair itself (in-process) */
-export function platformServices (cfg: { publicUrl: string, directoryUrl: string, privateDirectoryUrl?: string | null, privateMetricsUrl?: string | null, privateEventsUrl?: string | null, privateRegistryUrl?: string | null, privatePortalsManagerUrl?: string | null, privateProcessingsUrl?: string | null, privateCatalogsUrl?: string | null }): { service: PlatformService, url?: string }[] {
+export function platformServices (cfg: { publicUrl: string, directoryUrl: string, privateDirectoryUrl?: string | null, privateMetricsUrl?: string | null, privateEventsUrl?: string | null, privateRegistryUrl?: string | null, privatePortalsManagerUrl?: string | null, privateProcessingsUrl?: string | null, privateCatalogsUrl?: string | null, extraApiDocs?: { id: string, title: string, mountPath: string, url: string }[] }): { service: PlatformService, url?: string }[] {
   const datafairMount = new URL(cfg.publicUrl).pathname.replace(/\/$/, '') + '/api/v1'
   const services: { service: PlatformService, url?: string }[] = [
     { service: { id: 'datafair', title: 'Data Fair', mountPath: datafairMount, docPath: datafairMount + '/api-docs.json' } },
@@ -58,6 +58,10 @@ export function platformServices (cfg: { publicUrl: string, directoryUrl: string
       service: { id: 'catalogs', title: 'Catalogs', mountPath: '/catalogs/api', docPath: '/catalogs/api/api-docs.json' },
       url: cfg.privateCatalogsUrl + '/api/api-docs.json'
     })
+  }
+  for (const { id, title, mountPath, url } of cfg.extraApiDocs ?? []) {
+    if (services.some(({ service }) => service.id === id)) throw new Error(`invalid extraApiDocs config: the id "${id}" is already used`)
+    services.push({ service: { id, title, mountPath, docPath: mountPath + '/api-docs.json' }, url })
   }
   return services
 }

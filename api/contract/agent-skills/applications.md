@@ -10,7 +10,7 @@ A large build (a dashboard and its sub-applications) is several answers, not one
 
 1. Find the data: datafair_list_account_datasets, datafair_describe_dataset (columns, concepts, visibility).
 2. Choose a base application with datafair_list_base_applications: its `needs` says which datasets its form asks for.
-3. Create the application with datafair_create_application.
+3. Create the application with datafair_create_application. Without that tool (an assistant reading as the person), create it through the back office's wizard yourself: offer it, navigate to /new-application, choose the base application and the title with the wizard's tools (select_base_application, set_application_title, which appear on arrival), and leave the person the final confirmation; then configure it on the application's page. Never send the person to do it alone.
 4. Fill the configuration, form "datafair_application_config" with the application's id:
    - form_describeState first;
    - the datasets before the rest: the other fields (columns, filters, sub-applications) list their choices from them;

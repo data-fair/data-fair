@@ -370,11 +370,21 @@ const vocabularyItems = computed(() => {
 const filteredVocabularyItems = computed(() => {
   if (!props.column) return []
   const col = props.column
+  // a concept of type string imposes its type (and format) on the column, which the api refuses on a
+  // column of an editable dataset holding values of another type; the ui cannot tell which columns hold
+  // values, so every existing column is locked once the dataset has lines
+  const lockedCol = dataset.value?.isRest && dataset.value.count
+    ? dataset.value.schema?.find((c: any) => c.key === col.key && !c['x-calculated'] && !c['x-extension'])
+    : null
 
   const filtered = vocabularyItems.value.filter(item => {
     if (!('value' in item)) return true // subheaders are kept in first pass
     // exclude concepts already used by other columns
     if (props.allColumns.find(c => c['x-refersTo'] === item.value && c.key !== col.key)) return false
+    if (lockedCol && item.termType === 'string') {
+      if (lockedCol.type !== 'string') return false
+      if (item.format && item.format !== lockedCol.format && !(item.format === 'date-time' && lockedCol.format === 'date')) return false
+    }
     // accept different type if the concept's type is String
     if (col.type === 'integer' && item.termType === 'number') return true
     if (col.type !== item.termType && item.termType !== 'string') return false

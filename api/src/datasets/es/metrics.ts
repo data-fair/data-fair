@@ -27,6 +27,13 @@ export const observeLinesChunks = (chunks: number): void => {
   linesChunksHistogram.observe(chunks)
 }
 
+const docValuesReadsCounter = new Counter({
+  name: 'df_lines_docvalues_reads_total',
+  help: 'Streamed /lines pages read from the doc values instead of the stored fields'
+})
+
+export const countDocValuesRead = (): void => { docValuesReadsCounter.inc() }
+
 // the bytes budget of the process (read-budget.ts): bytes held by the /lines pages in progress, and the
 // pages it refused (not ES errors: never counted in df_es_errors_total)
 type ReadBytesSource = { held: number, takeHeldPeak (): number, takePagePeaks (): Record<'lines' | 'sheet', number> }

@@ -414,6 +414,10 @@ export default {
     __name: 'EXTRA_DOC_LINKS',
     __format: 'json'
   },
+  extraApiDocs: {
+    __name: 'EXTRA_API_DOCS',
+    __format: 'json'
+  },
   dateFormats: {
     __name: 'DATE_FORMATS',
     __format: 'json'

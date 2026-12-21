@@ -10,9 +10,10 @@ import { streamToSource } from './hits-stream.ts'
 import type { LinesSource } from '../routes/lines-source.ts'
 import { createChunkedSource, collectChunks, type OpenChunk, type ChunkedOptions } from './chunked-source.ts'
 import { durationMs, estimateHitBytes, firstChunkRows } from './chunk-plan.ts'
-import { observeLinesChunks } from './metrics.ts'
+import { observeLinesChunks, countDocValuesRead } from './metrics.ts'
 import type { PageBudget } from './read-budget.ts'
 import { selectPreparedTile } from '../utils/prepared-tiles.ts'
+import { docValueFields, useDocValues } from './doc-values.ts'
 
 export { streamToSource }
 
@@ -113,6 +114,12 @@ const chunkedRead = (client: Client, dataset: any, query: any, abortContext: EsA
 // Opening the first chunk rejects raw (for the caller's manageESError); later errors go through mapError.
 export const chunkedSearchSource = async (client: Client, dataset: any, query: any, abortContext: EsAbortContext, mapError: (err: unknown) => Promise<never>, budget?: PageBudget): Promise<LinesSource> => {
   const { open, esQuery, options } = chunkedRead(client, dataset, query, abortContext, budget)
+  // a narrow read of scalar columns comes from the doc values, ~10x faster than the stored fields (doc-values.ts)
+  const fields = docValueFields(dataset, query, esQuery._source)
+  if (fields) {
+    useDocValues(esQuery, fields)
+    countDocValuesRead()
+  }
   return createChunkedSource(open, esQuery, { ...options, mapError })
 }
 

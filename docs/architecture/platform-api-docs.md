@@ -1,6 +1,6 @@
 # Platform OpenAPI document
 
-`GET /data-fair/api/v1/platform/api-docs.json` serves one OpenAPI 3.1 document describing every service of the site: data-fair, simple-directory and, when configured, metrics, events, the registry, the portals manager and catalogs. It is public, identical for every caller of a site (no session is read) and marked `allowAnyScope`, so a scoped token reads it too.
+`GET /data-fair/api/v1/platform/api-docs.json` serves one OpenAPI 3.1 document describing every service of the site: data-fair, simple-directory and, when configured, metrics, events, the registry, the portals manager, catalogs and the services listed in `extraApiDocs`. It is public, identical for every caller of a site (no session is read) and marked `allowAnyScope`, so a scoped token reads it too.
 
 Code: `api/contract/platform-api-docs.ts` (pure: check, rewrite and merge), `api/src/platform-api-docs/service.ts` (fetching, caching, per-site memoization), the route in `api/src/misc/routers/root.ts`, `api/contract/scopes-security.ts` and `api/contract/x-agent.ts` (what data-fair contributes).
 
@@ -21,10 +21,21 @@ It replaces the deployment index (`/api/v1/agents/index.json`) and the agent pro
 | `registry` | `privateRegistryUrl + '/api/v1/api-docs.json'` | `/registry/api/v1` | `privateRegistryUrl` is set |
 | `portals` | `privatePortalsManagerUrl + '/api/api-docs.json'` | `/portals-manager/api` | `privatePortalsManagerUrl` is set |
 | `catalogs` | `privateCatalogsUrl + '/api/api-docs.json'` | `/catalogs/api` | `privateCatalogsUrl` is set |
+| the entry's `id` | the entry's `url` | the entry's `mountPath` | listed in `extraApiDocs` |
 
 Fragments are fetched over private URLs, once per service, not per site: after the rewrite nothing in a fragment depends on the site. The merged document has one server, the origin of the request's public base URL; every path carries its service's mount path. Processings is not aggregated: its listed document is superadmin-only.
 
-To add a service, add an entry to `platformServices()` in `service.ts` (id in lowercase `[a-z0-9]+` by convention — nothing checks it, but `<ns>_<name>` must stay a valid tool name — title, mount path, public document path, private URL) and extend `PlatformServiceId`. The service must serve a public, session-independent document, annotated with `x-agent` and declaring its scopes in an `oauth2` scheme if its operations are scoped.
+To add a service of the stack, add an entry to `platformServices()` in `service.ts` (id in lowercase `[a-z0-9]+`, as `<ns>_<name>` must stay a valid tool name, title, mount path, public document path, private URL).
+
+A deployment adds the API of a service outside of the stack with `extraApiDocs` (`EXTRA_API_DOCS`, in JSON), without a change here:
+
+```json
+[{ "id": "helpdesk", "title": "Helpdesk", "mountPath": "/helpdesk/api", "url": "http://helpdesk:8080/helpdesk/api/api-docs.json" }]
+```
+
+`mountPath` is the public path of the API on the site, where its document is served at `<mountPath>/api-docs.json`; `url` is the private URL data-fair fetches it from. The fragment then follows the same rules as the others, refusals included, and its scopes join `/api/v1/scopes.json`. An invalid entry (an unknown key included) stops every data-fair process at startup, an id already used stops the API.
+
+In both cases the service must serve a public, session-independent document, annotated with `x-agent` and declaring its scopes in an `oauth2` scheme if its operations are scoped.
 
 ## Rewrites
 

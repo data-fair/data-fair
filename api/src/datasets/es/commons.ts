@@ -43,6 +43,7 @@ import {
 } from './operations.ts'
 import { unknownFieldError, missingCapabilityError, columnOperationsHint, fieldAction } from '../utils/field-errors.ts'
 import { i18nHttpError } from '../../misc/utils/i18n-errors.ts'
+import { docValuesSource } from './doc-values.ts'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -734,7 +735,8 @@ export const rewriteAttachmentUrl = (url: string, dataset: any, publicBaseUrl?: 
 }
 
 export const prepareResultItem = (hit: any, dataset: any, query: Record<string, any>, flatten: (source: any) => any, publicBaseUrl: string = config.publicUrl, ctx: any) => {
-  const res = flatten(hit._source)
+  // a hit read from the doc values (doc-values.ts) has `fields` instead of `_source`
+  const res = flatten(hit._source ?? docValuesSource(hit.fields))
   // an agent's read gets _score only from a full-text search, where it ranks the rows: else it is always empty
   if (!isAgentRead(query) || query.q) res._score = hit._score
 
