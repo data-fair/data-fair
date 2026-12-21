@@ -28,6 +28,7 @@ import * as fieldsSniffer from './fields-sniffer.ts'
 import { transformFileStreams, formatLine } from './data-streams.ts'
 import { attachmentPath, dataDir, isSafeLineAttachmentId, lsAttachments, tmpDir } from './files.ts'
 import { stripTransientLineFlags } from './line-flags.ts'
+import { timestamp3Indice } from './line-indice.ts'
 import { blockingValidationErrors } from '../operations.ts'
 import { jsonSchema } from './data-schema.ts'
 import { aliasName } from '../es/commons.ts'
@@ -344,10 +345,7 @@ const getLineIndice = (dataset: RestDataset, updatedAt: Date, i: number, dataset
   if (!updatedAt) throw new Error('getLineIndice requires _updatedAt')
   // timestamp2 produced too large number and there was some precision loss
   if (dataset.rest.indiceMode === 'timestamp3') {
-    // in hundredth of a second
-    const timeDiff = Math.floor((updatedAt.getTime() - datasetCreatedAt) / 10)
-    const padSize = Math.max(padISize, chunkRand.length) + 1
-    return Number(timeDiff + padI(i + Number(chunkRand), padSize))
+    return timestamp3Indice(updatedAt.getTime() - datasetCreatedAt, i + Number(chunkRand), Math.max(padISize, chunkRand.length) + 1)
   } else if (dataset.rest.indiceMode === 'timestamp2') {
     // we added a random component in case of parallel operations
     let nbStr = (updatedAt.getTime() - datasetCreatedAt) + chunkRand + padI(i)

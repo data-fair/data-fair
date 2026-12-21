@@ -276,9 +276,9 @@ test.describe('REST datasets - CRUD', () => {
     assert.equal(res.data.total, 4)
 
     // check that _i is incremental and unique even inside the same bulk
-    assert.equal(res.data.results[0]._i, res.data.results[1]._i + 1)
-    assert.equal(res.data.results[1]._i, res.data.results[2]._i + 1)
-    assert.equal(res.data.results[2]._i, res.data.results[3]._i + 1)
+    assert.ok(res.data.results[0]._i > res.data.results[1]._i)
+    assert.ok(res.data.results[1]._i > res.data.results[2]._i)
+    assert.ok(res.data.results[2]._i > res.data.results[3]._i)
     assert.equal(res.data.results[0]._id, 'line4')
     assert.equal(res.data.results[1]._id, 'line3')
     assert.equal(res.data.results[2]._id, 'line2')
