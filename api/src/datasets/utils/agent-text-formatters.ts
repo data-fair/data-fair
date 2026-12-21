@@ -21,11 +21,14 @@ function pick<T extends Record<string, any>> (obj: T, keys: (keyof T)[]): Partia
   return result
 }
 
-// the columns are the first row's: the API gives every row of a page the same keys. Booleans as words (the
-// library's default writes 1 and an empty field), no record delimiter after the last row.
-function toCsv (rows: Record<string, any>[]): string {
+// the columns are the given ones (the select order), then any other key found in any row in first-seen order:
+// Elasticsearch omits the empty fields of a row, so the first row's keys do not cover the page. Booleans as words
+// (the library's default writes 1 and an empty field), no record delimiter after the last row.
+function toCsv (rows: Record<string, any>[], columns?: string[]): string {
   if (!rows.length) return ''
-  return csvStringify(rows, { header: true, columns: Object.keys(rows[0]), cast: { boolean: value => String(value) } }).replace(/\n$/, '')
+  const keys = new Set<string>(columns ?? [])
+  for (const row of rows) for (const key of Object.keys(row)) keys.add(key)
+  return csvStringify(rows, { header: true, columns: [...keys], cast: { boolean: value => String(value) } }).replace(/\n$/, '')
 }
 
 /** Models copy the quotes of a quoted example ('"-count"'), which the API rejects as an unknown field. */
@@ -97,6 +100,10 @@ function tableCell (text: string, max: number): string {
   return cut.replace(/\|/g, '\\|')
 }
 
+function escapePipes (text: string): string {
+  return text.replace(/\|/g, '\\|')
+}
+
 const SCHEMA_TABLE_HEADER = ['| Key | Type | Title | Notes |', '|-----|------|-------|-------|']
 
 /**
@@ -115,6 +122,38 @@ function formatSchemaTable (schema: any[]): string[] {
 }
 
 /**
+ * The line ending the schema of an editable dataset: which tool writes its lines. The forms earn their
+ * cost on a column whose accepted values come from a request (x-fromUrl, master-data columns), which
+ * form_getFieldSuggestions resolves; otherwise a JSON write with the table's rules is the default.
+ */
+export function writingLinesAdvice (schema: any[]): string {
+  const fromUrl = (schema ?? [])
+    .filter(col => !col['x-extension'] && !col['x-calculated'] && !String(col.key).startsWith('_') && col['x-fromUrl'])
+    .map(col => col.key)
+  if (fromUrl.length) {
+    return `Writing lines: use the forms datafair_create_line and datafair_edit_line; they suggest the accepted values of ${fromUrl.join(', ')} (form_getFieldSuggestions). datafair_bulk_lines also works for many lines, with the exact keys of those columns.`
+  }
+  return 'Writing lines: use datafair_bulk_lines, for one line or many; the table above gives every rule a line must meet.'
+}
+
+/** A caller who may write the lines: the operations the API grants (editPage is given on the same ones). */
+const canWriteLines = (dataset: any): boolean =>
+  !!dataset.editPage || ['createLine', 'postLine', 'bulkLines'].some(operation => dataset.userPermissions?.includes(operation))
+
+const CONSTRAINT_LABELS: Record<string, (c: any) => string> = {
+  unique: c => `unique on ${(c.properties ?? []).join(', ')}`,
+  dateCoherence: () => 'dateCoherence: end date after start date'
+}
+
+/** The primary key and the constraints a line write is checked against. */
+function writeRuleLines (dataset: any): string[] {
+  const lines: string[] = []
+  if (dataset.primaryKey?.length) lines.push(`Primary key: ${dataset.primaryKey.join(', ')}`)
+  for (const c of dataset.constraints ?? []) lines.push(`Constraint: ${(CONSTRAINT_LABELS[c.type] ?? (() => String(c.type)))(c)}`)
+  return lines
+}
+
+/**
  * Format schema columns into markdown table rows.
  * Filters out internal columns (_i, _id, _rand).
  */
@@ -126,20 +165,38 @@ function formatSchemaColumns (schema: any[]): string[] | undefined {
       if (col.description) notes.push(tableCell(col.description, COLUMN_DESCRIPTION_MAX))
       // _geopoint/_geocorners are stored lat,lon — warn that geo_distance/bbox filters use the reverse order
       if (col.key === '_geopoint' || col.key === '_geocorners') notes.push('⚠️ geo_distance/bbox filters use the REVERSE order (lon,lat)')
-      if (col['x-concept']?.title) notes.push(`concept: ${col['x-concept'].title}`)
+      if (col['x-concept']?.title) notes.push(escapePipes(`concept: ${col['x-concept'].title}`))
       if (col.enum) {
-        const shown = col.enum.slice(0, 20).join(', ')
+        const shown = escapePipes(col.enum.slice(0, 20).join(', '))
         notes.push(col.enum.length > 20 ? `enum: ${shown}… (${col.enum.length} total)` : `enum: ${shown}`)
       }
       if (col['x-labels']) {
         const entries = Object.entries(col['x-labels'])
-        const shown = entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', ')
-        notes.push(entries.length > 10 ? `labels: ${shown}… (${entries.length} total)` : `labels: ${shown}`)
+        if (col['x-labelsRestricted']) {
+          // every key: a JSON write must use one of them
+          notes.push(`labels (restricted): ${entries.map(([k, v]) => escapePipes(`${k}=${v}`)).join(', ')}`)
+        } else {
+          const shown = escapePipes(entries.slice(0, 10).map(([k, v]) => `${k}=${v}`).join(', '))
+          notes.push(entries.length > 10 ? `labels: ${shown}… (${entries.length} total)` : `labels: ${shown}`)
+        }
       }
+      // the rules a line write checks, so they are not learnt through a 400
+      if (col['x-required']) notes.push('required')
+      // whole (a pattern must stay exact), pipes escaped so an alternation does not add table columns
+      if (col.pattern) notes.push(escapePipes(`pattern: ${col.pattern}${col.patternErrorMessage ? ` (${col.patternErrorMessage})` : ''}`))
+      if (col.separator) notes.push(`multi-valued: array or values joined by "${col.separator}"`)
+      if (col['x-master']) {
+        const key = col['x-concept']?.title
+        // x-master.id is the action's id; the dataset is the remote service `dataset:<id>`
+        const master = col['x-master']
+        const datasetId = typeof master.remoteService === 'string' ? master.remoteService.replace(/^dataset:/, '') : master.title
+        notes.push(`refers to dataset ${escapePipes(String(datasetId))}${key ? `, key: ${escapePipes(key)}` : ''}`)
+      }
+      if (col['x-extension'] || col['x-calculated']) notes.push('read-only')
       // The label the UI shows: a column declared by hand keeps its name in x-originalName
       // with an empty title, and printing only `title` had the assistant tell a person their
       // freshly declared columns had no readable labels.
-      return `| \`${col.key}\` | ${col.type} | ${col.title || col['x-originalName'] || ''} | ${notes.join(' — ')} |`
+      return `| \`${col.key}\` | ${col.type} | ${escapePipes(col.title || col['x-originalName'] || '')} | ${notes.join(' — ')} |`
     })
 }
 
@@ -173,7 +230,7 @@ export function formatSearchData (data: any, params: SearchDataParams, options?:
     // a page reached through a cursor (next / after) carries no total, and its number is unknown
     data.total == null ? `Showing ${rows.length} more rows (a following page)` : `${totalLabel} (showing ${rows.length}, page ${params.page || 1})`
   ]
-  if (rows.length) lines.push('', toCsv(rows))
+  if (rows.length) lines.push('', toCsv(rows, params.select?.split(',').map(s => s.trim()).filter(Boolean)))
   // defensive: this tool hardcodes q_mode=complete (exempt from adapt) so ignoredWords should
   // not appear today — but render it faithfully rather than silently dropping it if that changes
   if (data.meta?.ignoredWords?.length) {
@@ -471,6 +528,10 @@ export function formatDescribeDataset (fetchedData: any, options?: { datasetLink
   const sections = [...meta]
   if (fetchedData.schema?.length) {
     sections.push('', '## Schema', ...formatSchemaTable(fetchedData.schema))
+    const rules = writeRuleLines(fetchedData)
+    if (rules.length) sections.push('', ...rules)
+    // for a caller who may write the lines, as the API gives editPage
+    if (fetchedData.isRest && canWriteLines(fetchedData)) sections.push('', writingLinesAdvice(fetchedData.schema))
   }
 
   return { text: sections.join('\n'), structuredContent }

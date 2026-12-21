@@ -2308,6 +2308,231 @@
       ]
     },
     {
+      "name": "datafair_read_line",
+      "description": "Read one line of an editable dataset by its line ID (the _id field of the rows returned by datafair_search_data).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "description": "The \"id\" of a datafair_list_account_datasets result, not its title or slug."
+          },
+          "lineId": {
+            "type": "string",
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "datasetId",
+          "lineId"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:read"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:read"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "datafair_delete_line",
+      "description": "Delete one line of an editable dataset by its line ID (the _id field of the rows returned by datafair_search_data). To delete several lines, use datafair_bulk_lines with _action delete.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "description": "The \"id\" of a datafair_list_account_datasets result, not its title or slug."
+          },
+          "lineId": {
+            "type": "string",
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data."
+          },
+          "datasetTitle": {
+            "type": "string",
+            "description": "The dataset's current title, checked before the call (refused if it differs): it tells whoever reads the call what it acts on.",
+            "x-checked": {
+              "against": "datasetId",
+              "field": "/title"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "datasetId",
+          "lineId",
+          "datasetTitle"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "datafair_bulk_lines",
+      "description": "The default way to write lines, one or many, in an editable dataset: each line of the body is an operation chosen by its _action (default createOrUpdate). The line ID (_id) is derived from the primary key when the dataset has one; otherwise a new line gets a generated one, returned in the answer, and an existing line is named by the _id field of the rows returned by datafair_search_data. Read the columns first with datafair_describe_dataset: its schema table gives each column's key and type, and its Notes the rules a line must meet. `required`: the value is mandatory. `pattern: <regular expression> (<what it means>)`: the value must match it. `multi-valued: array or values joined by \"<separator>\"`: send an array of values, or one string joining them with the separator. `labels (restricted): key=label, …`: only these keys are accepted; send the key, not the label. `refers to dataset <id>, key: <concept>`: the value is the key of a line of that reference dataset, its value in the column with that concept; find it with datafair_search_data on that dataset. Columns noted `read-only` are computed by the platform: never send them. Dates are \"YYYY-MM-DD\", date-times ISO 8601. Under the table, `Primary key:` names the columns the line ID is derived from, and each `Constraint:` a rule across lines or columns: a unique constraint refuses a duplicate with a 409, a dateCoherence constraint refuses an end date before the start date with a 400, and both errors name the rule. The answer is per line: nbOk, nbCreated, nbModified, nbDeleted, nbErrors and errors[] (the first 50), one entry per refused line with its position in the list (line, from 0), its status and the error. A refused line is not written, the others are; the call answers 400 when no line was written. Send at most about 1 000 lines and 200 KB per call, and split a larger batch into several calls. To replace all the data with a whole file, use datafair_replace_dataset_file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "description": "The \"id\" of a datafair_list_account_datasets result, not its title or slug."
+          },
+          "body": {
+            "type": "array",
+            "description": "The lines, each one its values by column key, with _action and _id.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "_action": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "update",
+                    "createOrUpdate",
+                    "patch",
+                    "delete"
+                  ],
+                  "description": "create: a new line (409 if its _id exists); update: replace a whole existing line; createOrUpdate (default): create the line, or replace it whole; patch: change only the given columns of an existing line (null clears a column); delete: delete the line."
+                },
+                "_id": {
+                  "type": "string",
+                  "description": "The line ID. Not needed to create a line, nor when the dataset has a primary key: it is then derived from the line's values."
+                }
+              }
+            }
+          },
+          "datasetTitle": {
+            "type": "string",
+            "description": "The dataset's current title, checked before the call (refused if it differs): it tells whoever reads the call what it acts on.",
+            "x-checked": {
+              "against": "datasetId",
+              "field": "/title"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "datasetId",
+          "body",
+          "datasetTitle"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      },
+      "security": [
+        {
+          "apiKey": []
+        },
+        {
+          "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
+        }
+      ]
+    },
+    {
       "name": "datafair_get_dataset_permissions",
       "description": "Read who can access a dataset: its permission entries for users, organizations, roles and departments, or for everyone.",
       "inputSchema": {
@@ -2638,14 +2863,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           },
           "path": {
             "type": "string",
@@ -2658,9 +2898,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — read",
-        "readOnlyHint": true,
-        "openWorldHint": false
+        "title": "Form — read",
+        "readOnlyHint": true
       },
       "security": [
         {
@@ -2668,6 +2907,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -2683,16 +2947,6 @@
           "oauth2": [
             "applications"
           ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
-          ]
         }
       ]
     },
@@ -2705,14 +2959,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           },
           "data": {
             "description": "The form data object to set"
@@ -2733,9 +3002,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — set fields",
-        "readOnlyHint": false,
-        "openWorldHint": false
+        "title": "Form — set fields",
+        "readOnlyHint": false
       },
       "security": [
         {
@@ -2743,6 +3011,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -2758,16 +3051,6 @@
           "oauth2": [
             "applications"
           ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
-          ]
         }
       ]
     },
@@ -2780,14 +3063,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           },
           "path": {
             "type": "string",
@@ -2804,9 +3102,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — form state",
-        "readOnlyHint": true,
-        "openWorldHint": false
+        "title": "Form — form state",
+        "readOnlyHint": true
       },
       "security": [
         {
@@ -2814,6 +3111,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -2829,16 +3151,6 @@
           "oauth2": [
             "applications"
           ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
-          ]
         }
       ]
     },
@@ -2851,14 +3163,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           },
           "path": {
             "type": "string",
@@ -2899,9 +3226,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — set a field",
-        "readOnlyHint": false,
-        "openWorldHint": false
+        "title": "Form — set a field",
+        "readOnlyHint": false
       },
       "security": [
         {
@@ -2909,6 +3235,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -2924,16 +3275,6 @@
           "oauth2": [
             "applications"
           ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
-          ]
         }
       ]
     },
@@ -2946,14 +3287,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           },
           "path": {
             "type": "string",
@@ -2971,9 +3327,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — suggestions",
-        "readOnlyHint": true,
-        "openWorldHint": false
+        "title": "Form — suggestions",
+        "readOnlyHint": true
       },
       "security": [
         {
@@ -2981,6 +3336,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -2996,16 +3376,6 @@
           "oauth2": [
             "applications"
           ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
-          ]
         }
       ]
     },
@@ -3018,14 +3388,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           },
           "path": {
             "type": "string",
@@ -3076,9 +3461,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — edit a list",
-        "readOnlyHint": false,
-        "openWorldHint": false
+        "title": "Form — edit a list",
+        "readOnlyHint": false
       },
       "security": [
         {
@@ -3086,6 +3470,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -3100,16 +3509,6 @@
         {
           "oauth2": [
             "applications"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
           ]
         }
       ]
@@ -3123,14 +3522,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           }
         },
         "required": [
@@ -3139,9 +3553,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — save",
-        "readOnlyHint": false,
-        "openWorldHint": false
+        "title": "Form — save",
+        "readOnlyHint": false
       },
       "security": [
         {
@@ -3149,6 +3562,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -3163,16 +3601,6 @@
         {
           "oauth2": [
             "applications"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
           ]
         }
       ]
@@ -3186,14 +3614,29 @@
           "form": {
             "type": "string",
             "enum": [
+              "datafair_create_line",
+              "datafair_edit_line",
               "datafair_application_config"
             ],
-            "description": "The form this call edits. \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
+            "description": "The form this call edits. \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application. A form keeps its edits between calls with the same form and parameters."
           },
           "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "title": "Identifiant du jeu de données"
+              },
+              {
+                "type": "string",
+                "title": "Identifiant de l'application"
+              }
+            ],
+            "description": "for \"datafair_create_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_edit_line\": The \"id\" of a datafair_list_account_datasets result, not its title or slug. The dataset whose line the form writes; for \"datafair_application_config\": The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+          },
+          "lineId": {
+            "title": "Identifiant de la ligne",
             "type": "string",
-            "title": "Identifiant de l'application",
-            "description": "The \"id\" of a datafair_list_account_applications result. The application whose configuration the form edits."
+            "description": "The line ID: the _id field of the rows returned by datafair_search_data. Only for form \"datafair_edit_line\"."
           }
         },
         "required": [
@@ -3202,9 +3645,8 @@
         ]
       },
       "annotations": {
-        "title": "Configuration of an application — reload",
-        "readOnlyHint": false,
-        "openWorldHint": false
+        "title": "Form — reload",
+        "readOnlyHint": false
       },
       "security": [
         {
@@ -3212,6 +3654,31 @@
         },
         {
           "sdCookie": []
+        },
+        {
+          "oauth2": [
+            "datasets:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets:admin"
+          ]
+        },
+        {
+          "oauth2": [
+            "datasets"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "all:admin"
+          ]
         },
         {
           "oauth2": [
@@ -3226,16 +3693,6 @@
         {
           "oauth2": [
             "applications"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:write"
-          ]
-        },
-        {
-          "oauth2": [
-            "all:admin"
           ]
         }
       ]
@@ -3306,12 +3763,17 @@
         },
         {
           "oauth2": [
-            "applications:write"
+            "datasets:write"
           ]
         },
         {
           "oauth2": [
             "all:write"
+          ]
+        },
+        {
+          "oauth2": [
+            "applications:write"
           ]
         }
       ]
@@ -3321,7 +3783,7 @@
     {
       "name": "datafair-workflow",
       "description": "How to explore datasets: find them, read their schema, then search rows, aggregate or compute metrics. Read it before querying data.",
-      "digest": "sha256:881d71780a1e16040c4a10bfe994eabdd4ca8727cf7801824cfe29a4d26ecafe"
+      "digest": "sha256:9bf1693f44bbc2fa84dc4e50579a166742b26f911c6e1d86a3f51a2db9a14205"
     },
     {
       "name": "datafair-applications",
@@ -3330,8 +3792,8 @@
     },
     {
       "name": "form",
-      "description": "How to use the form_* tools. Forms: \"datafair_application_config\": Configuration of an application.",
-      "digest": "sha256:ca195f0d61e8b110181885170562d414de3250900f1b0676e8858a39ca93fcaf"
+      "description": "How to use the form_* tools. Forms: \"datafair_create_line\": Create a line; \"datafair_edit_line\": Edit a line; \"datafair_application_config\": Configuration of an application.",
+      "digest": "sha256:fc4c1c3953af1265e598248c6a46290087ae5326b64968a0505d6077ab0e168a"
     }
   ],
   "guides": []

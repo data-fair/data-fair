@@ -188,6 +188,13 @@ test.describe('master data - Define/use master-data as remote-service, extend ge
     assert.equal(extraMultiFormProp.type, 'array')
     assert.ok(extraMultiFormProp['x-extension'], 'multi-valued extension field must keep x-extension at the array level')
     assert.ok(formSchema.properties['_siret.extra']['x-extension'])
+    // the UI's query: the columns only
+    for (const key of ['_siret', '_id', '_i', '_updatedAt']) assert.equal(formSchema.properties[key], undefined, key)
+    // with platformFields=true (the agents' line forms), what a read line holds beside the columns, read-only
+    const lineSchema = (await ax.get('/api/v1/datasets/slave/schema', {
+      params: { mimeType: 'application/schema+json', extension: 'true', arrays: true, platformFields: 'true' }
+    })).data
+    for (const key of ['_siret', '_id', '_i', '_updatedAt']) assert.equal(lineSchema.properties[key]?.readOnly, true, key)
 
     const simulated = (await ax.post('/api/v1/datasets/slave/_simulate-extension?arrays=true', { siret: '82898347800011' })).data
     assert.deepEqual(simulated['_siret.extraMulti'], ['multi1', 'multi2'])

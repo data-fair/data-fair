@@ -9,12 +9,12 @@
  * The agent-facing surface these produce is pinned by tests/fixtures/agent-surface.json.
  *
  * `openWorldHint: false` marks the tools whose results only hold what the account's members wrote
- * (application configurations, permissions, deletion acknowledgements): the agents service does not
- * scan them as outside content nor count them as exposure for its approval reviewer. Dataset
- * metadata, data and files stay open: they can come from uploaded files, remote sources or
- * harvested catalogs.
+ * (permissions, deletion acknowledgements): the agents service does not scan them as outside content
+ * nor count them as exposure for its approval reviewer. Dataset metadata, data and files stay open:
+ * they can come from uploaded files, remote sources or harvested catalogs. So do the form_* tools:
+ * the application configuration form shares its group with the line forms, whose lines are data.
  */
-import type { AgentRoot, AgentOperation, AgentOperationAnnotation, AgentProperty, AgentParamOverride } from '@data-fair/openapi-mcp'
+import type { AgentRoot, AgentOperation, AgentOperationAnnotation, AgentProperty, AgentParamOverride, JsonSchema } from '@data-fair/openapi-mcp'
 import { agentSecurity } from './scopes-security.ts'
 
 export const filtersDescription = 'Column filters { "<column key><suffix>": "<value as a string>" }, e.g. { "ville_eq": "Paris", "age_lte": "30", "nom_search": "Jean" }. Suffixes: _eq _neq _in _nin (comma-separated) _gt _gte _lt _lte _starts _exists _nexists _search (words, the default for text) _contains (when enabled). A rejected suffix answers a 400 listing the column\'s. Never prefix with _c_.'
@@ -150,7 +150,94 @@ export const withApplicationLabels = (annotation: AgentOperationAnnotation | und
   return Array.isArray(annotation) ? annotation.map(label) : label(annotation)
 }
 
+/**
+ * Line edition (docs/architecture/agent-integration.md, "Line edition"): which tool writes the lines of
+ * a dataset is said by datafair_describe_dataset, from its schema. The forms suggest the accepted
+ * values of a column filled from a request (master-data); bulk_lines, plain JSON, is the default.
+ */
+const lineIdDescription = 'The line ID: the _id field of the rows returned by datafair_search_data.'
+const lineId: AgentParamOverride = { description: lineIdDescription }
+/** the forms' path parameter keeps the API's name (the editor bridge does not rename it), with this description */
+const lineFormDatasetId: AgentParamOverride = { description: `${datasetId.description} The dataset whose line the form writes.` }
+/** the form schema: the line's JSON Schema as the UI's line form asks for it, multi-valued columns as arrays, extension columns read-only */
+const lineFormSchemaParams = { mimeType: 'application/schema+json', arrays: true, extension: true, platformFields: true }
+const useFormsWhen = 'Use it when datafair_describe_dataset recommends the forms for the dataset (its "Writing lines" line); otherwise write lines with datafair_bulk_lines.'
+
+/**
+ * The column guide of datafair_bulk_lines, the one line tool without a form schema: it says only what
+ * datafair_describe_dataset prints for an editable dataset, in its words.
+ */
+const lineColumnsGuide = 'Read the columns first with datafair_describe_dataset: its schema table gives each column\'s key and type, and its Notes the rules a line must meet. `required`: the value is mandatory. `pattern: <regular expression> (<what it means>)`: the value must match it. `multi-valued: array or values joined by "<separator>"`: send an array of values, or one string joining them with the separator. `labels (restricted): key=label, …`: only these keys are accepted; send the key, not the label. `refers to dataset <id>, key: <concept>`: the value is the key of a line of that reference dataset, its value in the column with that concept; find it with datafair_search_data on that dataset. Columns noted `read-only` are computed by the platform: never send them. Dates are "YYYY-MM-DD", date-times ISO 8601. Under the table, `Primary key:` names the columns the line ID is derived from, and each `Constraint:` a rule across lines or columns: a unique constraint refuses a duplicate with a 409, a dateCoherence constraint refuses an end date before the start date with a 400, and both errors name the rule.'
+
+const lineIdGuide = 'The line ID (_id) is derived from the primary key when the dataset has one; otherwise a new line gets a generated one, returned in the answer, and an existing line is named by the _id field of the rows returned by datafair_search_data.'
+
+/**
+ * The body of datafair_bulk_lines on the platform document, whose line schema is a sample dataset's:
+ * generic lines, their columns those datafair_describe_dataset gives for the target dataset.
+ */
+export const bulkLinesBody: JsonSchema = {
+  type: 'array',
+  description: 'The lines, each one its values by column key, with _action and _id.',
+  items: {
+    type: 'object',
+    properties: {
+      _action: {
+        type: 'string',
+        enum: ['create', 'update', 'createOrUpdate', 'patch', 'delete'],
+        description: 'create: a new line (409 if its _id exists); update: replace a whole existing line; createOrUpdate (default): create the line, or replace it whole; patch: change only the given columns of an existing line (null clears a column); delete: delete the line.'
+      },
+      _id: { type: 'string', description: 'The line ID. Not needed to create a line, nor when the dataset has a primary key: it is then derived from the line\'s values.' }
+    }
+  }
+}
+
+const lineOperations = {
+  readLine: {
+    name: 'read_line',
+    title: { fr: 'Lire une ligne', en: 'Read a line' },
+    description: 'Read one line of an editable dataset by its line ID (the _id field of the rows returned by datafair_search_data).',
+    params: { id: datasetId, lineId }
+  },
+  deleteLine: {
+    name: 'delete_line',
+    title: { fr: 'Supprimer une ligne', en: 'Delete a line' },
+    description: 'Delete one line of an editable dataset by its line ID (the _id field of the rows returned by datafair_search_data). To delete several lines, use datafair_bulk_lines with _action delete.',
+    params: { id: datasetId, lineId }
+  },
+  createLine: {
+    name: 'create_line',
+    title: { fr: 'Créer une ligne', en: 'Create a line' },
+    // goes to the form skill's list of forms
+    description: `Create one line of an editable dataset, with a form that suggests the accepted values of its columns filled from a reference (form_getFieldSuggestions). ${useFormsWhen} The form is emptied after each save, ready for the next line.`,
+    params: { id: lineFormDatasetId },
+    editor: { schemaOperation: 'readSchema', schemaParams: lineFormSchemaParams }
+  },
+  editLine: {
+    name: 'edit_line',
+    title: { fr: 'Modifier une ligne', en: 'Edit a line' },
+    description: `Change one line of an editable dataset, by its line ID (the _id field of the rows returned by datafair_search_data), with a form loaded with the line. ${useFormsWhen}`,
+    params: { id: lineFormDatasetId, lineId },
+    // label: a change preview names the line the form edits
+    editor: { schemaOperation: 'readSchema', schemaParams: lineFormSchemaParams, readOperation: 'readLine', label: { operation: 'readLine', field: '/_id' } }
+  },
+  bulkLines: {
+    name: 'bulk_lines',
+    title: { fr: 'Écrire des lignes', en: 'Write lines' },
+    description: `The default way to write lines, one or many, in an editable dataset: each line of the body is an operation chosen by its _action (default createOrUpdate). ${lineIdGuide} ${lineColumnsGuide} The answer is per line: nbOk, nbCreated, nbModified, nbDeleted, nbErrors and errors[] (the first 50), one entry per refused line with its position in the list (line, from 0), its status and the error. A refused line is not written, the others are; the call answers 400 when no line was written. Send at most about 1 000 lines and 200 KB per call, and split a larger batch into several calls. To replace all the data with a whole file, use datafair_replace_dataset_file.`,
+    // not destructive, though `_action: delete` deletes lines: marked so, every write (a creation too) would wait for
+    // a person's approval where owners route destructive tools to one; datafair_delete_line is the destructive one
+    params: {
+      id: datasetId,
+      drop: { exclude: true },
+      async: { exclude: true },
+      sep: { exclude: true },
+      lock: { exclude: true }
+    }
+  }
+} satisfies Record<string, AgentOperationAnnotation>
+
 export const operations = {
+  ...lineOperations,
   listPublicationSites: {
     name: 'list_publication_sites',
     title: { fr: 'Lister les sites de publication', en: 'List the publication sites' },
@@ -467,6 +554,7 @@ export const operations = {
     title: { fr: 'Configuration d\'une application', en: 'Configuration of an application' },
     // goes to the form skill's list of forms: what is about this one form, not about the workflow
     description: 'The configuration of an application, as its configuration screen edits it, with the form of its base application: the datasets it uses, then what it shows. Saving puts it live at once (no draft). Reading it also needs the datasets read scope when it uses datasets. Do not change datasets[].applicationKeyPermissions unless explicitly asked: it decides what anyone holding the application key can do on that dataset; keep it as you read it.',
+    // the group's form_* tools are open-world all the same: they also serve the line forms, whose lines are data
     annotations: { openWorldHint: false },
     params: { id: applicationFormId },
     // readParams: the form's view of the configuration (data-fair enriches the dataset references on read: the form

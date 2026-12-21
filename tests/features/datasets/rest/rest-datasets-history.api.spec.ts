@@ -118,10 +118,12 @@ test.describe('REST datasets - History', () => {
       rest: { history: true },
       schema: [{ key: 'attr1', type: 'string' }]
     })
-    // _updatedAt is normally rejected, accepted only as superadmin
-    await assert.rejects(
-      ax.post('/api/v1/datasets/resthistfill/lines', { _id: 'id1', attr1: 'test-old', _updatedAt: moment().subtract(1, 'day').toISOString() }),
-      (err: any) => err.status === 400)
+    // _updatedAt is computed by the server, set only by a superadmin: anyone else's value is ignored
+    await ax.post('/api/v1/datasets/resthistfill0', { isRest: true, title: 'resthistfill0', schema: [{ key: 'attr1', type: 'string' }] })
+    const ignored = moment().subtract(1, 'day').toISOString()
+    const written = (await ax.post('/api/v1/datasets/resthistfill0/lines', { _id: 'id1', attr1: 'test-old', _updatedAt: ignored })).data
+    assert.notEqual(written._updatedAt, ignored)
+    await waitForFinalize(ax, 'resthistfill0')
     const older = moment().subtract(2, 'day').toISOString()
     await axAdmin.post('/api/v1/datasets/resthistfill/lines',
       { _id: 'id1', attr1: 'test-older', _updatedAt: older })

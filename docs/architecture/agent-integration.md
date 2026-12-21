@@ -716,23 +716,53 @@ Known gap: on a dataset's own document, the `sort` parameter's enum lists column
 a generated tool cannot pass `_geo_distance:lon:lat`; the root document has no enum there and
 accepts it. The distance sort is described in the `workflow` skill, not in the parameter.
 
-### Line edition arms (dev-only experiment)
+### Line edition
 
-No line-writing operation is annotated: the served surface has no line tool. For the experiment
-comparing how an autonomous agent writes lines,
-`POST /api/v1/test-env/line-edition-arm` with `{ owner: { type, id }, arm: 'json' | 'editor' | null }` annotates the
-line operations of the merged document (`api/contract/x-agent-line-edition.ts`) and answers 204
-once the platform document is refreshed. Arm `json`: `read_line`, `delete_line`, `write_line`,
-`patch_line`, `bulk_lines`, with generic request bodies (the merged document's line schema is a
-sample dataset's). Arm `editor`: `read_line`, `delete_line` and the json-layout editor groups
-`create_line` and `edit_line`, whose form schema is the dataset's `readSchema`. `null` restores
-the production document. Pinned by `tests/features/agent-tools/line-edition-arms.unit.spec.ts`.
+The line operations of an editable dataset are annotated once in `api/contract/dataset-private-api-docs.ts`
+(constants in `api/contract/x-agent.ts`), so the platform document and each dataset's own document carry
+the same surface. The `/own/{owner}/…` variants stay without annotation, and there is no revisions tool.
 
-The arm is one value for the whole platform document, held by the owners that set it: another arm
-while other owners hold it answers 409 naming them, the same arm is shared. Each holder releases it
-with `null` (a release by an owner holding nothing changes nothing), the clean of a test sub-space
-releases its owners' holds, and the arm goes back to none with its last holder. Pinned by
-`tests/features/agent-tools/line-edition-arm-holder.api.spec.ts`.
+| Tool | Operation | Kind | Use |
+| --- | --- | --- | --- |
+| `datafair_read_line` | `GET /lines/{lineId}` (`readLine`) | plain, read | one line by `_id` |
+| form `datafair_create_line` | `POST /lines` (`postLine`) | editor, no read | create one line |
+| form `datafair_edit_line` | `PUT /lines/{lineId}` (`updateLine`) | editor, read by `readLine` | change one line |
+| `datafair_delete_line` | `DELETE /lines/{lineId}` (`deleteLine`) | plain, write | delete one line |
+| `datafair_bulk_lines` | `POST /_bulk_lines` (`bulkLines`) | plain, write | several lines, any `_action` |
+
+`patchLine` is not annotated (the edit form covers one line, `_action: patch` in bulk covers many),
+nor is `postLine` as a plain tool: there is one way to write one line.
+
+Which tool writes the lines of a dataset is said by `datafair_describe_dataset` in its `Writing lines:`
+line, from the schema: the forms when a writable column takes its values from a request (`x-fromUrl`,
+master-data columns), whose accepted values `form_getFieldSuggestions` lists; `datafair_bulk_lines`
+otherwise, for one line or many. The tool descriptions point to that line: each form's "when
+datafair_describe_dataset recommends the forms", `bulk_lines` "the default way to write lines, one or many".
+
+- **The forms** join the platform document's `form` group beside the application configuration form.
+  The group's tools are open-world (lines are data), the application configuration form's included.
+  Their schema is the dataset's `readSchema` with `{ mimeType: 'application/schema+json', arrays: true,
+  extension: true, platformFields: true }`: the query of the UI's line form, plus `platformFields=true`, with
+  which the answer of an editable dataset also declares read-only (and `x-calculated`) what a read line holds beside its columns: the
+  platform fields (`_id`, `_i`, `_updatedAt`, `_updatedBy…`, `_owner…`) and the object of each active
+  remote service extension (`jsonSchemaAnswer` in `api/src/datasets/utils/data-schema.ts`), so that a form
+  loaded with a line previews an untouched line as no change. The UI's line forms do not send
+  `platformFields`, so their schema is unchanged. The edit form's
+  `editor.label` is the line's `_id` (a change preview names the line).
+- **`datafair_bulk_lines`** carries the column guide, in the words of `datafair_describe_dataset`'s
+  notes (`required`, `pattern`, `multi-valued`, `labels (restricted)`, `refers to dataset`, `read-only`,
+  `Primary key:`, `Constraint:`), the per-line answer, a cap of about 1 000 lines and 200 KB per call
+  (`elasticsearch.maxBulkChars`), and `datafair_replace_dataset_file` for a whole file. `drop`, `async`,
+  `sep` and `lock` are excluded. It is not `destructiveHint`, so a write runs without the approval an
+  owner's policy may ask for destructive tools; marked so, every creation would wait for a person. Known gap:
+  `_action: delete` lines in a bulk call delete without that approval (`delete_line` is destructive). On the platform document its JSON body is generic (`bulkLinesBody`:
+  lines with `_action` and `_id`), the merged document's line schema being a sample dataset's; on a
+  dataset's own document it is the dataset's columns.
+- Scopes: the operations' `x-permissionClass` maps them to the datasets tiers (`read_line` read, the
+  others write); the writes naming a dataset carry its checked title.
+
+Pinned by `tests/features/agent-tools/api-docs-agent-surface.unit.spec.ts` ("line edition surface") and
+the golden `tests/fixtures/agent-surface.json`.
 
 ### File tools
 
