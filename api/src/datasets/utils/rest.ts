@@ -441,6 +441,25 @@ const getPrimaryKeyProjection = (dataset: RestDataset) => {
   return primaryKeyProjection
 }
 
+/**
+ * The fields of a line the server computes, never taken from a request body: line bookkeeping, the
+ * updater, calculated and extension columns, extension results. _id and the ownership columns keep
+ * their meaning in a body, and a super-admin may still set _updatedAt (rewriting history).
+ */
+const computedLineKeys = (dataset: RestDataset, adminMode: boolean): Set<string> => {
+  const kept = new Set(['_id', '_owner', '_ownerName', '_updatedAt'])
+  const keys = new Set(['_i', '_rand', '_updatedBy', '_updatedByName'])
+  if (!adminMode) keys.add('_updatedAt')
+  for (const prop of dataset.schema ?? []) {
+    if ((prop['x-calculated'] || prop['x-extension']) && !kept.has(prop.key)) keys.add(prop.key)
+  }
+  for (const key of extensionOwnedKeys(dataset.extensions)) keys.add(key)
+  for (const extension of dataset.extensions ?? []) {
+    if (extension.type === 'remoteService') keys.add(extensionsUtils.getExtensionKey(extension))
+  }
+  return keys
+}
+
 export const applyTransactions = async (dataset: RestDataset, sessionState: SessionStateAuthenticated | undefined, transacs: DatasetLineAction[], validate?: ValidateFunction, linesOwner?: Account, tmpDataset?: RestDataset, historizeContext?: HistorizeContextHint, who?: WhoHint) => {
   const datasetCreatedAt = new Date(dataset.createdAt).getTime()
   const updatedAt = new Date()
@@ -487,8 +506,25 @@ export const applyTransactions = async (dataset: RestDataset, sessionState: Sess
   // a line given its own _updatedAt (super-admins rewriting history) is numbered at that date, outside the guard
   const timestamp4SuppliedIndice = (operation: Operation, rank: number) =>
     timestamp4Indice(operation.fullBody._updatedAt.getTime() - datasetCreatedAt, rank)
+  // a request write (the only kind validated) ignores the fields the server computes: a line read and
+  // sent back, as a form loaded with it does, carries them
+  const adminMode = !!sessionState?.user?.adminMode
+  const ignoredKeys = validate ? computedLineKeys(dataset, adminMode) : undefined
+  // a superadmin may set _updatedAt, but the stored date sent back (a line read and written by a
+  // form) is not a rewrite of history: the line is stamped with the time of the write
+  const storedUpdatedAts = new Map<string, number>()
+  if (validate && adminMode) {
+    const ids = transacs.filter(t => t._updatedAt && t._id).map(t => t._id as string)
+    if (ids.length) {
+      for await (const line of c.find({ _id: { $in: ids } }).project({ _updatedAt: 1 })) {
+        if (line._updatedAt) storedUpdatedAts.set(line._id as string, new Date(line._updatedAt).getTime())
+      }
+    }
+  }
   for (const transac of transacs) {
     const { _action, ...body } = transac
+    if (ignoredKeys) for (const key of ignoredKeys) delete body[key]
+    if (body._updatedAt && storedUpdatedAts.get(body._id as string) === new Date(body._updatedAt).getTime()) delete body._updatedAt
     if (_action && !actions.includes(_action)) throw httpError(400, `action "${_action}" is unknown, use one of ${JSON.stringify(actions)}`)
     if (linesOwner) Object.assign(body, linesOwnerCols(linesOwner))
     if (!body._id) throw httpError(400, '"_id" attribute is required')

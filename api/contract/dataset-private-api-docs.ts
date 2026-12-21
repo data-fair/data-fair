@@ -10,8 +10,7 @@ import journalSchema from './journal.js'
 import { visibility } from '../src/misc/utils/visibility.ts'
 import { datasetOperationGrantedBy } from '@data-fair/data-fair-shared/permissions/operations.ts'
 import { apiDoc as permissionsDoc } from '../src/misc/utils/permissions.ts'
-import { operations as xAgent } from './x-agent.ts'
-import { getLineEditionArm, lineEditionAgent, lineEditionBodies } from './x-agent-line-edition.ts'
+import { operations as xAgent, bulkLinesBody } from './x-agent.ts'
 import { oauth2Scheme, applyOauth2Security } from './scopes-security.ts'
 import * as datasetUtils from '../src/datasets/utils/index.ts'
 
@@ -474,6 +473,9 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
   if (ds.isRest) {
     const schema = ds.schema ?? []
     const readLineSchema = datasetUtils.jsonSchema(schema, publicUrl)
+    // a read line always has its _id (the merged document's sample schema has no calculated column):
+    // the line edit form's change preview names the line by it
+    readLineSchema.properties._id ??= { type: 'string', title: 'Identifiant de la ligne' }
     const writeLineSchema = datasetUtils.jsonSchema(schema.filter((p: any) => !p['x-calculated'] && !p['x-extension']), publicUrl)
     const lineIdParam = {
       in: 'path',
@@ -491,6 +493,7 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
         summary: 'Récupérer une ligne',
         description: 'Récupérer le contenu complet d\'une ligne par son identifiant.',
         operationId: 'readLine',
+        'x-agent': xAgent.readLine,
         'x-permissionClass': 'read',
         tags: ['Données éditables'],
         responses: {
@@ -507,6 +510,7 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
         summary: 'Créer ou remplacer une ligne',
         description: 'Remplacer entièrement le contenu d\'une ligne par son identifiant, ou la créer si elle n\'existe pas. Si le jeu de données a une clé primaire, préférez `POST /lines`, qui déduit l\'identifiant de la ligne depuis la clé primaire.',
         operationId: 'updateLine',
+        'x-agent': xAgent.editLine,
         'x-permissionClass': 'write',
         tags: ['Données éditables'],
         requestBody: {
@@ -557,6 +561,7 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
         summary: 'Supprimer une ligne',
         description: 'Supprimer une ligne par son identifiant. Si le jeu de données a une clé primaire, préférez `POST /lines` avec `_action: delete`, qui déduit l\'identifiant de la ligne depuis la clé primaire.',
         operationId: 'deleteLine',
+        'x-agent': xAgent.deleteLine,
         'x-permissionClass': 'write',
         tags: ['Données éditables'],
         responses: {
@@ -573,6 +578,7 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
         summary: 'Effectuer une opération sur une ligne',
         description: "Effectuer une opération sur une ligne, équivalente à une ligne de `_bulk_lines`. L'opération est choisie par `_action` (create, update, createOrUpdate, patch, delete) ; sans `_action` c'est createOrUpdate : la ligne est créée, ou remplacée si elle existe déjà. L'identifiant de ligne est `_id` ou déduit de la clé primaire, cette route est donc la plus simple pour les jeux de données avec clé primaire. Si vous connaissez l'identifiant de ligne, préférez les routes unitaires sur `/lines/{lineId}`. La permission `postLine` autorise toutes les opérations. La permission `createLine` ouvre aussi cette route mais restreint les opérations : update, patch et delete demandent en plus la permission correspondante (`updateLine`, `patchLine`, `deleteLine`), et sans `updateLine` createOrUpdate ne fait que créer (409 si la ligne existe déjà).",
         operationId: 'postLine',
+        'x-agent': xAgent.createLine,
         'x-permissionClass': 'write',
         tags: ['Données éditables'],
         requestBody: {
@@ -622,6 +628,7 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
         summary: 'Effectuer des opérations en masse',
         description: 'Créer/modifier/supprimer de multiples lignes en une seule opération.',
         operationId: 'bulkLines',
+        'x-agent': xAgent.bulkLines,
         'x-permissionClass': 'write',
         tags: ['Données éditables'],
         parameters: [{
@@ -765,21 +772,12 @@ Pour utiliser cette API dans un programme vous aurez besoin d'une clé que vous 
       convertOwnLineApiPath('/lines/{lineId}/revisions')
     }
 
-    // dev-only line edition arm (x-agent-line-edition.ts), after the own/ variants were cloned so
-    // they stay without annotation
-    const lineEditionArm = merged ? getLineEditionArm() : undefined
-    if (lineEditionArm) {
-      const annotations = lineEditionAgent(lineEditionArm)
-      const bodies = lineEditionBodies()
-      for (const apiPath of ['/lines', '/lines/{lineId}', '/_bulk_lines']) {
-        for (const operation of Object.values(api.paths[apiPath]) as any[]) {
-          const annotation = annotations[operation?.operationId]
-          if (!annotation) continue
-          operation['x-agent'] = annotation
-          const body = lineEditionArm === 'json' && bodies[operation.operationId]
-          if (body) operation.requestBody = { ...operation.requestBody, content: { 'application/json': { schema: body } } }
-        }
-      }
+    // the platform document's line schema is a sample dataset's: bulk_lines takes generic lines there,
+    // their columns those datafair_describe_dataset gives for the target dataset (after the own/ variants
+    // were cloned, which keep the sample's body for people reading the document)
+    if (merged) {
+      const bulkContent = api.paths['/_bulk_lines'].post.requestBody.content
+      bulkContent['application/json'] = { schema: structuredClone(bulkLinesBody) }
     }
   }
 
