@@ -81,9 +81,8 @@ router.get('', allowAnyScope, cacheHeaders.noCache, async (_req, res) => {
   // the base applications a portal offers to its users for their own visualisations
   if (req.query.userVisualisations === 'true') {
     const settings = siteSettings(reqPublicationSite(req))
-    if (!settings?.enabled) throw httpError(403, 'user visualisations are not enabled on this portal')
     query.$and.push({ public: true })
-    if (settings.baseApplications?.length) query.$and.push({ url: { $in: settings.baseApplications } })
+    if (settings?.baseApplications?.length) query.$and.push({ url: { $in: settings.baseApplications } })
   }
 
   const [skip, size] = findUtils.pagination(req.query)

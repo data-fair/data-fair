@@ -266,6 +266,10 @@ export const createApplication = async (ctx: ApplicationWriteContext, applicatio
     }
   }
 
+  // the configuration of a user visualisation, given by the body or copied, follows the rule of its portal
+  await assertDatasetsAllowed(application, application.configuration)
+  await assertDatasetsAllowed(application, application.configurationDraft)
+
   // Generate ids and try insertion until there is no conflict on id
   const toks = application.url.split('/').filter((part: string) => !!part)
   const lastUrlPart = toks[toks.length - 1]

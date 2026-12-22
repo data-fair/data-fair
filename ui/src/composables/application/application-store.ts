@@ -106,7 +106,9 @@ const createApplicationStore = (id: string) => {
   const baseAppsParams = computed(() => ({
     privateAccess: privateAccess.value,
     size: 10000,
-    applicationName: baseAppFetch.data.value?.applicationName
+    applicationName: baseAppFetch.data.value?.applicationName,
+    // the versions a portal offers to its users, for one of their visualisations
+    ...(application.value?.originSite ? { userVisualisations: true } : {})
   }))
   const baseAppsFetch = useFetch<{ results: BaseApp[] }>(() => baseAppsParams.value.privateAccess && baseAppsParams.value.applicationName && `${$apiPath}/base-applications`, { query: baseAppsParams, immediate: false })
 

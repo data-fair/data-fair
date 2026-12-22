@@ -12,6 +12,12 @@ export type UserVisualisationsSettings = { enabled?: boolean, baseApplications?:
 
 const defaultMaxPerUser = 20
 
+const assertBaseApplication = (settings: UserVisualisationsSettings | undefined, url: string) => {
+  if (settings?.baseApplications?.length && !settings.baseApplications.includes(url)) {
+    throw httpError(400, 'this base application is not offered on this portal')
+  }
+}
+
 export const siteKey = (publicationSite: { type: string, id: string }) => `${publicationSite.type}:${publicationSite.id}`
 
 export const siteSettings = (publicationSite: any): UserVisualisationsSettings | undefined =>
@@ -27,9 +33,7 @@ export const initOriginSite = async (application: any, owner: AccountKeys, publi
   if (owner.type !== 'user' || owner.id !== sessionState.user.id) return
   const settings = siteSettings(publicationSite)
   if (!settings?.enabled) throw httpError(403, 'user visualisations are not enabled on this portal')
-  if (settings.baseApplications?.length && !settings.baseApplications.includes(application.url)) {
-    throw httpError(400, 'this base application is not offered on this portal')
-  }
+  assertBaseApplication(settings, application.url)
   const originSite = siteKey(publicationSite)
   const count = await mongo.applications.countDocuments({ 'owner.type': owner.type, 'owner.id': owner.id, originSite, ...notShelved })
   if (count >= (settings.maxPerUser ?? defaultMaxPerUser)) throw httpError(429, 'too many visualisations on this portal')
@@ -62,12 +66,36 @@ export const assertDatasetsAllowed = async (application: Application, appConfig:
   }
 }
 
-export const publicationKeys = ['publications', 'publicationSites', 'requestedPublicationSites']
+const publicationKeys = ['publications', 'publicationSites', 'requestedPublicationSites']
 
-export const assertNoPublication = (application: Application, body: any) => {
+/** what a PATCH or a PUT may not do to a user visualisation: the rules of its creation and of its configuration routes */
+export const assertWrite = async (application: Application, body: any) => {
   if (!application.originSite) return
   for (const key of publicationKeys) {
     if (body?.[key]?.length) throw httpError(400, 'a user visualisation cannot be published directly, propose it to the portal')
+  }
+  for (const key of ['configuration', 'configurationDraft']) {
+    if (body?.[key]) await assertDatasetsAllowed(application, body[key])
+  }
+  const urls = [body?.url, body?.urlDraft].filter(url => url && url !== application.url)
+  if (!urls.length) return
+  const [type, id] = application.originSite.split(':')
+  const settings = await mongo.settings.findOne(
+    { publicationSites: { $elemMatch: { type, id } } },
+    { projection: { publicationSites: { $elemMatch: { type, id } } } }
+  )
+  if (!settings?.publicationSites?.[0]) throw httpError(400, 'the portal of this visualisation no longer exists')
+  for (const url of urls) assertBaseApplication(siteSettings(settings.publicationSites[0]), url)
+}
+
+/** others than its author only read a user visualisation: everyone, the logged-in users, or named users */
+export const assertPermissions = (application: Application, permissions: any) => {
+  if (!application.originSite || !Array.isArray(permissions)) return
+  for (const permission of permissions) {
+    const readOnly = !permission.operations?.length && (permission.classes ?? []).every((c: string) => c === 'read' || c === 'list')
+    if (!readOnly || (permission.type && permission.type !== 'user')) {
+      throw httpError(400, 'a user visualisation can only be shared for reading, with everyone or with users')
+    }
   }
 }
 
@@ -76,6 +104,7 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 /** one error status and one notification per loss of a dataset, not one per view */
 export const markDatasetUnavailable = async (application: Application, unavailable: { id: string, title?: string }[]) => {
   const message = `datasetUnavailable: ${unavailable.map(d => d.title || d.id).join(', ')}`
+  if (application.errorMessage === message) return
   const previous = await mongo.applications.findOneAndUpdate(
     { id: application.id },
     { $set: { status: 'error', errorMessage: message } },

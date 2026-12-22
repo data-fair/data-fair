@@ -118,10 +118,20 @@ router.post('/:applicationId/site-copy', portalsSecret, async (req, res) => {
   const copyBody = await userVisualisations.copyToSiteOwner(source, { site, owner, submitter })
   const copyOwner = { type: owner.type, id: owner.id, name: owner.name, ...(owner.department ? { department: owner.department } : {}) }
   const application = await service.initNewApplication(copyBody, copyOwner, { id: submitter.id })
+  // private to the portal owner until the reuse that embeds it is accepted
   const created = await service.createApplication({ sessionState: secretSessionState(copyOwner) }, application)
-  // reachable by its link, as the reuse that embeds it is published or not on the portal
-  await mongo.applications.updateOne({ id: created.id }, { $set: { permissions: [{ classes: ['read'] }] } })
   res.status(201).json({ id: created.id, title: created.title })
+})
+
+// reachable by its link (it is listed nowhere) while its reuse is published on a portal
+router.patch('/:applicationId/site-copy', portalsSecret, async (req, res) => {
+  if (typeof req.body?.public !== 'boolean') throw httpError(400, 'public is required')
+  const { matchedCount } = await mongo.applications.updateOne(
+    { id: req.params.applicationId, proposedFrom: { $exists: true }, ...notShelved },
+    { $set: { permissions: req.body.public ? [{ classes: ['read'] }] : [] } }
+  )
+  if (!matchedCount) throw httpError(404, 'application copy not found')
+  res.sendStatus(204)
 })
 
 router.delete('/:applicationId/site-copy', portalsSecret, async (req, res) => {
@@ -130,7 +140,10 @@ router.delete('/:applicationId/site-copy', portalsSecret, async (req, res) => {
   res.sendStatus(204)
 })
 
-router.use('/:applicationId/permissions', readApplication, permissions.router('applications', 'application', async (req, patchedApplication) => {
+router.use('/:applicationId/permissions', readApplication, (req, res, next) => {
+  if (req.method === 'PUT') userVisualisations.assertPermissions(reqApplication(req), req.body)
+  next()
+}, permissions.router('applications', 'application', async (req, patchedApplication) => {
   // this callback function is called when the resource becomes public
   await publicationSites.onPublic(patchedApplication, 'applications', reqSessionAuthenticated(req))
 }, async (patchedApplication) => {
@@ -172,7 +185,7 @@ const writePublicationsGuard = (changesPublications: (req: express.Request) => b
 router.put('/:applicationId', attemptInsert, readApplication, permissionMiddleware('writeDescription', 'write'),
   writePublicationsGuard(req => !equal(req.body.publications ?? [], reqApplication(req).publications ?? [])),
   fragmentWriteGuard(false), async (req, res) => {
-    userVisualisations.assertNoPublication(reqApplication(req), req.body)
+    await userVisualisations.assertWrite(reqApplication(req), req.body)
     const ctx = { sessionState: reqSessionAuthenticated(req) }
     const newApplication = await service.replaceApplication(ctx, reqApplication(req), req.body, !!reqIsNewApplication(req))
     res.status(200).json(clean(newApplication, reqPublicBaseUrl(req), reqPublicationSite(req)))
@@ -188,7 +201,7 @@ router.patch('/:applicationId',
   async (req, res) => {
     const application = reqApplication(req)
     const { body: patch } = (await import('#doc/applications/patch-req/index.js')).returnValid(req)
-    userVisualisations.assertNoPublication(application, patch)
+    await userVisualisations.assertWrite(application, patch)
 
     // partOf changes are a dedicated write (spec §5); the publication-keys refusal is applied by
     // the fragmentWriteGuard mounted above
@@ -226,6 +239,7 @@ router.put('/:applicationId/owner', readApplication, permissionMiddleware('delet
   const application = reqApplication(req)
   usersUtils.normalizeOwner(req.body)
   if (application.partOf) throw i18nHttpError(403, 'errors.fragments.noOwnerChange')
+  if (application.originSite) throw httpError(400, 'a user visualisation stays in the account of its author')
 
   // Must be able to delete the current application, and to create a new one for the new owner to proceed
   // (checked against all the user's memberships, the new owner is rarely the active account)

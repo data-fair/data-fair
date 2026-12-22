@@ -128,12 +128,13 @@ router.all(['/:applicationId/*extraPath', '/:applicationId'], setProxyResource, 
 
   if (application.originSite) {
     const unavailable = await unavailableDatasets(application, application.configuration)
+    // the status follows the published configuration, not the draft its author is previewing
     if (unavailable.length) {
-      await markDatasetUnavailable(application, unavailable)
+      if (!draft) await markDatasetUnavailable(application, unavailable)
       res.setHeader('X-Robots-Tag', 'noindex')
       return res.status(200).type('html').send(unavailablePage(unavailable))
     }
-    await clearDatasetUnavailable(application)
+    if (!draft) await clearDatasetUnavailable(application)
   }
   await refreshConfigDatasetsRefs(req as Request, application, draft)
 
