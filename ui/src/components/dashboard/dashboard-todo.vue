@@ -142,8 +142,9 @@ const sum = (counts?: Record<string, number>) => counts && Object.values(counts)
 const datasetsErrorFetch = useFetch<{ count: number }>(() => canContribDep.value ? `${$apiPath}/datasets?size=0&shared=false&status=error` : null)
 // the update of a published dataset fails in its draft: the published version stays "finalized"
 const datasetsDraftErrorFetch = useFetch<{ count: number }>(() => canContribDep.value ? `${$apiPath}/datasets?size=0&shared=false&draftStatus=error` : null)
-// an application that cannot render reports it (POST /error) when an admin or the agent preview opens it
-const applicationsErrorFetch = useFetch<{ count: number }>(() => canContribDep.value && !$uiConfig.disableApplications ? `${$apiPath}/applications?size=0&shared=false&status=error` : null)
+// an application that cannot render reports it (POST /error) when an admin or the agent preview opens it,
+// the sub-applications of a dashboard included: nothing else shows theirs
+const applicationsErrorFetch = useFetch<{ count: number }>(() => canContribDep.value && !$uiConfig.disableApplications ? `${$apiPath}/applications?size=0&shared=false&status=error&partOf=false,true` : null)
 // the facet stays per status whatever the filters, "count" only follows them through a shallow copy in the processings router
 // reads of other services: docs/architecture/dashboard.md
 const processingsErrorFetch = useFetch<{ facets: { statuses: Record<string, number> } }>(() => canAdminDep.value && $uiConfig.processingsIntegration ? `${$sitePath}/processings/api/v1/processings?size=0` : null, { notifError: false })

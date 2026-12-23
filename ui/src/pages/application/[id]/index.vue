@@ -1,6 +1,33 @@
 <template>
   <v-container v-if="application">
     <v-alert
+      v-if="application.errorMessage"
+      type="error"
+      variant="tonal"
+      class="mb-4"
+    >
+      <i18n-t
+        keypath="validatedError"
+        tag="p"
+      >
+        <template #bold>
+          <b>{{ t('validatedErrorBold') }}</b>
+        </template>
+      </i18n-t>
+      <p class="mb-0">
+        {{ maintenanceApp.errorMessage }}
+      </p>
+      <df-agent-chat-action
+        v-if="can('writeConfig')"
+        :visible-prompt="t('fixErrorPrompt')"
+        :hidden-context="errorContext(maintenanceApp)"
+        :title="t('fixWithAssistant')"
+        action-id="fix-application-error"
+        class="mt-2"
+      />
+    </v-alert>
+
+    <v-alert
       v-if="baseAppFetch.data.value?.deprecated && can('writeConfig')"
       type="warning"
       variant="tonal"
@@ -188,33 +215,6 @@
           class="pa-4"
         >
           <v-tabs-window-item value="config">
-            <v-alert
-              v-if="application.errorMessage"
-              type="error"
-              variant="tonal"
-              class="mb-4"
-            >
-              <i18n-t
-                keypath="validatedError"
-                tag="p"
-              >
-                <template #bold>
-                  <b>{{ t('validatedErrorBold') }}</b>
-                </template>
-              </i18n-t>
-              <p
-                class="mb-0"
-                v-html="/*eslint-disable-line vue/no-v-html*/application.errorMessage"
-              />
-              <df-agent-chat-action
-                v-if="can('writeConfig')"
-                :visible-prompt="t('fixErrorPrompt')"
-                :hidden-context="errorContext(maintenanceApp)"
-                :title="t('fixWithAssistant')"
-                action-id="fix-application-error"
-                class="mt-2"
-              />
-            </v-alert>
             <v-btn
               v-if="can('writeConfig')"
               :to="`/application/${application.id}/config`"
@@ -234,6 +234,7 @@
                 resize="no"
                 aspect-ratio
                 sync-params
+                @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
               />
             </v-card>
           </v-tabs-window-item>

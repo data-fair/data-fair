@@ -158,4 +158,19 @@ test.describe('application topics facet display', () => {
       expect(text).toContain('Environnement')
     }
   })
+
+  test('a sub-application in error is counted on the home page and listed', async ({ page, goToWithAuth }) => {
+    const ax = await axiosAuth('test_datafair_user1@test.com')
+    const { data: parent } = await ax.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'Parent dashboard' })
+    const { data: child } = await ax.post('/api/v1/applications', { url: mockAppUrl('monapp1'), title: 'Broken fragment', partOf: { type: 'application', id: parent.id } })
+    await ax.put(`/api/v1/applications/${child.id}/configuration`, {})
+    await ax.post(`/api/v1/applications/${child.id}/error`, { message: 'column not found' })
+
+    await goToWithAuth('/data-fair/', 'test_datafair_user1')
+    const line = page.locator('.dashboard-todo-item').filter({ hasText: '1 · Application en erreur' })
+    await expect(line).toBeVisible({ timeout: 15000 })
+    await line.getByRole('link').click()
+    await expect(page).toHaveURL(/status=error/)
+    await expect(page.locator('.v-card').filter({ hasText: 'Broken fragment' }).first()).toBeVisible({ timeout: 10000 })
+  })
 })

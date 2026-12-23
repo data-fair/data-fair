@@ -25,6 +25,7 @@
           :src="`${applicationLink}?d-frame=true&draft=true&primary=${encodeURIComponent(theme.current.value.colors.primary as string)}`"
           :reload="draftPreviewInc"
           resize="no"
+          @notif="(e: any) => sendUiNotif(frameNotifArg(e.detail))"
         />
       </v-col>
 
