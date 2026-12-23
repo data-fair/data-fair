@@ -175,6 +175,37 @@ test.describe('GET /applications/:id/preview', () => {
     }
   })
 
+  test('sets the applications a dashboard embeds in error, not the dashboard', async () => {
+    skipUnlessAvailable()
+    const page = (name: string, body: string) => `<html><head><title>${name}</title><meta name="application-name" content="${name}"><script>window.APPLICATION=%APPLICATION%;</script></head><body>${body}</body></html>`
+    await setupMockRoute({ path: '/test_datafair_monappchild/index.html', contentType: 'text/html', body: page('monappchild', "<script>fetch(window.APPLICATION.href + '/error', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'child broken' }) })</script>") })
+    await setupMockRoute({ path: '/test_datafair_monappdash/index.html', contentType: 'text/html', body: page('monappdash', "<script>const f = document.createElement('iframe'); f.src = '/data-fair/app/' + window.APPLICATION.configuration.applications[0].id; document.body.append(f); setTimeout(() => window.triggerCapture && window.triggerCapture(), 1500)</script>") })
+    for (const name of ['monappchild', 'monappdash']) await setupMockRoute({ path: `/test_datafair_${name}/config-schema.json`, body: {} })
+    try {
+      const superadmin = await axiosAuth('test_datafair_superadmin@test.com', undefined, true)
+      for (const name of ['test_datafair_monappchild', 'test_datafair_monappdash']) {
+        await superadmin.post('/api/v1/base-applications', { url: mockAppUrl(name) })
+        await superadmin.patch(`/api/v1/base-applications/${mockAppId(name)}`, { public: true })
+      }
+      const ax = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')
+      const { data: child } = await ax.post('/api/v1/applications', { url: mockAppUrl('test_datafair_monappchild'), title: 'child' })
+      await ax.put(`/api/v1/applications/${child.id}/config`, {})
+      const { data: dashboard } = await ax.post('/api/v1/applications', { url: mockAppUrl('test_datafair_monappdash'), title: 'dashboard' })
+      await ax.put(`/api/v1/applications/${dashboard.id}/config`, { applications: [{ id: child.id, title: 'child' }] })
+
+      const { data: preview } = await ax.get(`/api/v1/applications/${dashboard.id}/preview`)
+      assert.deepEqual(preview.report.declaredErrors, [], preview.text)
+      assert.deepEqual(preview.report.embeddedErrors.map((e: any) => e.message), ['child broken'], preview.text)
+      assert.deepEqual(preview.report.failedRequests.filter((r: any) => r.method === 'POST'), [])
+      const { data: childAfter } = await ax.get(`/api/v1/applications/${child.id}`)
+      assert.equal(childAfter.status, 'error')
+      assert.equal(childAfter.errorMessage, 'child broken')
+      assert.equal((await ax.get(`/api/v1/applications/${dashboard.id}`)).data.status, 'configured')
+    } finally {
+      await clearMockRoutes()
+    }
+  })
+
   test('opens the draft of the application when asked', async () => {
     skipUnlessAvailable()
     const ax = await axiosAuth('test_datafair_user1@test.com', 'test_datafair_org1')

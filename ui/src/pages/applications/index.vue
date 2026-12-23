@@ -245,6 +245,8 @@ const applicationsQuery = computed(() => {
   if (ownerParam.value) params.owner = ownerParam.value
   if (facetBaseApplication.value?.length) params['base-application'] = facetBaseApplication.value.join(',')
   if (facetStatus.value?.length) params.status = facetStatus.value.join(',')
+  // the sub-applications to repair are listed too, their dashboard does not show their error
+  if (params.status === 'error') params.partOf = 'false,true'
   if (facetVisibility.value?.length) params.visibility = facetVisibility.value.join(',')
   if (facetTopics.value?.length) params.topics = facetTopics.value.join(',')
   if (facetPublicationSites.value?.length) params.publicationSites = facetPublicationSites.value.join(',')

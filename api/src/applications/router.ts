@@ -4,7 +4,6 @@ import moment from 'moment'
 import equal from 'deep-equal'
 import mongo from '#mongo'
 import config from '#config'
-import sanitizeHtml from '@data-fair/data-fair-shared/sanitize-html.js'
 import applicationAPIDocs from '../../contract/application-api-docs.ts'
 import * as ajv from '../misc/utils/ajv.ts'
 import applicationKeys from '../../contract/application-keys.js'
@@ -20,6 +19,7 @@ import * as service from './service.ts'
 import * as fragmentsService from '../fragments/service.ts'
 import { fragmentWriteGuard } from '../fragments/middlewares.ts'
 import { clearApplicationKeysCaches } from '../misc/utils/application-key.ts'
+import { notShelved } from '../bin/operations.ts'
 import { readApplication, readBaseApp, attemptInsert, assertCreateBodyPermissions, reqApplication, reqBaseApp, reqIsNewApplication } from './middlewares.ts'
 import * as cacheHeaders from '../misc/utils/cache-headers.ts'
 import * as publicationSites from '../misc/utils/publication-sites.ts'
@@ -294,14 +294,13 @@ router.get('/:applicationId/journal', readApplication, permissionMiddleware('rea
 
 // Used by applications to declare an error
 router.post('/:applicationId/error', readApplication, permissionMiddleware('writeConfig', 'write'), cacheHeaders.noCache, async (req, res) => {
-  if (!req.body.message) return res.status(400).type('text/plain').send(req.__('errors.applications.errorMessageRequired'))
+  const message = req.body?.message
+  if (!message || typeof message !== 'string') return res.status(400).type('text/plain').send(req.__('errors.applications.errorMessageRequired'))
 
   const referer = req.headers.referer || req.headers.referrer
   const draftMode = !!(referer && referer.includes('draft=true'))
 
-  const message = sanitizeHtml(req.body.message)
-
-  await service.declareApplicationError(reqApplication(req), message, draftMode, req.body)
+  await service.declareApplicationError(reqApplication(req), message, draftMode)
   res.status(204).send()
 })
 
@@ -332,12 +331,31 @@ router.get('/:applicationId/preview', readApplication, permissionMiddleware('rea
   const cookie = await pseudoSessionCookie(session)
   // the application declares the errors only its code can detect by POSTing to <application.href>/error (the
   // route above), capture intercepts them and returns them in its report
-  const declaredErrorUrl = `${config.publicUrl}/api/v1/applications/${encodeURIComponent(reqApplication(req).id)}/error`
-  const result = await capture.inspect(target.href, cookie, { mobile: query.viewport === 'mobile', fullPage, declaredErrorUrl })
+  const errorUrl = (id: string) => `${config.publicUrl}/api/v1/applications/${encodeURIComponent(id)}/error`
+  const application = reqApplication(req)
+  // the applications a dashboard embeds declare theirs on their own route
+  const embeddedConfig = (draft && application.configurationDraft) || application.configuration
+  const embeddedIds = [...new Set<string>((embeddedConfig?.applications ?? []).map((a: { id?: string }) => a?.id).filter((id: string | undefined) => id && id !== application.id))]
+  const result = await capture.inspect(target.href, cookie, {
+    mobile: query.viewport === 'mobile',
+    fullPage,
+    declaredErrorUrl: errorUrl(application.id),
+    embeddedErrorUrls: embeddedIds.map(errorUrl)
+  })
   // outside the draft, an error the render reports sets the application in error, as when an admin opens it
   const declaredErrors = result?.report?.declaredErrors as string[] | undefined
-  if (!draft && declaredErrors?.length && permissions.can('applications', reqApplication(req), 'writeConfig', session)) {
-    await service.declareApplicationError(reqApplication(req), sanitizeHtml(declaredErrors[0]), false, { message: declaredErrors[0] })
+  if (!draft && declaredErrors?.length && permissions.can('applications', application, 'writeConfig', session)) {
+    await service.declareApplicationError(application, declaredErrors[0], false)
+  }
+  // the embedded applications render published, even in the draft of the dashboard
+  const embeddedErrors = result?.report?.embeddedErrors as { url: string, message: string }[] | undefined
+  for (const id of embeddedIds) {
+    const error = embeddedErrors?.find(e => e.url === errorUrl(id))
+    if (!error) continue
+    const embedded = await mongo.applications.findOne({ id, ...notShelved })
+    if (embedded && permissions.can('applications', embedded, 'writeConfig', session)) {
+      await service.declareApplicationError(embedded, error.message, false)
+    }
   }
   res.json(result)
 })

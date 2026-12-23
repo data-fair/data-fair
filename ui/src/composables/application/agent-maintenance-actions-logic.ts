@@ -65,8 +65,8 @@ export const deprecatedContext = (app: MaintenanceApp) => {
   ].join(' ')
 }
 
-/** the plain text of an error message, which the page renders as HTML */
-const plainText = (message: string) => {
+/** the text of an error message on one line: the messages stored earlier may carry HTML */
+export const plainText = (message: string) => {
   const text = message.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
   return text.length > MAX_ERROR_LENGTH ? text.slice(0, MAX_ERROR_LENGTH) + '…' : text
 }

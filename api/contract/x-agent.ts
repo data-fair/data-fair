@@ -477,6 +477,7 @@ export const operations = {
       sort: { description: 'Fields separated by commas, prefixed by - for descending (-createdAt by default, relevance with q).' },
       count: { exclude: true },
       service: { exclude: true },
+      status: { description: 'Restrict to the applications in these states. error: the ones that declared they cannot render, datafair_describe_application says why (errorMessage). The sub-applications of a dashboard are only listed with partOf.' },
       baseAppOutdated: { description: 'true: only the applications to maintain, whose base application is deprecated (its description names the replacement) or has a newer version. datafair_describe_application on each says which (baseApp.deprecated with its description, baseApp.upgrade).' },
       filterConcepts: { description: 'true: only the applications applying the filters a dashboard passes on by concept.' },
       syncState: { description: 'true: only the applications keeping their state (filters, selection) in their URL.' },
@@ -497,10 +498,10 @@ export const operations = {
     name: 'describe_application',
     annotations: { openWorldHint: false },
     title: { fr: 'Décrire une application', en: 'Describe an application' },
-    description: `Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). baseApp says whether its model is deprecated (its description then names the replacement) and, in upgrade, the newer version it may move to. Its configuration is not part of the result: it is read and written with ${configForm}, offered with the applications write scope.`,
+    description: `Get the metadata of an application: title, summary, base application, status (errorMessage says why it is in error), its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). baseApp says whether its model is deprecated (its description then names the replacement) and, in upgrade, the newer version it may move to. Its configuration is not part of the result: it is read and written with ${configForm}, offered with the applications write scope.`,
     params: { id: applicationId },
     // baseApp keeps its id, url, meta, title, version, description, deprecated and upgrade here: its datasetsFilters are excluded in api-docs.ts
-    response: { concise: ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status', 'partOf'], detailed: true }
+    response: { concise: ['id', 'slug', 'title', 'summary', 'url', 'page', 'exposedUrl', 'baseApp', 'status', 'errorMessage', 'partOf'], detailed: true }
   },
   patchApplication: [
     {
