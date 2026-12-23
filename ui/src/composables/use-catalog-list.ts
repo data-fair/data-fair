@@ -42,7 +42,11 @@ export function useCatalogList<T> (options: UseCatalogListOptions) {
     currentPage.value = 1
     await catalogFetch.refresh()
     if (version !== resetVersion) return // stale reset, discard
-    if (catalogFetch.data.value) {
+    if (catalogFetch.error.value) {
+      // useFetch keeps the data of the previous query
+      displayedItems.value = []
+      totalCount.value = 0
+    } else if (catalogFetch.data.value) {
       displayedItems.value = [...catalogFetch.data.value.results]
       totalCount.value = catalogFetch.data.value.count
       if (catalogFetch.data.value.facets) {

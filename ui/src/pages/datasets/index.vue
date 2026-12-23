@@ -20,9 +20,15 @@
       </v-col>
     </v-row>
 
+    <df-layout-fetch-error
+      v-else-if="catalog.error.value && !catalog.displayedItems.value.length"
+      :error="catalog.error.value"
+      :retry="catalog.reset"
+    />
+
     <!-- Empty state -->
     <df-layout-empty-state
-      v-else-if="catalog.initialized.value && !catalog.totalCount.value"
+      v-else-if="!catalog.loading.value && !catalog.totalCount.value"
       :can-create="canContribDep"
       :has-search="!!q"
       :icon="mdiDatabaseOff"
@@ -173,6 +179,7 @@ en:
   showFragments: Also show fragments
   createDataset: Create a dataset
   noDataset: You haven't created a dataset yet.
+  title: Datasets
   datasets: "{count} datasets"
 fr:
   sortCreatedAt: Création
@@ -182,8 +189,9 @@ fr:
   sortCompleteness: Score de complétion des métadonnées
   showAll: Voir tous les jeux de données
   showFragments: Voir aussi les fragments
-  createDataset: Créer un nouveau jeu de données
+  createDataset: Créer un jeu de données
   noDataset: Vous n'avez pas encore créé de jeu de données.
+  title: Jeux de données
   datasets: "{count} jeux de données"
 </i18n>
 
@@ -288,8 +296,9 @@ const catalog = useCatalogList<Dataset>({
 })
 
 // Breadcrumb updates
-watch(() => catalog.totalCount.value, (count) => {
-  breadcrumbs.receive({ breadcrumbs: [{ text: t('datasets', { count }) }] })
+const known = computed(() => catalog.initialized.value && !(catalog.error.value && !catalog.displayedItems.value.length))
+watch([known, () => catalog.totalCount.value], ([known, count]) => {
+  breadcrumbs.receive({ breadcrumbs: [{ text: known ? t('datasets', { count }) : t('title') }] })
 }, { immediate: true })
 
 // the score exists only once the account activated it in its settings

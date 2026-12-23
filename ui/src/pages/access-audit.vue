@@ -38,7 +38,13 @@
         </v-tab>
       </v-tabs>
       <v-alert
-        v-if="catalog.initialized.value && !catalog.loading.value && !catalog.displayedItems.value.length"
+        v-if="catalog.error.value && !catalog.displayedItems.value.length"
+        :text="getErrorMsg(catalog.error.value)"
+        color="error"
+        variant="outlined"
+      />
+      <v-alert
+        v-else-if="catalog.initialized.value && !catalog.loading.value && !catalog.displayedItems.value.length"
         :text="t('noResource')"
         type="info"
         variant="text"
@@ -181,6 +187,7 @@ fr:
 
 <script setup lang="ts">
 import type { ViewMode } from '~/composables/use-view-mode'
+import { getErrorMsg } from '@data-fair/lib-vue/ui-notif.js'
 import { useBreadcrumbs } from '~/composables/layout/use-breadcrumbs'
 
 const { t } = useI18n()

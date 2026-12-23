@@ -31,8 +31,8 @@ test.describe('applications list page', () => {
     await expect(page.getByRole('textbox', { name: 'Rechercher' })).toBeVisible()
     await expect(page.locator('.v-select').filter({ hasText: 'Trier par' })).toBeVisible()
 
-    // "Nouvelle application" link visible
-    await expect(page.getByRole('link', { name: /nouvelle application/i }).first()).toBeVisible()
+    // "Créer une application" link visible
+    await expect(page.getByRole('link', { name: /créer une application/i }).first()).toBeVisible()
   })
 
   test('search filters results (q param appears in URL)', async ({ page, goToWithAuth }) => {
@@ -76,9 +76,9 @@ test.describe('applications list page', () => {
     await expect(page).toHaveURL(/sort=title/)
   })
 
-  test('"Nouvelle application" button navigates to new-application page', async ({ page, goToWithAuth }) => {
+  test('"Créer une application" button navigates to new-application page', async ({ page, goToWithAuth }) => {
     await goToWithAuth('/data-fair/applications', 'test_datafair_user1')
-    await page.getByRole('link', { name: /nouvelle application/i }).first().click()
+    await page.getByRole('link', { name: /créer une application/i }).first().click()
     await page.waitForURL(/new-application/, { timeout: 10000 })
   })
 
