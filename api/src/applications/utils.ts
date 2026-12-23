@@ -114,7 +114,7 @@ export const refreshConfigDatasetsRefs = async (req: Request, application: Appli
         } else {
           if (!permissions.list('datasets', freshDataset, getPseudoSessionState(application.owner, 'application config', application.id, 'admin')).includes('readDescription')) {
             let ownerName = application.owner.name
-            if (application.department) ownerName += `(${application.departmentName})`
+            if (application.owner.department) ownerName += ` (${application.owner.departmentName || application.owner.department})`
             throw i18nHttpError(403, 'errors.applications.datasetNotReadableByOwner', { owner: String(ownerName), dataset: String(freshDataset.title ?? freshDataset.slug ?? freshDataset.id) })
           }
         }

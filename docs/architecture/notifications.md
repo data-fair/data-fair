@@ -214,7 +214,7 @@ Inline coverage:
 - `tests/features/datasets/rest/rest-datasets-crud.api.spec.ts` — webhooks-only `data-updated` signal (channels + coalesce) on single, patch, bulk and delete-all writes; none on the creation finalize (see §10).
 - `tests/features/datasets/virtual/virtual-datasets-features.api.spec.ts` — `breaking-change` on virtual schema PATCH (`isVirtual` gate), `data-updated` propagation from child→virtual on file re-upload (default channels), the REST signal propagating to a virtual parent with the same channels.
 - `tests/features/applications/publication-sites.api.spec.ts` — `publication-requested` (org and department scopes).
-- `tests/features/applications/applications.api.spec.ts` — `application-created`.
+- `tests/features/applications/applications.api.spec.ts` — `application-created`, `application-error`.
 
 Cross-cutting infra:
 
@@ -222,7 +222,7 @@ Cross-cutting infra:
 
 Topics still without dedicated coverage (consider adding tests when touched):
 
-- `application-updated`, `application-write-keys`, `application-change-owner`, `application-delete`, `application-error`
+- `application-updated`, `application-write-keys`, `application-change-owner`, `application-delete`
 - `settings:api-key-created`, `settings:api-key-deleted`
 
 ## 12. Dual emission on slug + id

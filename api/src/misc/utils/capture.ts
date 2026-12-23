@@ -261,11 +261,14 @@ export const print = async (req: RequestWithResource, res: Response) => {
  * Renders a page as the owner of the cookie, internal only: returns a screenshot and a report of what was rendered.
  * The capture service is configured to only render pages of our own host.
  */
-// declaredErrorUrl: where the page POSTs the errors it detects itself, capture reports them instead of sending them
-export const inspect = async (target: string, cookie: string, opts: { mobile: boolean, fullPage: boolean, declaredErrorUrl?: string }): Promise<{ image: { data: string, mediaType: string }, text: string, report: Record<string, unknown> }> => {
+// declaredErrorUrl: where the page POSTs the errors it detects itself, embeddedErrorUrls: where the pages it embeds do,
+// capture reports them instead of sending them
+export const inspect = async (target: string, cookie: string, opts: { mobile: boolean, fullPage: boolean, declaredErrorUrl?: string, embeddedErrorUrls?: string[] }): Promise<{ image: { data: string, mediaType: string }, text: string, report: Record<string, unknown> }> => {
   try {
     const res = await axios.get(captureUrl + '/api/v1/inspect', {
-      params: { target, mobile: String(opts.mobile), fullPage: String(opts.fullPage), ...(opts.declaredErrorUrl ? { declaredErrorUrl: opts.declaredErrorUrl } : {}) },
+      params: { target, mobile: String(opts.mobile), fullPage: String(opts.fullPage), ...(opts.declaredErrorUrl ? { declaredErrorUrl: opts.declaredErrorUrl } : {}), ...(opts.embeddedErrorUrls?.length ? { embeddedErrorUrl: opts.embeddedErrorUrls } : {}) },
+      // a repeated parameter, without the brackets of axios
+      paramsSerializer: { indexes: null },
       // the SECRET_INSPECT of the capture service, it only opens /inspect (assertPreviewConfigured checked it is set)
       headers: { 'x-secret-key': config.secretKeys.capture as string, Cookie: cookie },
       timeout: 60000

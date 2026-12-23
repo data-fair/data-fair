@@ -1,6 +1,7 @@
 import { notShelved } from '../bin/operations.ts'
 import mongo from '#mongo'
 import config from '#config'
+import equal from 'fast-deep-equal'
 import moment from 'moment'
 import slug from 'slugify'
 import { nanoid } from 'nanoid'
@@ -305,6 +306,10 @@ export const tryInsertApplication = async (ctx: ApplicationWriteContext, newAppl
   }
 }
 
+// the declared error was about the previous configuration or model
+const changesRender = (application: Application, change: any) => application.status === 'error' &&
+  ((!!change.configuration && !equal(change.configuration, application.configuration)) || (!!change.url && change.url !== application.url))
+
 export const replaceApplication = async (ctx: ApplicationWriteContext, existingApplication: Application, newApplication: any, isNew: boolean) => {
   // the bin marker is set by DELETE only, never by a body (a shelved application 404s before here)
   delete newApplication.shelved
@@ -319,6 +324,10 @@ export const replaceApplication = async (ctx: ApplicationWriteContext, existingA
   newApplication.updatedAt = moment().toISOString()
   newApplication.updatedBy = { id: ctx.sessionState.user.id }
   newApplication.created = true
+  if (changesRender(existingApplication, newApplication)) {
+    newApplication.status = existingApplication.configurationDraft ? 'configured-draft' : 'configured'
+    delete newApplication.errorMessage
+  }
 
   // parentage is changed through PATCH only; PUT preserves it. A divergent value is refused
   // upstream by the shared fragmentWriteGuard mounted on the route (fragments/middlewares.ts),
@@ -373,7 +382,9 @@ export const patchApplication = async (ctx: ApplicationWriteContext, application
   await publicationSites.applyPatch(application as any, { ...application, ...patch }, ctx.sessionState, 'applications')
 
   // kept out of `patch` itself: patch's keys are reported to the user/event log as the fields they modified
-  const applicationUpdate = mergeIndexUpdate({ $set: { ...patch } }, indexPatch(applicationsTextSearch, { ...application, ...patch }))
+  const applicationUpdate = mergeIndexUpdate(changesRender(application, patch)
+    ? { $set: { ...patch, status: application.configurationDraft ? 'configured-draft' : 'configured' }, $unset: { errorMessage: '' } }
+    : { $set: { ...patch } }, indexPatch(applicationsTextSearch, { ...application, ...patch }))
 
   let patchedApplication
   try {
@@ -577,11 +588,11 @@ export const getApplicationJournal = async (application: Application) => {
   return journal.events
 }
 
-export const declareApplicationError = async (application: Application, message: string, draftMode: boolean, rawBody: any) => {
+export const declareApplicationError = async (application: Application, message: string, draftMode: boolean) => {
   if (draftMode) {
     // websocket notifications of draft mode errors
     await mongo.db.collection('applications').updateOne({ id: application.id }, { $set: { errorMessageDraft: message } })
-    await wsEmitter.emit(`applications/${application.id}/draft-error`, rawBody)
+    await wsEmitter.emit(`applications/${application.id}/draft-error`, message)
   } else if (application.configuration) {
     const previous = await mongo.db.collection('applications').findOneAndUpdate(
       { id: application.id },
@@ -591,7 +602,7 @@ export const declareApplicationError = async (application: Application, message:
     await wsEmitter.emit(`applications/${application.id}/error`, message)
     // reported again at every view by an admin (maybe in another language), the notification is sent once
     if (previous?.errorMessage) return
-    await journals.log('applications', application, { type: 'error', data: rawBody.message } as Event)
+    await journals.log('applications', application, { type: 'error', data: message } as Event)
   }
 }
 

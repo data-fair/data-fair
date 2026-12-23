@@ -512,7 +512,7 @@
 		"applications": {
 			"error": {
 				"title": "Erreur de l'application {{{label}}}",
-				"body": "Il y a eu une erreur pendant le traitement de l'application {{{label}}} : {{{detail}}}"
+				"body": "L'application {{{label}}} ne peut pas s'afficher : {{{detail}}}"
 			},
 			"application-created": {
 				"title": "Nouvelle application {{{label}}}",

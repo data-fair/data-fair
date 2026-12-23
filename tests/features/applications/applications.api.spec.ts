@@ -121,6 +121,56 @@ test.describe('Applications', () => {
     assert.equal(await errorEvents(), 2)
   })
 
+  test('the declared error is kept as plain text everywhere it goes', async () => {
+    const ax = testUser1
+    const { data: app } = await ax.post('/api/v1/applications', { title: 'plain error', url: mockAppUrl('monapp1') })
+    const url = `/api/v1/applications/${app.id}`
+    await ax.put(`${url}/configuration`, {})
+    for (const message of [undefined, { nested: true }, 12]) {
+      await assert.rejects(ax.post(`${url}/error`, { message }), (err: any) => err.status === 400)
+    }
+    const notifs = await collectNotifs()
+    const message = 'La colonne « Coûts & recettes » < 2024 est introuvable'
+    await ax.post(`${url}/error`, { message })
+    await ax.post(`${url}/error`, { message }, { headers: { referer: 'http://localhost/?draft=true' } })
+    const read = (await ax.get(url)).data
+    assert.equal(read.errorMessage, message)
+    assert.equal(read.errorMessageDraft, message)
+    const event = (await ax.get(`${url}/journal`)).data.find((e: any) => e.type === 'error')
+    assert.equal(event.data, message)
+    const captured = await notifs.waitFor(1, { keyPrefix: 'data-fair:application-error:' })
+    expectNotif(captured, `data-fair:application-error:${app.id}`)
+    assert.ok(captured[0].body.fr.includes(message), captured[0].body.fr)
+  })
+
+  test('a new configuration or model through PATCH or PUT clears the error, metadata does not', async () => {
+    const ax = testUser1
+    const { data: app } = await ax.post('/api/v1/applications', { title: 'patched error', url: mockAppUrl('monapp1') })
+    const url = `/api/v1/applications/${app.id}`
+    const read = async () => (await ax.get(url)).data
+    await ax.put(`${url}/configuration`, { first: 1 })
+
+    await ax.post(`${url}/error`, { message: 'broken' })
+    await ax.patch(url, { title: 'renamed', configuration: { first: 1 } })
+    assert.equal((await read()).status, 'error')
+    await ax.patch(url, { configuration: { first: 2 } })
+    assert.equal((await read()).status, 'configured')
+    assert.equal((await read()).errorMessage, undefined)
+
+    await ax.post(`${url}/error`, { message: 'broken' })
+    await ax.patch(url, { url: mockAppUrl('monapp2') })
+    assert.equal((await read()).status, 'configured')
+
+    await ax.post(`${url}/error`, { message: 'broken' })
+    const { id, slug, ...body } = await read()
+    const writable = { title: body.title, url: body.url, configuration: body.configuration }
+    await ax.put(url, writable)
+    assert.equal((await read()).status, 'error')
+    await ax.put(url, { ...writable, configuration: { first: 3 } })
+    assert.equal((await read()).status, 'configured')
+    assert.equal((await read()).errorMessage, undefined)
+  })
+
   test('Create an application from the id of a base application', async () => {
     const ax = testUser1
     const res = await ax.post('/api/v1/applications', { title: 'by id', baseApp: { id: mockAppId('monapp1') } })
