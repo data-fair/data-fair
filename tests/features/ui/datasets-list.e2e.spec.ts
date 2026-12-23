@@ -38,7 +38,7 @@ test.describe('datasets list page', () => {
     await expect(navRight.getByRole('combobox').first()).toBeVisible()
 
     // Contributor action visible
-    await expect(navRight.getByText('Créer un nouveau jeu de données')).toBeVisible()
+    await expect(navRight.getByText('Créer un jeu de données')).toBeVisible()
   })
 
   test('search filters results (q param appears in URL)', async ({ page, goToWithAuth }) => {
@@ -89,9 +89,9 @@ test.describe('datasets list page', () => {
     await expect(page.locator('.v-container .v-list .v-list-item').first()).toBeVisible({ timeout: 5000 })
   })
 
-  test('"Créer un nouveau jeu de données" action navigates to new-dataset page', async ({ page, goToWithAuth }) => {
+  test('"Créer un jeu de données" action navigates to new-dataset page', async ({ page, goToWithAuth }) => {
     await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
-    await page.locator('#df-navigation-right-target').getByText('Créer un nouveau jeu de données').click()
+    await page.locator('#df-navigation-right-target').getByText('Créer un jeu de données').click()
     await page.waitForURL(/new-dataset/, { timeout: 10000 })
   })
 
@@ -365,5 +365,16 @@ test.describe('topics facet display', () => {
 
     // Should filter to 1 dataset
     await expect(page.getByText('1 jeux de données')).toBeVisible({ timeout: 10000 })
+  })
+
+  test('a failed list fetch shows the error, never the empty state, and can be retried', async ({ page, goToWithAuth }) => {
+    await page.route('**/data-fair/api/v1/datasets?*', route => route.fulfill({ status: 500, contentType: 'text/plain', body: 'list broken' }))
+    await goToWithAuth('/data-fair/datasets', 'test_datafair_user1')
+    await expect(page.locator('main').getByText('list broken')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText(/n'avez pas encore créé de jeu de données/)).toHaveCount(0)
+
+    await page.unroute('**/data-fair/api/v1/datasets?*')
+    await page.getByRole('button', { name: 'Réessayer' }).click()
+    await expect(page.locator('.v-container .v-card').first()).toBeVisible()
   })
 })

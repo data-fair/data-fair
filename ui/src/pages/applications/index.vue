@@ -20,9 +20,15 @@
       </v-col>
     </v-row>
 
+    <df-layout-fetch-error
+      v-else-if="catalog.error.value && !catalog.displayedItems.value.length"
+      :error="catalog.error.value"
+      :retry="catalog.reset"
+    />
+
     <!-- Empty state -->
     <df-layout-empty-state
-      v-else-if="catalog.initialized.value && !catalog.totalCount.value"
+      v-else-if="!catalog.loading.value && !catalog.totalCount.value"
       :can-create="canContribDep"
       :has-search="!!q"
       :icon="mdiImageMultiple"
@@ -157,16 +163,18 @@ en:
   sortUpdatedAt: Update
   sortTitle: Title
   showAll: Show all applications
-  newApplication: Create a new application
+  newApplication: Create an application
   noApplication: You haven't configured any application yet.
+  title: Applications
   applications: "{count} applications"
 fr:
   sortCreatedAt: Création
   sortUpdatedAt: Mise à jour
   sortTitle: Titre
   showAll: Voir toutes les applications
-  newApplication: Créer une nouvelle application
+  newApplication: Créer une application
   noApplication: Vous n'avez pas encore configuré d'application.
+  title: Applications
   applications: "{count} applications"
 </i18n>
 
@@ -254,8 +262,9 @@ const catalog = useCatalogList<Application>({
 })
 
 // Breadcrumb updates
-watch(() => catalog.totalCount.value, (count) => {
-  breadcrumbs.receive({ breadcrumbs: [{ text: t('applications', { count }) }] })
+const known = computed(() => catalog.initialized.value && !(catalog.error.value && !catalog.displayedItems.value.length))
+watch([known, () => catalog.totalCount.value], ([known, count]) => {
+  breadcrumbs.receive({ breadcrumbs: [{ text: known ? t('applications', { count }) : t('title') }] })
 }, { immediate: true })
 
 const sortItems = computed(() => [

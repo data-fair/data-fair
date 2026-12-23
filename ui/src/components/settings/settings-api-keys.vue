@@ -233,7 +233,7 @@
 en:
   apiKeyUseDetails: You can refer to the API documentation and use this key by passing its value in the "x-apiKey" header.
   addApiKey: Add an API key
-  addNewApiKey: Add a new API key
+  addNewApiKey: Add an API key
   title: Title
   required: Required field
   superadminKey: Super-admin key type
@@ -279,7 +279,7 @@ en:
 fr:
   apiKeyUseDetails: Vous pouvez vous référer aux documentations d'API et utiliser cette clé en passant sa valeur dans le header "x-apiKey".
   addApiKey: Ajouter une clé d'API
-  addNewApiKey: Ajout d'une nouvelle clé d'API
+  addNewApiKey: Ajouter une clé d'API
   title: Titre
   required: Champ requis
   superadminKey: Clé de type super-administrateur
