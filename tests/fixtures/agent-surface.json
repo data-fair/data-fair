@@ -578,6 +578,19 @@
             },
             "description": "Restrict to the applications using these datasets (ids from datafair_list_account_datasets)."
           },
+          "status": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "created",
+                "configured-draft",
+                "configured",
+                "error"
+              ]
+            },
+            "description": "Restrict to the applications in these states. error: the ones that declared they cannot render, datafair_describe_application says why (errorMessage). The sub-applications of a dashboard are only listed with partOf."
+          },
           "publicationSites": {
             "type": "array",
             "items": {
@@ -969,7 +982,7 @@
     },
     {
       "name": "datafair_describe_application",
-      "description": "Get the metadata of an application: title, summary, base application, status, its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). baseApp says whether its model is deprecated (its description then names the replacement) and, in upgrade, the newer version it may move to. Its configuration is not part of the result: it is read and written with the form \"datafair_application_config\" (form_* tools), offered with the applications write scope.",
+      "description": "Get the metadata of an application: title, summary, base application, status (errorMessage says why it is in error), its parent (partOf, for a sub-application of a dashboard) and its links (page, exposedUrl). baseApp says whether its model is deprecated (its description then names the replacement) and, in upgrade, the newer version it may move to. Its configuration is not part of the result: it is read and written with the form \"datafair_application_config\" (form_* tools), offered with the applications write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -984,7 +997,7 @@
               "detailed"
             ],
             "default": "concise",
-            "description": "concise: id, slug, title, summary, url, page, exposedUrl, baseApp, status, partOf. detailed: every field."
+            "description": "concise: id, slug, title, summary, url, page, exposedUrl, baseApp, status, errorMessage, partOf. detailed: every field."
           }
         },
         "additionalProperties": false,

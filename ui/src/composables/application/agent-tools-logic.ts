@@ -1,4 +1,5 @@
 // Pure logic for the application agent tools, extracted for unit testing.
+import { plainText } from './agent-maintenance-actions-logic.ts'
 
 // Cap applied to serialized configurations returned to the LLM. A real dashboard
 // configuration weighs 65KB of JSON; pretty-printing doubled that and a single
@@ -163,6 +164,9 @@ export function serializeApplicationInfo (app: any): string {
     `- **Owner:** ${app.owner?.name || '?'}`,
     `- **Visibility:** ${app.visibility || '?'}`
   ]
+  const errorText = (error: string | { message?: string }) => plainText((typeof error === 'string' ? error : error.message) ?? '')
+  if (app.errorMessage) meta.push(`- **Error:** ${errorText(app.errorMessage)}`)
+  if (app.errorMessageDraft) meta.push(`- **Draft error:** ${errorText(app.errorMessageDraft)}`)
   if (app.slug) meta.push(`- **Slug:** ${app.slug}`)
   if (app.description) meta.push(`- **Description:** ${app.description.length > 2000 ? app.description.slice(0, 2000) + '…' : app.description}`)
   if (app.url) meta.push(`- **Application model URL:** ${app.url}`)

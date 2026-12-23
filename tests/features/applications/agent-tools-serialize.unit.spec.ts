@@ -21,6 +21,13 @@ test.describe('the application description the page tool gives the agent', () =>
     assert.match(text, /\*\*Newer version available:\*\* 2\.0 \(current 1\.0\)/)
   })
 
+  test('an application in error says why, the draft apart', () => {
+    const text = serializeApplicationInfo({ ...app({}), status: 'error', errorMessage: 'column not found', errorMessageDraft: { message: 'no dataset' } })
+    assert.match(text, /\*\*Error:\*\* column not found/)
+    assert.match(text, /\*\*Draft error:\*\* no dataset/)
+    assert.doesNotMatch(serializeApplicationInfo(app({})), /rror:/)
+  })
+
   test('an up-to-date model says neither', () => {
     const text = serializeApplicationInfo(app({}))
     assert.doesNotMatch(text, /deprecated|Newer version/)

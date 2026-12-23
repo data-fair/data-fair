@@ -540,6 +540,7 @@ Pour des exemples simples de publication de données vous pouvez consulter la <a
             utils.selectParam(Object.keys(application.properties)),
             utils.filterParam('ids', 'Restreindre sur les identifiants'),
             utils.filterParam('dataset', 'Restreindre sur les jeux de données utilisés'),
+            utils.filterParam('status', 'État', 'Restreindre sur l\'état, `error` pour les applications qui ont signalé ne pas pouvoir s\'afficher.', ['created', 'configured-draft', 'configured', 'error']),
             utils.filterParam('publicationSites', 'Portails de publication', 'Restreindre aux applications publiées sur un ou plusieurs portails (clés `<type>:<id>`).'),
             { in: 'query', name: 'sort', description: 'Tri : des champs séparés par des virgules, préfixés par `-` pour un ordre décroissant (`-createdAt` par défaut sans recherche textuelle, la pertinence avec).', required: false, schema: { type: 'string' } },
             utils.booleanParam('count', 'Compter les résultats', 'Avec `false`, le total (`count`) n\'est pas calculé.'),
