@@ -116,7 +116,7 @@
     "truncate-middle": "^2.0.1",
     "ufo": "^1.6.1",
     "unzipper": "^0.12.3",
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/config": "^3.3.5",
